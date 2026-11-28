@@ -186,7 +186,7 @@ function FeriasTab({ staffId }) {
               {l.status === 'pending' && (
                 <>
                   <IconBtn icon={Check} label={t('hr.approve')} onClick={() => changeStatus(l.id, 'approved')} hover={EDIT_HOVER} className="text-ocean-700" />
-                  <IconBtn icon={X} label={t('hr.reject')} onClick={() => changeStatus(l.id, 'rejected')} hover={DELETE_HOVER} className="text-[var(--error)]" />
+                  <IconBtn icon={X} label={t('hr.reject')} onClick={() => changeStatus(l.id, 'rejected')} hover={DELETE_HOVER} />
                 </>
               )}
             </div>

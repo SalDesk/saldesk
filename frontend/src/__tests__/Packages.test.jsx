@@ -419,7 +419,7 @@ describe('Pacotes: estilo Mare', () => {
     await montar();
     const apagar = screen.getByRole('button', { name: 'Eliminar Pacote Aventura' });
     expect(apagar.className).toContain('min-h-11');
-    expect(apagar.className).toContain('hover:text-error');
+    expect(apagar.className.split(/\s+/)).toContain('text-[var(--error)]');
     expect(screen.getByRole('button', { name: 'Editar Pacote Aventura' }).className).toContain('hover:text-ocean-700');
     expect(screen.getByRole('button', { name: 'Desactivar Pacote Aventura' }).className).toContain('min-h-11');
   });

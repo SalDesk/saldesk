@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
-import { IconBtn } from '../components/shared/IconBtn';
+import { IconBtn, DELETE_HOVER, TOGGLE_HOVER_ACTIVE, EDIT_HOVER } from '../components/shared/IconBtn';
 import ConectRow from '../components/shared/ConectRow';
 import ReservationCard from '../components/reservations/ReservationCard';
 import ActivityTable from '../pages/reservations/ActivityTable';
@@ -65,6 +65,44 @@ describe('IconBtn: cor do chamador substitui a cor base', () => {
     expect(screen.getByRole('button', { name: 'X' }).className.split(/\s+/)).not.toContain('text-n-500');
     rerender(<IconBtn icon={Pencil} label="X" onClick={() => {}} />);
     expect(screen.getByRole('button', { name: 'X' }).className.split(/\s+/)).toContain('text-n-500');
+  });
+});
+
+describe('IconBtn: remover vermelho em repouso', () => {
+  const fichas = (hover, className) => {
+    const { unmount } = render(<IconBtn icon={Pencil} label="Y" hover={hover} className={className} onClick={() => {}} />);
+    const t = screen.getByRole('button', { name: 'Y' }).className.split(/\s+/);
+    unmount();
+    return t;
+  };
+
+  it('DELETE_HOVER: vermelho em repouso, sem text-n-500, fundo vermelho claro ao passar o rato', () => {
+    const t = fichas(DELETE_HOVER);
+    expect(t).toContain('text-[var(--error)]');
+    expect(t).toContain('hover:bg-[var(--error-light)]');
+    expect(t).not.toContain('text-n-500');
+    expect(t).not.toContain('hover:text-error');
+  });
+
+  it('TOGGLE_HOVER_ACTIVE continua cinzento em repouso', () => {
+    const t = fichas(TOGGLE_HOVER_ACTIVE);
+    expect(t).toContain('text-n-500');
+    expect(t).not.toContain('text-[var(--error)]');
+    expect(t).toContain('hover:text-error');
+  });
+
+  it('sem hover: text-n-500', () => {
+    expect(fichas()).toContain('text-n-500');
+  });
+
+  it('a cor do className vence e text-n-500 desaparece', () => {
+    const t = fichas(EDIT_HOVER, 'text-[var(--success)]');
+    expect(t).toContain('text-[var(--success)]');
+    expect(t).not.toContain('text-n-500');
+  });
+
+  it('className sem cor de repouso mantem text-n-500', () => {
+    expect(fichas(EDIT_HOVER, 'ml-2 hover:text-ocean-700')).toContain('text-n-500');
   });
 });
 

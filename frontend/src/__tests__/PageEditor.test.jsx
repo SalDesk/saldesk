@@ -401,7 +401,7 @@ describe('Editor da pagina: estilo Mare', () => {
     montar();
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar parceiro' }));
     const remover = screen.getByRole('button', { name: 'Remover parceiro 1' });
-    expect(fichas(remover)).toEqual(expect.arrayContaining(['hover:text-error', 'min-h-11', 'focus-visible:ring-sand-500']));
+    expect(fichas(remover)).toEqual(expect.arrayContaining(['text-[var(--error)]', 'min-h-11', 'focus-visible:ring-sand-500']));
     expect(fichas(screen.getByRole('button', { name: 'Mover parceiro 1 para cima' }))).toContain('min-h-11');
     fireEvent.click(remover);
     expect(screen.queryByText('Parceiro 1')).not.toBeInTheDocument();

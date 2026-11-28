@@ -87,7 +87,7 @@ export default function RH() {
                   </div>
                   <div className="flex items-center shrink-0">
                     <IconBtn icon={Check} label={t('hr.approve')} hover={EDIT_HOVER} className="text-ocean-700" onClick={() => changeStatus(l.staff_id, l.id, 'approved')} />
-                    <IconBtn icon={X} label={t('hr.reject')} hover={DELETE_HOVER} className="text-[var(--error)]" onClick={() => changeStatus(l.staff_id, l.id, 'rejected')} />
+                    <IconBtn icon={X} label={t('hr.reject')} hover={DELETE_HOVER} onClick={() => changeStatus(l.staff_id, l.id, 'rejected')} />
                   </div>
                 </div>
               </div>

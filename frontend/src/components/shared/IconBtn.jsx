@@ -5,12 +5,17 @@ const ICONE_BASE = 'inline-flex items-center justify-center min-h-11 min-w-11 md
 export const TOGGLE_HOVER_ACTIVE   = 'hover:text-error hover:bg-[var(--error-light)]';
 export const TOGGLE_HOVER_INACTIVE = 'hover:text-[var(--success)] hover:bg-[var(--success-light)]';
 export const EDIT_HOVER            = 'hover:text-ocean-700 hover:bg-ocean-50';
-export const DELETE_HOVER          = 'hover:text-error hover:bg-[var(--error-light)]';
+/* remover: vermelho ja em repouso (decisao do dono); desactivar (TOGGLE_HOVER_ACTIVE) continua cinzento */
+export const DELETE_HOVER          = 'text-[var(--error)] hover:bg-[var(--error-light)]';
+
+/* cor de repouso = ficha text-* sem prefixo de variante (hover:, md:, ...) */
+const temCorDeRepouso = (...classes) => classes.some(c => c.split(/\s+/).some(f => f.startsWith('text-')));
 
 /* title (dica ao passar o rato) e className (sinal por estado, ex.: verde quando activo) sao opcionais */
 export function IconBtn({ icon: Icon, label, onClick, hover = '', disabled = false, title, className = '' }) {
+  const corBase = temCorDeRepouso(hover, className) ? '' : 'text-n-500';
   return (
-    <button type="button" onClick={onClick} aria-label={label} title={title} disabled={disabled} className={`${ICONE_BASE} ${hover} ${className || 'text-n-500'} disabled:opacity-50 disabled:cursor-not-allowed`}>
+    <button type="button" onClick={onClick} aria-label={label} title={title} disabled={disabled} className={`${ICONE_BASE} ${hover} ${className} ${corBase} disabled:opacity-50 disabled:cursor-not-allowed`}>
       <Icon size={16} strokeWidth={1.75} />
     </button>
   );

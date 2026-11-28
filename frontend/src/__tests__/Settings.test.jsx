@@ -1391,7 +1391,7 @@ describe('Definições: estilo Maré (Facturação e Perfil Público)', () => {
   it('Perfil_Publico_os_botoes_de_icone_das_FAQ_sao_IconBtn_e_remover_mantem_o_realce_vermelho', async () => {
     await abrirPerfil();
     const remover = screen.getByRole('button', { name: 'Remover pergunta 2' });
-    expect(fichas(remover)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11', 'md:min-h-9', 'md:min-w-9', 'hover:text-error', 'hover:bg-[var(--error-light)]', 'focus-visible:ring-sand-500']));
+    expect(fichas(remover)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11', 'md:min-h-9', 'md:min-w-9', 'text-[var(--error)]', 'hover:bg-[var(--error-light)]', 'focus-visible:ring-sand-500']));
     const subir = screen.getByRole('button', { name: 'Mover pergunta 2 para cima' });
     expect(fichas(subir)).toEqual(expect.arrayContaining(['min-h-11', 'hover:text-ocean-700']));
     expect(fichas(subir)).not.toContain('hover:text-error');
