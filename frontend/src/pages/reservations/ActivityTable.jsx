@@ -3,7 +3,7 @@ import { ClipboardList, Pencil, Trash2, ChevronRight, CalendarDays, Mail, UserX,
 import { changeStatus } from '../../services/reservationsService';
 import { useT } from '../../i18n';
 import Button from '../../components/ui/Button';
-import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../../components/shared/IconBtn';
+import { IconBtn, EDIT_HOVER, DELETE_HOVER, TOGGLE_HOVER_ACTIVE } from '../../components/shared/IconBtn';
 import Badge from '../../components/ui/Badge';
 import Table from '../../components/ui/Table';
 import RowMenu from '../../components/ui/RowMenu';
@@ -185,7 +185,7 @@ export default function ActivityTable({ reservations, units, guides, onEdit, onD
                 <IconBtn icon={CalendarDays} label={t('reservations.actions.reschedule')} title={t('reservations.actions.reschedule')} hover={EDIT_HOVER} onClick={() => onReschedule(r)} />
                 <IconBtn icon={Mail} label={t('reservations.actions.sendVoucher')} title={t('reservations.actions.sendVoucher')} hover={EDIT_HOVER} disabled={voucherLoading === r.id} onClick={() => onVoucher(r)} />
                 {!['cancelled','no_show','checked_out'].includes(r.status) && (
-                  <IconBtn icon={UserX} label={t('reservations.actions.noShow')} title={t('reservations.actions.noShow')} hover={DELETE_HOVER} onClick={() => onNoShow(r)} />
+                  <IconBtn icon={UserX} label={t('reservations.actions.noShow')} title={t('reservations.actions.noShow')} hover={TOGGLE_HOVER_ACTIVE} onClick={() => onNoShow(r)} />
                 )}
                 {!['cancelled','no_show'].includes(r.status) && (
                   <IconBtn icon={Users} label={t('reservations.actions.assignTeam')} title={t('reservations.actions.assignTeam')} hover={EDIT_HOVER} onClick={() => setAssignRes(r)} />

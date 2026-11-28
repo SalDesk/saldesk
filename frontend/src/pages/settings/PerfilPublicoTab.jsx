@@ -419,7 +419,7 @@ export default function PerfilPublicoTab({ operator }) {
               <code className={`flex-1 min-w-0 ${CAIXA} !py-2 !px-3 text-sm font-mono text-ocean-700 break-all`}>{bookingLink || '...'}</code>
               <CopyButton text={bookingLink} />
               {bookingLink && (
-                <Button as="a" href={bookingLink} target="_blank" rel="noopener noreferrer" variant="ghost" size="sm" icon={ArrowUpRight} className="min-h-11 md:min-h-0">{t('settings.perfil.open')}</Button>
+                <Button as="a" href={bookingLink} target="_blank" rel="noopener noreferrer" variant="ghost" size="sm" icon={ArrowUpRight} className="min-h-11 md:min-h-0 hover:text-ocean-700">{t('settings.perfil.open')}</Button>
               )}
             </div>
           </div>

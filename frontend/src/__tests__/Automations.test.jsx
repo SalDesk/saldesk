@@ -613,6 +613,20 @@ describe('Automações: cartão e formulário em inglês', () => {
     expect(chavesCruas(['automations'])).toEqual([]);
   });
 
+  it('o_botao_de_editar_e_um_botao_so_com_icone_de_44px_e_chama_onEdit', () => {
+    const onEdit = vi.fn();
+    render(<AutomationCard automation={AUTO} onUpdate={() => {}} onEdit={onEdit} onDelete={() => {}} />);
+    const botao = screen.getByRole('button', { name: 'Edit' });
+    const fichas = botao.className.split(/\s+/);
+    expect(fichas).toContain('min-h-11');
+    expect(fichas).toContain('rounded-full');
+    expect(fichas).toContain('text-n-500');
+    expect(fichas).toContain('hover:text-ocean-700');
+    expect(fichas).not.toContain('h-8');
+    fireEvent.click(botao);
+    expect(onEdit).toHaveBeenCalledWith(AUTO);
+  });
+
   it('um_gatilho_desconhecido_mostra_se_tal_e_qual', () => {
     render(<AutomationCard automation={{ ...AUTO, trigger_type: 'outro' }} onUpdate={() => {}} onEdit={() => {}} onDelete={() => {}} />);
     expect(screen.getByText('outro')).toBeInTheDocument();

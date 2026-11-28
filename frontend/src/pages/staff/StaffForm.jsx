@@ -163,7 +163,7 @@ function StaffForm({ member, onSave, onCancel, loading, error, roles }) {
               <span key={s} className="flex items-center gap-1 pl-2.5 pr-1 py-0.5 bg-ocean-100 text-ocean-800 rounded-full text-xs font-body">
                 <Tag size={11} strokeWidth={1.75} />{s}
                 <button type="button" aria-label={t('staff.form.removeSkill', { skill: s })} onClick={() => setSkills(p => p.filter(x => x !== s))}
-                  className={`inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-6 md:min-w-6 rounded-full ${FOCO}`}>
+                  className={`inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-6 md:min-w-6 rounded-full text-[var(--error)] hover:bg-[var(--error-light)] transition-colors ${FOCO}`}>
                   <X size={12} strokeWidth={2} />
                 </button>
               </span>

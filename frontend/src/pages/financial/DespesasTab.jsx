@@ -31,8 +31,6 @@ import { useT } from '../../i18n';
 
 /* ─────────────────── DESPESAS ─────────────────── */
 
-/* Realce do botao de eliminar ao passar o rato (o vermelho vem de tokens) */
-
 function ExpenseModal({ expense, staff, onSave, onClose }) {
   const t = useT();
   const lang = useLingua();

@@ -639,6 +639,19 @@ describe('Guias', () => {
       expect(createStaff.mock.calls[0][0].certifications).toEqual([]);
     });
 
+    it('o X do chip de certificacao propria e vermelho em repouso, com anel de foco e area de toque de 44 px', async () => {
+      const d = await abrirCriar();
+      const outra = within(d).getByPlaceholderText('Outra certificação + Enter');
+      fireEvent.change(outra, { target: { value: 'Meu Curso' } });
+      fireEvent.keyDown(outra, { key: 'Enter' });
+      const fichas = within(d).getByRole('button', { name: 'Remover' }).className.split(/\s+/);
+      expect(fichas).toContain('text-[var(--error)]');
+      expect(fichas).toContain('hover:bg-[var(--error-light)]');
+      expect(fichas).toContain('focus-visible:ring-sand-500');
+      expect(fichas).toContain('min-h-11');
+      expect(fichas).toContain('min-w-11');
+    });
+
     it('certificação predefinida escolhida não aparece como chip próprio', async () => {
       const d = await abrirCriar();
       fireEvent.click(within(d).getByRole('button', { name: 'Surf Coach' }));

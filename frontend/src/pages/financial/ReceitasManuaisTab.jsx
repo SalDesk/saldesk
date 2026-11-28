@@ -19,8 +19,6 @@ import { useT } from '../../i18n';
 
 /* ─────────────────── RECEITAS MANUAIS ─────────────────── */
 
-/* Realce do botao de eliminar ao passar o rato (o vermelho vem de tokens) */
-
 function ReceitaManualModal({ receita, onSave, onClose }) {
   const t = useT();
   const lang = useLingua();

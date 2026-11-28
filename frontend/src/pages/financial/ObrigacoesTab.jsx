@@ -21,8 +21,6 @@ const PLANOS = [
   { value: 'business', nome: 'Business', preco: 79 },
 ];
 
-/* Realce do botao de remover ao passar o rato (o vermelho vem de tokens) */
-
 /* ─────────────────── OBRIGACOES ─────────────────── */
 
 function ObrigacoesTab({ currency }) {
