@@ -281,6 +281,10 @@ describe('Tabs (Mare)', () => {
     expect(a).toHaveAttribute('aria-selected', 'true');
     expect(a.className).toContain('app:bg-ocean-900');
     expect(a.className).toContain('app:min-h-10');
+    /* telemovel: caixa visual de 44 px; desktop (md) fica nos 40 px */
+    expect(a.className.split(/\s+/)).toContain('app:max-md:min-h-11');
+    expect(b.className.split(/\s+/)).toContain('app:max-md:min-h-11');
+    expect(a.className.split(/\s+/)).toContain('app:min-h-10');
     expect(b).toHaveAttribute('aria-selected', 'false');
     fireEvent.click(b);
     expect(onChange).toHaveBeenCalledWith('b');
@@ -297,6 +301,10 @@ describe('FilterChips (Mare)', () => {
     expect(y).toHaveAttribute('aria-pressed', 'false');
     expect(x.className).toContain('app:bg-ocean-900');
     expect(x.className).toContain('app:h-9');
+    /* telemovel: 44 px; de md para cima mantem os 36 px */
+    expect(x.className.split(/\s+/)).toContain('app:max-md:min-h-11');
+    expect(y.className.split(/\s+/)).toContain('app:max-md:min-h-11');
+    expect(x.className.split(/\s+/)).toContain('app:h-9');
     expect(y.className).toContain('app:border-mare-field');
     fireEvent.click(y);
     expect(onChange).toHaveBeenCalledWith('y');
