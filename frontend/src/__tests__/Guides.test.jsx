@@ -650,6 +650,11 @@ describe('Guias', () => {
       expect(fichas).toContain('focus-visible:ring-sand-500');
       expect(fichas).toContain('min-h-11');
       expect(fichas).toContain('min-w-11');
+      /* sem margens negativas: o chip tem 44 px no telemovel, para os toques de linhas vizinhas nao se sobreporem */
+      expect(fichas).not.toContain('-my-3.5');
+      const chip = within(d).getByRole('button', { name: 'Remover' }).parentElement.className.split(/\s+/);
+      expect(chip).toContain('min-h-11');
+      expect(chip).toContain('md:min-h-0');
     });
 
     it('certificação predefinida escolhida não aparece como chip próprio', async () => {
