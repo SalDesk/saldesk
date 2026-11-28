@@ -20,6 +20,7 @@ const sizes = {
 };
 
 export default function Button({
+  as: Tag = 'button',
   variant = 'primary',
   size = 'md',
   loading = false,
@@ -31,16 +32,20 @@ export default function Button({
   ...props
 }) {
   const isDisabled = disabled || loading;
+  /* Como ligacao (a ou Link) nao leva disabled nem type: usa aria-disabled */
+  const comoBotao = Tag === 'button';
+  const { type: _tipo, ...semType } = props;
+  const opacidadeLigacao = !comoBotao && isDisabled ? ' opacity-50 cursor-not-allowed' : '';
   return (
-    <button
-      disabled={isDisabled}
+    <Tag
+      {...(comoBotao ? { disabled: isDisabled } : (isDisabled ? { 'aria-disabled': 'true' } : {}))}
       className={[
         'inline-flex items-center justify-center font-body font-medium rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-300 app:focus-visible:ring-sand-500 disabled:opacity-50 disabled:cursor-not-allowed',
         variants[variant],
         sizes[size],
         className,
-      ].join(' ')}
-      {...props}
+      ].join(' ') + opacidadeLigacao}
+      {...(comoBotao ? props : semType)}
     >
       {loading
         ? <Loader2 size={16} className="animate-spin shrink-0" />
@@ -48,6 +53,6 @@ export default function Button({
       }
       {children}
       {IconRight && !loading && <IconRight size={16} strokeWidth={1.75} className="shrink-0" />}
-    </button>
+    </Tag>
   );
 }

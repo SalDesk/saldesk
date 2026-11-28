@@ -190,9 +190,7 @@ export default function PageEditor() {
         title={t('pageEditor.title')}
         subtitle={t('pageEditor.subtitle')}
         actions={previewUrl && (
-          <a href={previewUrl} target="_blank" rel="noopener noreferrer">
-            <Button variant="secondary" icon={Eye} size="sm" className="min-h-11 md:min-h-0">{t('pageEditor.viewMyPage')}</Button>
-          </a>
+          <Button as="a" href={previewUrl} target="_blank" rel="noopener noreferrer" variant="secondary" icon={Eye} size="sm" className="min-h-11 md:min-h-0">{t('pageEditor.viewMyPage')}</Button>
         )}
       />
 
