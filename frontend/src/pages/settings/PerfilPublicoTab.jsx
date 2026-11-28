@@ -403,9 +403,7 @@ export default function PerfilPublicoTab({ operator }) {
               {t('settings.perfil.editorText')}
             </p>
           </div>
-          <Link to="/editor-pagina" className="shrink-0">
-            <Button type="button" variant="secondary" icon={ExternalLink} size="sm" className="min-h-11 md:min-h-0">{t('settings.perfil.openEditor')}</Button>
-          </Link>
+          <Button as={Link} to="/editor-pagina" variant="secondary" icon={ExternalLink} size="sm" className="shrink-0 min-h-11 md:min-h-0">{t('settings.perfil.openEditor')}</Button>
         </div>
       </section>
 
@@ -421,9 +419,7 @@ export default function PerfilPublicoTab({ operator }) {
               <code className={`flex-1 min-w-0 ${CAIXA} !py-2 !px-3 text-sm font-mono text-ocean-700 break-all`}>{bookingLink || '...'}</code>
               <CopyButton text={bookingLink} />
               {bookingLink && (
-                <a href={bookingLink} target="_blank" rel="noopener noreferrer">
-                  <Button variant="ghost" size="sm" icon={ArrowUpRight} className="min-h-11 md:min-h-0">{t('settings.perfil.open')}</Button>
-                </a>
+                <Button as="a" href={bookingLink} target="_blank" rel="noopener noreferrer" variant="ghost" size="sm" icon={ArrowUpRight} className="min-h-11 md:min-h-0 hover:text-ocean-700">{t('settings.perfil.open')}</Button>
               )}
             </div>
           </div>
@@ -436,9 +432,7 @@ export default function PerfilPublicoTab({ operator }) {
                   onError={e => e.target.style.display = 'none'} />
                 <div className="space-y-2 min-w-0">
                   <p className="text-xs font-body text-n-600">{t('settings.perfil.qrHint')}</p>
-                  <a href={qrcodeUrl} download="qrcode.png">
-                    <Button variant="secondary" icon={Download} size="sm" className="min-h-11 md:min-h-0">{t('settings.perfil.downloadPng')}</Button>
-                  </a>
+                  <Button as="a" href={qrcodeUrl} download="qrcode.png" variant="secondary" icon={Download} size="sm" className="min-h-11 md:min-h-0">{t('settings.perfil.downloadPng')}</Button>
                 </div>
               </div>
             </div>
@@ -453,9 +447,7 @@ export default function PerfilPublicoTab({ operator }) {
           )}
 
           <div className="pt-3 border-t border-n-100">
-            <a href={operator?.booking_link_slug || operator?.slug ? `/book/${operator.booking_link_slug || operator.slug}` : '#'} target="_blank" rel="noopener noreferrer">
-              <Button variant="secondary" icon={Eye} size="sm" className="min-h-11 md:min-h-0">{t('settings.perfil.preview')}</Button>
-            </a>
+            <Button as="a" href={operator?.booking_link_slug || operator?.slug ? `/book/${operator.booking_link_slug || operator.slug}` : '#'} target="_blank" rel="noopener noreferrer" variant="secondary" icon={Eye} size="sm" className="min-h-11 md:min-h-0">{t('settings.perfil.preview')}</Button>
           </div>
         </div>
       </section>

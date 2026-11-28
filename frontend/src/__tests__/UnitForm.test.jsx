@@ -2011,6 +2011,10 @@ describe('TourForm com o design system', () => {
     fireEvent.click(botao('Adicionar item não incluído'));
     escrever(screen.getByLabelText('Item 1'), 'Água');
     escrever(screen.getByLabelText('Item 2'), 'Almoço');
+    const fichasRemover = botao('Remover item 1').className.split(/\s+/);
+    expect(fichasRemover).toContain('text-[var(--error)]');
+    expect(fichasRemover).not.toContain('text-n-500');
+    expect(fichasRemover).not.toContain('hover:text-error');
     fireEvent.click(botao('Remover item 1'));
     expect(screen.queryByLabelText('Item 2')).toBeNull();
     expect(screen.getByLabelText('Item 1').value).toBe('Almoço');

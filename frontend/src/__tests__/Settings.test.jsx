@@ -586,6 +586,18 @@ describe('Definições: Perfil Público', () => {
     expect(f.queryByRole('button', { name: 'Copiado' })).not.toBeInTheDocument();
   });
 
+  it('as_quatro_ligacoes_do_perfil_sao_uma_so_ligacao_sem_botao_la_dentro', async () => {
+    await abrirPerfil();
+    const f = within(cartao('Ferramentas de marketing'));
+    const abrir = f.getByRole('link', { name: 'Abrir' });
+    expect(abrir).toHaveAttribute('target', '_blank');
+    expect(abrir).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(f.getByRole('link', { name: 'Pré-visualizar página pública' })).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(f.getByRole('link', { name: 'Descarregar PNG' })).toHaveAttribute('href', `${apiBase}/api/v1/public/demo/qrcode`);
+    [abrir, f.getByRole('link', { name: 'Descarregar PNG' }), f.getByRole('link', { name: 'Pré-visualizar página pública' }), screen.getByRole('link', { name: 'Abrir editor' })]
+      .forEach(a => { expect(a.tagName).toBe('A'); expect(a.querySelector('button')).toBeNull(); });
+  });
+
   it('sem_slug_nao_ha_qr_nem_indicacao_e_sem_widget_nao_ha_widget', async () => {
     respostas['/marketing/widget-code'] = { data: { data: { html: '' } } };
     respostas['/marketing/booking-link'] = { data: { data: {} } };
@@ -1391,7 +1403,7 @@ describe('Definições: estilo Maré (Facturação e Perfil Público)', () => {
   it('Perfil_Publico_os_botoes_de_icone_das_FAQ_sao_IconBtn_e_remover_mantem_o_realce_vermelho', async () => {
     await abrirPerfil();
     const remover = screen.getByRole('button', { name: 'Remover pergunta 2' });
-    expect(fichas(remover)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11', 'md:min-h-9', 'md:min-w-9', 'hover:text-error', 'hover:bg-[var(--error-light)]', 'focus-visible:ring-sand-500']));
+    expect(fichas(remover)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11', 'md:min-h-9', 'md:min-w-9', 'text-[var(--error)]', 'hover:bg-[var(--error-light)]', 'focus-visible:ring-sand-500']));
     const subir = screen.getByRole('button', { name: 'Mover pergunta 2 para cima' });
     expect(fichas(subir)).toEqual(expect.arrayContaining(['min-h-11', 'hover:text-ocean-700']));
     expect(fichas(subir)).not.toContain('hover:text-error');
@@ -1427,6 +1439,6 @@ describe('Definições: estilo Maré (Facturação e Perfil Público)', () => {
   it('Perfil_Publico_os_botoes_soltos_tem_44px_no_telemovel', async () => {
     await abrirPerfil();
     ['Escolher logo', 'Adicionar pergunta'].forEach(n => expect(fichas(botao(n))).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-0'])));
-    ['Abrir editor', 'Pré-visualizar página pública'].forEach(n => expect(fichas(screen.getByRole('link', { name: n }).querySelector('button'))).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-0'])));
+    ['Abrir editor', 'Pré-visualizar página pública'].forEach(n => expect(fichas(screen.getByRole('link', { name: n }))).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-0'])));
   });
 });

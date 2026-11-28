@@ -534,7 +534,7 @@ export default function Partners() {
             <MareStat label={t('partnersPage.dashboard.activePartners')} value={activePartners.filter(p => p.active && p.status !== 'rejected').length} icon={Handshake} />
             <MareStat label={t('partnersPage.dashboard.sent')} value={totalSent} icon={ArrowUpRight} />
             <MareStat label={t('partnersPage.dashboard.received')} value={totalReceived} icon={ArrowDownRight} tone="bom" />
-            <MareStat label={t('partnersPage.dashboard.balance')} value={totalReceived - totalSent} icon={ArrowLeftRight} tone={(totalReceived - totalSent) >= 0 ? 'bom' : 'aviso'} />
+            <MareStat label={t('partnersPage.dashboard.balance')} value={totalReceived - totalSent} icon={ArrowLeftRight} tone={(totalReceived - totalSent) >= 0 ? 'bom' : 'mau'} />
           </div>
 
           {activePartners.some(p => p.partnership_type === 'commission') && (

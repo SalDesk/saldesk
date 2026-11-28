@@ -12,15 +12,12 @@ import EmptyState from '../../components/ui/EmptyState';
 import Modal from '../../components/ui/Modal';
 import Input, { Textarea, Select } from '../../components/ui/Input';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
-import { IconBtn, EDIT_HOVER } from '../../components/shared/IconBtn';
+import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../../components/shared/IconBtn';
 import { MANUAL_REVENUE_CATEGORIES, CAT_COLORS, CARTAO, NUM, rotuloCategoriaReceita, fmtDate, fmtMoney } from './shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
 
 /* ─────────────────── RECEITAS MANUAIS ─────────────────── */
-
-/* Realce do botao de eliminar ao passar o rato (o vermelho vem de tokens) */
-const ELIMINAR_HOVER = 'hover:text-[var(--error)] hover:bg-[var(--error-light)]';
 
 function ReceitaManualModal({ receita, onSave, onClose }) {
   const t = useT();
@@ -129,7 +126,7 @@ function ReceitasManuaisTab({ currency, onChange }) {
       render: r => (
         <div className="flex gap-0.5">
           <IconBtn icon={Edit2} label={t('financial.manualRevenue.editAria', { category: rotulo(r.category) })} onClick={() => setModal(r)} hover={EDIT_HOVER} />
-          <IconBtn icon={Trash2} label={t('financial.manualRevenue.deleteAria', { category: rotulo(r.category) })} onClick={() => handleDelete(r.id)} hover={ELIMINAR_HOVER} />
+          <IconBtn icon={Trash2} label={t('financial.manualRevenue.deleteAria', { category: rotulo(r.category) })} onClick={() => handleDelete(r.id)} hover={DELETE_HOVER} />
         </div>
       ),
     },

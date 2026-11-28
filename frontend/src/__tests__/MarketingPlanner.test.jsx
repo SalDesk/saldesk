@@ -413,7 +413,7 @@ describe('Planeador: estilo Mare', () => {
     planner([post('d', '2026-11-18T10:00')]);
     const [editar, eliminar] = within(linhaDoPost(proximos(), 'Texto do post d')).getAllByRole('button');
     [editar, eliminar].forEach(b => expect(b.className).toContain('min-h-11'));
-    expect(eliminar.className).toContain('hover:text-error');
+    expect(eliminar.className.split(/\s+/)).toContain('text-[var(--error)]');
   });
 
   it('o_modal_usa_caixas_interiores_Mare_nas_pre_visualizacoes_e_nos_modelos', () => {

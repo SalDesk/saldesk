@@ -105,6 +105,7 @@ export default function Profile() {
                   type="button"
                   onClick={() => fileRef.current?.click()}
                   disabled={uploading}
+                  aria-label={t('settings.perfil.chooseLogo')}
                   className={`absolute -bottom-1 -right-1 w-11 h-11 md:w-8 md:h-8 rounded-full bg-ocean-700 text-white flex items-center justify-center hover:bg-ocean-500 transition-colors disabled:opacity-50 ${FOCO}`}
                 >
                   {uploading

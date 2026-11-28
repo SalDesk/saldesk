@@ -268,6 +268,7 @@ describe('Receitas manuais no estilo Mare', () => {
     const feira = screen.getByText('Feira').closest('tr');
     [`Editar receita - Venda ao balcao`, `Eliminar receita - Venda ao balcao`].forEach(nome =>
       expect(within(feira).getByRole('button', { name: nome })).toHaveClass('min-h-11', 'min-w-11', 'md:min-h-9', 'rounded-full', 'focus-visible:ring-sand-500'));
+    expect(within(feira).getByRole('button', { name: 'Eliminar receita - Venda ao balcao' }).className.split(/\s+/)).toContain('text-[var(--error)]');
     expect(screen.getByText('Registar receita').closest('button')).toHaveClass('min-h-11', 'md:min-h-0');
   });
 });

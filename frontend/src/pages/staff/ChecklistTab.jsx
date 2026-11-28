@@ -139,7 +139,7 @@ function ChecklistTab() {
               <div key={idx} className="flex items-center gap-2">
                 <span className="flex-1 min-w-0 break-words text-sm font-body text-n-800 px-3 py-1.5 bg-white border border-mare-card rounded-[10px]">{rotuloTarefa(task, t, lang)}</span>
                 <IconBtn icon={X} label={t('staff.checklist.removeTask', { task: rotuloTarefa(task, t, lang) })}
-                  onClick={() => removeTask(idx)} hover={DELETE_HOVER} className="text-n-600" />
+                  onClick={() => removeTask(idx)} hover={DELETE_HOVER} />
               </div>
             ))}
           </div>

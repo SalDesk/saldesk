@@ -846,6 +846,26 @@ describe('Parcerias: estilo Mare', () => {
     eMare(screen.getByText('Sem pedidos de parceria enviados.').closest('section'));
   });
 
+  it('o_saldo_das_parcerias_e_vermelho_se_negativo_e_bom_a_partir_de_zero', async () => {
+    const tinta = () => screen.getByText('Balanco (recebidas - enviadas)').closest('article').querySelector('[data-mare-stat-tint]').className.split(/\s+/);
+    const abre = async (lista) => {
+      listPartners.mockResolvedValue(lista);
+      await montar();
+      fireEvent.click(separador('Dashboard'));
+      await screen.findByText('Reservas enviadas');
+    };
+    await abre(PARCEIROS); /* recebidas 3, enviadas 8 */
+    expect(tinta()).toContain('text-[var(--error)]');
+    expect(tinta()).not.toContain('bg-sand-100');
+    cleanup();
+    await abre([{ ...P1, bookings_sent: 2, bookings_received: 2 }]); /* saldo 0 */
+    expect(tinta()).toContain('bg-turquoise-100');
+    expect(tinta()).not.toContain('text-[var(--error)]');
+    cleanup();
+    await abre([{ ...P1, bookings_sent: 1, bookings_received: 4 }]); /* saldo positivo */
+    expect(tinta()).toContain('bg-turquoise-100');
+  });
+
   it('o_dashboard_tem_MareStat_com_os_mesmos_valores_e_cartoes_de_comissao', async () => {
     listPartners.mockResolvedValue(PARCEIROS);
     await montar();

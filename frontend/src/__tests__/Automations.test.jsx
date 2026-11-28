@@ -602,10 +602,29 @@ describe('Automações: cartão e formulário em inglês', () => {
     expect(screen.getByText('Active')).toBeInTheDocument();
     expect(screen.getByText('WhatsApp')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Toggle automation' })).toBeInTheDocument();
+    const fichasApagar = screen.getByRole('button', { name: 'Delete' }).className.split(/\s+/);
+    expect(fichasApagar).toContain('text-[var(--error)]');
+    expect(fichasApagar).not.toContain('text-n-500');
+    expect(fichasApagar).toContain('hover:bg-[var(--error-light)]');
+    expect(fichasApagar).not.toContain('hover:text-error');
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(screen.getByText('This action cannot be undone.', { exact: false })).toBeInTheDocument();
     expect(portuguesNoEcra(['Lembrete 7 dias', 'Assunto guardado'])).toEqual([]);
     expect(chavesCruas(['automations'])).toEqual([]);
+  });
+
+  it('o_botao_de_editar_e_um_botao_so_com_icone_de_44px_e_chama_onEdit', () => {
+    const onEdit = vi.fn();
+    render(<AutomationCard automation={AUTO} onUpdate={() => {}} onEdit={onEdit} onDelete={() => {}} />);
+    const botao = screen.getByRole('button', { name: 'Edit' });
+    const fichas = botao.className.split(/\s+/);
+    expect(fichas).toContain('min-h-11');
+    expect(fichas).toContain('rounded-full');
+    expect(fichas).toContain('text-n-500');
+    expect(fichas).toContain('hover:text-ocean-700');
+    expect(fichas).not.toContain('h-8');
+    fireEvent.click(botao);
+    expect(onEdit).toHaveBeenCalledWith(AUTO);
   });
 
   it('um_gatilho_desconhecido_mostra_se_tal_e_qual', () => {

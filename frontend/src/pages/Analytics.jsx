@@ -599,7 +599,7 @@ export default function Analytics() {
               <MareStat
                 label={t('analytics.healthScoreShort')}
                 value={score != null ? `${score}/100` : '—'}
-                tone={score == null ? 'default' : score >= 70 ? 'bom' : 'aviso'}
+                tone={score == null ? 'default' : score >= 70 ? 'bom' : score < 50 ? 'mau' : 'aviso'}
               />
               <MareStat label={t('analytics.revenue')} value={weekly.revenue != null ? fmtMoney(weekly.revenue) : '—'} />
               <MareStat label={t('analytics.bookings')} value={weekly.reservas != null ? String(weekly.reservas) : '—'} />
@@ -622,7 +622,7 @@ export default function Analytics() {
                     <MareStat
                       label={t('analytics.abandonmentRate')}
                       value={abandonment != null ? `${abandonment}%` : '—'}
-                      tone={abandonment == null ? 'default' : abandonment > 60 ? 'aviso' : 'bom'}
+                      tone={abandonment == null ? 'default' : abandonment > 70 ? 'mau' : abandonment > 60 ? 'aviso' : 'bom'}
                     />
                   </div>
 

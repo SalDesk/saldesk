@@ -525,7 +525,7 @@ describe('Grupos: estilo Mare', () => {
     abrir('Empresa Alfa');
     const apagar = screen.getByRole('button', { name: 'Eliminar Empresa Alfa' });
     expect(apagar.className).toContain('min-h-11');
-    expect(apagar.className).toContain('hover:text-error');
+    expect(apagar.className.split(/\s+/)).toContain('text-[var(--error)]');
     expect(screen.getByRole('button', { name: 'Editar Empresa Alfa' }).className).toContain('hover:text-ocean-700');
   });
 

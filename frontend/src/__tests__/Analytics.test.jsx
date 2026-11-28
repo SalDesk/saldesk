@@ -82,6 +82,7 @@ function tom(texto) {
 function tomDoQuadro(valorEl) {
   const ponto = valorEl.closest('article').querySelector('[data-mare-stat-tint]');
   if (!ponto) return 'neutro';
+  if (/error/.test(ponto.className)) return 'mau';
   if (/turquoise/.test(ponto.className)) return 'bom';
   if (/sand/.test(ponto.className)) return 'aviso';
   return 'neutro';
@@ -342,16 +343,20 @@ describe('Analytics', () => {
     await abre();
     expect(tomDoQuadro(valor(cartao('Relatório Semanal'), 'Score de saúde'))).toBe('aviso');
     cleanup();
-    /* o quadro nao tem tom vermelho: o critico fica em aviso e o medidor diz Crítico */
-    getAnalyticsStats.mockResolvedValue({ health_score: 30 });
+    /* score critico (< 50, o que o medidor chama Crítico): tom mau; 50 ainda e aviso */
+    getAnalyticsStats.mockResolvedValue({ health_score: 50 });
     await abre();
     expect(tomDoQuadro(valor(cartao('Relatório Semanal'), 'Score de saúde'))).toBe('aviso');
+    cleanup();
+    getAnalyticsStats.mockResolvedValue({ health_score: 30 });
+    await abre();
+    expect(tomDoQuadro(valor(cartao('Relatório Semanal'), 'Score de saúde'))).toBe('mau');
     expect(screen.getByText('Crítico')).toBeTruthy();
   });
 
   it('taxa_de_abandono_e_limiares', async () => {
     /* reservas = 18: [visitas, % esperada, tom] */
-    const casos = [[100, '82%', 'aviso'], [90, '80%', 'aviso'], [50, '64%', 'aviso'], [45, '60%', 'bom'], [40, '55%', 'bom']];
+    const casos = [[100, '82%', 'mau'], [90, '80%', 'mau'], [50, '64%', 'aviso'], [45, '60%', 'bom'], [40, '55%', 'bom']];
     for (const [visitas, texto, cor] of casos) {
       getMarketingStats.mockResolvedValue({ profile_views: visitas });
       await abre();
@@ -371,6 +376,7 @@ describe('Analytics', () => {
     getMarketingStats.mockResolvedValue({ profile_views: 60 });
     await abre();
     expect(valor(cartao('Taxa de Abandono'), 'Taxa de abandono').textContent).toBe('70%');
+    expect(tomDoQuadro(valor(cartao('Taxa de Abandono'), 'Taxa de abandono'))).toBe('aviso');
     expect(screen.queryByText(/Alta taxa de abandono/)).toBeNull();
   });
 

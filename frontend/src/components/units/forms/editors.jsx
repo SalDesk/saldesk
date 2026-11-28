@@ -21,7 +21,7 @@ export function RemoveRowButton({ label, onClick }) {
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="shrink-0 inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-9 md:min-w-9 rounded-full text-n-500 hover:text-error hover:bg-[var(--error-light)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500"
+      className="shrink-0 inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-9 md:min-w-9 rounded-full text-[var(--error)] hover:bg-[var(--error-light)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500"
     >
       <Trash2 size={16} strokeWidth={1.75} />
     </button>

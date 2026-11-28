@@ -299,9 +299,12 @@ function GuideForm({ guide, units, onSave, onCancel, loading, error }) {
           ))}
         </div>
         {certs.filter(c => !PRESET_CERTS.includes(c)).map(c => (
-          <span key={c} className="inline-flex items-center gap-1 mr-1.5 mb-1.5 px-2 py-0.5 bg-sand-50 text-sand-600 border border-sand-200 rounded-xs text-xs font-body">
+          <span key={c} className="inline-flex items-center gap-1 mr-1.5 mb-1.5 min-h-11 md:min-h-0 pl-2 pr-0.5 md:pr-2 py-0.5 bg-sand-50 text-sand-600 border border-sand-200 rounded-xs text-xs font-body">
             <Tag size={9} strokeWidth={1.75} />{c}
-            <button type="button" onClick={() => setCerts(p => p.filter(x => x !== c))} aria-label={t('guides.form.remove')}><X size={9} strokeWidth={2} /></button>
+            <button type="button" onClick={() => setCerts(p => p.filter(x => x !== c))} aria-label={t('guides.form.remove')}
+              className="inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-5 md:min-w-5 rounded-full text-[var(--error)] hover:bg-[var(--error-light)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500">
+              <X size={9} strokeWidth={2} />
+            </button>
           </span>
         ))}
         <Input type="text" value={certInput} onChange={e => setCertInput(e.target.value)} onKeyDown={addCustomCert}

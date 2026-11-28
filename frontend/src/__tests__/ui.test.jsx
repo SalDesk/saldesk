@@ -212,6 +212,29 @@ describe('Button (Mare)', () => {
     expect(cls).not.toContain('rounded-[6px]');
   });
 
+  it('as="a" e uma so ligacao com as classes do botao e sem type nem disabled', () => {
+    render(<Button as="a" href="/x" target="_blank" rel="noopener noreferrer" download="q.png" variant="secondary" size="sm" icon={Inbox}>Abrir</Button>);
+    const a = screen.getByRole('link', { name: 'Abrir' });
+    expect(a.tagName).toBe('A');
+    expect(a).toHaveAttribute('href', '/x');
+    expect(a).toHaveAttribute('target', '_blank');
+    expect(a).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(a).toHaveAttribute('download', 'q.png');
+    expect(a).not.toHaveAttribute('type');
+    expect(a).not.toHaveAttribute('disabled');
+    const fichas = a.className.split(/\s+/);
+    ['inline-flex', 'items-center', 'h-8', 'app:h-9', 'border-n-300'].forEach(c => expect(fichas).toContain(c));
+    expect(a.querySelector('button')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('as="a" desativado ganha aria-disabled e nao leva disabled', () => {
+    render(<Button as="a" href="/x" disabled>Abrir</Button>);
+    const a = screen.getByRole('link', { name: 'Abrir' });
+    expect(a).toHaveAttribute('aria-disabled', 'true');
+    expect(a).not.toHaveAttribute('disabled');
+  });
+
   it('confirm e ocean-900 com texto branco', () => {
     render(naApp(<Button variant="confirm">Confirmar</Button>));
     const cls = screen.getByRole('button', { name: 'Confirmar' }).className;
@@ -281,6 +304,10 @@ describe('Tabs (Mare)', () => {
     expect(a).toHaveAttribute('aria-selected', 'true');
     expect(a.className).toContain('app:bg-ocean-900');
     expect(a.className).toContain('app:min-h-10');
+    /* telemovel: caixa visual de 44 px; desktop (md) fica nos 40 px */
+    expect(a.className.split(/\s+/)).toContain('app:max-md:min-h-11');
+    expect(b.className.split(/\s+/)).toContain('app:max-md:min-h-11');
+    expect(a.className.split(/\s+/)).toContain('app:min-h-10');
     expect(b).toHaveAttribute('aria-selected', 'false');
     fireEvent.click(b);
     expect(onChange).toHaveBeenCalledWith('b');
@@ -297,6 +324,10 @@ describe('FilterChips (Mare)', () => {
     expect(y).toHaveAttribute('aria-pressed', 'false');
     expect(x.className).toContain('app:bg-ocean-900');
     expect(x.className).toContain('app:h-9');
+    /* telemovel: 44 px; de md para cima mantem os 36 px */
+    expect(x.className.split(/\s+/)).toContain('app:max-md:min-h-11');
+    expect(y.className.split(/\s+/)).toContain('app:max-md:min-h-11');
+    expect(x.className.split(/\s+/)).toContain('app:h-9');
     expect(y.className).toContain('app:border-mare-field');
     fireEvent.click(y);
     expect(onChange).toHaveBeenCalledWith('y');
@@ -331,6 +362,12 @@ describe('Fora da app as classes sao as de antes (tokens sem app:)', () => {
         unmount();
       }
     }
+  });
+
+  it('Button sem as: o elemento e o de antes, um button com type e disabled', () => {
+    const { container } = render(<Button type="submit" variant="secondary" size="sm" disabled>x</Button>);
+    /* texto exacto de antes do prop as */
+    expect(container.innerHTML).toBe('<button disabled="" class="inline-flex items-center justify-center font-body font-medium rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-300 app:focus-visible:ring-sand-500 disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-n-50 text-n-700 border border-n-300 dark:bg-n-800 dark:hover:bg-n-700 dark:text-n-200 dark:border-n-600 app:bg-white app:hover:bg-white app:border-ocean-200 app:hover:border-ocean-500 app:text-ocean-700 h-8 px-3 text-xs gap-1.5 app:h-9 app:px-3.5 app:text-[13px] app:rounded-full " type="submit">x</button>');
   });
 
   it('Input, Select e Textarea (normal e com erro) e etiqueta e erro', () => {

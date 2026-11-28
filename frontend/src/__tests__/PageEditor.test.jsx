@@ -261,6 +261,8 @@ describe('Editor da pagina: guardar', () => {
     const a = screen.getByRole('link', { name: 'Ver a minha página' });
     expect(a).toHaveAttribute('href', '/book/demo');
     expect(a).toHaveAttribute('target', '_blank');
+    expect(a).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(a.querySelector('button')).toBeNull();
     cleanup();
     montar({ id: 'op2' });
     expect(screen.queryByRole('link', { name: 'Ver a minha página' })).not.toBeInTheDocument();
@@ -394,14 +396,14 @@ describe('Editor da pagina: estilo Mare', () => {
     ['Adicionar parceiro', 'Adicionar vídeo', 'Adicionar avaliação'].forEach(n => {
       expect(fichas(screen.getByRole('button', { name: n }))).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-0']));
     });
-    expect(fichas(screen.getByRole('link', { name: 'Ver a minha página' }).querySelector('button'))).toContain('min-h-11');
+    expect(fichas(screen.getByRole('link', { name: 'Ver a minha página' }))).toContain('min-h-11');
   });
 
   it('remover_um_item_mantem_o_sinal_vermelho_e_os_botoes_de_item_tem_44px', () => {
     montar();
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar parceiro' }));
     const remover = screen.getByRole('button', { name: 'Remover parceiro 1' });
-    expect(fichas(remover)).toEqual(expect.arrayContaining(['hover:text-error', 'min-h-11', 'focus-visible:ring-sand-500']));
+    expect(fichas(remover)).toEqual(expect.arrayContaining(['text-[var(--error)]', 'min-h-11', 'focus-visible:ring-sand-500']));
     expect(fichas(screen.getByRole('button', { name: 'Mover parceiro 1 para cima' }))).toContain('min-h-11');
     fireEvent.click(remover);
     expect(screen.queryByText('Parceiro 1')).not.toBeInTheDocument();

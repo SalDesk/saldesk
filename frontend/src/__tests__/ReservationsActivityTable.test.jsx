@@ -241,6 +241,16 @@ describe('ActivityTable (tabela de reservas de atividades)', () => {
       expect(props.onNoShow).toHaveBeenCalledWith(r);
     });
 
+    it('no cartao do telemovel o no-show e cinzento em repouso (muda estado, nao apaga) e o eliminar e vermelho', () => {
+      const { container } = renderTabela({ reservations: [reserva({ status: 'pending' })] });
+      const noCartao = nome => Array.from(container.querySelectorAll('button')).find(b => b.getAttribute('aria-label') === nome && !b.closest('table'));
+      const fichas = el => el.className.split(/\s+/);
+      expect(fichas(noCartao('No-show'))).toContain('text-n-500');
+      expect(fichas(noCartao('No-show'))).not.toContain('text-[var(--error)]');
+      expect(fichas(noCartao('No-show'))).toContain('hover:text-error');
+      expect(fichas(noCartao('Eliminar'))).toContain('text-[var(--error)]');
+    });
+
     it('Atribuir equipa abre o modal da reserva da linha e fecha-o com Cancelar', async () => {
       renderTabela({
         reservations: [

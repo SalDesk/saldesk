@@ -195,6 +195,9 @@ describe('Messages', () => {
       fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'foto.png', { type: 'image/png' })] } });
       const remover = screen.getByRole('button', { name: 'Remover anexo' });
       expect(remover).toHaveClass('min-h-11', 'min-w-11');
+      const fichas = remover.className.split(/\s+/);
+      expect(fichas).toContain('text-[var(--error)]');
+      expect(fichas).not.toContain('text-ocean-700');
       fireEvent.click(remover);
       expect(screen.queryByText('foto.png')).not.toBeInTheDocument();
     });

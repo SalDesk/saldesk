@@ -577,7 +577,7 @@ describe('Vouchers: estilo Mare', () => {
       expect(b.className).toContain('min-h-11');
       expect(b.className).toContain('focus-visible:ring-sand-500');
     }
-    expect(screen.getByRole('button', { name: 'Eliminar VERAO20' }).className).toContain('hover:text-error');
+    expect(screen.getByRole('button', { name: 'Eliminar VERAO20' }).className.split(/\s+/)).toContain('text-[var(--error)]');
     expect(screen.getByRole('button', { name: 'Editar VERAO20' }).className).toContain('hover:text-ocean-700');
     expect(screen.getByRole('button', { name: 'Eliminar VERAO20' }).title).toBe('Eliminar');
   });

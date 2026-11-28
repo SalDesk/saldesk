@@ -9,7 +9,7 @@ import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Input, { Textarea, Select } from '../../components/ui/Input';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
-import { IconBtn } from '../../components/shared/IconBtn';
+import { IconBtn, DELETE_HOVER } from '../../components/shared/IconBtn';
 import { CARTAO, CAIXA, TITULO, NUM, fmtDate } from './shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
@@ -20,9 +20,6 @@ const PLANOS = [
   { value: 'pro',      nome: 'Pro',      preco: 69 },
   { value: 'business', nome: 'Business', preco: 79 },
 ];
-
-/* Realce do botao de remover ao passar o rato (o vermelho vem de tokens) */
-const REMOVER_HOVER = 'hover:text-[var(--error)] hover:bg-[var(--error-light)]';
 
 /* ─────────────────── OBRIGACOES ─────────────────── */
 
@@ -52,7 +49,7 @@ function ObrigacoesTab({ currency }) {
         </div>
         <span className={`text-xs ${NUM} text-n-700 shrink-0`}>{ins.amount_annual ? t('financial.obligations.perYear', { v: ins.amount_annual }) : '—'}</span>
         {isCritical && <AlertTriangle size={14} strokeWidth={1.75} className="text-[var(--warning)] shrink-0" />}
-        <IconBtn icon={Trash2} label={t('financial.obligations.removeAria', { name: ins.name })} hover={REMOVER_HOVER} onClick={() => { const list = (obl.insurances || []).filter((_, i) => i !== idx); saveObl({ ...obl, insurances: list }); }} />
+        <IconBtn icon={Trash2} label={t('financial.obligations.removeAria', { name: ins.name })} hover={DELETE_HOVER} onClick={() => { const list = (obl.insurances || []).filter((_, i) => i !== idx); saveObl({ ...obl, insurances: list }); }} />
       </div>
     );
   }

@@ -37,9 +37,10 @@ describe('ajustes visuais (fix wave 1)', () => {
     const preco = screen.getByLabelText('Preço do escalão 1');
     expect(preco.closest('div.flex.flex-wrap')).not.toBeNull();
     const remover = screen.getByRole('button', { name: 'Remover escalão 1' });
-    /* botao nativo no estilo Mare: neutro, vermelho ao passar o rato, 44 px no telemovel */
-    expect(remover.className).toContain('text-n-500');
-    expect(remover.className).toContain('hover:text-error');
+    /* botao nativo no estilo Mare: vermelho em repouso (decisao do dono), fundo vermelho claro ao passar o rato, 44 px no telemovel */
+    const fichas = remover.className.split(/\s+/);
+    expect(fichas).toContain('text-[var(--error)]');
+    expect(fichas).not.toContain('text-n-500');
     expect(remover.className).toContain('hover:bg-[var(--error-light)]');
     expect(remover.className).toContain('min-h-11');
   });

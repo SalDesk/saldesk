@@ -305,6 +305,9 @@ describe('CustomerDetail', () => {
   it('o X da etiqueta própria tem nome acessível com a etiqueta', async () => {
     await abre();
     const remover = screen.getByRole('button', { name: 'Remover etiqueta Custom' });
+    const fichas = remover.className.split(/\s+/);
+    expect(fichas).toContain('text-[var(--error)]');
+    expect(fichas).not.toContain('hover:text-error');
     fireEvent.click(remover);
     await waitFor(() => expect(updateCustomer).toHaveBeenCalledWith('c1', { tags: ['VIP'] }));
   });

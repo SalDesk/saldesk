@@ -45,6 +45,14 @@ describe('Perfil do operador', () => {
     expect(chavesCruas(['profile', 'accountOptions', 'imageUploader'])).toEqual([]);
   });
 
+  it('o botao da camara tem nome acessivel na lingua do painel', () => {
+    montar('pt');
+    expect(screen.getByRole('button', { name: 'Escolher logo' })).toBeInTheDocument();
+    cleanup();
+    montar('en');
+    expect(screen.getByRole('button', { name: 'Choose logo' })).toBeInTheDocument();
+  });
+
   it('em alemao e neerlandes mostra os textos da lingua', () => {
     montar('de');
     expect(screen.getByText('Betreiberprofil')).toBeInTheDocument();

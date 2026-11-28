@@ -145,6 +145,16 @@ describe('StaffForm', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ skills: ['CPR'], schedule: ['Seg', 'Sex'] }));
   });
 
+  it('o_X_do_chip_de_competencia_e_vermelho_em_repouso_com_foco_e_toque_de_44px', () => {
+    montar({ member: { ...COLABORADORES[0], skills: ['PADI'], schedule: [] } });
+    const fichas = screen.getByRole('button', { name: 'Remover competência - PADI' }).className.split(/\s+/);
+    expect(fichas).toContain('text-[var(--error)]');
+    expect(fichas).toContain('hover:bg-[var(--error-light)]');
+    expect(fichas).toContain('focus-visible:ring-sand-500');
+    expect(fichas).toContain('min-h-11');
+    expect(fichas).toContain('min-w-11');
+  });
+
   it('valores_guardados_que_nao_sao_listas_caem_em_lista_vazia', () => {
     for (const valor of [null, undefined, 'Seg', 5, { a: 1 }]) {
       const { onSave, unmount } = montar({ member: { ...COLABORADORES[0], skills: valor, schedule: valor } });

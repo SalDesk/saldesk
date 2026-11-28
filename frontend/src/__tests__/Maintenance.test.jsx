@@ -398,6 +398,21 @@ describe('Maintenance (estilo Mare)', () => {
     expect(within(quadro('Em atenção')).getByText('1')).toBeInTheDocument();
   });
 
+  it('o quadro dos alertas urgentes fica vermelho com alertas e verde sem eles', async () => {
+    const tinta = (etiqueta) => quadro(etiqueta).querySelector('[data-mare-stat-tint]').className.split(/\s+/);
+    await abrePronta();
+    expect(tinta('Alertas urgentes')).toContain('text-[var(--error)]');
+    expect(tinta('Alertas urgentes')).not.toContain('bg-sand-100');
+    /* o quadro em atencao continua em aviso */
+    expect(tinta('Em atenção')).toContain('bg-sand-100');
+    cleanup();
+    abre([V4]);
+    await screen.findByText(/viatura\(s\)/);
+    expect(within(quadro('Alertas urgentes')).getByText('0')).toBeInTheDocument();
+    expect(tinta('Alertas urgentes')).toContain('bg-turquoise-100');
+    expect(tinta('Alertas urgentes')).not.toContain('text-[var(--error)]');
+  });
+
   it('os alertas, a tabela de documentos e o historial são cartões Mare', async () => {
     await abrePronta();
     const tabela = screen.getByRole('table').closest('[class*="rounded-[18px]"]');

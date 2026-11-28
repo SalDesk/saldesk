@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import PerfilPublicoTab from '../pages/settings/PerfilPublicoTab';
 import useUiStore from '../store/uiStore';
+import api from '../services/api';
 
 vi.mock('../services/api', () => ({ default: { get: vi.fn().mockResolvedValue({ data: {} }) } }));
 vi.mock('../services/authService', () => ({ updateOperator: vi.fn() }));
@@ -27,5 +28,15 @@ describe('Perfil publico: exemplos das politicas', () => {
     montar();
     expect(screen.getByPlaceholderText('E.g. Free cancellation up to 48h before. After that, 50% of the amount is retained...')).toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/Cancelamento gratuito/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Perfil publico: ligacao Abrir', () => {
+  it('o link fantasma mantem o texto ocean-700 ao passar o rato (a:hover global nao o apaga)', async () => {
+    useUiStore.setState({ lang: 'pt' });
+    api.get.mockResolvedValue({ data: { data: { url: 'https://saldesk.cv/demo' } } });
+    montar();
+    const fichas = (await screen.findByRole('link', { name: 'Abrir' })).className.split(/\s+/);
+    expect(fichas).toContain('hover:text-ocean-700');
   });
 });

@@ -199,6 +199,9 @@ describe('Checklist no estilo Mare', () => {
     fireEvent.click(abrirPainel);
     const painel = screen.getByText('Gerir tarefas').closest('div.bg-mare-head');
     ['rounded-[14px]', 'border-mare-card'].forEach(c => expect(painel.className).toContain(c));
-    expect(screen.getByRole('button', { name: `Remover tarefa - ${DEFAULT_TASKS[0]}` }).className).toContain('min-h-11');
+    const fichasRemover = screen.getByRole('button', { name: `Remover tarefa - ${DEFAULT_TASKS[0]}` }).className.split(/\s+/);
+    expect(fichasRemover).toContain('min-h-11');
+    expect(fichasRemover).toContain('text-[var(--error)]');
+    expect(fichasRemover).not.toContain('text-n-600');
   });
 });
