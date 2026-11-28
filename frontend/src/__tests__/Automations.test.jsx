@@ -602,6 +602,9 @@ describe('Automações: cartão e formulário em inglês', () => {
     expect(screen.getByText('Active')).toBeInTheDocument();
     expect(screen.getByText('WhatsApp')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Toggle automation' })).toBeInTheDocument();
+    const fichasApagar = screen.getByRole('button', { name: 'Delete' }).className.split(/\s+/);
+    expect(fichasApagar).toContain('!text-[var(--error)]');
+    expect(fichasApagar).not.toContain('hover:text-error');
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(screen.getByText('This action cannot be undone.', { exact: false })).toBeInTheDocument();
     expect(portuguesNoEcra(['Lembrete 7 dias', 'Assunto guardado'])).toEqual([]);

@@ -218,6 +218,7 @@ describe('Obrigações no estilo Mare', () => {
     expect(screen.getByText('Prazo em 3d')).toHaveClass('app:rounded-full', 'font-semibold');
     const remover = screen.getByRole('button', { name: 'Remover seguro - A29' });
     expect(remover).toHaveClass('min-h-11', 'min-w-11', 'md:min-h-9', 'rounded-full', 'focus-visible:ring-sand-500');
+    expect(remover.className.split(/\s+/)).toContain('text-[var(--error)]');
     expect(screen.getByText('A29').closest('div.flex')).toHaveClass('rounded-[14px]');
   });
 });

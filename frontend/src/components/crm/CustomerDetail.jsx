@@ -223,7 +223,7 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
                       {(customer.tags || []).filter(t => !SEGMENT_TAGS.includes(t)).map(tag => (
                         <span key={tag} className="flex items-center gap-1 pl-3 pr-1 min-h-8 bg-sand-100 border border-sand-200 text-n-800 rounded-full text-xs font-body font-medium">
                           <Tag size={9} strokeWidth={1.75} />{rotuloEtiqueta(tag, t, lang)}
-                          <button onClick={() => toggleTag(tag)} disabled={savingTags} aria-label={t('customerDetail.removeTag', { tag: rotuloEtiqueta(tag, t, lang) })} className="ml-0.5 inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-6 md:min-w-6 rounded-full hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500"><X size={9} strokeWidth={2} /></button>
+                          <button onClick={() => toggleTag(tag)} disabled={savingTags} aria-label={t('customerDetail.removeTag', { tag: rotuloEtiqueta(tag, t, lang) })} className="ml-0.5 inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-6 md:min-w-6 rounded-full text-[var(--error)] hover:bg-[var(--error-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500"><X size={9} strokeWidth={2} /></button>
                         </span>
                       ))}
                     </div>

@@ -71,7 +71,7 @@ export default function AutomationCard({ automation, onUpdate, onEdit, onDelete 
             <Button
               variant="ghost" size="sm" icon={Trash2}
               onClick={() => setConfirmDelete(true)}
-              className="hover:text-error hover:bg-[var(--error-light)]"
+              className="!text-[var(--error)] hover:bg-[var(--error-light)]"
               aria-label={t('automations.card.delete')}
             />
           </div>

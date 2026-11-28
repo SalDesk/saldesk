@@ -326,6 +326,7 @@ describe('Despesas no estilo Mare', () => {
     expect(within(comb).getByText('Recorrente')).toHaveClass('app:rounded-full', 'font-semibold');
     const editar = within(comb).getByRole('button', { name: 'Editar despesa - Combustivel' });
     const apagar = within(comb).getByRole('button', { name: 'Eliminar despesa - Combustivel' });
+    expect(apagar.className.split(/\s+/)).toContain('text-[var(--error)]');
     [editar, apagar].forEach(b => expect(b).toHaveClass('min-h-11', 'min-w-11', 'md:min-h-9', 'rounded-full', 'focus-visible:ring-sand-500'));
   });
 

@@ -22,7 +22,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import Modal from '../../components/ui/Modal';
 import Input, { Textarea, Select } from '../../components/ui/Input';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
-import { IconBtn, EDIT_HOVER } from '../../components/shared/IconBtn';
+import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../../components/shared/IconBtn';
 import DicaGrafico from '../../components/financial/DicaGrafico';
 import { EXPENSE_CATEGORIES, CAT_COLORS, CARTAO, NUM, CartaoFin, rotuloCategoriaDespesa, fmtDate, fmtMoney, fmtDica } from './shared';
 import { rotuloCargo } from '../staff/shared';
@@ -32,7 +32,6 @@ import { useT } from '../../i18n';
 /* ─────────────────── DESPESAS ─────────────────── */
 
 /* Realce do botao de eliminar ao passar o rato (o vermelho vem de tokens) */
-const ELIMINAR_HOVER = 'hover:text-[var(--error)] hover:bg-[var(--error-light)]';
 
 function ExpenseModal({ expense, staff, onSave, onClose }) {
   const t = useT();
@@ -171,7 +170,7 @@ function DespesasTab({ currency, staff }) {
       render: e => (
         <div className="flex gap-0.5">
           <IconBtn icon={Edit2} label={t('financial.expenses.editAria', { category: rotulo(e.category) })} onClick={() => setModal(e)} hover={EDIT_HOVER} />
-          <IconBtn icon={Trash2} label={t('financial.expenses.deleteAria', { category: rotulo(e.category) })} onClick={() => handleDelete(e.id)} hover={ELIMINAR_HOVER} />
+          <IconBtn icon={Trash2} label={t('financial.expenses.deleteAria', { category: rotulo(e.category) })} onClick={() => handleDelete(e.id)} hover={DELETE_HOVER} />
         </div>
       ),
     },

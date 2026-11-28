@@ -307,6 +307,18 @@ describe('MenuDigital', () => {
     expect(within(dialogo).getByText('Editar Menu')).toBeInTheDocument();
   });
 
+  it('o X de remover prato do menu e vermelho em repouso, sem cinzento empilhado', async () => {
+    await abre();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu Degustação' }));
+    const dialogo = await screen.findByRole('dialog');
+    const x = within(dialogo).getByPlaceholderText('Nome do prato').closest('div.flex.items-center').querySelector('button');
+    const fichas = x.className.split(/\s+/);
+    expect(fichas).toContain('text-[var(--error)]');
+    expect(fichas).toContain('hover:bg-[var(--error-light)]');
+    expect(fichas).not.toContain('text-n-400');
+    expect(fichas).not.toContain('hover:text-error');
+  });
+
   it('copiar o URL escreve a ligação do menu na area de transferência', async () => {
     const escrever = vi.fn().mockResolvedValue();
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: escrever }, configurable: true });
