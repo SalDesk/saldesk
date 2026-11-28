@@ -116,8 +116,8 @@ function ResultadoTab({ resumo, currency, periodo }) {
   if (loading) return <div className="flex justify-center py-16"><LoadingSpinner size={32} /></div>;
 
   /* Tom do quadro: bom com resultado positivo ou margem a partir de 20%, aviso nos restantes casos de atencao */
-  const tomResultado = resultado >= 0 ? 'bom' : 'aviso';
-  const tomMargem = margem >= 20 ? 'bom' : 'aviso';
+  const tomResultado = resultado >= 0 ? 'bom' : 'mau';
+  const tomMargem = margem >= 20 ? 'bom' : margem < 0 ? 'mau' : 'aviso';
 
   return (
     <div className="space-y-5">

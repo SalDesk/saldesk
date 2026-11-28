@@ -69,6 +69,7 @@ const valor = (rotulo) => norm(cartao(rotulo).closest('article').querySelector('
 function tom(el) {
   const marca = el && el.querySelector('[data-mare-stat-tint]');
   if (!marca) return 'neutro';
+  if (/error/.test(marca.className)) return 'mau';
   if (/turquoise/.test(marca.className)) return 'bom';
   if (/sand/.test(marca.className)) return 'aviso';
   return 'neutro';
@@ -114,9 +115,9 @@ describe('Resultado', () => {
     expect(valor('Margem')).toBe('0.0%');
     expect(tomDe('Margem')).toBe('aviso');
     cleanup();
-    await montar({ resumo: { atual: { receita: 100 } } }); /* -500 */
-    expect(tomDe('Margem')).toBe('aviso');
-    expect(tomDe('Resultado líquido')).toBe('aviso');
+    await montar({ resumo: { atual: { receita: 100 } } }); /* -500: perda, tom mau */
+    expect(tomDe('Margem')).toBe('mau');
+    expect(tomDe('Resultado líquido')).toBe('mau');
     cleanup();
     await montar();
     expect(tomDe('Margem')).toBe('bom');
@@ -284,10 +285,17 @@ describe('Resultado no estilo Mare', () => {
     expect(tinta('Margem').className).toContain('turquoise');
     cleanup();
     await montar({ resumo: { atual: { receita: 700 } } });
+    /* margem baixa mas positiva: continua aviso (areia) */
     expect(tinta('Margem').className).toContain('sand');
+    expect(tinta('Resultado líquido').className).toContain('turquoise');
     cleanup();
+    /* resultado e margem negativos: tom mau (vermelho) */
     await montar({ resumo: { atual: { receita: 100 } } });
-    expect(tinta('Resultado líquido').className).toContain('sand');
+    for (const r of ['Resultado líquido', 'Margem']) {
+      const marca = tinta(r).className.split(/\s+/);
+      expect(marca).toContain('bg-[var(--error)]'); /* sem icone: o ponto */
+      expect(marca).not.toContain('bg-sand-500');
+    }
   });
 
   it('o_grafico_e_a_decomposicao_sao_cartoes_Mare_com_titulo_Sora', async () => {

@@ -1,9 +1,10 @@
 /* Quadro de um numero no estilo Mare: etiqueta, valor grande e pista opcional.
-   O tom (default, aviso, bom) tinge so a pequena caixa do icone (ou um ponto), nunca o valor. */
+   O tom (default, aviso, bom, mau) tinge so a pequena caixa do icone (ou um ponto), nunca o valor. */
 const TONS = {
   default: 'bg-ocean-50 text-ocean-700',
   aviso:   'bg-sand-100 text-n-800',
   bom:     'bg-turquoise-100 text-turquoise-700',
+  mau:     'bg-[var(--error-light)] text-[var(--error)]',
 };
 
 /* Ponto sem icone: cor saturada, visivel sobre o cartao branco */
@@ -11,6 +12,7 @@ const PONTOS = {
   default: 'bg-ocean-500',
   aviso:   'bg-sand-500',
   bom:     'bg-turquoise-600',
+  mau:     'bg-[var(--error)]',
 };
 
 export default function MareStat({ label, value, hint, tone = 'default', icon: Icon }) {

@@ -311,7 +311,7 @@ export default function Maintenance() {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <MareStat label={t('maintenance.stats.vehicles')} value={units.length} icon={Car} />
-        <MareStat label={t('maintenance.stats.urgent')} value={urgentes} icon={AlertTriangle} tone={urgentes > 0 ? 'aviso' : 'bom'} />
+        <MareStat label={t('maintenance.stats.urgent')} value={urgentes} icon={AlertTriangle} tone={urgentes > 0 ? 'mau' : 'bom'} />
         <MareStat label={t('maintenance.stats.attention')} value={emAtencao} icon={Wrench} tone={emAtencao > 0 ? 'aviso' : 'bom'} />
       </div>
 

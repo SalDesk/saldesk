@@ -46,6 +46,33 @@ describe('MareStat', () => {
   });
 });
 
+describe('MareStat: tom mau (vermelho)', () => {
+  it('a caixa do icone fica vermelha e o valor continua oceano', () => {
+    const { container } = render(<MareStat label="X" value="-9" tone="mau" icon={Users} />);
+    const tokens = container.querySelector('[data-mare-stat-tint]').className.split(/\s+/);
+    expect(tokens).toContain('bg-[var(--error-light)]');
+    expect(tokens).toContain('text-[var(--error)]');
+    const valor = screen.getByText('-9').className.split(/\s+/);
+    expect(valor).toContain('text-ocean-900');
+    expect(valor.some((c) => /error/.test(c))).toBe(false);
+  });
+
+  it('sem icone o ponto e vermelho saturado e existe mesmo sem icone', () => {
+    const { container } = render(<MareStat label="X" value="1" tone="mau" />);
+    const tokens = container.querySelector('[data-mare-stat-tint]').className.split(/\s+/);
+    expect(tokens).toContain('bg-[var(--error)]');
+    expect(tokens).not.toContain('bg-[var(--error-light)]');
+  });
+
+  it('o cartao fica igual ao dos outros tons', () => {
+    const a = render(<MareStat label="X" value="1" tone="mau" />);
+    const cartaoMau = a.container.firstChild.className;
+    a.unmount();
+    const b = render(<MareStat label="X" value="1" tone="aviso" />);
+    expect(b.container.firstChild.className).toBe(cartaoMau);
+  });
+});
+
 describe('MareStat: ponto sem icone', () => {
   it('o ponto usa uma cor saturada, diferente da tinta clara da caixa do icone', () => {
     const ponto = {}; const caixa = {};
