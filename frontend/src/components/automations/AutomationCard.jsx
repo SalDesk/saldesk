@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Modal from '../ui/Modal';
+import { IconBtn, DELETE_HOVER } from '../shared/IconBtn';
 import { rotuloGatilho, rotuloCanal } from './rotulosAutomacoes';
 
 export default function AutomationCard({ automation, onUpdate, onEdit, onDelete }) {
@@ -68,12 +69,7 @@ export default function AutomationCard({ automation, onUpdate, onEdit, onDelete 
           <Badge variant="info">{rotuloCanal(automation.channel)}</Badge>
           <div className="ml-auto flex gap-1">
             <Button variant="ghost" size="sm" icon={Pencil} onClick={() => onEdit(automation)} aria-label={t('automations.card.edit')} />
-            <Button
-              variant="ghost" size="sm" icon={Trash2}
-              onClick={() => setConfirmDelete(true)}
-              className="!text-[var(--error)] hover:bg-[var(--error-light)]"
-              aria-label={t('automations.card.delete')}
-            />
+            <IconBtn icon={Trash2} label={t('automations.card.delete')} onClick={() => setConfirmDelete(true)} hover={DELETE_HOVER} />
           </div>
         </div>
       </div>

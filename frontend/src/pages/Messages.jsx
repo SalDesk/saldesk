@@ -573,7 +573,7 @@ export default function Messages() {
                     <div className="flex items-center gap-1.5 bg-ocean-50 border border-ocean-200 rounded-xs px-2 py-1 text-xs font-body text-ocean-700">
                       <Paperclip size={12} strokeWidth={1.75} />
                       <span className="max-w-[180px] truncate">{attachment.name}</span>
-                      <IconBtn icon={X} label={t('messagesPage.removeAttachment')} onClick={() => setAttachment(null)} hover={DELETE_HOVER} className="text-ocean-700" />
+                      <IconBtn icon={X} label={t('messagesPage.removeAttachment')} onClick={() => setAttachment(null)} hover={DELETE_HOVER} />
                     </div>
                   </div>
                 )}
