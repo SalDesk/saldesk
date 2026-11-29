@@ -319,6 +319,18 @@ describe('MenuDigital', () => {
     expect(fichas).not.toContain('hover:text-error');
   });
 
+  it('o X de remover prato tem nome, 44 px no telemovel e remove a linha', async () => {
+    await abre();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu Degustação' }));
+    const dialogo = await screen.findByRole('dialog');
+    const x = within(dialogo).getByRole('button', { name: 'Remover prato' });
+    const fichas = x.className.split(/\s+/);
+    expect(fichas).toContain('min-h-11');
+    expect(fichas).toContain('min-w-11');
+    fireEvent.click(x);
+    expect(within(dialogo).queryByPlaceholderText('Nome do prato')).toBeNull();
+  });
+
   it('copiar o URL escreve a ligação do menu na area de transferência', async () => {
     const escrever = vi.fn().mockResolvedValue();
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: escrever }, configurable: true });
@@ -513,6 +525,13 @@ describe('MenuDigital: em ingles', () => {
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Create menu' }));
     await waitFor(() => expect(createUnit).toHaveBeenCalledTimes(1));
     expect(createUnit.mock.calls[0][0]).toMatchObject({ name: 'Menu Mar', unit_type: 'tasting_menu', base_price: 30 });
+  });
+
+  it('o X de remover prato chama-se Remove dish em ingles', async () => {
+    await abreEn();
+    fireEvent.click(screen.getByRole('button', { name: 'Tasting Menu' }));
+    const dialogo = await screen.findByRole('dialog');
+    expect(within(dialogo).getByRole('button', { name: 'Remove dish' })).toBeInTheDocument();
   });
 
   it('editar um menu de degustação abre o modal com o titulo em ingles', async () => {
