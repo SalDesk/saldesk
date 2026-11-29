@@ -6,15 +6,15 @@ import { useLingua, formatarData } from '../../utils/formatoLingua';
 
 /* Quatro degraus do oceano; pct acima de 100 (overbooking) mostra o numero real mas usa o ultimo degrau.
    O texto de cada degrau e escolhido para dar contraste. */
-const DEGRAUS = [
+export const DEGRAUS = [
   { fundo: 'bg-ocean-50', texto: 'text-n-600' },
   { fundo: 'bg-ocean-200', texto: 'text-ocean-900' },
   { fundo: 'bg-ocean-400', texto: 'text-ocean-900' },
   { fundo: 'bg-ocean-700', texto: 'text-white' },
 ];
-const NEUTRO = { fundo: 'bg-n-100', texto: 'text-n-600' };
+export const NEUTRO = { fundo: 'bg-n-100', texto: 'text-n-600' };
 
-function degrauDe(pct) {
+export function degrauDe(pct) {
   if (pct === null || pct === undefined) return NEUTRO;
   if (pct < 25) return DEGRAUS[0];
   if (pct < 50) return DEGRAUS[1];
@@ -23,10 +23,10 @@ function degrauDe(pct) {
 }
 
 const lista = (v) => (Array.isArray(v) ? v : []);
-const semPonto = (s) => s.replace(/\.$/, '');
+export const semPonto = (s) => s.replace(/\.$/, '');
 
 /* sabado e domingo: a data local YYYY-MM-DD sem deriva de fuso */
-function eFimDeSemana(data) {
+export function eFimDeSemana(data) {
   const [a, m, d] = data.split('-').map(Number);
   const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
   return dia === 0 || dia === 6;
