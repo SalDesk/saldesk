@@ -78,6 +78,15 @@ describe('MareNoites', () => {
     expect(screen.getByTestId('mare-noites-telemovel').children).toHaveLength(4);
   });
 
+  it('a fila larga so aparece a partir de lg e a do telemovel abaixo de lg', () => {
+    render(<MareNoites curva={CURVA} />);
+    const classes = (id) => screen.getByTestId(id).className.split(/\s+/);
+    expect(classes('mare-noites-largo')).toEqual(expect.arrayContaining(['hidden', 'lg:block']));
+    expect(classes('mare-noites-largo')).not.toContain('md:block');
+    expect(classes('mare-noites-telemovel')).toContain('lg:hidden');
+    expect(classes('mare-noites-telemovel')).not.toContain('md:hidden');
+  });
+
   it('o eixo usa o dia da semana abreviado (3 letras) em pt', () => {
     const { container } = render(<MareNoites curva={CURVA} />);
     expect(container.textContent).toContain('29 dom');

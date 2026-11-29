@@ -206,6 +206,25 @@ describe('HotelDashboard (Hoje)', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: /Partida · Rui Saída/ })).toHaveLength(1));
   });
 
+  it('a primeira coluna do mapa e sempre hoje, mesmo apos remontar depois da meia-noite', async () => {
+    carregaServicos();
+    /* com o relogio adiantado os pedidos esperados mudam: o que interessa aqui e so a primeira coluna */
+    listReservations.mockReset().mockResolvedValue([]);
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(Date.now() + 36 * 3600 * 1000) });
+    try {
+      renderHotel();
+      await screen.findByText('Chegadas hoje');
+      const tabelas = await screen.findAllByRole('table');
+      expect(tabelas.length).toBeGreaterThan(0);
+      tabelas.forEach((tabela) => {
+        const colunas = within(tabela).getAllByRole('columnheader');
+        expect(colunas[1].getAttribute('aria-label')).toMatch(new RegExp(`, ${Number(HOJE.slice(8, 10))}$`));
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('o pedido da janela vai de 13 dias antes a 14 depois', async () => {
     renderHotel();
     await screen.findByText('Chegadas hoje');
@@ -223,11 +242,16 @@ describe('HotelDashboard (Hoje)', () => {
 
   it('uma janela de 1000 linhas mostra a nota de truncagem e tira a tendência dos cartões', async () => {
     const mil = Array.from({ length: 1000 }, (_, i) => reserva({ id: `m${i}`, check_in: diaLocal(-3), check_out: diaLocal(-2) }));
-    carregaServicos({ janela: mil });
+    carregaServicos({ janela: mil, hoje: [reserva({ id: 'h1', check_in: HOJE })] });
     renderHotel();
     await screen.findByText('Chegadas hoje');
-    expect((await screen.findAllByText(/Lista possivelmente incompleta/)).length).toBeGreaterThan(0);
+    /* nota na mare e no mapa */
+    expect((await screen.findAllByText(/Lista possivelmente incompleta/)).length).toBeGreaterThanOrEqual(2);
     document.querySelectorAll('[data-tile]').forEach((el) => expect(el.querySelector('svg')).toBeNull());
+    /* o valor de hoje mantem-se, sem etiqueta de variacao */
+    expect(within(cartao('Chegadas hoje')).getByText('1')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-tile]').length).toBeGreaterThan(0);
+    document.querySelectorAll('[data-tile]').forEach((el) => expect(el.querySelector('.rounded-full')).toBeNull());
   });
 
   it('com a janela a falhar mostra o erro dos dias e mantém o valor de hoje', async () => {

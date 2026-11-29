@@ -39,6 +39,15 @@ describe('AgendaReservas', () => {
     expect(screen.getByText('1 chegadas · 1 partidas')).toBeInTheDocument();
   });
 
+  it('sem hospedes, o detalhe mostra 1 como a linha da agenda', () => {
+    const sem = RESERVAS.map((r) => (r.id === 'r2' ? { ...r, guests: undefined } : r));
+    montar({ reservas: sem });
+    fireEvent.click(linhas()[1]);
+    const painel = screen.getByRole('complementary', { name: 'Detalhe da reserva' });
+    const pessoas = within(painel).getByText('Pessoas').nextElementSibling;
+    expect(pessoas).toHaveTextContent(/^1$/);
+  });
+
   it('clicar noutra linha mostra o detalhe da reserva', () => {
     montar();
     fireEvent.click(linhas()[1]);

@@ -19,7 +19,7 @@ import { buildAttentionItems, unpaidReservations } from './dashboardLogic';
 import { porReceber } from './agendaLogic';
 import { eventosHotel } from './agendaTipos';
 import { listaPossivelmenteCortada } from './resumoLogic';
-import { somarDias, variacaoSemana } from './mareLogic';
+import { somarDias, variacaoSemana, diasSeguintes } from './mareLogic';
 import {
   unidadesAtivas, curvaOcupacao, contagemPorDia, serieOcupacaoPct, mapaUnidades,
 } from './estadiasLogic';
@@ -30,15 +30,6 @@ const DIAS_COMPACTO = 7;
 
 /* Lista vazia partilhada: as listas que falharam (null) lem-se como vazias nos calculos, mas o ecra diz que falharam */
 const VAZIA = [];
-
-function proximosDias(n) {
-  /* Data local do dispositivo, nao UTC: o primeiro dia tem de bater certo com TODAY */
-  return Array.from({ length: n }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    return d.toLocaleDateString('en-CA');
-  });
-}
 
 /* ─── Hotel dashboard ───────────────────────────────────────── */
 
@@ -54,7 +45,7 @@ const STATUS_KEY_H = {
 export default function HotelDashboard() {
   const t        = useT();
   const navigate = useNavigate();
-  const dias14   = useMemo(() => proximosDias(DIAS_MAPA), []);
+  const dias14   = useMemo(() => diasSeguintes(TODAY, DIAS_MAPA), []);
   const dias7    = useMemo(() => dias14.slice(0, DIAS_COMPACTO), [dias14]);
 
   /* null = o pedido falhou (nao e o mesmo que "nao ha nada"): o ecra mostra o erro em vez de zeros */

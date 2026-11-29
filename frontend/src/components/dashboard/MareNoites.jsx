@@ -126,8 +126,8 @@ export default function MareNoites({ curva, tipo = 'hotel', erro = null, cortada
         />
       </div>
 
-      {etiquetasDias(indicesLargo, 'mare-noites-largo', 'hidden md:block')}
-      {etiquetasDias(indicesTelemovel, 'mare-noites-telemovel', 'md:hidden')}
+      {etiquetasDias(indicesLargo, 'mare-noites-largo', 'hidden lg:block')}
+      {etiquetasDias(indicesTelemovel, 'mare-noites-telemovel', 'lg:hidden')}
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { ordenarAgenda } from '../../pages/dashboard/agendaLogic';
+import { pessoasDe } from '../../pages/dashboard/agendaTipos';
 import { reservaDoEvento } from '../../pages/dashboard/estadiasLogic';
 import { eurosDecimais } from '../../pages/reservations/shared';
 import { formatarData, useLingua } from '../../utils/formatoLingua';
@@ -63,7 +64,7 @@ export default function AgendaReservas({ eventos, reservas, unidades, tipo = 'ho
       [t('dashboard.reservasAgenda.checkIn'), formatarData(r.check_in, { day: '2-digit', month: 'short' }, lang)],
       [t('dashboard.reservasAgenda.checkOut'), formatarData(r.check_out, { day: '2-digit', month: 'short' }, lang)],
       [t('dashboard.reservasAgenda.nights'), String(noitesDe(r))],
-      [t('dashboard.reservasAgenda.people'), String(r.guests ?? '—')],
+      [t('dashboard.reservasAgenda.people'), String(pessoasDe(r))],
       [t('dashboard.reservasAgenda.status'), STATUS_KEY[r.status] ? t(`dashboard.status.${STATUS_KEY[r.status]}`) : r.status],
       [t('dashboard.reservasAgenda.toReceive'), eurosDecimais(porReceber), true],
     ].filter(Boolean) : [];
