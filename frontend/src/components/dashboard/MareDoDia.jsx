@@ -1,15 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useT } from '../../i18n';
 import { pessoasAs } from '../../pages/dashboard/mareLogic';
+import { LARGURA, ALTURA, TOPO, BASE, caminhoSuave, desenhaAoEntrar, Numero } from './mareDesenho';
 
 /* Mare do dia: quantas pessoas estao na rua, hora a hora, com a linha do "agora".
    curva: resultado de curvaMare (mareLogic.js); agoraMin: minutos desde a meia-noite;
    erro: texto quando as reservas ou os servicos nao carregaram (substitui o grafico e o vazio). */
-const LARGURA = 760;
-const ALTURA = 210;
-const TOPO = 8;
-const BASE = 190;
-
 const doisDigitos = (n) => String(n).padStart(2, '0');
 
 /* Etiquetas das horas: de `passo` em `passo` e a ultima. Se a ultima ficar a menos de 2 h da anterior
@@ -25,37 +21,6 @@ function rotulosHoras(inicio, fim, passo) {
 }
 const horaCheia = (h) => `${doisDigitos(h)}:00`;
 const horaDeMinutos = (min) => `${doisDigitos(Math.floor(min / 60))}:${doisDigitos(min % 60)}`;
-
-/* Curva suave: segmentos cubicos com tangentes horizontais (nunca passa dos pontos) */
-function caminhoSuave(pontos) {
-  return pontos.reduce((d, p, i) => {
-    if (i === 0) return `M${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-    const q = pontos[i - 1];
-    const meio = (q.x + p.x) / 2;
-    return `${d} C${meio.toFixed(1)} ${q.y.toFixed(1)} ${meio.toFixed(1)} ${p.y.toFixed(1)} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-  }, '');
-}
-
-function Numero({ valor, rotulo, destaque }) {
-  return (
-    <div className="flex flex-col">
-      <span className={`font-display font-bold text-[22px] leading-tight tabular-nums ${destaque ? 'text-sand-500' : 'text-white'}`}>{valor}</span>
-      <span className="text-xs font-body text-ocean-200">{rotulo}</span>
-    </div>
-  );
-}
-
-/* Entrada da curva da esquerda para a direita; nada se mexe com movimento reduzido */
-function desenhaAoEntrar(el) {
-  if (!el || typeof el.animate !== 'function') return;
-  let reduzido = false;
-  try { reduzido = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { /* sem matchMedia */ }
-  if (reduzido) return;
-  el.animate(
-    [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
-    { duration: 900, easing: 'ease-out' },
-  );
-}
 
 export default function MareDoDia({ curva, agoraMin, reservasHoje = 0, erro = null }) {
   const t = useT();
