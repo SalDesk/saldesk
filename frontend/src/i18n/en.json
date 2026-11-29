@@ -242,6 +242,8 @@
   },
   "dashboard": {
     "mare": {
+      "hotel": {"tiles": {"arrivals": "Arrivals today", "departures": "Departures today", "occupancy": "Occupancy tonight"},
+          "notes": {"arrivalsPending": "{{n}} to confirm", "arrivalsAllConfirmed": "All confirmed", "departuresStillIn": "{{n}} still in", "occupancyRooms": "{{n}} of {{total}} rooms"}, "pp": "{{d}} pp"},
       "tiles": {
         "reservations": "Bookings today",
         "people": "People on activities",
