@@ -40,6 +40,11 @@ describe('seed-hotel.sql', () => {
     expect(sql).not.toMatch(/random\(/i);
   });
 
+  test('usa a data local de Cabo Verde e nao current_date', () => {
+    expect(sql).not.toMatch(/current_date/i);
+    expect(sql).toMatch(/v_hoje\s+date\s*:=\s*\(now\(\) AT TIME ZONE 'Atlantic\/Cape_Verde'\)::date/);
+  });
+
   test('nao preenche telefone, retencao nem whatsapp', () => {
     expect(sql).not.toMatch(/customer_phone/);
     expect(sql).not.toMatch(/hold_expires_at/);
@@ -64,6 +69,33 @@ describe('marcar-demo.sql', () => {
     expect(contagem).toBeGreaterThan(-1);
     expect(update).toBeGreaterThan(-1);
     expect(contagem).toBeLessThan(update);
+  });
+
+  test('recusa se existirem quartos ou clientes, antes do UPDATE', () => {
+    const update = sql.search(/update operators/i);
+    for (const tabela of ['units', 'customers']) {
+      const pos = sql.search(new RegExp(`from ${tabela}\b`, 'i'));
+      expect(pos).toBeGreaterThan(-1);
+      expect(pos).toBeLessThan(update);
+    }
+  });
+
+  test('recusa contas com mais de 3 dias, antes do UPDATE', () => {
+    const update = sql.search(/update operators/i);
+    const pos = sql.search(/created_at\s*<\s*now\(\)\s*-\s*interval '3 days'/i);
+    expect(pos).toBeGreaterThan(-1);
+    expect(pos).toBeLessThan(update);
+  });
+
+  test('mostra os valores anteriores num NOTICE antes do UPDATE', () => {
+    const update = sql.search(/update operators/i);
+    const notice = sql.search(/RAISE NOTICE[^;]*valores anteriores/i);
+    expect(notice).toBeGreaterThan(-1);
+    expect(notice).toBeLessThan(update);
+    const texto = sql.slice(notice, update);
+    for (const c of ['is_demo', 'plan', 'plan_status', 'plan_paid_until', 'trial_ends_at', 'island_id', 'timezone']) {
+      expect(texto).toContain(c);
+    }
   });
 });
 

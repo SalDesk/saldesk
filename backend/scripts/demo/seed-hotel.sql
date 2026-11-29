@@ -29,6 +29,7 @@ DO $$
 DECLARE
   v_slug     text := '__SLUG__';
   v_op       uuid;
+  v_hoje     date := (now() AT TIME ZONE 'Atlantic/Cape_Verde')::date;
   v_demo     boolean;
   v_tipo     text;
   v_s        integer;
@@ -181,7 +182,7 @@ BEGIN
       v_n := 2 + ((v_r + v_s + 10) % 3);
       -- Nao cobrir esta noite, nem comecar ou acabar hoje
       CONTINUE WHEN v_s <= 0 AND v_s + v_n >= 0;
-      v_dow := extract(dow FROM current_date + v_s)::integer;
+      v_dow := extract(dow FROM v_hoje + v_s)::integer;
       v_lim := CASE v_dow WHEN 5 THEN 8 WHEN 6 THEN 7 WHEN 4 THEN 6 WHEN 0 THEN 6 ELSE 5 END;
       CONTINUE WHEN ((v_r * 7 + v_s * 3 + 100) % 10) >= v_lim;
       CONTINUE WHEN EXISTS (
@@ -221,8 +222,8 @@ BEGIN
   ),
   d AS (
     SELECT q.*, rm.cap, rm.num, rm.rname,
-           current_date + q.inicio AS ci,
-           current_date + q.inicio + q.noites AS co,
+           v_hoje + q.inicio AS ci,
+           v_hoje + q.inicio + q.noites AS co,
            q.noites * rm.preco AS total,
            q.seq % 20 AS m20
     FROM q JOIN _demo_rooms rm ON rm.idx = q.quarto
@@ -247,7 +248,7 @@ BEGIN
          CASE d.pagamento WHEN 'paid' THEN d.total
                           WHEN 'partial' THEN round(d.total * 0.3, 2)
                           ELSE 0 END,
-         least(d.ci - (3 + ((d.seq * 11) % 58))::integer, current_date)::timestamp + interval '10 hours'
+         least(least(d.ci - (3 + ((d.seq * 11) % 58))::integer, v_hoje)::timestamp + interval '10 hours', now())
   FROM d
   JOIN units u ON u.operator_id = v_op AND u.name = d.num || ' — ' || d.rname
   JOIN _demo_clientes cl ON cl.idx = 1 + ((d.seq * 7) % 40)
@@ -259,7 +260,7 @@ BEGIN
          CASE WHEN p.k % 3 = 0 THEN 4 ELSE 5 END,
          CASE WHEN p.lingua = 'pt' THEN v_coment_pt[p.k::integer] ELSE v_coment_en[p.k::integer] END,
          true,
-         (p.check_out + 1)::timestamp + interval '10 hours'
+         least((p.check_out + 1)::timestamp + interval '10 hours', now())
   FROM (
     SELECT z.*, row_number() OVER (ORDER BY z.rn) AS k
     FROM (

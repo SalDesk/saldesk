@@ -4,7 +4,7 @@ Dois scripts SQL enchem uma conta de hotel com dados ficticios para mostrar o pa
 
 ## Scripts
 
-- `marcar-demo.sql`: marca a conta como demonstracao (`is_demo`, plano business activo por 10 anos, tour e onboarding feitos, fuso de Cabo Verde, ilha do Sal). Recusa se o operador nao existir ou se tiver alguma reserva, para nunca marcar uma conta real.
+- `marcar-demo.sql`: marca a conta como demonstracao (`is_demo`, plano business activo por 10 anos, tour e onboarding feitos, fuso de Cabo Verde, ilha do Sal). Recusa (tudo antes de alterar) se o operador nao existir, se tiver reservas, quartos/unidades ou clientes, ou se `created_at` tiver mais de 3 dias (a conta tem de ser recem-registada). Antes do UPDATE emite um `RAISE NOTICE` com os valores anteriores (is_demo, plan, plan_status, plan_paid_until, trial_ends_at, island_id, timezone), para se poder desfazer um engano. Guarde esse NOTICE.
 - `seed-hotel.sql`: apaga os dados do operador (avaliacoes, pedidos, reservas, clientes, quartos) e cria 12 quartos (11 activos, 1 inactivo), cerca de 40 clientes ficticios (emails em example.com), reservas na janela de -10 a +14 dias e 12 blocos de historico, e 8 avaliacoes. So corre em conta de hotel com `is_demo = true`. Pode repetir-se.
 
 ## Ordem
@@ -29,28 +29,33 @@ Cada execucao precisa da autorizacao explicita do dono. Nao correr nenhum script
 Depois de `seed-hotel.sql`, substituir `__SLUG__` e correr. Esperado: 8 quartos ocupados esta noite, 3 chegadas, 2 saidas e 2 por receber.
 
 ```sql
+WITH h AS (SELECT (now() AT TIME ZONE 'Atlantic/Cape_Verde')::date AS d)
 SELECT
   (SELECT count(DISTINCT r.unit_id)
      FROM reservations r
      JOIN units u ON u.id = r.unit_id AND u.status = 'active'
     WHERE r.operator_id = o.id
       AND r.status IN ('pending', 'confirmed', 'checked_in', 'checked_out')
-      AND r.check_in <= current_date AND r.check_out > current_date) AS ocupados_esta_noite,
+      AND r.check_in <= h.d AND r.check_out > h.d) AS ocupados_esta_noite,
   (SELECT count(*) FROM reservations r
     WHERE r.operator_id = o.id
       AND r.status IN ('pending', 'confirmed', 'checked_in', 'checked_out')
-      AND r.check_in = current_date) AS chegadas_hoje,
+      AND r.check_in = h.d) AS chegadas_hoje,
   (SELECT count(*) FROM reservations r
     WHERE r.operator_id = o.id
       AND r.status IN ('pending', 'confirmed', 'checked_in', 'checked_out')
-      AND r.check_out = current_date) AS saidas_hoje,
+      AND r.check_out = h.d) AS saidas_hoje,
   (SELECT count(*) FROM reservations r
     WHERE r.operator_id = o.id
       AND r.status IN ('confirmed', 'checked_in', 'checked_out')
-      AND r.check_in <= current_date
+      AND r.check_in <= h.d
       AND r.payment_status IN ('pending', 'partial')) AS por_receber
-FROM operators o
+FROM operators o, h
 WHERE o.slug = '__SLUG__';
 ```
 
-Nota: `current_date` do servidor e UTC; Cabo Verde esta a UTC-1. Entre as 00:00 e a 01:00 de UTC o "hoje" do painel ainda e o dia anterior, e os numeros acima podem diferir.
+Nota: as datas do seed e desta pergunta usam a data local de Cabo Verde (`now() AT TIME ZONE 'Atlantic/Cape_Verde'`), nao o `current_date` do servidor (UTC).
+
+## Limitacao conhecida: cartao "Utilizacao do demo"
+
+O cartao "Utilizacao do demo" do painel do fundador (backend adminController, getDemoUsage) escolhe um operador `is_demo` com `limit(1)` e sem ordem. Quando existir uma segunda conta de demonstracao, pode mostrar o hotel em vez do demo de actividades, ate sair uma pequena correcao no backend (resolver por DEMO_OPERATOR_EMAIL).
