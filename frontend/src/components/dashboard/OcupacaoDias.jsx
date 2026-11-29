@@ -1,20 +1,20 @@
 import { useT } from '../../i18n';
-import { useLingua, formatarData } from '../../utils/formatoLingua';
+import { useLingua, formatarData, diaSemanaCurto } from '../../utils/formatoLingua';
 
 /* Ocupacao por servico e dia (mapa de calor) e, em modo compacto, as barras de "Proximos 7 dias" do telemovel.
    linhas: resultado de ocupacaoDias (mareLogic.js); dias: datas YYYY-MM-DD. */
 
 /* Quatro degraus do oceano; pct acima de 100 (overbooking) mostra o numero real mas usa o ultimo degrau.
    O texto de cada degrau e escolhido para dar contraste. */
-const DEGRAUS = [
+export const DEGRAUS = [
   { fundo: 'bg-ocean-50', texto: 'text-n-600' },
   { fundo: 'bg-ocean-200', texto: 'text-ocean-900' },
   { fundo: 'bg-ocean-400', texto: 'text-ocean-900' },
   { fundo: 'bg-ocean-700', texto: 'text-white' },
 ];
-const NEUTRO = { fundo: 'bg-n-100', texto: 'text-n-600' };
+export const NEUTRO = { fundo: 'bg-n-100', texto: 'text-n-600' };
 
-function degrauDe(pct) {
+export function degrauDe(pct) {
   if (pct === null || pct === undefined) return NEUTRO;
   if (pct < 25) return DEGRAUS[0];
   if (pct < 50) return DEGRAUS[1];
@@ -23,10 +23,10 @@ function degrauDe(pct) {
 }
 
 const lista = (v) => (Array.isArray(v) ? v : []);
-const semPonto = (s) => s.replace(/\.$/, '');
+export const semPonto = (s) => s.replace(/\.$/, '');
 
 /* sabado e domingo: a data local YYYY-MM-DD sem deriva de fuso */
-function eFimDeSemana(data) {
+export function eFimDeSemana(data) {
   const [a, m, d] = data.split('-').map(Number);
   const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
   return dia === 0 || dia === 6;
@@ -76,7 +76,7 @@ function Barras({ linhas, dias, erro, cortada }) {
       <div className="grid grid-cols-7 gap-1.5">
         {totais.map(({ data, pessoas, pessoasComLotacao, capacidade }) => {
           const { altura, degrau } = barraDe(pessoas, pessoasComLotacao, capacidade, maximo);
-          const dia = semPonto(formatarData(data, { weekday: 'short' }, lang));
+          const dia = diaSemanaCurto(data, lang);
           return (
             <div key={data} className="flex flex-col items-center gap-1.5">
               <div
@@ -148,7 +148,7 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
                     aria-label={`${formatarData(data, { weekday: 'long' }, lang)}, ${Number(data.slice(8, 10))}`}
                     className={`font-mono text-[11px] font-medium text-center ${eFimDeSemana(data) ? 'text-n-900' : 'text-n-500'}`}
                   >
-                    <span className="capitalize">{semPonto(formatarData(data, { weekday: 'short' }, lang))}</span>
+                    <span className="capitalize">{diaSemanaCurto(data, lang)}</span>
                     <br />
                     {Number(data.slice(8, 10))}
                   </th>

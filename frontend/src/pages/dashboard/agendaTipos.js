@@ -25,7 +25,8 @@ function meta(unidade) {
   }
 }
 
-function pessoasDe(reserva) {
+/* Hospedes em falta ou invalidos contam como 1 (a mesma regra na linha da agenda e no detalhe) */
+export function pessoasDe(reserva) {
   const n = Number(reserva.guests);
   return Number.isFinite(n) && n > 0 ? n : 1;
 }

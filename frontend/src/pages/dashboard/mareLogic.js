@@ -24,7 +24,7 @@ const numeroOuZero = (v) => {
 
 /* ── Datas (YYYY-MM-DD) sem deriva de fuso ───────────────────── */
 
-function somarDias(data, dias) {
+export function somarDias(data, dias) {
   const [a, m, d] = String(data).split('-').map(Number);
   const t = new Date(Date.UTC(a, m - 1, d + dias));
   return t.toISOString().slice(0, 10);

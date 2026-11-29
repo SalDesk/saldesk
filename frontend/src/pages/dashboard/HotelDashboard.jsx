@@ -1,43 +1,35 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  BookOpen, Clock, X as XIcon, BedDouble, Sparkles, Star, Euro, AlertTriangle,
-} from 'lucide-react';
+import { BookOpen, X as XIcon, BedDouble, Sparkles } from 'lucide-react';
 import { listUnits } from '../../services/unitsService';
 import { listReservations } from '../../services/reservationsService';
 import { estadiaEm } from '../../services/reservationRanges';
 import { useT } from '../../i18n';
-import { formatarNumero } from '../../utils/formatoLingua';
-import useUiStore from '../../store/uiStore';
-import useAgora from '../../hooks/useAgora';
 import AttentionPanel from '../../components/dashboard/AttentionPanel';
-import DayAgenda from '../../components/dashboard/DayAgenda';
-import HeroCard from '../../components/dashboard/HeroCard';
-import StatTiles from '../../components/dashboard/StatTiles';
-import Shortcuts from '../../components/dashboard/Shortcuts';
-import NextDaysStrip from '../../components/dashboard/NextDaysStrip';
+import AgendaReservas from '../../components/dashboard/AgendaReservas';
+import MareNoites from '../../components/dashboard/MareNoites';
+import OcupacaoUnidades from '../../components/dashboard/OcupacaoUnidades';
+import TilesTendencia from '../../components/dashboard/TilesTendencia';
 import Badge from '../../components/ui/Badge';
 import EmptyState from '../../components/ui/EmptyState';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
-import { TODAY, mesAtual, uniaoPorId, HotelMap } from './shared';
-import { buildAttentionItems } from './dashboardLogic';
-import { serieReceitaAcumulada, variacaoPercentual, valorMedio, porReceber, localeDe } from './agendaLogic';
+import { eurosInteiros } from '../reservations/shared';
+import { TODAY, uniaoPorId, HotelMap } from './shared';
+import { buildAttentionItems, unpaidReservations } from './dashboardLogic';
+import { porReceber } from './agendaLogic';
 import { eventosHotel } from './agendaTipos';
-import useMolduraComum from './useMolduraComum';
+import { listaPossivelmenteCortada } from './resumoLogic';
+import { somarDias, variacaoSemana, diasSeguintes } from './mareLogic';
+import {
+  unidadesAtivas, curvaOcupacao, contagemPorDia, serieOcupacaoPct, mapaUnidades,
+} from './estadiasLogic';
 
-const ESTADOS_CONFIRMADOS = ['confirmed', 'checked_in', 'checked_out'];
+/* Os proximos 14 dias: o mapa largo usa os 14, o compacto os 7 primeiros */
+const DIAS_MAPA = 14;
+const DIAS_COMPACTO = 7;
 
-function proximosDias() {
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    return d.toLocaleDateString('en-CA');
-  });
-}
-
-function euros(valor) {
-  return `€${formatarNumero(Math.round(Number(valor) || 0))}`;
-}
+/* Lista vazia partilhada: as listas que falharam (null) lem-se como vazias nos calculos, mas o ecra diz que falharam */
+const VAZIA = [];
 
 /* ─── Hotel dashboard ───────────────────────────────────────── */
 
@@ -52,136 +44,200 @@ const STATUS_KEY_H = {
 
 export default function HotelDashboard() {
   const t        = useT();
-  const lang     = useUiStore((s) => s.lang);
   const navigate = useNavigate();
-  const agora    = useAgora();
-  const periodo  = mesAtual();
-  const molde    = useMolduraComum();
-  const next7    = useMemo(() => proximosDias(), []);
+  const dias14   = useMemo(() => diasSeguintes(TODAY, DIAS_MAPA), []);
+  const dias7    = useMemo(() => dias14.slice(0, DIAS_COMPACTO), [dias14]);
 
-  const [units,    setUnits]    = useState([]);
-  const [todayRes, setTodayRes] = useState([]);
-  const [pendingRes, setPendingRes] = useState([]);
-  const [loading,  setLoading]  = useState(true);
-  const [selected, setSelected] = useState(null);
+  /* null = o pedido falhou (nao e o mesmo que "nao ha nada"): o ecra mostra o erro em vez de zeros */
+  const [units,     setUnits]     = useState([]);
+  const [todayRes,  setTodayRes]  = useState([]);
+  const [checkedIn, setCheckedIn] = useState([]);
+  /* janela de 13 dias antes a 14 depois (null = falhou) */
+  const [janela,    setJanela]    = useState([]);
+  const [unpaidRes, setUnpaidRes] = useState([]);
+  const [loading,   setLoading]   = useState(true);
+  const [selected,  setSelected]  = useState(null);
 
   useEffect(() => {
-    /* Cada chamada falha para o seu valor vazio: uma falha nao apaga as outras */
+    /* Cada chamada falha para o seu valor: uma falha nao apaga as outras, e null diz ao ecra que falhou */
     Promise.all([
-      listUnits().catch(() => []),
-      listReservations(estadiaEm(TODAY)).catch(() => []),
+      listUnits().catch(() => null),
+      listReservations(estadiaEm(TODAY)).catch(() => null),
       /* Quem ja fez check-in e passou a data de saida nao sobrepoe hoje, mas continua a ocupar */
-      listReservations({ status: 'checked_in' }).catch(() => []),
-      /* Todas as pendentes, de qualquer mes (a barra lateral ja conta assim): o contador so com as do mes
-         escondia as reservas por confirmar dos meses seguintes */
-      listReservations({ status: 'pending' }).catch(() => []),
+      listReservations({ status: 'checked_in' }).catch(() => null),
+      /* Uma so janela: 13 dias antes de hoje (tendencia e semana passada) ate 14 depois (mare e mapa) */
+      listReservations(estadiaEm(somarDias(TODAY, -13), somarDias(TODAY, 14))).catch(() => null),
+      /* Pagamentos por regularizar de QUALQUER mes */
+      listReservations({ payment_status: 'pending,partial' }).catch(() => []),
     ])
-      .then(([u, tRes, ciRes, pRes]) => {
-        setUnits(u || []);
-        setTodayRes(uniaoPorId(tRes, ciRes));
-        setPendingRes(Array.isArray(pRes) ? pRes : []);
+      .then(([u, tRes, ciRes, jRes, uRes]) => {
+        setUnits(Array.isArray(u) ? u : null);
+        setTodayRes(Array.isArray(tRes) ? tRes : null);
+        setCheckedIn(Array.isArray(ciRes) ? ciRes : null);
+        setJanela(Array.isArray(jRes) ? jRes : null);
+        setUnpaidRes(Array.isArray(uRes) ? uRes : []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const kpis = useMemo(() => {
-    const active   = units.filter(u => !['inactive', 'maintenance'].includes(u.status) && u.is_active !== false);
-    const occupied = active.filter(u => todayRes.some(r => r.unit_id === u.id && r.status === 'checked_in')).length;
-    const pct      = active.length ? Math.round((occupied / active.length) * 100) : 0;
-    return {
-      ocupacao:  pct,
-      ocupados:  occupied,
-      ativos:    active.length,
-      checkins:  todayRes.filter(r => r.check_in  === TODAY && ['pending', 'confirmed'].includes(r.status)).length,
-      checkouts: todayRes.filter(r => r.check_out === TODAY && r.status === 'checked_in').length,
-      pendentes: pendingRes.filter(r => r.status === 'pending').length,
-    };
-  }, [units, todayRes, pendingRes]);
+  const unidadesFalhou = units === null;
+  const hojeFalhou = todayRes === null;
+  const janelaFalhou = janela === null;
+  const unitsL = units || VAZIA;
+  /* Janela possivelmente cortada pelo limite de linhas: vale como falha para tendencia e variacao */
+  const janelaCortada = !janelaFalhou && listaPossivelmenteCortada(janela);
+  const hojeCortada = listaPossivelmenteCortada(todayRes);
+  const janelaUtil = !janelaFalhou && !janelaCortada;
+
+  /* Reservas de hoje e hospedes instalados (sem repetir) */
+  const hojeL = useMemo(() => uniaoPorId(todayRes || VAZIA, checkedIn || VAZIA), [todayRes, checkedIn]);
+  /* Todas as reservas conhecidas, sem repetir: base da mare, do mapa e das series */
+  const todas = useMemo(() => uniaoPorId(hojeL, janela || VAZIA), [hojeL, janela]);
 
   /* Agenda: partidas as 11:00 e chegadas as 14:00 (agendaTipos.js) */
   const eventos = useMemo(
-    () => eventosHotel({ reservas: todayRes, unidades: units, hoje: TODAY, t }),
-    [todayRes, units, t],
+    () => eventosHotel({ reservas: hojeL, unidades: unitsL, hoje: TODAY, t }),
+    [hojeL, unitsL, t],
   );
 
-  /* Proximos 7 dias: chegadas por dia */
-  const chegadasPorDia = useMemo(() => {
-    const m = Object.fromEntries(next7.map(d => [d, 0]));
-    molde.semana
-      .filter(r => ['pending', 'confirmed', 'checked_in'].includes(r.status))
-      .forEach(r => { if (m[r.check_in] !== undefined) m[r.check_in]++; });
-    return m;
-  }, [molde.semana, next7]);
-
   const alertas = useMemo(() => ({
-    manutencao:      units.filter(u => u.status === 'maintenance'),
-    semConfirmacao:  todayRes.filter(r => r.check_in === TODAY && r.status === 'pending'),
-    limpeza:         units.filter(u => u.status === 'cleaning').length,
-  }), [units, todayRes]);
+    manutencao:      unitsL.filter(u => u.status === 'maintenance'),
+    semConfirmacao:  hojeL.filter(r => r.check_in === TODAY && r.status === 'pending'),
+    limpeza:         unitsL.filter(u => u.status === 'cleaning').length,
+  }), [unitsL, hojeL]);
 
   const roomRes = useMemo(() => {
     if (!selected) return null;
-    return todayRes.find(r =>
+    return hojeL.find(r =>
       r.unit_id === selected.id && ['checked_in', 'confirmed', 'pending'].includes(r.status)
     ) || null;
-  }, [selected, todayRes]);
+  }, [selected, hojeL]);
 
-  /* Itens do painel "Requer atencao" (manutencao, por confirmar, limpezas) */
+  const porPagar = useMemo(() => unpaidReservations(unpaidRes, TODAY), [unpaidRes]);
+
+  /* Itens do painel "Requer atencao" (manutencao, por confirmar, limpezas, por pagar) */
   const attentionItems = useMemo(() => buildAttentionItems({
     maintenance: alertas.manutencao,
     unconfirmed: alertas.semConfirmacao,
     cleaning:    alertas.limpeza,
-  }, t), [alertas, t]);
+    unpaid:      porPagar,
+  }, t), [alertas, porPagar, t]);
 
-  if (loading || !molde.carregado) return <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>;
+  /* Mare das noites e mapas de quartos (uma so fonte: as reservas conhecidas) */
+  const curva = useMemo(() => curvaOcupacao(todas, unitsL, TODAY), [todas, unitsL]);
+  const mapa14 = useMemo(() => mapaUnidades(todas, unitsL, dias14, TODAY), [todas, unitsL, dias14]);
+  const mapa7 = useMemo(() => mapaUnidades(todas, unitsL, dias7, TODAY), [todas, unitsL, dias7]);
 
-  const resumo = molde.resumo;
-  const receita = Number(resumo?.atual?.receita) || 0;
-  const chegadas = eventos.filter(e => e.tipo === 'chegada');
-  const partidas = eventos.filter(e => e.tipo === 'partida');
-  const pendentesHoje = eventos.reduce((s, e) => s + e.pendentes, 0);
-  const confirmadasMes = molde.mes.filter(r => ESTADOS_CONFIRMADOS.includes(r.status)).length;
-  const medio = valorMedio(receita, confirmadasMes);
-  const mesNome = new Date(`${periodo.inicio}T12:00:00`).toLocaleDateString(localeDe(lang), { month: 'long' });
+  /* Numeros de hoje e tendencia: 14 dias terminados hoje; o ultimo e hoje, o indice 6 a semana passada,
+     a tendencia os ultimos 7. Sem janela util so se mostra o valor de hoje (nada de tendencia inventada).
+     contagemPorDia nao salta quartos inativos: filtra-se aqui para os cartoes baterem certo com a mare */
+  const numeros = useMemo(() => {
+    const ativos = new Set(unidadesAtivas(unitsL).map((u) => u.id));
+    const base = (janelaUtil ? todas : hojeL).filter((r) => ativos.has(r.unit_id));
+    const n = janelaUtil ? 14 : 1;
+    const medida = (serie) => ({
+      hoje: serie[n - 1],
+      semanaPassada: janelaUtil ? serie[6] : null,
+      serie: janelaUtil ? serie.slice(7) : null,
+    });
+    return {
+      chegadas: medida(contagemPorDia(base, TODAY, n, 'check_in')),
+      partidas: medida(contagemPorDia(base, TODAY, n, 'check_out')),
+      ocupacao: medida(serieOcupacaoPct(base, unitsL, TODAY, n, TODAY)),
+    };
+  }, [unitsL, todas, hojeL, janelaUtil]);
 
+  if (loading) return <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>;
+
+  const chegadasPendentes = hojeL.filter((r) => r.check_in === TODAY && r.status === 'pending').length;
+  const aindaNoHotel = hojeL.filter((r) => r.check_out === TODAY && r.status === 'checked_in').length;
+
+  /* Delta: subida boa, descida a pedir atencao, sem variacao neutro */
+  const tomDe = (delta) => {
+    if (!delta) return null;
+    if (delta.startsWith('+')) return 'bom';
+    if (delta.startsWith('-')) return 'aviso';
+    return null;
+  };
+  const tileDe = (id, label, medida, delta, nota, formatar = String) => {
+    /* reservas de hoje ou quartos falhados: um travessao, sem variacao nem tendencia (zero seria uma mentira) */
+    if (hojeFalhou || unidadesFalhou) {
+      return { id, label, value: '—', delta: null, deltaTom: null, deltaTitulo: null, nota: null, serie: null, serieRotulo: null };
+    }
+    return {
+      id,
+      label,
+      value: formatar(medida.hoje),
+      delta,
+      deltaTom: tomDe(delta),
+      deltaTitulo: delta ? t('dashboard.mare.vsLastWeek') : null,
+      /* lista de hoje possivelmente cortada: os numeros podem estar por baixo */
+      nota: hojeCortada ? t('dashboard.mare.truncated.today') : nota,
+      serie: medida.serie,
+      serieRotulo: medida.serie ? t('dashboard.mare.sparkline', { label, values: medida.serie.map((v) => formatar(v)).join(', ') }) : null,
+    };
+  };
+
+  /* Mensagens de erro: a causa mais provavel primeiro */
+  const erroHoje = hojeFalhou ? t('dashboard.mare.errors.today') : (unidadesFalhou ? t('dashboard.mare.errors.units') : null);
+  const erroDias = unidadesFalhou ? t('dashboard.mare.errors.units') : (janelaFalhou ? t('dashboard.mare.errors.days') : null);
+
+  const deltaPp = variacaoSemana(numeros.ocupacao.hoje, numeros.ocupacao.semanaPassada);
   const tiles = [
-    { id: 'pendentes', icon: Clock, tone: 'ocean', label: t('dashboard.hotel.pendingReservations'), value: String(kpis.pendentes) },
-    { id: 'avaliacao', icon: Star, tone: 'sand', label: t('dashboard.tiles.rating'), value: molde.avaliacao != null ? Number(molde.avaliacao).toFixed(1) : '—' },
-    { id: 'medio', icon: Euro, tone: 'success', label: t('dashboard.tiles.avgValue'), value: medio != null ? euros(medio) : '—' },
-    { id: 'receber', icon: AlertTriangle, tone: 'warning', label: t('dashboard.tiles.toReceive'), value: euros(porReceber(molde.porPagar)) },
+    tileDe(
+      'chegadas', t('dashboard.mare.hotel.tiles.arrivals'), numeros.chegadas,
+      variacaoSemana(numeros.chegadas.hoje, numeros.chegadas.semanaPassada),
+      chegadasPendentes > 0
+        ? t('dashboard.mare.hotel.notes.arrivalsPending', { n: chegadasPendentes })
+        : t('dashboard.mare.hotel.notes.arrivalsAllConfirmed'),
+    ),
+    tileDe(
+      'partidas', t('dashboard.mare.hotel.tiles.departures'), numeros.partidas,
+      variacaoSemana(numeros.partidas.hoje, numeros.partidas.semanaPassada),
+      t('dashboard.mare.hotel.notes.departuresStillIn', { n: aindaNoHotel }),
+    ),
+    tileDe(
+      'ocupacao', t('dashboard.mare.hotel.tiles.occupancy'), numeros.ocupacao,
+      deltaPp ? t('dashboard.mare.hotel.pp', { d: deltaPp }) : null,
+      t('dashboard.mare.hotel.notes.occupancyRooms', { n: curva.hoje.ocupadas, total: curva.capacidade }),
+      (v) => `${v}%`,
+    ),
+    {
+      id: 'receber',
+      label: t('dashboard.tiles.toReceive'),
+      value: eurosInteiros(porReceber(porPagar)),
+      delta: porPagar.length > 0 ? String(porPagar.length) : null,
+      deltaTom: 'aviso',
+      nota: t('dashboard.mare.notes.toReceive', { n: porPagar.length }),
+      serie: null,
+    },
   ];
 
   return (
     <div className="space-y-4">
-      <HeroCard
-        receita={receita}
-        variacao={resumo?.atual && resumo?.anterior ? variacaoPercentual(resumo.atual.receita, resumo.anterior.receita) : null}
-        serie={serieReceitaAcumulada(molde.receitaDia, periodo.inicio, TODAY)}
-        ocupacao={kpis.ocupacao}
-        rotuloOcupacao={t('dashboard.hero.occupancyToday')}
-        volume={t('dashboard.hero.roomsOccupied', { n: kpis.ocupados, total: kpis.ativos })}
-        hojeValor={t('dashboard.hero.arrivals', { n: chegadas.length })}
-        hojeDetalhe={t('dashboard.hero.departures', { n: partidas.length, p: pendentesHoje })}
-        mesNome={mesNome}
-      />
+      <TilesTendencia tiles={tiles} />
 
-      <StatTiles tiles={tiles} />
+      <MareNoites curva={curva} tipo="hotel" erro={erroDias} cortada={janelaCortada} />
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-4 items-start">
-        <DayAgenda
+        <AgendaReservas
           eventos={eventos}
-          agoraMin={agora.getHours() * 60 + agora.getMinutes()}
-          onAbrir={() => navigate('/calendario')}
-          resumo={t('dashboard.agenda.summaryHotel', { a: chegadas.length, d: partidas.length })}
+          reservas={hojeL}
+          unidades={unitsL}
+          tipo="hotel"
+          erro={erroHoje}
           vazio={<EmptyState icon={BedDouble} title={t('dashboard.agenda.empty')} />}
         />
-        <div className="space-y-4">
-          <AttentionPanel items={attentionItems} />
-          <Shortcuts />
-          <NextDaysStrip dias={next7} contagens={chegadasPorDia} hoje={TODAY} lang={lang} onAbrir={() => navigate('/calendario')} />
-        </div>
+        <AttentionPanel items={attentionItems} />
+      </div>
+
+      {/* Mapa de 14 dias no ecra largo; no telemovel, os proximos 7 dias */}
+      <div className="hidden md:block">
+        <OcupacaoUnidades mapa={mapa14} dias={dias14} tipo="hotel" erro={erroDias} cortada={janelaCortada} />
+      </div>
+      <div className="md:hidden">
+        <OcupacaoUnidades compacto mapa={mapa7} dias={dias7} tipo="hotel" erro={erroDias} cortada={janelaCortada} />
       </div>
 
       {/* Mapa de quartos */}
@@ -199,7 +255,7 @@ export default function HotelDashboard() {
           </button>
         </header>
         <div className="p-4">
-          <HotelMap units={units} todayRes={todayRes} onSelect={setSelected} />
+          <HotelMap units={unitsL} todayRes={hojeL} onSelect={setSelected} />
         </div>
       </section>
 

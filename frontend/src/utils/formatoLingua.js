@@ -32,3 +32,8 @@ export function formatarData(valor, opcoes = {}, lang = linguaActual()) {
   }
   return d.toLocaleDateString(localeDe(lang), opcoes);
 }
+
+/* Dia da semana abreviado a 3 letras no maximo, sem ponto final (o pt devolve a palavra inteira em 'short') */
+export function diaSemanaCurto(data, lang = linguaActual()) {
+  return Array.from(formatarData(data, { weekday: 'short' }, lang).replace(/\.$/, '')).slice(0, 3).join('');
+}
