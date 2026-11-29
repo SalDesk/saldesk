@@ -113,6 +113,12 @@ describe('estadiasLogic', () => {
     expect(contagemPorDia(reservas, HOJE, 14, 'check_in')[13]).toBe(0);
   });
 
+  it('contagemPorDia_conta_a_mesma_reserva_uma_so_vez', () => {
+    const dup = est({ id: 'dup', check_in: '2026-11-27', check_out: HOJE });
+    const s = contagemPorDia([dup, { ...dup }], HOJE, 14, 'check_out');
+    expect(s[13]).toBe(1);
+  });
+
   it('serieOcupacaoPct_arredonda_e_zera_sem_quartos', () => {
     const reservas = [
       est({ unit_id: 'q1', check_in: '2026-11-28', check_out: '2026-12-01' }),
