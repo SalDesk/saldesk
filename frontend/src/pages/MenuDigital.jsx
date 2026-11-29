@@ -284,9 +284,7 @@ function TastingMenuForm({ menu, onSave, onCancel, loading }) {
               <div className="flex-1">
                 <Input type="text" value={item.name_pt} onChange={e => setItem(i, 'name_pt', e.target.value)} placeholder={t('menuDigital.dishNamePlaceholder')} />
               </div>
-              <button type="button" onClick={() => removeItem(i)} className="p-1 rounded-full text-[var(--error)] hover:bg-[var(--error-light)]">
-                <X size={14} strokeWidth={1.75} />
-              </button>
+              <IconBtn icon={X} label={t('menuDigital.removeDish')} hover={DELETE_HOVER} onClick={() => removeItem(i)} />
             </div>
           ))}
         </div>

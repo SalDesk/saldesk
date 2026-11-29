@@ -4448,6 +4448,7 @@
     "pricePerPerson": "Preço por pessoa (€)",
     "includedDishes": "Pratos incluídos",
     "add": "Adicionar",
+    "removeDish": "Remover prato",
     "dishNamePlaceholder": "Nome do prato",
     "menuAvailable": "Menu disponível",
     "save": "Guardar",
