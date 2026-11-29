@@ -27,6 +27,8 @@ async function enviarAlertaEmail({ to, subject, text }, { env = process.env, cri
         host: env.ALERT_SMTP_HOST || 'smtp.hostinger.com',
         port: porta,
         secure: porta === 465,
+        /* noutra porta (587) o STARTTLS e obrigatorio: as credenciais nunca seguem em claro */
+        requireTLS: porta !== 465,
         auth: { user: env.ALERT_SMTP_USER, pass: env.ALERT_SMTP_PASS },
         connectionTimeout: TEMPO_LIMITE_MS,
         greetingTimeout: TEMPO_LIMITE_MS,

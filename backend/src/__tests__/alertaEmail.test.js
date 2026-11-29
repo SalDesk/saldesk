@@ -48,10 +48,10 @@ describe('enviarAlertaEmail', () => {
     });
   });
 
-  it('porta_587_nao_e_segura_e_o_host_pode_ser_outro', async () => {
+  it('porta_587_usa_STARTTLS_obrigatorio_e_o_host_pode_ser_outro', async () => {
     const t = transporteFalso();
     await enviarAlertaEmail(MSG, { env: { ...SMTP, ALERT_SMTP_HOST: 'smtp.outro.cv', ALERT_SMTP_PORT: '587' }, criarTransporte: t.criarTransporte, enviarSendgrid: jest.fn() });
-    expect(t.opcoes[0]).toMatchObject({ host: 'smtp.outro.cv', port: 587, secure: false });
+    expect(t.opcoes[0]).toMatchObject({ host: 'smtp.outro.cv', port: 587, secure: false, requireTLS: true });
   });
 
   it('SMTP_a_falhar_cai_no_SendGrid_uma_vez_sem_mostrar_a_palavra_passe', async () => {

@@ -20,10 +20,16 @@ describe('canais dos alertas ao fundador', () => {
   it('alerta_de_emails_sai_por_enviarAlertaEmail_e_nao_directamente_pelo_SendGrid', async () => {
     await alertarFundador('3 email(s) por entregar', 'falha', { env: { ALERT_EMAIL: 'f@x.cv' } });
     expect(enviarAlertaEmail).toHaveBeenCalledTimes(1);
-    expect(enviarAlertaEmail).toHaveBeenCalledWith({
+    expect(enviarAlertaEmail.mock.calls[0][0]).toEqual({
       to: 'f@x.cv', subject: 'SalDesk: alerta de emails (falha)', text: '3 email(s) por entregar',
     });
     expect(enviarEmail).not.toHaveBeenCalled();
+  });
+
+  it('o_ambiente_passado_ao_alertarFundador_chega_ao_enviarAlertaEmail', async () => {
+    const env = { ALERT_EMAIL: 'f@x.cv', ALERT_SMTP_USER: 'noreply@saldesk.cv', ALERT_SMTP_PASS: 'p' };
+    await alertarFundador('x', 'falha', { env });
+    expect(enviarAlertaEmail.mock.calls[0][1]).toEqual({ env });
   });
 
   it('sem_destinatario_nao_envia_email_de_alerta', async () => {

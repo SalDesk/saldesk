@@ -5,8 +5,9 @@
    - verificarSaudeEmail: avisa o fundador quando ha emails por entregar ha demasiado tempo, quando algum se esgotou
      sem sucesso, e quando tudo volta ao normal. Um email com falhas nunca fica so num registo que ninguem le.
 
-   Os alertas nao dependem so do SendGrid: WhatsApp (OpenWA), o cartao do painel do fundador e email (que fica
-   tambem em fila e sai quando o SendGrid voltar). Alertas do proprio sistema (kind 'alert') reenviam-se mas nunca
+   Os alertas nao dependem so do SendGrid: WhatsApp (OpenWA), o cartao do painel do fundador e email, que sai
+   primeiro pelo SMTP do Hostinger (helpers/alertaEmail.js) e so como reserva pelo SendGrid (onde fica em fila
+   e sai quando o SendGrid voltar). Alertas do proprio sistema (kind 'alert') reenviam-se mas nunca
    geram outro alerta, para nao haver ciclos. */
 
 const { supabaseAdmin } = require('../config/supabase');
@@ -161,7 +162,7 @@ async function alertarFundador(texto, tipo = 'falha', { env = process.env, agora
     if (!para) return;
     /* SMTP do Hostinger primeiro, SendGrid so como reserva: um SendGrid bloqueado nao cala o aviso */
     const { enviarAlertaEmail } = require('../helpers/alertaEmail');
-    await enviarAlertaEmail({ to: para, subject: `SalDesk: alerta de emails (${tipo})`, text: texto });
+    await enviarAlertaEmail({ to: para, subject: `SalDesk: alerta de emails (${tipo})`, text: texto }, { env });
   })();
 
   const r = await Promise.allSettled([whatsapp, email]);

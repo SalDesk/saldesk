@@ -22,6 +22,8 @@ enviarAlertaEmail({
     process.exit(0);
   })
   .catch((err) => {
-    console.log('O alerta de teste falhou pelos dois caminhos:', err && err.message);
-    process.exit(1);
+    const caminhos = process.env.ALERT_SMTP_USER && process.env.ALERT_SMTP_PASS ? 'pelo SMTP e pelo SendGrid' : 'pelo SendGrid (SMTP nao configurado)';
+    console.log(`O alerta de teste falhou ${caminhos}:`, err && err.message);
+    /* da tempo ao registo da falha (email_failures) antes de sair */
+    setTimeout(() => process.exit(1), 2000);
   });
