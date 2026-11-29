@@ -56,6 +56,6 @@ WHERE o.slug = '__SLUG__';
 
 Nota: as datas do seed e desta pergunta usam a data local de Cabo Verde (`now() AT TIME ZONE 'Atlantic/Cape_Verde'`), nao o `current_date` do servidor (UTC).
 
-## Limitacao conhecida: cartao "Utilizacao do demo"
+## Cartao "Utilizacao do demo"
 
-O cartao "Utilizacao do demo" do painel do fundador (backend adminController, getDemoUsage) escolhe um operador `is_demo` com `limit(1)` e sem ordem. Quando existir uma segunda conta de demonstracao, pode mostrar o hotel em vez do demo de actividades, ate sair uma pequena correcao no backend (resolver por DEMO_OPERATOR_EMAIL).
+O cartao "Utilizacao do demo" do painel do fundador (backend adminController, getDemoUsage) conta a conta da demonstracao publica: o operador `is_demo` cujo email e o DEMO_OPERATOR_EMAIL; sem correspondencia, o operador `is_demo` mais antigo (o de actividades). As contas de demonstracao por tipo (hotel, rent-a-car, restaurante) nao entram nesse cartao.
