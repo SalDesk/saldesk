@@ -13,6 +13,7 @@ DECLARE
   v_quartos    integer;
   v_clientes   integer;
   v_criado     timestamptz;
+  v_antigo     boolean;
   v_ant        operators%ROWTYPE;
 BEGIN
   IF v_slug = '__' || 'SLUG__' THEN
@@ -39,8 +40,8 @@ BEGIN
     RAISE EXCEPTION 'O operador % tem % clientes: nao e uma conta nova, recusado', v_slug, v_clientes;
   END IF;
 
-  SELECT created_at INTO v_criado FROM operators WHERE id = v_op;
-  IF v_criado IS NULL OR v_criado < now() - interval '3 days' THEN
+  SELECT created_at, created_at < now() - interval '3 days' INTO v_criado, v_antigo FROM operators WHERE id = v_op;
+  IF v_criado IS NULL OR v_antigo THEN
     RAISE EXCEPTION 'O operador % foi criado em % (ha mais de 3 dias): a conta tem de ser recem-registada, recusado', v_slug, v_criado;
   END IF;
 

@@ -74,7 +74,7 @@ describe('marcar-demo.sql', () => {
   test('recusa se existirem quartos ou clientes, antes do UPDATE', () => {
     const update = sql.search(/update operators/i);
     for (const tabela of ['units', 'customers']) {
-      const pos = sql.search(new RegExp(`from ${tabela}\b`, 'i'));
+      const pos = sql.search(new RegExp('from ' + tabela + '[^a-z_]', 'i'));
       expect(pos).toBeGreaterThan(-1);
       expect(pos).toBeLessThan(update);
     }
