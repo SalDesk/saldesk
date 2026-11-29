@@ -20,7 +20,7 @@ Cada execucao precisa da autorizacao explicita do dono. Nao correr nenhum script
 
 ## Como correr
 
-1. Copiar o ficheiro e substituir o marcador `__SLUG__` pelo slug real, entre as aspas (existe uma unica vez em cada script). Se o marcador ficar por substituir, o script recusa-se a correr.
+1. Copiar o ficheiro e substituir o marcador `__SLUG__` pelo slug real, entre as aspas (aparece uma unica vez em cada script, na declaracao de v_slug; pode usar substituir-tudo). Se o marcador ficar por substituir, o script recusa-se a correr.
 2. Correr o script inteiro pela ferramenta de base de dados (e um unico bloco `DO`, por isso e atomico: ou entra tudo ou nada).
 3. O `RAISE NOTICE` final mostra as contagens de quartos, reservas, clientes e avaliacoes.
 

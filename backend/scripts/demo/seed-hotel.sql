@@ -1,5 +1,5 @@
 -- Dados ficticios para a conta de demonstracao do hotel.
--- Substituir __SLUG__ pelo slug do operador antes de correr (depois de marcar-demo.sql).
+-- Substituir o marcador do slug (ver a declaracao de v_slug) pelo slug do operador antes de correr (depois de marcar-demo.sql).
 -- Idempotente: apaga os dados desse operador e volta a criar tudo.
 --
 -- CONSTRUCAO DOS NUMEROS FIXOS (sem sorteios; tudo por indices e restos de divisao)
@@ -76,8 +76,8 @@ DECLARE
   v_n_aval   integer;
 BEGIN
   -- Guarda: so corre numa conta de hotel marcada como demonstracao
-  IF v_slug = '__SLUG__' THEN
-    RAISE EXCEPTION 'O marcador __SLUG__ nao foi substituido pelo slug do operador';
+  IF v_slug = '__' || 'SLUG__' THEN
+    RAISE EXCEPTION 'O marcador do slug nao foi substituido pelo slug do operador';
   END IF;
 
   SELECT id, is_demo, operator_type INTO v_op, v_demo, v_tipo

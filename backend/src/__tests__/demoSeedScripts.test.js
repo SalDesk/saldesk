@@ -66,3 +66,17 @@ describe('marcar-demo.sql', () => {
     expect(contagem).toBeLessThan(update);
   });
 });
+
+describe.each(['marcar-demo.sql', 'seed-hotel.sql'])('marcador do slug: %s', (nome) => {
+  const sql = ler(nome);
+
+  test('o marcador aparece exactamente uma vez', () => {
+    expect(sql.match(/__SLUG__/g)).toHaveLength(1);
+  });
+
+  test('apos substituir tudo por abc, nenhuma comparacao v_slug = abc resta', () => {
+    const feito = sql.split('__SLUG__').join('abc');
+    expect(feito).toContain("text := 'abc'");
+    expect(feito).not.toMatch(/v_slug\s*=\s*'abc'/);
+  });
+});

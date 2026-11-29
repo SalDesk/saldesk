@@ -1,5 +1,5 @@
 -- Marca uma conta acabada de registar como conta de demonstracao.
--- Substituir __SLUG__ pelo slug do operador antes de correr.
+-- Substituir o marcador do slug (ver a declaracao de v_slug) pelo slug do operador antes de correr.
 -- Recusa operadores inexistentes e operadores com reservas (conta real).
 
 DO $$
@@ -10,8 +10,8 @@ DECLARE
   v_ilha_demo  uuid;
   v_reservas   integer;
 BEGIN
-  IF v_slug = '__SLUG__' THEN
-    RAISE EXCEPTION 'O marcador __SLUG__ nao foi substituido pelo slug do operador';
+  IF v_slug = '__' || 'SLUG__' THEN
+    RAISE EXCEPTION 'O marcador do slug nao foi substituido pelo slug do operador';
   END IF;
 
   SELECT id, island_id INTO v_op, v_ilha FROM operators WHERE slug = v_slug;
