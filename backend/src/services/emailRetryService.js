@@ -159,8 +159,9 @@ async function alertarFundador(texto, tipo = 'falha', { env = process.env, agora
   const email = (async () => {
     const para = env.ALERT_EMAIL || env.BCC_EMAIL;
     if (!para) return;
-    const { enviarEmail } = require('../helpers/emailHelper');
-    await enviarEmail({ to: para, subject: `SalDesk: alerta de emails (${tipo})`, text: texto, kind: 'alert' });
+    /* SMTP do Hostinger primeiro, SendGrid so como reserva: um SendGrid bloqueado nao cala o aviso */
+    const { enviarAlertaEmail } = require('../helpers/alertaEmail');
+    await enviarAlertaEmail({ to: para, subject: `SalDesk: alerta de emails (${tipo})`, text: texto });
   })();
 
   const r = await Promise.allSettled([whatsapp, email]);

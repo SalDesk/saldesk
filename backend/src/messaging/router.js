@@ -19,10 +19,11 @@ function chaveDoAmbiente(env) {
   return JSON.stringify([env.OPENWA_ENABLED, env.OPENWA_BASE_URL, env.OPENWA_API_KEY, env.OPENWA_SESSION_ID, env.OPENWA_WEBHOOK_SECRET, env.OPENWA_ALERT_EMAIL, env.CLOUD_API_ENABLED, env.META_GRAPH_VERSION]);
 }
 
-/* Alertador por omissao: log + email ao fundador (no maximo 1 por hora). */
+/* Alertador por omissao: log + email ao fundador (no maximo 1 por hora), pelo SMTP do Hostinger
+   com reserva no SendGrid (helpers/alertaEmail.js). */
 function alertadorPorOmissao(env) {
   let enviar = null;
-  try { ({ enviarEmail: enviar } = require('../helpers/emailHelper')); } catch (_) { /* sem email: so log */ }
+  try { ({ enviarAlertaEmail: enviar } = require('../helpers/alertaEmail')); } catch (_) { /* sem email: so log */ }
   return criarAlertador({ enviar, para: env.OPENWA_ALERT_EMAIL || env.BCC_EMAIL });
 }
 
@@ -61,4 +62,4 @@ function resolveProvider(cfg, { providers, env = process.env } = {}) {
   return registo.wame;
 }
 
-module.exports = { resolveProvider, obterRegisto };
+module.exports = { resolveProvider, obterRegisto, alertadorPorOmissao };
