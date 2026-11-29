@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useT } from '../../i18n';
-import { useLingua, formatarData } from '../../utils/formatoLingua';
+import { useLingua, formatarData, diaSemanaCurto } from '../../utils/formatoLingua';
 import { LARGURA, ALTURA, TOPO, BASE, caminhoSuave, desenhaAoEntrar, Numero } from './mareDesenho';
 
 /* Mare da ocupacao: quartos ocupados noite a noite (7 antes de hoje a 14 depois), com a linha de "esta noite".
@@ -53,7 +53,7 @@ export default function MareNoites({ curva, tipo = 'hotel', erro = null, cortada
   const nowY = yDe(curva.hoje.ocupadas);
 
   const diaCurto = (data) => semPonto(formatarData(data, { day: 'numeric', month: 'short' }, lang));
-  const diaEixo = (data) => `${Number(data.slice(8, 10))} ${semPonto(formatarData(data, { weekday: 'short' }, lang))}`;
+  const diaEixo = (data) => `${Number(data.slice(8, 10))} ${diaSemanaCurto(data, lang)}`;
 
   /* etiquetas das datas: de duas em duas no ecra largo; no telemovel so -7, hoje, +7 e +14 */
   const indicesLargo = dias.map((_, i) => i).filter((i) => i % 2 === 0);

@@ -77,4 +77,10 @@ describe('MareNoites', () => {
     expect(screen.getByTestId('mare-noites-largo').children).toHaveLength(11);
     expect(screen.getByTestId('mare-noites-telemovel').children).toHaveLength(4);
   });
+
+  it('o eixo usa o dia da semana abreviado (3 letras) em pt', () => {
+    const { container } = render(<MareNoites curva={CURVA} />);
+    expect(container.textContent).toContain('29 dom');
+    expect(container.textContent.toLowerCase()).not.toContain('domingo');
+  });
 });

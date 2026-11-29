@@ -1,5 +1,5 @@
 import { useT } from '../../i18n';
-import { useLingua, formatarData } from '../../utils/formatoLingua';
+import { useLingua, formatarData, diaSemanaCurto } from '../../utils/formatoLingua';
 
 /* Ocupacao por servico e dia (mapa de calor) e, em modo compacto, as barras de "Proximos 7 dias" do telemovel.
    linhas: resultado de ocupacaoDias (mareLogic.js); dias: datas YYYY-MM-DD. */
@@ -76,7 +76,7 @@ function Barras({ linhas, dias, erro, cortada }) {
       <div className="grid grid-cols-7 gap-1.5">
         {totais.map(({ data, pessoas, pessoasComLotacao, capacidade }) => {
           const { altura, degrau } = barraDe(pessoas, pessoasComLotacao, capacidade, maximo);
-          const dia = semPonto(formatarData(data, { weekday: 'short' }, lang));
+          const dia = diaSemanaCurto(data, lang);
           return (
             <div key={data} className="flex flex-col items-center gap-1.5">
               <div
@@ -148,7 +148,7 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
                     aria-label={`${formatarData(data, { weekday: 'long' }, lang)}, ${Number(data.slice(8, 10))}`}
                     className={`font-mono text-[11px] font-medium text-center ${eFimDeSemana(data) ? 'text-n-900' : 'text-n-500'}`}
                   >
-                    <span className="capitalize">{semPonto(formatarData(data, { weekday: 'short' }, lang))}</span>
+                    <span className="capitalize">{diaSemanaCurto(data, lang)}</span>
                     <br />
                     {Number(data.slice(8, 10))}
                   </th>

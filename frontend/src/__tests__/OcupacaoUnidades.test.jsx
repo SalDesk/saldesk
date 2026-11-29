@@ -93,4 +93,11 @@ describe('OcupacaoUnidades (mapa dos quartos)', () => {
     render(<OcupacaoUnidades mapa={MAPA} dias={DIAS} />);
     expect(screen.getByRole('heading', { name: 'Rooms over the next 14 days' })).toBeInTheDocument();
   });
+
+  it('as etiquetas dos dias usam o dia da semana abreviado (3 letras) em pt', () => {
+    const { container } = render(<OcupacaoUnidades compacto mapa={MAPA} dias={DIAS.slice(0, 7)} />);
+    const texto = container.textContent;
+    expect(texto).toContain('dom');
+    expect(texto.toLowerCase()).not.toContain('domingo');
+  });
 });

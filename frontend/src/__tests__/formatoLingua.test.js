@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import useUiStore from '../store/uiStore';
-import { formatarData, formatarNumero, linguaActual, localeDe } from '../utils/formatoLingua';
+import { diaSemanaCurto, formatarData, formatarNumero, linguaActual, localeDe } from '../utils/formatoLingua';
 import { fmtDate, fmtDica, fmtEixo, fmtMoney } from '../pages/financial/shared';
 import HeroCard from '../components/dashboard/HeroCard';
 import KpiCard from '../components/financial/KpiCard';
@@ -57,5 +57,22 @@ describe('formatoLingua', () => {
     act(() => useUiStore.setState({ lang: 'en' }));
     expect(container.textContent).toContain('€1,234');
     expect(kpi.container.textContent).toContain('€1,234');
+  });
+});
+
+describe('diaSemanaCurto', () => {
+  it('abrevia o dia da semana', () => {
+    expect(diaSemanaCurto('2026-11-29', 'pt')).toBe('dom');
+    expect(diaSemanaCurto('2026-11-29', 'en')).toBe('Sun');
+  });
+  it('nunca passa de 3 caracteres em nenhuma lingua', () => {
+    ['pt', 'en', 'de', 'nl'].forEach((lang) => {
+      for (let d = 23; d <= 29; d++) {
+        const r = diaSemanaCurto(`2026-11-${d}`, lang);
+        expect(r.length).toBeGreaterThan(0);
+        expect(r.length).toBeLessThanOrEqual(3);
+        expect(r.endsWith('.')).toBe(false);
+      }
+    });
   });
 });

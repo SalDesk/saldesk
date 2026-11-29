@@ -1,6 +1,6 @@
 import { useT } from '../../i18n';
-import { useLingua, formatarData } from '../../utils/formatoLingua';
-import { DEGRAUS, NEUTRO, degrauDe, eFimDeSemana, semPonto } from './OcupacaoDias';
+import { useLingua, formatarData, diaSemanaCurto } from '../../utils/formatoLingua';
+import { DEGRAUS, NEUTRO, degrauDe, eFimDeSemana } from './OcupacaoDias';
 
 /* Mapa dos quartos nas proximas noites e, em modo compacto, as barras de "Proximos 7 dias" do telemovel.
    mapa: resultado de mapaUnidades (estadiasLogic.js) = { linhas, total }; dias: datas YYYY-MM-DD. */
@@ -21,7 +21,7 @@ function Barras({ total, dias, erro, cortada }) {
       <div className="grid grid-cols-7 gap-1.5">
         {dias.map((data, i) => {
           const pct = total[i]?.pct ?? 0;
-          const dia = semPonto(formatarData(data, { weekday: 'short' }, lang));
+          const dia = diaSemanaCurto(data, lang);
           return (
             <div key={data} className="flex flex-col items-center gap-1.5">
               <div
@@ -88,7 +88,7 @@ export default function OcupacaoUnidades({ mapa, dias = [], tipo = 'hotel', comp
                     aria-label={`${formatarData(data, { weekday: 'long' }, lang)}, ${Number(data.slice(8, 10))}`}
                     className={`font-mono text-[11px] font-medium text-center ${eFimDeSemana(data) ? 'text-n-900' : 'text-n-500'}`}
                   >
-                    <span className="capitalize">{semPonto(formatarData(data, { weekday: 'short' }, lang))}</span>
+                    <span className="capitalize">{diaSemanaCurto(data, lang)}</span>
                     <br />
                     {Number(data.slice(8, 10))}
                   </th>
