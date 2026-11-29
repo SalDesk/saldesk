@@ -2216,8 +2216,15 @@ async function getAnalyticsTraffic(req, res, next) {
    sem inventar nem guardar dados pessoais novos. */
 async function getDemoUsage(req, res, next) {
   try {
-    const { data: demoOp } = await supabaseAdmin
-      .from('operators').select('id').eq('is_demo', true).limit(1).maybeSingle();
+    /* Pode haver varias contas de demonstracao (uma por tipo, para vendas): o cartao conta a da
+       demonstracao publica, a do DEMO_OPERATOR_EMAIL; sem email configurado ou sem correspondencia,
+       a conta de demonstracao mais antiga. */
+    const { data: demos } = await supabaseAdmin
+      .from('operators').select('id, email, created_at').eq('is_demo', true)
+      .order('created_at', { ascending: true });
+    const lista = Array.isArray(demos) ? demos : [];
+    const emailDemo = String(process.env.DEMO_OPERATOR_EMAIL || '').trim().toLowerCase();
+    const demoOp = (emailDemo && lista.find((o) => String(o.email || '').trim().toLowerCase() === emailDemo)) || lista[0];
     if (!demoOp) return res.json({ data: { total_sessions: 0, last_30_days: 0, days: [] } });
 
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
