@@ -245,6 +245,15 @@ describe('AgendaReservas restaurante', () => {
     expect(within(painel()).getByText('Pré-pedido').nextElementSibling).toHaveTextContent('Não');
   });
 
+  it('ocasiao guardada como chave aparece traduzida, sem a chave crua', () => {
+    const res = RES.map((r) => (r.id === 'a' ? { ...r, notes_guest: JSON.stringify({ ocasiao: 'lua_de_mel' }) } : r));
+    render(<AgendaReservas tipo="restaurant" eventos={eventosRestaurante({ reservas: res, unidades: MESAS, hoje: '2026-12-02', t: tStub })} reservas={res} unidades={MESAS} vazio={null} />);
+    fireEvent.click(linhasRest()[1]);
+    const p = painel();
+    expect(within(p).getByText('Ocasião').nextElementSibling).toHaveTextContent('Lua-de-mel');
+    expect(within(p).queryByText('lua_de_mel')).toBeNull();
+  });
+
   it('em ingles mostra Table, Pre-order e Lunch', () => {
     useUiStore.setState({ lang: 'en' });
     montarRest({ pedidos: [{ id: 'o1', reservation_id: 'b', status: 'confirmed' }] });

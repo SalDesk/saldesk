@@ -5,7 +5,7 @@ import { servicoDe } from '../../pages/dashboard/salaLogic';
 import { pessoasDe } from '../../pages/dashboard/agendaTipos';
 import { parseVehicleMeta, ZONE_KEYS } from '../../pages/dashboard/shared';
 import { reservaDoEvento } from '../../pages/dashboard/estadiasLogic';
-import { eurosDecimais } from '../../pages/reservations/shared';
+import { eurosDecimais, rotuloOcasiao } from '../../pages/reservations/shared';
 import { formatarData, useLingua } from '../../utils/formatoLingua';
 import { nomeDoPais } from './QuemSaoClientes';
 import ReservationDetailModal from '../reservations/ReservationDetailModal';
@@ -101,7 +101,8 @@ function mesaDe(unidade, t) {
 function linhasRestaurante(r, unidade, t, pedidos) {
   const notas = jsonSeguro(r.notes_guest);
   const texto = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
-  const ocasiao = texto(notas.ocasiao);
+  const bruta = texto(notas.ocasiao);
+  const ocasiao = bruta ? rotuloOcasiao(bruta, t) : null;
   const pedidosEspeciais = texto(notas.pedidos_especiais);
   const comPedido = (Array.isArray(pedidos) ? pedidos : []).some((p) => p && p.reservation_id === r.id && p.status !== 'cancelled');
   return [

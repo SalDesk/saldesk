@@ -14,7 +14,7 @@ import OcupacaoDias from '../../components/dashboard/OcupacaoDias';
 import TilesTendencia from '../../components/dashboard/TilesTendencia';
 import EmptyState from '../../components/ui/EmptyState';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
-import { eurosInteiros } from '../reservations/shared';
+import { eurosInteiros, rotuloOcasiao } from '../reservations/shared';
 import { TODAY, uniaoPorId, CELL, unitStatus, parseVehicleMeta, TableMap, ZONE_KEYS } from './shared';
 import { buildAttentionItems, unpaidReservations } from './dashboardLogic';
 import { porReceber, paraMinutos } from './agendaLogic';
@@ -78,7 +78,7 @@ function TableDetailCard({ unit, state, reservation, onClose, onNavigate }) {
             <p className="text-xs font-body text-n-500">
               {reservation.guests} {t('dashboard.restaurant.people')}{gm.turno ? ` · ${t('dashboard.restaurant.shift', { turno: gm.turno })}` : ''}
             </p>
-            {gm.ocasiao && <p className="text-xs font-body text-n-400">{gm.ocasiao}</p>}
+            {gm.ocasiao && <p className="text-xs font-body text-n-400">{rotuloOcasiao(gm.ocasiao, t)}</p>}
             {gm.pedidos_especiais && <p className="text-xs font-body text-n-400 italic">{gm.pedidos_especiais}</p>}
           </div>
         ) : (
