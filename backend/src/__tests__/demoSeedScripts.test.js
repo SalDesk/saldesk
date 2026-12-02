@@ -4,7 +4,7 @@ const path = require('path');
 const DIR = path.join(__dirname, '..', '..', 'scripts', 'demo');
 const ler = (nome) => fs.readFileSync(path.join(DIR, nome), 'utf8');
 
-describe.each(['marcar-demo.sql', 'seed-hotel.sql', 'seed-rentacar.sql'])('scripts de demonstracao: %s', (nome) => {
+describe.each(['marcar-demo.sql', 'seed-hotel.sql', 'seed-rentacar.sql', 'seed-restaurant.sql'])('scripts de demonstracao: %s', (nome) => {
   const sql = ler(nome);
 
   test('contem o marcador __SLUG__', () => {
@@ -21,7 +21,7 @@ describe.each(['marcar-demo.sql', 'seed-hotel.sql', 'seed-rentacar.sql'])('scrip
   });
 });
 
-describe.each(['seed-hotel.sql', 'seed-rentacar.sql'])('%s', (nome) => {
+describe.each(['seed-hotel.sql', 'seed-rentacar.sql', 'seed-restaurant.sql'])('%s', (nome) => {
   const sql = ler(nome);
 
   test('a guarda verifica is_demo e operator_type', () => {
@@ -71,6 +71,14 @@ describe('guardas por tipo de operador', () => {
     expect(guarda).toMatch(/v_tipo IS DISTINCT FROM 'rentacar'/);
     expect(guarda).not.toMatch(/'hotel'/);
   });
+
+  test('seed-restaurant.sql exige operator_type restaurant', () => {
+    const sql = ler('seed-restaurant.sql');
+    const guarda = sql.slice(0, sql.search(/delete from reviews/i));
+    expect(guarda).toMatch(/v_tipo IS DISTINCT FROM 'restaurant'/);
+    expect(guarda).not.toMatch(/'hotel'/);
+    expect(guarda).not.toMatch(/'rentacar'/);
+  });
 });
 
 describe('seed-rentacar.sql viaturas', () => {
@@ -119,7 +127,7 @@ describe('marcar-demo.sql', () => {
   });
 });
 
-describe.each(['marcar-demo.sql', 'seed-hotel.sql', 'seed-rentacar.sql'])('marcador do slug: %s', (nome) => {
+describe.each(['marcar-demo.sql', 'seed-hotel.sql', 'seed-rentacar.sql', 'seed-restaurant.sql'])('marcador do slug: %s', (nome) => {
   const sql = ler(nome);
 
   test('o marcador aparece exactamente uma vez', () => {
