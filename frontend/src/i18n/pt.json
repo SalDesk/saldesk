@@ -242,7 +242,7 @@
   },
   "dashboard": {
     "mare": {
-      "rentacar": {"tiles": {"pickups": "Levantamentos hoje", "returns": "Devoluções hoje", "out": "Carros na rua hoje"}, "notes": {"pickupsPending": "{{n}} por confirmar", "pickupsAllConfirmed": "Todos confirmados", "returnsStillOut": "{{n}} ainda na rua", "outVehicles": "{{n}} de {{total}} viaturas"}}, "hotel": {"tiles": {"arrivals": "Chegadas hoje", "departures": "Partidas hoje", "occupancy": "Ocupação esta noite"},
+      "restaurant": {"tiles": {"bookings": "Reservas hoje", "guests": "Pessoas hoje", "preorders": "Pré-pedidos hoje"}, "notes": {"guestsSplit": "{{a}} ao almoço · {{j}} ao jantar", "preordersOf": "de {{n}} reservas"}}, "rentacar": {"tiles": {"pickups": "Levantamentos hoje", "returns": "Devoluções hoje", "out": "Carros na rua hoje"}, "notes": {"pickupsPending": "{{n}} por confirmar", "pickupsAllConfirmed": "Todos confirmados", "returnsStillOut": "{{n}} ainda na rua", "outVehicles": "{{n}} de {{total}} viaturas"}}, "hotel": {"tiles": {"arrivals": "Chegadas hoje", "departures": "Partidas hoje", "occupancy": "Ocupação esta noite"},
           "notes": {"arrivalsPending": "{{n}} por confirmar", "arrivalsAllConfirmed": "Todas confirmadas", "departuresStillIn": "{{n}} ainda no hotel", "occupancyRooms": "{{n}} de {{total}} quartos"}, "pp": "{{d}} pp"},
       "tiles": {
         "reservations": "Reservas hoje",
