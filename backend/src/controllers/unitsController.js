@@ -1,5 +1,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 
+const UNIT_STATUSES = ['active', 'inactive'];
+
 function getOperatorId(req) {
   return req.operator?.id || req.staff?.operator_id;
 }
@@ -111,6 +113,11 @@ async function updateUnit(req, res, next) {
       duration_minutes, languages_offered, lat, lng, price_unit,
     } = req.body;
 
+    /* units_status_check na BD so aceita estes dois valores */
+    if (status !== undefined && !UNIT_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'Estado inválido', code: 'INVALID_STATUS' });
+    }
+
     const updates = {};
     if (name !== undefined) updates.name = name;
     if (description !== undefined) updates.description = description;
@@ -138,9 +145,15 @@ async function updateUnit(req, res, next) {
       .select()
       .single();
 
-    if (error || !data) {
+    /* PGRST116: nenhuma linha com este id para este operador */
+    if ((error && error.code === 'PGRST116') || (!error && !data)) {
       return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
     }
+    /* 23514: um valor violou uma regra CHECK da tabela (preco, capacidade, ...) */
+    if (error && error.code === '23514') {
+      return res.status(400).json({ error: 'Valor inválido', code: 'INVALID_VALUE' });
+    }
+    if (error) throw error;
 
     return res.json({ data, message: 'Unidade actualizada com sucesso' });
   } catch (err) {

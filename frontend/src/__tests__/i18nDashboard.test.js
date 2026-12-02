@@ -49,8 +49,8 @@ describe('i18n dashboard', () => {
     const keys = folhas(pt, 'attention').map((l) => l.path).concat(folhas(pt, 'view').map((l) => l.path));
     [
       'attention.title', 'attention.allClear', 'attention.open', 'attention.weather',
-      'attention.maintenance', 'attention.unconfirmed', 'attention.pending',
-      'attention.unpaid', 'attention.cleaning', 'attention.nearlyFull',
+      'attention.unconfirmed', 'attention.pending',
+      'attention.unpaid', 'attention.nearlyFull',
       'view.today', 'view.summary',
     ].forEach((k) => expect(keys).toContain(k));
   });
@@ -83,7 +83,7 @@ describe('i18n dashboard', () => {
   });
 
   it('as chaves com contagem usam {{n}} em todas as linguas', () => {
-    ['weather', 'maintenance', 'unconfirmed', 'pending', 'unpaid', 'cleaning', 'nearlyFull'].forEach((k) => {
+    ['weather', 'unconfirmed', 'pending', 'unpaid', 'nearlyFull'].forEach((k) => {
       Object.entries(LANGS).forEach(([lang, dict]) => {
         expect(dict.dashboard.attention[k], `${lang} ${k}`).toContain('{{n}}');
       });

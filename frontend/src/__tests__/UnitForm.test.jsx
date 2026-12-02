@@ -1069,7 +1069,7 @@ describe('HotelRoomForm', () => {
       unit_type: 'Suite',
       capacity: 3,
       base_price: 55,
-      status: 'maintenance',
+      status: 'inactive',
       images: ['https://cdn.exemplo/q1.jpg'],
       ota_product_ids: { viator: 'VH', getyourguide: 'GH' },
       lat: 16.2,
@@ -1100,10 +1100,8 @@ describe('HotelRoomForm', () => {
       expect(campo('ID produto GetYourGuide').value).toBe('GH');
       expect(campo('Latitude').value).toBe('16.2');
       expect(campo('Longitude').value).toBe('-22.6');
-      expect(seletorEstado().value).toBe('maintenance');
-      expect(opcoes(seletorEstado())).toEqual([
-        ['active', 'Activo'], ['cleaning', 'Em limpeza'], ['maintenance', 'Em manutenção'], ['inactive', 'Inactivo'],
-      ]);
+      expect(seletorEstado().value).toBe('inactive');
+      expect(opcoes(seletorEstado())).toEqual([['active', 'Activo'], ['inactive', 'Inactivo']]);
       expect(screen.getByText('1/10')).toBeInTheDocument();
     });
 
@@ -1131,7 +1129,7 @@ describe('HotelRoomForm', () => {
         base_price: 55,
         price_unit: 'night',
         capacity: 3,
-        status: 'maintenance',
+        status: 'inactive',
         images: ['https://cdn.exemplo/q1.jpg'],
         ota_product_ids: { viator: 'VH', getyourguide: 'GH' },
         lat: 16.2,
@@ -1181,9 +1179,9 @@ describe('HotelRoomForm', () => {
 
     it('mudar o estado e gravar', () => {
       const { onSave } = renderForm('hotel', { unit: UNIT });
-      escrever(seletorEstado(), 'cleaning');
+      escrever(seletorEstado(), 'active');
       fireEvent.click(botao('Guardar alterações'));
-      expect(guardar(onSave).status).toBe('cleaning');
+      expect(guardar(onSave).status).toBe('active');
     });
 
     it('remover a foto existente grava imagens vazias', () => {
@@ -1422,7 +1420,7 @@ describe('RentacarVehicleForm', () => {
       unit_type: 'Executivo',
       base_price: 60,
       capacity: 7,
-      status: 'breakdown',
+      status: 'inactive',
       images: ['https://cdn.exemplo/v1.jpg'],
       ota_product_ids: { viator: 'VV1', getyourguide: 'GG1' },
       lat: 16.6,
@@ -1460,10 +1458,8 @@ describe('RentacarVehicleForm', () => {
       expect(porPlaceholder('Ex: Caução exigida no levantamento, cartão de crédito obrigatório.').value).toBe('Caução');
       expect(campo('ID produto Viator').value).toBe('VV1');
       expect(campo('Latitude').value).toBe('16.6');
-      expect(seletorEstado().value).toBe('breakdown');
-      expect(opcoes(seletorEstado())).toEqual([
-        ['active', 'Activo'], ['maintenance', 'Em manutenção'], ['breakdown', 'Avaria'], ['inactive', 'Inactivo'],
-      ]);
+      expect(seletorEstado().value).toBe('inactive');
+      expect(opcoes(seletorEstado())).toEqual([['active', 'Activo'], ['inactive', 'Inactivo']]);
       expect(screen.getByText('1/8')).toBeInTheDocument();
     });
 
@@ -1503,7 +1499,7 @@ describe('RentacarVehicleForm', () => {
         base_price: 60,
         price_unit: 'day',
         capacity: 7,
-        status: 'breakdown',
+        status: 'inactive',
         images: ['https://cdn.exemplo/v1.jpg'],
         ota_product_ids: { viator: 'VV1', getyourguide: 'GG1' },
         lat: 16.6,
@@ -1541,9 +1537,9 @@ describe('RentacarVehicleForm', () => {
 
     it('mudar o estado e gravar', () => {
       const { onSave } = renderForm('rentacar', { unit: UNIT });
-      escrever(seletorEstado(), 'maintenance');
+      escrever(seletorEstado(), 'active');
       fireEvent.click(botao('Guardar alterações'));
-      expect(guardar(onSave).status).toBe('maintenance');
+      expect(guardar(onSave).status).toBe('active');
     });
   });
 });
@@ -2245,7 +2241,7 @@ describe('formulários de unidade em inglês', () => {
     expect(screen.getAllByText('Photos').length).toBeGreaterThanOrEqual(1);
     expect(opcoes(campo('View')).map(o => o[1])).toEqual(['Sea', 'Garden', 'Pool', 'City', 'No view']);
     expect(opcoes(campo('Type')).map(o => o[1])).toEqual(['Single', 'Double', 'Twin', 'Suite', 'Apartment', 'Villa', 'Bungalow']);
-    expect(opcoes(seletorEstado()).map(o => o[1])).toEqual(['Active', 'Being cleaned', 'Under maintenance', 'Inactive']);
+    expect(opcoes(seletorEstado()).map(o => o[1])).toEqual(['Active', 'Inactive']);
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
     expect(portuguesNoEcra(DADOS)).toEqual([]);
@@ -2282,7 +2278,7 @@ describe('formulários de unidade em inglês', () => {
     expect(opcoes(campo('Category')).map(o => o[1])).toEqual(['Economy', 'Compact', 'SUV', 'Pickup', 'Motorbike', 'Van', 'Executive']);
     expect(opcoes(campo('Transmission'))).toEqual([['manual', 'Manual'], ['automatico', 'Automatic']]);
     expect(opcoes(campo('Fuel'))).toEqual([['gasolina', 'Petrol'], ['diesel', 'Diesel'], ['electrico', 'Electric'], ['hibrido', 'Hybrid']]);
-    expect(opcoes(seletorEstado()).map(o => o[1])).toEqual(['Active', 'Under maintenance', 'Breakdown', 'Inactive']);
+    expect(opcoes(seletorEstado()).map(o => o[1])).toEqual(['Active', 'Inactive']);
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
     expect(portuguesNoEcra(DADOS)).toEqual([]);
     expect(chavesCruas(['unitForm', 'units', 'common'])).toEqual([]);

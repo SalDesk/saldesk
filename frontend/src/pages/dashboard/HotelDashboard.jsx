@@ -101,11 +101,10 @@ export default function HotelDashboard() {
     [hojeL, unitsL, t],
   );
 
-  const alertas = useMemo(() => ({
-    manutencao:      unitsL.filter(u => u.status === 'maintenance'),
-    semConfirmacao:  hojeL.filter(r => r.check_in === TODAY && r.status === 'pending'),
-    limpeza:         unitsL.filter(u => u.status === 'cleaning').length,
-  }), [unitsL, hojeL]);
+  const semConfirmacao = useMemo(
+    () => hojeL.filter(r => r.check_in === TODAY && r.status === 'pending'),
+    [hojeL],
+  );
 
   const roomRes = useMemo(() => {
     if (!selected) return null;
@@ -116,13 +115,11 @@ export default function HotelDashboard() {
 
   const porPagar = useMemo(() => unpaidReservations(unpaidRes, TODAY), [unpaidRes]);
 
-  /* Itens do painel "Requer atencao" (manutencao, por confirmar, limpezas, por pagar) */
+  /* Itens do painel "Requer atencao" (por confirmar, por pagar) */
   const attentionItems = useMemo(() => buildAttentionItems({
-    maintenance: alertas.manutencao,
-    unconfirmed: alertas.semConfirmacao,
-    cleaning:    alertas.limpeza,
+    unconfirmed: semConfirmacao,
     unpaid:      porPagar,
-  }, t), [alertas, porPagar, t]);
+  }, t), [semConfirmacao, porPagar, t]);
 
   /* Mare das noites e mapas de quartos (uma so fonte: as reservas conhecidas) */
   const curva = useMemo(() => curvaOcupacao(todas, unitsL, TODAY), [todas, unitsL]);

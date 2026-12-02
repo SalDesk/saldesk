@@ -114,24 +114,19 @@ describe('HotelDashboard (Hoje)', () => {
     warnSpy.mockRestore();
   });
 
-  it('manutenção, sem confirmação e limpeza aparecem no painel', async () => {
+  it('reserva sem confirmação aparece no painel e abre as reservas', async () => {
     carregaServicos({
-      units: [
-        unidade({ id: 'u1', name: 'Quarto 101', status: 'maintenance' }),
-        unidade({ id: 'u2', name: 'Quarto 102', status: 'cleaning' }),
-      ],
+      units: [unidade({ id: 'u1', name: 'Quarto 101' }), unidade({ id: 'u2', name: 'Quarto 102' })],
       hoje: [reserva({ id: 'p1', unit_id: 'u2', status: 'pending' })],
     });
     renderHotel();
-    expect(await screen.findByText('1 unidade(s) em manutenção')).toBeInTheDocument();
-    expect(screen.getByText('1 reserva(s) por confirmar')).toBeInTheDocument();
-    expect(screen.getByText('1 limpeza(s) por fazer')).toBeInTheDocument();
+    expect(await screen.findByText('1 reserva(s) por confirmar')).toBeInTheDocument();
     expect(screen.queryByText('Tudo em ordem')).not.toBeInTheDocument();
-    /* cada linha abre o seu destino */
+    /* units.status so aceita active/inactive: ja nao ha alertas de manutencao nem de limpeza */
+    expect(screen.queryByText(/em manutenção/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/limpeza\(s\) por fazer/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /1 reserva\(s\) por confirmar/ }));
     expect(navigateMock).toHaveBeenLastCalledWith('/reservas');
-    fireEvent.click(screen.getByRole('button', { name: /1 limpeza\(s\) por fazer/ }));
-    expect(navigateMock).toHaveBeenLastCalledWith('/housekeeping');
   });
 
   it('sem alertas mostra Tudo em ordem', async () => {

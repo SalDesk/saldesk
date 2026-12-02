@@ -42,7 +42,7 @@ describe('buildAttentionItems', () => {
     expect(buildAttentionItems(undefined, t)).toEqual([]);
     expect(
       buildAttentionItems(
-        { pendingToday: [], unpaid: [], nearlyFull: [], weather: [], docAlerts: [], maintenance: [], unconfirmed: [], cleaning: 0 },
+        { pendingToday: [], unpaid: [], nearlyFull: [], weather: [], docAlerts: [], unconfirmed: [] },
         t
       )
     ).toEqual([]);
@@ -84,17 +84,9 @@ describe('buildAttentionItems', () => {
     expect(items[0].title).toBe('Aviso 0');
   });
 
-  it('maintenance gera item de aviso com nomes', () => {
-    const items = buildAttentionItems({ maintenance: [{ name: 'Quarto 1' }, { name: 'Quarto 2' }] }, t);
-    expect(items).toEqual([
-      {
-        id: 'maintenance',
-        severity: 'warning',
-        title: 'dashboard.attention.maintenance{"n":2}',
-        detail: 'Quarto 1, Quarto 2',
-        to: '/unidades',
-      },
-    ]);
+  /* units.status so aceita active/inactive na BD: estes alertas nunca podiam aparecer */
+  it('maintenance e cleaning ja nao geram itens', () => {
+    expect(buildAttentionItems({ maintenance: [{ name: 'Quarto 1' }], cleaning: 4 }, t)).toEqual([]);
   });
 
   it('unconfirmed gera item de aviso', () => {
@@ -116,13 +108,6 @@ describe('buildAttentionItems', () => {
     expect(items).toEqual([
       { id: 'unpaid', severity: 'warning', title: 'dashboard.attention.unpaid{"n":1}', to: '/reservas' },
     ]);
-  });
-
-  it('cleaning > 0 gera item de aviso; 0 nao gera', () => {
-    expect(buildAttentionItems({ cleaning: 4 }, t)).toEqual([
-      { id: 'cleaning', severity: 'warning', title: 'dashboard.attention.cleaning{"n":4}', to: '/housekeeping' },
-    ]);
-    expect(buildAttentionItems({ cleaning: 0 }, t)).toEqual([]);
   });
 
   it('nearlyFull gera item informativo com detalhe', () => {
@@ -157,22 +142,18 @@ describe('buildAttentionItems', () => {
   it('ordem dentro do grupo warning segue a ordem das regras', () => {
     const items = buildAttentionItems(
       {
-        cleaning: 1,
         unpaid: [{}],
         pendingToday: [{}],
         unconfirmed: [{}],
-        maintenance: [{ name: 'X' }],
         docAlerts: [{ type: 'warning', msg: 'Aviso' }],
       },
       t
     );
     expect(items.map((i) => i.id)).toEqual([
       'doc-warning-0',
-      'maintenance',
       'unconfirmed',
       'pending',
       'unpaid',
-      'cleaning',
     ]);
   });
 
@@ -270,18 +251,6 @@ describe('buildAttentionItems', () => {
   it('weather com toursCount zero em todas as entradas mostra n 0', () => {
     const items = buildAttentionItems({ weather: [{ date: '2026-11-05', toursCount: 0 }] }, t);
     expect(items[0].title).toBe('dashboard.attention.weather{"n":0}');
-  });
-
-  it('maintenance [{ name }, {}] tem detalhe exatamente igual ao nome e n 2', () => {
-    const items = buildAttentionItems({ maintenance: [{ name: 'Q1' }, {}] }, t);
-    expect(items[0].title).toBe('dashboard.attention.maintenance{"n":2}');
-    expect(items[0].detail).toBe('Q1');
-  });
-
-  it('maintenance sem nomes nao tem a chave detail', () => {
-    const items = buildAttentionItems({ maintenance: [{}, null] }, t);
-    expect(items).toHaveLength(1);
-    expect(items[0]).not.toHaveProperty('detail');
   });
 
   it('docAlerts mistos [warning, expired] usam o indice original nos ids', () => {

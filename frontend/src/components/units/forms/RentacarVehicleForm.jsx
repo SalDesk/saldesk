@@ -229,8 +229,6 @@ export default function RentacarVehicleForm({ unit, onSave, onCancel, loading, e
           <SectionLabel>{t('unitForm.section.status')}</SectionLabel>
           <Select value={form.status} onChange={set('status')}>
             <option value="active">{t('unitForm.status.active')}</option>
-            <option value="maintenance">{t('unitForm.status.maintenance')}</option>
-            <option value="breakdown">{t('unitForm.status.breakdown')}</option>
             <option value="inactive">{t('unitForm.status.inactive')}</option>
           </Select>
         </div>
