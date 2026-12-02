@@ -242,7 +242,7 @@
   },
   "dashboard": {
     "mare": {
-      "hotel": {"tiles": {"arrivals": "Arrivals today", "departures": "Departures today", "occupancy": "Occupancy tonight"},
+      "rentacar": {"tiles": {"pickups": "Pick-ups today", "returns": "Returns today", "out": "Cars out today"}, "notes": {"pickupsPending": "{{n}} to confirm", "pickupsAllConfirmed": "All confirmed", "returnsStillOut": "{{n}} still out", "outVehicles": "{{n}} of {{total}} vehicles"}}, "hotel": {"tiles": {"arrivals": "Arrivals today", "departures": "Departures today", "occupancy": "Occupancy tonight"},
           "notes": {"arrivalsPending": "{{n}} to confirm", "arrivalsAllConfirmed": "All confirmed", "departuresStillIn": "{{n}} still in", "occupancyRooms": "{{n}} of {{total}} rooms"}, "pp": "{{d}} pp"},
       "tiles": {
         "reservations": "Bookings today",

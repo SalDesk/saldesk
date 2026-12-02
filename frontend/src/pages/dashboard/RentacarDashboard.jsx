@@ -1,42 +1,34 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Euro, BookOpen, Car, X as XIcon, Wrench, Star, AlertTriangle,
-} from 'lucide-react';
+import { BookOpen, Car, X as XIcon, Wrench } from 'lucide-react';
 import { listUnits } from '../../services/unitsService';
 import { listReservations } from '../../services/reservationsService';
 import { estadiaEm } from '../../services/reservationRanges';
 import { useT } from '../../i18n';
-import { formatarNumero } from '../../utils/formatoLingua';
-import useUiStore from '../../store/uiStore';
-import useAgora from '../../hooks/useAgora';
 import AttentionPanel from '../../components/dashboard/AttentionPanel';
-import DayAgenda from '../../components/dashboard/DayAgenda';
-import HeroCard from '../../components/dashboard/HeroCard';
-import StatTiles from '../../components/dashboard/StatTiles';
-import Shortcuts from '../../components/dashboard/Shortcuts';
-import NextDaysStrip from '../../components/dashboard/NextDaysStrip';
+import AgendaReservas from '../../components/dashboard/AgendaReservas';
+import MareNoites from '../../components/dashboard/MareNoites';
+import OcupacaoUnidades from '../../components/dashboard/OcupacaoUnidades';
+import TilesTendencia from '../../components/dashboard/TilesTendencia';
 import EmptyState from '../../components/ui/EmptyState';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
-import { TODAY, mesAtual, uniaoPorId, CELL, unitStatus, parseVehicleMeta, MapLegend } from './shared';
-import { buildAttentionItems } from './dashboardLogic';
-import { serieReceitaAcumulada, variacaoPercentual, valorMedio, porReceber, localeDe } from './agendaLogic';
+import { eurosInteiros } from '../reservations/shared';
+import { TODAY, uniaoPorId, CELL, unitStatus, parseVehicleMeta, MapLegend } from './shared';
+import { buildAttentionItems, unpaidReservations } from './dashboardLogic';
+import { porReceber } from './agendaLogic';
 import { eventosRentacar } from './agendaTipos';
-import useMolduraComum from './useMolduraComum';
+import { listaPossivelmenteCortada } from './resumoLogic';
+import { somarDias, variacaoSemana, diasSeguintes } from './mareLogic';
+import {
+  unidadesAtivas, curvaOcupacao, contagemPorDia, serieOcupadas, mapaUnidades,
+} from './estadiasLogic';
 
-const ESTADOS_CONFIRMADOS = ['confirmed', 'checked_in', 'checked_out'];
+/* Os proximos 14 dias: o mapa largo usa os 14, o compacto os 7 primeiros */
+const DIAS_MAPA = 14;
+const DIAS_COMPACTO = 7;
 
-function proximosDias() {
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    return d.toLocaleDateString('en-CA');
-  });
-}
-
-function euros(valor) {
-  return `€${formatarNumero(Math.round(Number(valor) || 0))}`;
-}
+/* Lista vazia partilhada: as listas que falharam (null) lem-se como vazias nos calculos, mas o ecra diz que falharam */
+const VAZIA = [];
 
 /* ─── Rentacar dashboard ─────────────────────────────────────── */
 
@@ -182,42 +174,71 @@ function computeDocAlerts(units, t) {
 
 export default function RentacarDashboard() {
   const t        = useT();
-  const lang     = useUiStore((s) => s.lang);
   const navigate = useNavigate();
-  const agora    = useAgora();
-  const periodo  = mesAtual();
-  const molde    = useMolduraComum();
-  const next7    = useMemo(() => proximosDias(), []);
+  const dias14   = useMemo(() => diasSeguintes(TODAY, DIAS_MAPA), []);
+  const dias7    = useMemo(() => dias14.slice(0, DIAS_COMPACTO), [dias14]);
 
-  const [units,    setUnits]    = useState([]);
-  const [todayRes, setTodayRes] = useState([]);
-  const [loading,  setLoading]  = useState(true);
-  const [selected, setSelected] = useState(null);
+  /* null = o pedido falhou (nao e o mesmo que "nao ha nada"): o ecra mostra o erro em vez de zeros */
+  const [units,     setUnits]     = useState([]);
+  const [todayRes,  setTodayRes]  = useState([]);
+  const [checkedIn, setCheckedIn] = useState([]);
+  /* janela de 13 dias antes a 14 depois (null = falhou) */
+  const [janela,    setJanela]    = useState([]);
+  const [unpaidRes, setUnpaidRes] = useState([]);
+  const [loading,   setLoading]   = useState(true);
+  const [selected,  setSelected]  = useState(null);
 
   useEffect(() => {
-    /* Cada chamada falha para o seu valor vazio: uma falha nao apaga as outras */
+    /* Cada chamada falha para o seu valor: uma falha nao apaga as outras, e null diz ao ecra que falhou */
     Promise.all([
-      listUnits().catch(() => []),
-      listReservations(estadiaEm(TODAY)).catch(() => []),
-      /* Quem ja fez check-in e passou a data de saida nao sobrepoe hoje, mas continua a ocupar */
-      listReservations({ status: 'checked_in' }).catch(() => []),
+      listUnits().catch(() => null),
+      listReservations(estadiaEm(TODAY)).catch(() => null),
+      /* Quem ja levantou e passou a data de devolucao nao sobrepoe hoje, mas continua na rua */
+      listReservations({ status: 'checked_in' }).catch(() => null),
+      /* Uma so janela: 13 dias antes de hoje (tendencia e semana passada) ate 14 depois (mare e mapa) */
+      listReservations(estadiaEm(somarDias(TODAY, -13), somarDias(TODAY, 14))).catch(() => null),
+      /* Pagamentos por regularizar de QUALQUER mes */
+      listReservations({ payment_status: 'pending,partial' }).catch(() => []),
     ])
-      .then(([u, tRes, ciRes]) => {
-        setUnits(u || []);
-        setTodayRes(uniaoPorId(tRes, ciRes));
+      .then(([u, tRes, ciRes, jRes, uRes]) => {
+        setUnits(Array.isArray(u) ? u : null);
+        setTodayRes(Array.isArray(tRes) ? tRes : null);
+        setCheckedIn(Array.isArray(ciRes) ? ciRes : null);
+        setJanela(Array.isArray(jRes) ? jRes : null);
+        setUnpaidRes(Array.isArray(uRes) ? uRes : []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const unidadesFalhou = units === null;
+  const hojeFalhou = todayRes === null;
+  const janelaFalhou = janela === null;
+  const unitsL = units || VAZIA;
+  /* Janela possivelmente cortada pelo limite de linhas: vale como falha para tendencia e variacao */
+  const janelaCortada = !janelaFalhou && listaPossivelmenteCortada(janela);
+  const hojeCortada = listaPossivelmenteCortada(todayRes);
+  const janelaUtil = !janelaFalhou && !janelaCortada;
+
+  /* Reservas de hoje e alugueres na rua (sem repetir) */
+  const hojeL = useMemo(() => uniaoPorId(todayRes || VAZIA, checkedIn || VAZIA), [todayRes, checkedIn]);
+  /* Todas as reservas conhecidas, sem repetir: base da mare, do mapa e das series */
+  const todas = useMemo(() => uniaoPorId(hojeL, janela || VAZIA), [hojeL, janela]);
+
+  /* Agenda: levantamentos e devolucoes a hora da reserva (agendaTipos.js) */
+  const eventos = useMemo(
+    () => eventosRentacar({ reservas: hojeL, unidades: unitsL, hoje: TODAY, t }),
+    [hojeL, unitsL, t],
+  );
+
+  /* Viaturas na rua: alugueres ja levantados */
   const vehicleStatusMap = useMemo(() => {
     const m = {};
-    todayRes.forEach(r => {
+    hojeL.forEach(r => {
       if (r.status === 'checked_in') m[r.unit_id] = 'occupied';
     });
     return m;
-  }, [todayRes]);
+  }, [hojeL]);
 
   function getVehicleState(unit) {
     const us = unitStatus(unit);
@@ -225,94 +246,135 @@ export default function RentacarDashboard() {
     return vehicleStatusMap[unit.id] || 'available';
   }
 
-  const kpis = useMemo(() => {
-    const active = units.filter(u => u.is_active !== false);
-    const available  = active.filter(u => !['maintenance', 'breakdown', 'inactive'].includes(u.status) && !vehicleStatusMap[u.id]).length;
-    const rented     = Object.values(vehicleStatusMap).filter(v => v === 'occupied').length;
-    const inMaint    = active.filter(u => ['maintenance', 'breakdown'].includes(u.status)).length;
-    return {
-      available,
-      ativos:    active.length,
-      alugados:  rented,
-      ocupacao:  active.length ? Math.min(100, Math.round((rented / active.length) * 100)) : 0,
-      manutencao: inMaint,
-    };
-  }, [units, vehicleStatusMap]);
-
-  /* Agenda: levantamentos e devolucoes a hora da reserva (agendaTipos.js) */
-  const eventos = useMemo(
-    () => eventosRentacar({ reservas: todayRes, unidades: units, hoje: TODAY, t }),
-    [todayRes, units, t],
-  );
-
-  /* Proximos 7 dias: levantamentos por dia */
-  const levantamentosPorDia = useMemo(() => {
-    const m = Object.fromEntries(next7.map(d => [d, 0]));
-    molde.semana
-      .filter(r => ['pending', 'confirmed', 'checked_in'].includes(r.status))
-      .forEach(r => { if (m[r.check_in] !== undefined) m[r.check_in]++; });
-    return m;
-  }, [molde.semana, next7]);
-
-  /* Itens do painel "Requer atencao" (documentos expirados ou a expirar, revisoes) */
-  const attentionItems = useMemo(
-    () => buildAttentionItems({ docAlerts: computeDocAlerts(units, t) }, t),
-    [units, t]
-  );
-
   const vehicleRes = useMemo(() => {
     if (!selected) return null;
-    return todayRes.find(r =>
+    return hojeL.find(r =>
       r.unit_id === selected.id && ['checked_in', 'confirmed', 'pending'].includes(r.status)
     ) || null;
-  }, [selected, todayRes]);
+  }, [selected, hojeL]);
 
-  if (loading || !molde.carregado) return <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>;
+  const porPagar = useMemo(() => unpaidReservations(unpaidRes, TODAY), [unpaidRes]);
 
-  const resumo = molde.resumo;
-  const receita = Number(resumo?.atual?.receita) || 0;
-  const levantamentos = eventos.filter(e => e.tipo === 'levantamento');
-  const devolucoes = eventos.filter(e => e.tipo === 'devolucao');
-  const confirmadasMes = molde.mes.filter(r => ESTADOS_CONFIRMADOS.includes(r.status)).length;
-  const medio = valorMedio(receita, confirmadasMes);
-  const mesNome = new Date(`${periodo.inicio}T12:00:00`).toLocaleDateString(localeDe(lang), { month: 'long' });
+  /* Itens do painel "Requer atencao" (documentos expirados ou a expirar, revisoes, por pagar) */
+  const attentionItems = useMemo(() => buildAttentionItems({
+    docAlerts: computeDocAlerts(unitsL, t),
+    unpaid:    porPagar,
+  }, t), [unitsL, porPagar, t]);
+
+  /* Mare da frota e mapas de viaturas: regra do dia (uma so fonte: as reservas conhecidas) */
+  const curva = useMemo(() => curvaOcupacao(todas, unitsL, TODAY, { regra: 'dia' }), [todas, unitsL]);
+  const mapa14 = useMemo(() => mapaUnidades(todas, unitsL, dias14, TODAY, 'dia'), [todas, unitsL, dias14]);
+  const mapa7 = useMemo(() => mapaUnidades(todas, unitsL, dias7, TODAY, 'dia'), [todas, unitsL, dias7]);
+
+  /* Numeros de hoje e tendencia: 14 dias terminados hoje; o ultimo e hoje, o indice 6 a semana passada,
+     a tendencia os ultimos 7. Sem janela util so se mostra o valor de hoje (nada de tendencia inventada).
+     contagemPorDia nao salta viaturas inativas: filtra-se aqui para os cartoes baterem certo com a mare */
+  const numeros = useMemo(() => {
+    const ativos = new Set(unidadesAtivas(unitsL).map((u) => u.id));
+    const base = (janelaUtil ? todas : hojeL).filter((r) => ativos.has(r.unit_id));
+    const n = janelaUtil ? 14 : 1;
+    const medida = (serie) => ({
+      hoje: serie[n - 1],
+      semanaPassada: janelaUtil ? serie[6] : null,
+      serie: janelaUtil ? serie.slice(7) : null,
+    });
+    return {
+      levantamentos: medida(contagemPorDia(base, TODAY, n, 'check_in')),
+      devolucoes: medida(contagemPorDia(base, TODAY, n, 'check_out')),
+      narua: medida(serieOcupadas(base, unitsL, TODAY, n, TODAY, 'dia')),
+      ativas: ativos,
+    };
+  }, [unitsL, todas, hojeL, janelaUtil]);
+
+  if (loading) return <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>;
+
+  const hojeAtivas = hojeL.filter((r) => numeros.ativas.has(r.unit_id));
+  const levantamentosPendentes = hojeAtivas.filter((r) => r.check_in === TODAY && r.status === 'pending').length;
+  const aindaNaRua = hojeAtivas.filter((r) => r.check_out === TODAY && r.status === 'checked_in').length;
+
+  /* Delta: subida boa, descida a pedir atencao, sem variacao neutro */
+  const tomDe = (delta) => {
+    if (!delta) return null;
+    if (delta.startsWith('+')) return 'bom';
+    if (delta.startsWith('-')) return 'aviso';
+    return null;
+  };
+  const tileDe = (id, label, medida, delta, nota) => {
+    /* reservas de hoje ou viaturas falhadas: um travessao, sem variacao nem tendencia (zero seria uma mentira) */
+    if (hojeFalhou || unidadesFalhou) {
+      return { id, label, value: '—', delta: null, deltaTom: null, deltaTitulo: null, nota: null, serie: null, serieRotulo: null };
+    }
+    return {
+      id,
+      label,
+      value: String(medida.hoje),
+      delta,
+      deltaTom: tomDe(delta),
+      deltaTitulo: delta ? t('dashboard.mare.vsLastWeek') : null,
+      /* lista de hoje possivelmente cortada: os numeros podem estar por baixo */
+      nota: hojeCortada ? t('dashboard.mare.truncated.today') : nota,
+      serie: medida.serie,
+      serieRotulo: medida.serie ? t('dashboard.mare.sparkline', { label, values: medida.serie.map((v) => String(v)).join(', ') }) : null,
+    };
+  };
+
+  /* Mensagens de erro: a causa mais provavel primeiro */
+  const erroHoje = hojeFalhou ? t('dashboard.mare.errors.today') : (unidadesFalhou ? t('dashboard.mare.errors.units') : null);
+  const erroDias = unidadesFalhou ? t('dashboard.mare.errors.units') : (janelaFalhou ? t('dashboard.mare.errors.days') : null);
 
   const tiles = [
-    { id: 'disponiveis', icon: Car, tone: 'ocean', label: t('dashboard.rentacar.availableVehicles'), value: String(kpis.available) },
-    { id: 'avaliacao', icon: Star, tone: 'sand', label: t('dashboard.tiles.rating'), value: molde.avaliacao != null ? Number(molde.avaliacao).toFixed(1) : '—' },
-    { id: 'medio', icon: Euro, tone: 'success', label: t('dashboard.tiles.avgValue'), value: medio != null ? euros(medio) : '—' },
-    { id: 'receber', icon: AlertTriangle, tone: 'warning', label: t('dashboard.tiles.toReceive'), value: euros(porReceber(molde.porPagar)) },
+    tileDe(
+      'levantamentos', t('dashboard.mare.rentacar.tiles.pickups'), numeros.levantamentos,
+      variacaoSemana(numeros.levantamentos.hoje, numeros.levantamentos.semanaPassada),
+      levantamentosPendentes > 0
+        ? t('dashboard.mare.rentacar.notes.pickupsPending', { n: levantamentosPendentes })
+        : t('dashboard.mare.rentacar.notes.pickupsAllConfirmed'),
+    ),
+    tileDe(
+      'devolucoes', t('dashboard.mare.rentacar.tiles.returns'), numeros.devolucoes,
+      variacaoSemana(numeros.devolucoes.hoje, numeros.devolucoes.semanaPassada),
+      t('dashboard.mare.rentacar.notes.returnsStillOut', { n: aindaNaRua }),
+    ),
+    tileDe(
+      'narua', t('dashboard.mare.rentacar.tiles.out'), numeros.narua,
+      variacaoSemana(numeros.narua.hoje, numeros.narua.semanaPassada),
+      t('dashboard.mare.rentacar.notes.outVehicles', { n: numeros.narua.hoje, total: numeros.ativas.size }),
+    ),
+    {
+      id: 'receber',
+      label: t('dashboard.tiles.toReceive'),
+      value: eurosInteiros(porReceber(porPagar)),
+      delta: porPagar.length > 0 ? String(porPagar.length) : null,
+      deltaTom: 'aviso',
+      nota: t('dashboard.mare.notes.toReceive', { n: porPagar.length }),
+      serie: null,
+    },
   ];
 
   return (
     <div className="space-y-4">
-      <HeroCard
-        receita={receita}
-        variacao={resumo?.atual && resumo?.anterior ? variacaoPercentual(resumo.atual.receita, resumo.anterior.receita) : null}
-        serie={serieReceitaAcumulada(molde.receitaDia, periodo.inicio, TODAY)}
-        ocupacao={kpis.ocupacao}
-        rotuloOcupacao={t('dashboard.hero.occupancyToday')}
-        volume={t('dashboard.hero.vehiclesRented', { n: kpis.alugados, total: kpis.ativos })}
-        hojeValor={t('dashboard.hero.pickups', { n: levantamentos.length })}
-        hojeDetalhe={t('dashboard.hero.returns', { n: devolucoes.length })}
-        mesNome={mesNome}
-      />
+      <TilesTendencia tiles={tiles} />
 
-      <StatTiles tiles={tiles} />
+      <MareNoites curva={curva} tipo="rentacar" erro={erroDias} cortada={janelaCortada} />
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-4 items-start">
-        <DayAgenda
+        <AgendaReservas
           eventos={eventos}
-          agoraMin={agora.getHours() * 60 + agora.getMinutes()}
-          onAbrir={() => navigate('/calendario')}
-          resumo={t('dashboard.agenda.summaryRentacar', { a: levantamentos.length, d: devolucoes.length })}
+          reservas={hojeL}
+          unidades={unitsL}
+          tipo="rentacar"
+          erro={erroHoje}
           vazio={<EmptyState icon={Car} title={t('dashboard.agenda.empty')} />}
         />
-        <div className="space-y-4">
-          <AttentionPanel items={attentionItems} />
-          <Shortcuts />
-          <NextDaysStrip dias={next7} contagens={levantamentosPorDia} hoje={TODAY} lang={lang} onAbrir={() => navigate('/calendario')} />
-        </div>
+        <AttentionPanel items={attentionItems} />
+      </div>
+
+      {/* Mapa de 14 dias no ecra largo; no telemovel, os proximos 7 dias */}
+      <div className="hidden md:block">
+        <OcupacaoUnidades mapa={mapa14} dias={dias14} tipo="rentacar" erro={erroDias} cortada={janelaCortada} />
+      </div>
+      <div className="md:hidden">
+        <OcupacaoUnidades compacto mapa={mapa7} dias={dias7} tipo="rentacar" erro={erroDias} cortada={janelaCortada} />
       </div>
 
       {/* Frota */}
@@ -332,7 +394,7 @@ export default function RentacarDashboard() {
           </button>
         </header>
         <div className="p-4">
-          <VehicleFleet units={units} getState={getVehicleState} onSelect={setSelected} />
+          <VehicleFleet units={unitsL} getState={getVehicleState} onSelect={setSelected} />
         </div>
       </section>
 
