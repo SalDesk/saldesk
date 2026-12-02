@@ -167,8 +167,8 @@ describe('OcupacaoDias: erro e lista cortada (revisao final)', () => {
     const linhasSala = mapaServicos(rs, mesas, DIAS, { almoco: 'Almoço', jantar: 'Jantar' });
     render(<OcupacaoDias tipo="restaurant" linhas={linhasSala} dias={DIAS} />);
     expect(screen.getByText('Almoço e jantar nos próximos 14 dias')).toBeInTheDocument();
-    expect(screen.getByText('Lugares reservados por serviço')).toBeInTheDocument();
-    const tabela = screen.getByRole('table', { name: 'Percentagem de lugares reservados ao almoço e ao jantar, por dia' });
+    expect(screen.getByText('Lugares ocupados no pico de cada serviço')).toBeInTheDocument();
+    const tabela = screen.getByRole('table', { name: 'Lotação no pico de cada serviço, almoço e jantar, por dia' });
     expect(within(tabela).getByRole('rowheader', { name: 'Almoço' })).toBeInTheDocument();
     expect(within(tabela).getByRole('rowheader', { name: 'Jantar' })).toBeInTheDocument();
     expect(screen.queryByText('Ocupação dos próximos 14 dias')).toBeNull();

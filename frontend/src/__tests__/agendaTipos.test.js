@@ -129,8 +129,13 @@ describe('agendaTipos: restaurante', () => {
   });
 
   it('so_estados_ativos_no_restaurante', () => {
-    const ev = eventosRestaurante({ reservas: ['cancelled', 'checked_out', 'no_show'].map((s) => rr({ status: s })), unidades: [MESA], pedidos: [], hoje: HOJE, t });
+    const ev = eventosRestaurante({ reservas: ['cancelled', 'no_show'].map((s) => rr({ status: s })), unidades: [MESA], pedidos: [], hoje: HOJE, t });
     expect(ev).toEqual([]);
+  });
+
+  it('restaurante_inclui_reservas_concluidas', () => {
+    const ev = eventosRestaurante({ reservas: [rr({ status: 'checked_out' })], unidades: [MESA], pedidos: [], hoje: HOJE, t });
+    expect(ev).toHaveLength(1);
   });
 
   it('mesa_sem_numero_usa_o_nome', () => {

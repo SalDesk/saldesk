@@ -14,7 +14,7 @@ import OcupacaoDias from '../../components/dashboard/OcupacaoDias';
 import TilesTendencia from '../../components/dashboard/TilesTendencia';
 import EmptyState from '../../components/ui/EmptyState';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
-import { eurosInteiros, rotuloOcasiao } from '../reservations/shared';
+import { eurosInteiros, rotuloOcasiao, rotuloTurno } from '../reservations/shared';
 import { TODAY, uniaoPorId, CELL, unitStatus, parseVehicleMeta, TableMap, ZONE_KEYS } from './shared';
 import { buildAttentionItems, unpaidReservations } from './dashboardLogic';
 import { porReceber, paraMinutos } from './agendaLogic';
@@ -76,7 +76,7 @@ function TableDetailCard({ unit, state, reservation, onClose, onNavigate }) {
           <div className="bg-n-50 rounded-md p-3 mb-4 space-y-1">
             <p className="text-sm font-display font-semibold text-n-900">{reservation.customer_name || '—'}</p>
             <p className="text-xs font-body text-n-500">
-              {reservation.guests} {t('dashboard.restaurant.people')}{gm.turno ? ` · ${t('dashboard.restaurant.shift', { turno: gm.turno })}` : ''}
+              {reservation.guests} {t('dashboard.restaurant.people')}{gm.turno ? ` · ${t('dashboard.restaurant.shift', { turno: rotuloTurno(gm.turno, t) })}` : ''}
             </p>
             {gm.ocasiao && <p className="text-xs font-body text-n-400">{rotuloOcasiao(gm.ocasiao, t)}</p>}
             {gm.pedidos_especiais && <p className="text-xs font-body text-n-400 italic">{gm.pedidos_especiais}</p>}
@@ -178,13 +178,11 @@ export default function RestaurantDashboard() {
     return soma;
   }, [reservasMesaHoje]);
 
-  /* Pre-pedidos de reservas em pratos nao contam */
-  const pedidosMesa = useMemo(() => {
-    const idsPratos = new Set(
-      todas.filter((r) => PRATOS.includes(unitsL.find((x) => x.id === r.unit_id)?.unit_type)).map((r) => r.id),
-    );
-    return pedidosL.filter((p) => !idsPratos.has(p.reservation_id));
-  }, [pedidosL, todas, unitsL]);
+  /* Reservas que contam para os pre-pedidos: ativas e em mesas ativas (pratos, canceladas e no-show ficam fora) */
+  const idsReservasMesa = useMemo(() => {
+    const mesasIds = new Set(mesasAtivas(unitsL).map((m) => m.id));
+    return new Set(todas.filter((r) => ativa(r) && mesasIds.has(r.unit_id)).map((r) => r.id));
+  }, [todas, unitsL]);
 
   /* Agenda: reservas de mesa por hora (agendaTipos.js) */
   const eventos = useMemo(
@@ -245,9 +243,9 @@ export default function RestaurantDashboard() {
     return {
       reservas: medida(contagemMesas(base, unitsL, TODAY, n, 'reservas')),
       pessoas: medida(contagemMesas(base, unitsL, TODAY, n, 'pessoas')),
-      prepedidos: medida(seriePrePedidos(pedidosMesa, TODAY, utilPedidos ? 14 : 1), utilPedidos),
+      prepedidos: medida(seriePrePedidos(pedidosL, TODAY, utilPedidos ? 14 : 1, idsReservasMesa), utilPedidos),
     };
-  }, [unitsL, todas, hojeL, janelaUtil, pedidosMesa, pedidosCortados]);
+  }, [unitsL, todas, hojeL, janelaUtil, pedidosL, idsReservasMesa, pedidosCortados]);
 
   if (loading) return <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>;
 

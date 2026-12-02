@@ -294,7 +294,9 @@ describe('RestaurantDashboard (Hoje)', () => {
 
   it('uma lista de 200 pré-pedidos mostra o valor de hoje sem tendência', async () => {
     const duzentos = Array.from({ length: 200 }, (_, i) => pedido(`o${i}`, `x${i}`, i < 150 ? HOJE : diaLocal(-1)));
-    carregaServicos({ hoje: [reserva({ id: 'h1', start_time: '13:00:00' })], pedidos: duzentos });
+    /* cada pedido de hoje tem a sua reserva de mesa de hoje */
+    const reservasHoje = Array.from({ length: 150 }, (_, i) => reserva({ id: `x${i}`, start_time: '13:00:00' }));
+    carregaServicos({ hoje: reservasHoje, pedidos: duzentos });
     renderRestaurant();
     await screen.findByText('Pré-pedidos hoje');
     const prePedidos = cartao('Pré-pedidos hoje');
@@ -319,6 +321,50 @@ describe('RestaurantDashboard (Hoje)', () => {
     await screen.findByText('Pré-pedidos hoje');
     expect(within(cartao('Pré-pedidos hoje')).getByText('—')).toBeInTheDocument();
     expect(within(cartao('Reservas hoje')).getByText('1')).toBeInTheDocument();
+  });
+
+  it('uma reserva concluida aparece na agenda e o total da agenda iguala o cartao Reservas hoje', async () => {
+    carregaServicos({
+      hoje: [
+        reserva({ id: 'a1', customer_name: 'Ana Almoço', start_time: '13:00:00', status: 'checked_out' }),
+        reserva({ id: 'j1', customer_name: 'Rui Jantar', start_time: '20:00:00' }),
+      ],
+    });
+    renderRestaurant();
+    expect(await screen.findByRole('button', { name: /Ana Almoço/ })).toBeInTheDocument();
+    expect(within(cartao('Reservas hoje')).getByText('2')).toBeInTheDocument();
+    expect(screen.getByText(/^2 reservas · 4 pessoas$/)).toBeInTheDocument();
+  });
+
+  it('o cartao da mesa mostra o turno e a ocasiao traduzidos', async () => {
+    carregaServicos({
+      hoje: [reserva({
+        id: 'c1', status: 'checked_in', start_time: '20:00:00', customer_name: 'Rui Jantar',
+        notes_guest: JSON.stringify({ turno: 'jantar', ocasiao: 'lua_de_mel' }),
+      })],
+    });
+    renderRestaurant();
+    const mapa = (await screen.findByText('Mapa de Mesas — Hoje')).closest('section');
+    fireEvent.click(await within(mapa).findByText('Mesa 1'));
+    const detalhe = screen.getByText(/Turno Jantar/).parentElement;
+    expect(within(detalhe).getByText('Lua-de-mel')).toBeInTheDocument();
+    expect(screen.queryByText(/Turno jantar/)).not.toBeInTheDocument();
+  });
+
+  it('pre-pedidos contam reservas distintas e ignoram reservas canceladas', async () => {
+    carregaServicos({
+      hoje: [
+        reserva({ id: 'r1', start_time: '13:00:00' }),
+        reserva({ id: 'r2', start_time: '14:00:00' }),
+        reserva({ id: 'x1', start_time: '15:00:00', status: 'cancelled' }),
+      ],
+      pedidos: [pedido('o1', 'r1'), pedido('o2', 'r1'), pedido('o3', 'x1')],
+    });
+    renderRestaurant();
+    await screen.findByText('Reservas hoje');
+    const prePedidos = cartao('Pré-pedidos hoje');
+    expect(within(prePedidos).getByText('1')).toBeInTheDocument();
+    expect(within(prePedidos).getByText('de 2 reservas')).toBeInTheDocument();
   });
 
   it('a maré da sala mostra os grupos de almoço e jantar', async () => {

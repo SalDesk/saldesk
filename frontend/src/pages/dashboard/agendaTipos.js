@@ -7,7 +7,7 @@ export const HORA_CHEGADA_HOTEL = '14:00';
 export const HORA_PARTIDA_HOTEL = '11:00';
 export const DURACAO_MESA_MIN = 90;
 
-const ESTADOS_RESTAURANTE = ['pending', 'confirmed', 'checked_in'];
+const ESTADOS_RESTAURANTE = ['pending', 'confirmed', 'checked_in', 'checked_out'];
 const PRATOS = ['menu_item', 'tasting_menu'];
 
 function lista(valor) {

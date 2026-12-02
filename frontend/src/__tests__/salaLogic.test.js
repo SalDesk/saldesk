@@ -114,9 +114,22 @@ describe('seriePrePedidos', () => {
       ped('o1'),
       ped('o2', { status: 'cancelled' }),
       ped('o3', { reservation_id: null, reservations: null }),
-      ped('o4', { reservations: { check_in: '2026-12-01' } }),
+      ped('o4', { reservation_id: 'r2', reservations: { check_in: '2026-12-01' } }),
     ];
     expect(seriePrePedidos(pedidos, HOJE, 3)).toEqual([0, 1, 1]);
+  });
+});
+
+describe('seriePrePedidos: reservas distintas e validas', () => {
+  const ped = (id, reservation_id, extra = {}) => ({
+    id, reservation_id, status: 'pending', reservations: { check_in: HOJE }, ...extra,
+  });
+  it('seriePrePedidos_dois_pedidos_da_mesma_reserva_contam_1', () => {
+    expect(seriePrePedidos([ped('o1', 'r1'), ped('o2', 'r1')], HOJE, 1)).toEqual([1]);
+  });
+  it('seriePrePedidos_reserva_fora_do_conjunto_valido_nao_conta', () => {
+    const validos = new Set(['r1']);
+    expect(seriePrePedidos([ped('o1', 'r1'), ped('o2', 'r2')], HOJE, 1, validos)).toEqual([1]);
   });
 });
 
@@ -147,5 +160,23 @@ describe('mapaServicos', () => {
   it('descricao invalida ou nao texto nao rebenta', () => {
     const us = [mesa('a', null, { capacity: 3, description: '{mau' }), mesa('b', null, { capacity: 2, description: { x: 1 } })];
     expect(mapaServicos([], us, dias, rotulos)[0].celulas[0].capacidade).toBe(5);
+  });
+
+  it('mapaServicos_rotacao_de_mesas_usa_pico', () => {
+    const us = [mesa('a', 6)];
+    /* 19:00 e 21:00 de 90 min nao se sobrepoem: o pico e 4, nao 8 */
+    const seq2 = mapaServicos([res('a', '19:00', 4), res('a', '21:00', 4)], us, dias, rotulos);
+    expect(seq2[1].celulas[0]).toEqual({ data: HOJE, pessoas: 8, capacidade: 6, pct: 67 });
+    /* 19:00 e 20:00 sobrepoem-se: 8 pessoas ao mesmo tempo */
+    const junto = mapaServicos([res('a', '19:00', 4), res('a', '20:00', 4)], us, dias, rotulos);
+    expect(junto[1].celulas[0]).toEqual({ data: HOJE, pessoas: 8, capacidade: 6, pct: 133 });
+  });
+
+  it('mapaServicos_pico_respeita_duration_minutes', () => {
+    const us = [mesa('a', 6)];
+    const linhas = mapaServicos([
+      res('a', '19:00', 4, { duration_minutes: 30 }), res('a', '19:30', 4, { duration_minutes: 30 }),
+    ], us, dias, rotulos);
+    expect(linhas[1].celulas[0]).toEqual({ data: HOJE, pessoas: 8, capacidade: 6, pct: 67 });
   });
 });

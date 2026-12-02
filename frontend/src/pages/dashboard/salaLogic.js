@@ -111,24 +111,24 @@ export function contagemMesas(reservas, unidades, fimData, n, medida) {
   return dias.map((d) => porDia.get(d));
 }
 
-/* Pre-pedidos por dia da reserva: pedidos nao cancelados com reserva, sem duplicados por id */
-export function seriePrePedidos(pedidos, fimData, n) {
+/* Pre-pedidos por dia da reserva: reservas distintas com pelo menos um pedido nao cancelado.
+   `validos` (opcional) e o conjunto de ids de reservas que contam (ativas, em mesas ativas). */
+export function seriePrePedidos(pedidos, fimData, n, validos) {
   const dias = diasSeguintes(somarDias(fimData, -(n - 1)), n);
   const porDia = new Map(dias.map((d) => [d, 0]));
-  const vistos = new Set();
+  const reservasVistas = new Set();
   lista(pedidos).forEach((p) => {
     if (p.status === 'cancelled' || !p.reservation_id) return;
-    if (p.id !== undefined && p.id !== null) {
-      if (vistos.has(p.id)) return;
-      vistos.add(p.id);
-    }
+    if (validos && !validos.has(p.reservation_id)) return;
+    if (reservasVistas.has(p.reservation_id)) return;
+    reservasVistas.add(p.reservation_id);
     const dia = p.reservations?.check_in;
     if (porDia.has(dia)) porDia.set(dia, porDia.get(dia) + 1);
   });
   return dias.map((d) => porDia.get(d));
 }
 
-/* Linhas almoco e jantar para OcupacaoDias: pessoas por dia e servico contra os lugares das mesas */
+/* Linhas almoco e jantar para OcupacaoDias: pessoas por dia e servico; pct = pico de pessoas sentadas ao mesmo tempo contra os lugares das mesas */
 export function mapaServicos(reservas, unidades, dias, rotulos) {
   const lugares = mesasAtivas(unidades).reduce((s, m) => s + lugaresDe(m), 0);
   const capacidade = lugares > 0 ? lugares : null;
@@ -137,14 +137,23 @@ export function mapaServicos(reservas, unidades, dias, rotulos) {
     tourId: servico,
     nome: rotulos?.[servico] ?? '',
     celulas: lista(dias).map((data) => {
-      const pessoas = validas
-        .filter((r) => {
-          const min = paraMinutos(r.start_time);
-          return r.check_in === data && min !== null && servicoDe(min) === servico;
-        })
-        .reduce((s, r) => s + pessoasDe(r), 0);
+      const doServico = validas
+        .map((r) => ({ r, min: paraMinutos(r.start_time) }))
+        .filter(({ r, min }) => r.check_in === data && min !== null && servicoDe(min) === servico)
+        .map(({ r, min }) => {
+          const duracao = Number(r.duration_minutes) > 0 ? Number(r.duration_minutes) : DURACAO_MESA_MIN;
+          return { inicioMin: min, fimMin: min + duracao, pessoas: pessoasDe(r) };
+        });
+      const pessoas = doServico.reduce((soma, x) => soma + x.pessoas, 0);
+      /* pico: o maximo de pessoas sentadas ao mesmo tempo (a rotacao de mesas nao soma) */
+      const pico = doServico.reduce((maior, x) => {
+        const juntas = doServico
+          .filter((y) => y.inicioMin <= x.inicioMin && y.fimMin > x.inicioMin)
+          .reduce((soma, y) => soma + y.pessoas, 0);
+        return Math.max(maior, juntas);
+      }, 0);
       return {
-        data, pessoas, capacidade, pct: capacidade === null ? null : Math.round((pessoas / capacidade) * 100),
+        data, pessoas, capacidade, pct: capacidade === null ? null : Math.round((pico / capacidade) * 100),
       };
     }),
   }));
