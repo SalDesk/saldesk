@@ -73,6 +73,13 @@ describe('guardas por tipo de operador', () => {
   });
 });
 
+describe('seed-rentacar.sql viaturas', () => {
+  test('o JSON da viatura inclui chauffeur_daily_rate, so para Executivo', () => {
+    const sql = ler('seed-rentacar.sql');
+    expect(sql).toMatch(/'chauffeur_daily_rate',\s*CASE WHEN ve\.tipo = 'Executivo' THEN 40 END/);
+  });
+});
+
 describe('marcar-demo.sql', () => {
   const sql = ler('marcar-demo.sql');
 

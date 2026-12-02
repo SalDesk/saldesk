@@ -138,6 +138,7 @@ BEGIN
            'brand', ve.marca, 'model', ve.modelo, 'year', ve.ano, 'plate', ve.matricula,
            'color', ve.cor, 'seats', ve.lugares,
            'transmission', ve.caixa, 'fuel', ve.combustivel,
+           'chauffeur_daily_rate', CASE WHEN ve.tipo = 'Executivo' THEN 40 END,
            'amenities', '[]'::json, 'included_items', '[]'::json,
            'seguro_expiry', (v_hoje + ve.seguro)::text,
            'iuc_expiry', (v_hoje + ve.iuc)::text,
