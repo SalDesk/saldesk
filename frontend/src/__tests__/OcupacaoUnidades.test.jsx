@@ -100,4 +100,19 @@ describe('OcupacaoUnidades (mapa dos quartos)', () => {
     expect(texto).toContain('dom');
     expect(texto.toLowerCase()).not.toContain('domingo');
   });
+  it('rentacar: titulo das viaturas e celula Na rua', () => {
+    const unidades = [{ id: 'v1', name: 'Fiat Panda', status: 'active' }];
+    const reservas = [{ id: 'c1', unit_id: 'v1', check_in: '2026-11-29', check_out: '2026-11-30', status: 'confirmed' }];
+    const mapa = mapaUnidades(reservas, unidades, DIAS, HOJE, 'dia');
+    render(<OcupacaoUnidades mapa={mapa} dias={DIAS} tipo="rentacar" />);
+    expect(screen.getByRole('heading', { name: 'Viaturas nos próximos 14 dias' })).toBeInTheDocument();
+    const linha = screen.getByRole('row', { name: /Fiat Panda/ });
+    expect(within(linha).getAllByTitle('Na rua').length).toBeGreaterThan(0);
+  });
+
+  it('rentacar em ingles mostra Vehicles over the next 14 days', () => {
+    useUiStore.setState({ lang: 'en' });
+    render(<OcupacaoUnidades mapa={{ linhas: [], total: [] }} dias={DIAS} tipo="rentacar" />);
+    expect(screen.getByRole('heading', { name: 'Vehicles over the next 14 days' })).toBeInTheDocument();
+  });
 });

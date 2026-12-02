@@ -92,4 +92,20 @@ describe('MareNoites', () => {
     expect(container.textContent).toContain('29 dom');
     expect(container.textContent.toLowerCase()).not.toContain('domingo');
   });
+  it('rentacar: titulo, Hoje, Livres hoje e rotulo com viaturas', () => {
+    const reservas = [{ id: 'c1', unit_id: 'q1', status: 'confirmed', check_in: '2026-11-28', check_out: '2026-11-30' }];
+    const curva = curvaOcupacao(reservas, UNIDADES, HOJE, { regra: 'dia' });
+    const { container } = render(<MareNoites curva={curva} tipo="rentacar" />);
+    expect(screen.getByText('Maré da frota')).toBeInTheDocument();
+    expect(screen.getByText('Hoje').previousElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Livres hoje').previousElementSibling).toHaveTextContent('2');
+    expect(container.querySelector('svg[role="img"]').getAttribute('aria-label')).toContain('viaturas');
+  });
+
+  it('rentacar em ingles mostra Fleet tide', () => {
+    useUiStore.setState({ lang: 'en' });
+    const reservas = [{ id: 'c1', unit_id: 'q1', status: 'confirmed', check_in: '2026-11-28', check_out: '2026-11-30' }];
+    render(<MareNoites curva={curvaOcupacao(reservas, UNIDADES, HOJE, { regra: 'dia' })} tipo="rentacar" />);
+    expect(screen.getByText('Fleet tide')).toBeInTheDocument();
+  });
 });
