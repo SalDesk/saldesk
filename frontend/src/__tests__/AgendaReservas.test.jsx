@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import AgendaReservas from '../components/dashboard/AgendaReservas';
 import useUiStore from '../store/uiStore';
 import { eurosDecimais } from '../pages/reservations/shared';
+import { eventosRestaurante } from '../pages/dashboard/agendaTipos';
 
 vi.mock('../components/reservations/ReservationDetailModal', () => ({
   default: ({ reservationId, open }) => (open ? <div>{`modal:${reservationId}`}</div> : null),
@@ -169,5 +170,87 @@ describe('AgendaReservas rentacar', () => {
     expect(linhasR()[1]).toHaveTextContent('Return');
     const painel = screen.getByRole('complementary', { name: 'Booking detail' });
     expect(within(painel).getByText('Vehicle')).toBeInTheDocument();
+  });
+});
+
+/* ── Restaurante: reservas de mesa ─────────────────────────── */
+describe('AgendaReservas restaurante', () => {
+  const MESAS = [
+    { id: 'm4', name: 'Mesa quatro', unit_type: 'table', description: JSON.stringify({ number: 4, zone: 'esplanada' }) },
+    { id: 'm7', name: 'Balcao', unit_type: 'table', description: 'texto livre' },
+  ];
+  const RES = [
+    { id: 'a', unit_id: 'm4', status: 'confirmed', customer_name: 'Bia Jantar', customer_country: 'PT', guests: 4, check_in: '2026-12-02', start_time: '20:00', notes_guest: JSON.stringify({ ocasiao: 'Aniversário', pedidos_especiais: 'Sem gluten' }) },
+    { id: 'b', unit_id: 'm7', status: 'confirmed', customer_name: 'Caio Almoco', guests: 2, check_in: '2026-12-02', start_time: '13:00', notes_guest: '{nao json' },
+    { id: 'c', unit_id: 'm7', status: 'pending', customer_name: 'Dani SemHora', guests: 3, check_in: '2026-12-02' },
+  ];
+  const tStub = (k, p) => (p && p.name) || k;
+  const eventos = (pedidos = []) => eventosRestaurante({ reservas: RES, unidades: MESAS, pedidos, hoje: '2026-12-02', t: tStub });
+  const montarRest = (extra = {}) => render(
+    <AgendaReservas tipo="restaurant" eventos={eventos(extra.pedidos)} reservas={RES} unidades={MESAS} vazio={<p>Sem nada</p>} {...extra} />,
+  );
+  const linhasRest = () => screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'));
+  const painel = () => screen.getByRole('complementary', { name: /Detalhe da reserva|Booking detail/ });
+
+  it('ordena 13:00, 20:00 e sem hora no fim', () => {
+    montarRest();
+    const b = linhasRest();
+    expect(b).toHaveLength(3);
+    expect(b[0]).toHaveTextContent('13:00');
+    expect(b[1]).toHaveTextContent('20:00');
+    expect(b[2]).toHaveTextContent('—');
+  });
+
+  it('pilulas: almoco, jantar, por confirmar e mesa sem hora', () => {
+    montarRest();
+    const b = linhasRest();
+    expect(b[0]).toHaveTextContent('Almoço');
+    expect(b[1]).toHaveTextContent('Jantar');
+    expect(b[2]).toHaveTextContent('Por confirmar');
+    cleanup();
+    const sem = RES.map((r) => (r.id === 'c' ? { ...r, status: 'confirmed' } : r));
+    render(<AgendaReservas tipo="restaurant" eventos={eventosRestaurante({ reservas: sem, unidades: MESAS, hoje: '2026-12-02', t: tStub })} reservas={sem} unidades={MESAS} vazio={null} />);
+    expect(linhasRest()[2]).toHaveTextContent('Mesa');
+  });
+
+  it('o cabecalho mostra o resumo do restaurante', () => {
+    montarRest();
+    expect(screen.getByText('3 reservas · 9 pessoas')).toBeInTheDocument();
+  });
+
+  it('detalhe das 20:00: mesa, hora, pessoas, pre-pedido e ocasiao', () => {
+    montarRest({ pedidos: [{ id: 'o1', reservation_id: 'a', status: 'confirmed' }] });
+    fireEvent.click(linhasRest()[1]);
+    const p = painel();
+    const valor = (rotulo) => within(p).getByText(rotulo).nextElementSibling;
+    expect(valor('Mesa')).toHaveTextContent('Mesa 4 · Esplanada');
+    expect(valor('Hora')).toHaveTextContent('20:00');
+    expect(valor('Pessoas')).toHaveTextContent(/^4$/);
+    expect(valor('Pré-pedido')).toHaveTextContent('Sim');
+    expect(valor('Ocasião')).toHaveTextContent('Aniversário');
+    expect(valor('Pedidos especiais')).toHaveTextContent('Sem gluten');
+  });
+
+  it('JSON invalido em notes_guest nao mostra ocasiao nem rebenta; mesa cai no nome da unidade', () => {
+    montarRest();
+    const p = painel();
+    expect(within(p).queryByText('Ocasião')).toBeNull();
+    expect(within(p).queryByText('Pedidos especiais')).toBeNull();
+    expect(within(p).getByText('Balcao')).toBeInTheDocument();
+  });
+
+  it('pedido cancelado da Nao no pre-pedido', () => {
+    montarRest({ pedidos: [{ id: 'o1', reservation_id: 'a', status: 'cancelled' }] });
+    fireEvent.click(linhasRest()[1]);
+    expect(within(painel()).getByText('Pré-pedido').nextElementSibling).toHaveTextContent('Não');
+  });
+
+  it('em ingles mostra Table, Pre-order e Lunch', () => {
+    useUiStore.setState({ lang: 'en' });
+    montarRest({ pedidos: [{ id: 'o1', reservation_id: 'b', status: 'confirmed' }] });
+    expect(linhasRest()[0]).toHaveTextContent('Lunch');
+    const p = painel();
+    expect(within(p).getByText('Table')).toBeInTheDocument();
+    expect(within(p).getByText('Pre-order').nextElementSibling).toHaveTextContent('Yes');
   });
 });
