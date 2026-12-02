@@ -113,7 +113,7 @@ BEGIN
   ) ON COMMIT DROP;
   CREATE TEMP TABLE _demo_pratos (
     idx integer, nome text, nome_en text, desc_pt text, desc_en text, categoria text,
-    alergenos text[], dietas text[], destaque boolean, prato_dia boolean, preco numeric
+    alergenos text[], dietas text[], destaque boolean, prato_dia text, preco numeric
   ) ON COMMIT DROP;
   -- turno: 1 almoco, 2 jantar cedo, 3 jantar tarde. Colunas a null sao calculadas na inclusao das reservas
   CREATE TEMP TABLE _demo_res (
@@ -161,12 +161,12 @@ BEGIN
 
   -- Pratos: 6, no formato do menu digital (descricao em JSON, preco por pessoa)
   INSERT INTO _demo_pratos VALUES
-    (1, 'Pasteis de atum',      'Tuna pastries',       'Pasteis fritos recheados com atum e cebola.',               'Fried pastries filled with tuna and onion.',            'entradas',          ARRAY['gluten', 'peixe'],   ARRAY[]::text[],              false, false, 8),
-    (2, 'Cachupa rica',         'Rich cachupa',        'O prato nacional, com milho, feijao, carnes e enchidos.',   'The national dish, with corn, beans, meats and sausage.', 'pratos_principais', ARRAY[]::text[],            ARRAY['sem_gluten'],         true,  false, 14),
-    (3, 'Peixe grelhado do dia', 'Grilled fish of the day', 'Peixe fresco grelhado, com batata cozida e legumes.', 'Fresh grilled fish with boiled potato and vegetables.', 'pratos_principais', ARRAY['peixe'],          ARRAY['sem_gluten'],         false, true,  18),
-    (4, 'Lagosta grelhada',     'Grilled lobster',     'Lagosta local grelhada com manteiga de alho.',              'Local lobster grilled with garlic butter.',             'pratos_principais', ARRAY['marisco', 'lactose'], ARRAY['sem_gluten'],      true,  false, 25),
-    (5, 'Pudim de leite',       'Milk pudding',        'Pudim caseiro com calda de caramelo.',                      'Homemade pudding with caramel sauce.',                  'sobremesas',        ARRAY['lactose', 'ovos'],   ARRAY['vegetariano'],        false, false, 8),
-    (6, 'Ponche de cana',       'Sugarcane punch',     'Aguardente de cana com mel e sumo de limao.',               'Sugarcane spirit with honey and lime juice.',           'bebidas',           ARRAY[]::text[],            ARRAY['vegan'],              false, false, 9);
+    (1, 'Pasteis de atum',      'Tuna pastries',       'Pasteis fritos recheados com atum e cebola.',               'Fried pastries filled with tuna and onion.',            'entradas',          ARRAY['gluten', 'peixe'],   ARRAY[]::text[],              false, '{}', 8),
+    (2, 'Cachupa rica',         'Rich cachupa',        'O prato nacional, com milho, feijao, carnes e enchidos.',   'The national dish, with corn, beans, meats and sausage.', 'pratos_principais', ARRAY[]::text[],            ARRAY['sem_gluten'],         true,  '{}', 14),
+    (3, 'Peixe grelhado do dia', 'Grilled fish of the day', 'Peixe fresco grelhado, com batata cozida e legumes.', 'Fresh grilled fish with boiled potato and vegetables.', 'pratos_principais', ARRAY['peixe'],          ARRAY['sem_gluten'],         false, '{"0": true, "1": true, "2": true, "3": true, "4": true, "5": true, "6": true}', 18),
+    (4, 'Lagosta grelhada',     'Grilled lobster',     'Lagosta local grelhada com manteiga de alho.',              'Local lobster grilled with garlic butter.',             'pratos_principais', ARRAY['marisco', 'lactose'], ARRAY['sem_gluten'],      true,  '{}', 25),
+    (5, 'Pudim de leite',       'Milk pudding',        'Pudim caseiro com calda de caramelo.',                      'Homemade pudding with caramel sauce.',                  'sobremesas',        ARRAY['lactose', 'ovos'],   ARRAY['vegetariano'],        false, '{}', 8),
+    (6, 'Ponche de cana',       'Sugarcane punch',     'Aguardente de cana com mel e sumo de limao.',               'Sugarcane spirit with honey and lime juice.',           'bebidas',           ARRAY[]::text[],            ARRAY['vegan'],              false, '{}', 9);
 
   INSERT INTO units (operator_id, name, description, unit_type, base_price, price_unit, capacity, status, conect_status)
   SELECT v_op,
@@ -174,7 +174,7 @@ BEGIN
          json_build_object(
            'name_en', p.nome_en, 'desc_pt', p.desc_pt, 'desc_en', p.desc_en,
            'category', p.categoria, 'allergens', to_json(p.alergenos), 'diets', to_json(p.dietas),
-           'featured', p.destaque, 'daily_special', p.prato_dia
+           'featured', p.destaque, 'daily_special', p.prato_dia::json
          )::text,
          'menu_item', p.preco, 'person', 1, 'active', 'draft'
   FROM _demo_pratos p

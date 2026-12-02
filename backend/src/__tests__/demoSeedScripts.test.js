@@ -88,6 +88,15 @@ describe('seed-rentacar.sql viaturas', () => {
   });
 });
 
+describe('seed-restaurant.sql pratos', () => {
+  test('daily_special segue o formato do menu (objecto por dia da semana), nao um booleano', () => {
+    const sql = ler('seed-restaurant.sql');
+    expect(sql).toMatch(/'daily_special', p\.prato_dia::json/);
+    expect(sql).not.toMatch(/prato_dia boolean/);
+    expect(sql).toMatch(/'\{"0": true, "1": true, "2": true, "3": true, "4": true, "5": true, "6": true\}'/);
+  });
+});
+
 describe('marcar-demo.sql', () => {
   const sql = ler('marcar-demo.sql');
 
