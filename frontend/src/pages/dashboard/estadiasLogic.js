@@ -21,10 +21,12 @@ export function ocupaNoite(reserva, noite, hoje) {
   return noite === hoje && reserva.status === 'checked_in' && reserva.check_out <= hoje;
 }
 
-/* Dia D (aluguer): reserva valida com check_in <= D <= check_out (o dia de devolucao conta) */
-export function ocupaDia(reserva, dia) {
+/* Dia D (aluguer): reserva valida com check_in <= D <= check_out (o dia de devolucao conta).
+   Excecao (so com hoje): levantamento feito com devolucao ja ultrapassada continua a ocupar a viatura so hoje. */
+export function ocupaDia(reserva, dia, hoje) {
   if (!ativa(reserva) || !reserva.check_in || !reserva.check_out) return false;
-  return reserva.check_in <= dia && dia <= reserva.check_out;
+  if (reserva.check_in <= dia && dia <= reserva.check_out) return true;
+  return !!hoje && dia === hoje && reserva.status === 'checked_in' && reserva.check_out < hoje;
 }
 
 /* Reservas utilizaveis: sem duplicados por id, em quartos ativos, com as duas datas */
@@ -44,7 +46,7 @@ function reservasValidas(reservas, ativas) {
 /* Predicado de ocupacao conforme a regra: 'noite' (hotel) ou 'dia' (rent-a-car) */
 function regraDe(regra, hoje) {
   return regra === 'dia'
-    ? (r, data) => ocupaDia(r, data)
+    ? (r, data) => ocupaDia(r, data, hoje)
     : (r, data) => ocupaNoite(r, data, hoje);
 }
 
@@ -93,13 +95,19 @@ export function contagemPorDia(reservas, fimData, n, campo) {
   return dias.map((d) => porDia.get(d));
 }
 
-/* Ocupacao percentual inteira por noite, n noites a acabar em fimData; zeros sem quartos ativos */
-export function serieOcupacaoPct(reservas, unidades, fimData, n, hoje) {
+/* Unidades ocupadas por data, n datas a acabar em fimData (mais antiga primeiro), pela regra 'noite' ou 'dia' */
+export function serieOcupadas(reservas, unidades, fimData, n, hoje, regra = 'noite') {
   const ativas = unidadesAtivas(unidades);
   const datas = diasSeguintes(somarDias(fimData, -(n - 1)), n);
-  if (ativas.length === 0) return datas.map(() => 0);
-  const contagens = ocupadasPorData(reservasValidas(reservas, ativas), datas, regraDe('noite', hoje));
-  return contagens.map((c) => Math.round((c / ativas.length) * 100));
+  return ocupadasPorData(reservasValidas(reservas, ativas), datas, regraDe(regra, hoje));
+}
+
+/* Ocupacao percentual inteira por noite, n noites a acabar em fimData; zeros sem quartos ativos */
+export function serieOcupacaoPct(reservas, unidades, fimData, n, hoje) {
+  const capacidade = unidadesAtivas(unidades).length;
+  const contagens = serieOcupadas(reservas, unidades, fimData, n, hoje, 'noite');
+  if (capacidade === 0) return contagens.map(() => 0);
+  return contagens.map((c) => Math.round((c / capacidade) * 100));
 }
 
 /* Mapa quartos x dias: uma linha por quarto ativo (na ordem recebida) e totais por dia */

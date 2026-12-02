@@ -96,3 +96,78 @@ describe('AgendaReservas', () => {
     expect(screen.getByText('Germany')).toBeInTheDocument();
   });
 });
+
+describe('AgendaReservas rentacar', () => {
+  const VIATURAS = [
+    { id: 'v1', name: 'Carro 1', description: JSON.stringify({ brand: 'Toyota', model: 'Yaris', plate: 'AB-12-CD' }) },
+    { id: 'v2', name: 'Carro Sem Meta', description: '' },
+  ];
+  const ALUGUERES = [
+    { id: 'a1', unit_id: 'v1', status: 'checked_in', customer_name: 'Rui Costa', customer_country: 'PT', guests: 2, check_in: '2026-11-29', check_out: '2026-12-02', total_price: 300, amount_paid: 100, driver_included: true },
+    { id: 'a2', unit_id: 'v2', status: 'confirmed', customer_name: 'Eva Lind', customer_country: 'DE', guests: 1, check_in: '2026-12-02', check_out: '2026-12-04', total_price: 100, amount_paid: 100, driver_included: false },
+    { id: 'a3', unit_id: 'v2', status: 'pending', customer_name: 'Zoe Ray', customer_country: 'DE', guests: 1, check_in: '2026-12-02', check_out: '2026-12-03', total_price: 50, amount_paid: 0 },
+  ];
+  const EV = [
+    { id: 'devolucao|a1', tipo: 'devolucao', inicio: null, inicioMin: null, titulo: 'Devolucao · Rui Costa', detalhe: 'Toyota Yaris', pendentes: 1 },
+    { id: 'levantamento|a2', tipo: 'levantamento', inicio: '09:30', inicioMin: 570, titulo: 'Levantamento · Eva Lind', detalhe: 'Carro Sem Meta', pendentes: 0 },
+  ];
+  const montarR = (extra = {}) => render(<AgendaReservas tipo="rentacar" eventos={EV} reservas={ALUGUERES} unidades={VIATURAS} vazio={<p>Sem nada</p>} {...extra} />);
+  const linhasR = () => screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'));
+
+  it('a levantamento com hora lista primeiro e a devolucao sem hora no fim com traco', () => {
+    montarR();
+    const b = linhasR();
+    expect(b[0]).toHaveTextContent('09:30');
+    expect(b[1]).toHaveTextContent('—');
+    expect(b[1]).toHaveTextContent('Devolucao');
+  });
+
+  it('as pilulas mostram Levantamento, Devolução e Por confirmar', () => {
+    montarR();
+    expect(linhasR()[0]).toHaveTextContent('Levantamento');
+    expect(linhasR()[1]).toHaveTextContent('Devolução');
+    cleanup();
+    montarR({ eventos: [{ id: 'levantamento|a3', tipo: 'levantamento', inicio: '10:00', inicioMin: 600, titulo: 'Levantamento · Zoe Ray', detalhe: '' }] });
+    expect(linhasR()[0]).toHaveTextContent('Por confirmar');
+  });
+
+  it('o cabecalho usa o resumo do rent-a-car', () => {
+    montarR();
+    expect(screen.getByText('1 levantamentos · 1 devoluções')).toBeInTheDocument();
+  });
+
+  it('a devolucao mostra viatura, dias e motorista, sem Pessoas', () => {
+    montarR();
+    fireEvent.click(linhasR()[1]);
+    const painel = screen.getByRole('complementary', { name: 'Detalhe da reserva' });
+    expect(within(painel).getByText('Viatura').nextElementSibling).toHaveTextContent('Toyota Yaris · AB-12-CD');
+    expect(within(painel).getByText('Dias').nextElementSibling).toHaveTextContent(/^3$/);
+    expect(within(painel).getByText('Motorista').nextElementSibling).toHaveTextContent('Sim');
+    expect(within(painel).getByText('Cliente').nextElementSibling).toHaveTextContent('Rui Costa');
+    expect(within(painel).queryByText('Pessoas')).toBeNull();
+    expect(within(painel).getByText(eurosDecimais(200))).toBeInTheDocument();
+  });
+
+  it('sem meta usa o nome da viatura e sem motorista nao mostra a linha', () => {
+    montarR();
+    const painel = screen.getByRole('complementary', { name: 'Detalhe da reserva' });
+    expect(within(painel).getByText('Viatura').nextElementSibling).toHaveTextContent('Carro Sem Meta');
+    expect(within(painel).queryByText('Motorista')).toBeNull();
+  });
+
+  it('Abrir reserva abre o modal com o id', () => {
+    montarR();
+    fireEvent.click(linhasR()[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir reserva' }));
+    expect(screen.getByText('modal:a1')).toBeInTheDocument();
+  });
+
+  it('em ingles mostra Pick-up, Return e Vehicle', () => {
+    useUiStore.setState({ lang: 'en' });
+    montarR();
+    expect(linhasR()[0]).toHaveTextContent('Pick-up');
+    expect(linhasR()[1]).toHaveTextContent('Return');
+    const painel = screen.getByRole('complementary', { name: 'Booking detail' });
+    expect(within(painel).getByText('Vehicle')).toBeInTheDocument();
+  });
+});

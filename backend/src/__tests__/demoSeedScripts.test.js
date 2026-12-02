@@ -4,7 +4,7 @@ const path = require('path');
 const DIR = path.join(__dirname, '..', '..', 'scripts', 'demo');
 const ler = (nome) => fs.readFileSync(path.join(DIR, nome), 'utf8');
 
-describe.each(['marcar-demo.sql', 'seed-hotel.sql'])('scripts de demonstracao: %s', (nome) => {
+describe.each(['marcar-demo.sql', 'seed-hotel.sql', 'seed-rentacar.sql'])('scripts de demonstracao: %s', (nome) => {
   const sql = ler(nome);
 
   test('contem o marcador __SLUG__', () => {
@@ -21,8 +21,8 @@ describe.each(['marcar-demo.sql', 'seed-hotel.sql'])('scripts de demonstracao: %
   });
 });
 
-describe('seed-hotel.sql', () => {
-  const sql = ler('seed-hotel.sql');
+describe.each(['seed-hotel.sql', 'seed-rentacar.sql'])('%s', (nome) => {
+  const sql = ler(nome);
 
   test('a guarda verifica is_demo e operator_type', () => {
     const guarda = sql.slice(0, sql.search(/delete from reviews/i));
@@ -57,6 +57,26 @@ describe('seed-hotel.sql', () => {
     pos.forEach((p) => expect(p).toBeGreaterThan(-1));
     const ordenado = [...pos].sort((a, b) => a - b);
     expect(pos).toEqual(ordenado);
+  });
+});
+
+describe('guardas por tipo de operador', () => {
+  test('seed-hotel.sql exige operator_type hotel', () => {
+    expect(ler('seed-hotel.sql')).toMatch(/v_tipo IS DISTINCT FROM 'hotel'/);
+  });
+
+  test('seed-rentacar.sql exige operator_type rentacar', () => {
+    const sql = ler('seed-rentacar.sql');
+    const guarda = sql.slice(0, sql.search(/delete from reviews/i));
+    expect(guarda).toMatch(/v_tipo IS DISTINCT FROM 'rentacar'/);
+    expect(guarda).not.toMatch(/'hotel'/);
+  });
+});
+
+describe('seed-rentacar.sql viaturas', () => {
+  test('o JSON da viatura inclui chauffeur_daily_rate, so para Executivo', () => {
+    const sql = ler('seed-rentacar.sql');
+    expect(sql).toMatch(/'chauffeur_daily_rate',\s*CASE WHEN ve\.tipo = 'Executivo' THEN 40 END/);
   });
 });
 
@@ -99,7 +119,7 @@ describe('marcar-demo.sql', () => {
   });
 });
 
-describe.each(['marcar-demo.sql', 'seed-hotel.sql'])('marcador do slug: %s', (nome) => {
+describe.each(['marcar-demo.sql', 'seed-hotel.sql', 'seed-rentacar.sql'])('marcador do slug: %s', (nome) => {
   const sql = ler(nome);
 
   test('o marcador aparece exactamente uma vez', () => {

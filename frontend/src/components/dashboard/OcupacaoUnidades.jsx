@@ -11,7 +11,7 @@ function Nota({ children }) {
   return <p className="text-[13px] font-body text-n-600">{children}</p>;
 }
 
-function Barras({ total, dias, erro, cortada }) {
+function Barras({ total, dias, tipo, erro, cortada }) {
   const t = useT();
   const lang = useLingua();
   return (
@@ -26,7 +26,7 @@ function Barras({ total, dias, erro, cortada }) {
             <div key={data} className="flex flex-col items-center gap-1.5">
               <div
                 role="img"
-                aria-label={t('dashboard.mare.units.hotel.barAria', { day: dia, pct })}
+                aria-label={t(`dashboard.mare.units.${tipo}.barAria`, { day: dia, pct })}
                 className="w-full h-16 rounded-md bg-ocean-50 flex items-end overflow-hidden"
               >
                 <div className={`w-full ${degrauDe(pct).fundo}`} style={{ height: `${pct ? Math.max(6, Math.min(100, pct)) : 0}%` }} />
@@ -51,7 +51,7 @@ export default function OcupacaoUnidades({ mapa, dias = [], tipo = 'hotel', comp
   const total = lista(mapa?.total);
   const days = lista(dias);
 
-  if (compacto) return <Barras total={total} dias={days} erro={erro} cortada={cortada} />;
+  if (compacto) return <Barras total={total} dias={days} tipo={tipo} erro={erro} cortada={cortada} />;
 
   return (
     <section aria-labelledby="unidades-titulo" className="bg-white border border-n-200 rounded-md p-4 md:p-5 space-y-4">
