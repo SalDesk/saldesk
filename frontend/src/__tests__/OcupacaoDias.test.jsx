@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import OcupacaoDias from '../components/dashboard/OcupacaoDias';
+import { mapaServicos } from '../pages/dashboard/salaLogic';
 import useUiStore from '../store/uiStore';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
@@ -158,5 +159,18 @@ describe('OcupacaoDias: erro e lista cortada (revisao final)', () => {
     render(<OcupacaoDias linhas={LINHAS} dias={DIAS} cortada />);
     expect(screen.getByText(/Lista possivelmente incompleta/)).toBeInTheDocument();
     expect(screen.getByRole('table').textContent).not.toMatch(/%/);
+  });
+
+  it('tipo_restaurante_usa_os_textos_de_almoco_e_jantar', () => {
+    const mesas = [{ id: 'm1', name: 'Mesa 1', unit_type: 'table', status: 'active', is_active: true, capacity: 4, description: '' }];
+    const rs = [{ id: 'a', unit_id: 'm1', check_in: DIAS[0], start_time: '13:00', guests: 2, status: 'confirmed' }];
+    const linhasSala = mapaServicos(rs, mesas, DIAS, { almoco: 'Almoço', jantar: 'Jantar' });
+    render(<OcupacaoDias tipo="restaurant" linhas={linhasSala} dias={DIAS} />);
+    expect(screen.getByText('Almoço e jantar nos próximos 14 dias')).toBeInTheDocument();
+    expect(screen.getByText('Lugares reservados por serviço')).toBeInTheDocument();
+    const tabela = screen.getByRole('table', { name: 'Percentagem de lugares reservados ao almoço e ao jantar, por dia' });
+    expect(within(tabela).getByRole('rowheader', { name: 'Almoço' })).toBeInTheDocument();
+    expect(within(tabela).getByRole('rowheader', { name: 'Jantar' })).toBeInTheDocument();
+    expect(screen.queryByText('Ocupação dos próximos 14 dias')).toBeNull();
   });
 });

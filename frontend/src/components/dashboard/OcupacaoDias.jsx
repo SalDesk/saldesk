@@ -98,8 +98,10 @@ function Barras({ linhas, dias, erro, cortada }) {
 
 /* erro: texto quando as reservas ou os servicos nao carregaram; cortada: a lista de reservas pode ter ficado
    pelo limite de linhas, por isso as percentagens nao se mostram (travessao) e ha uma nota */
-export default function OcupacaoDias({ linhas = [], dias = [], compacto = false, erro = null, cortada = false }) {
+export default function OcupacaoDias({ linhas = [], dias = [], compacto = false, erro = null, cortada = false, tipo = 'activity' }) {
   const t = useT();
+  /* restaurante: titulo, subtitulo e legenda da tabela falam de almoco e jantar */
+  const ns = tipo === 'restaurant' ? 'dashboard.mare.occupancy.restaurant' : 'dashboard.mare.occupancy';
   const lang = useLingua();
   const rows = lista(linhas);
   const days = lista(dias);
@@ -112,8 +114,8 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
     <section aria-labelledby="ocupacao-titulo" className="bg-white border border-n-200 rounded-md p-4 md:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="ocupacao-titulo" className="font-display font-semibold text-base text-n-900">{t('dashboard.mare.occupancy.title')}</h2>
-          <p className="text-[13px] font-body text-n-600">{t('dashboard.mare.occupancy.subtitle')}</p>
+          <h2 id="ocupacao-titulo" className="font-display font-semibold text-base text-n-900">{t(`${ns}.title`)}</h2>
+          <p className="text-[13px] font-body text-n-600">{t(`${ns}.subtitle`)}</p>
         </div>
         <div className="flex items-center gap-2 text-xs font-body text-n-600" data-testid="ocupacao-legenda">
           <span>{t('dashboard.mare.occupancy.legendEmpty')}</span>
@@ -137,7 +139,7 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
         {cortada && <Nota>{t('dashboard.mare.truncated.days')}</Nota>}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-separate border-spacing-1">
-            <caption className="sr-only">{t('dashboard.mare.occupancy.caption')}</caption>
+            <caption className="sr-only">{t(`${ns}.caption`)}</caption>
             <thead>
               <tr>
                 <th scope="col" className="text-left text-xs font-body font-semibold text-n-600 pr-2">{t('dashboard.mare.occupancy.service')}</th>

@@ -22,8 +22,11 @@ function rotulosHoras(inicio, fim, passo) {
 const horaCheia = (h) => `${doisDigitos(h)}:00`;
 const horaDeMinutos = (min) => `${doisDigitos(Math.floor(min / 60))}:${doisDigitos(min % 60)}`;
 
-export default function MareDoDia({ curva, agoraMin, reservasHoje = 0, erro = null }) {
+export default function MareDoDia({ curva, agoraMin, reservasHoje = 0, erro = null, tipo = 'activity' }) {
   const t = useT();
+  /* restaurante: os textos vem de 'sala' e as pastilhas agrupam-se em almoco e jantar */
+  const sala = tipo === 'restaurant';
+  const ns = sala ? 'dashboard.mare.sala' : 'dashboard.mare.tide';
   const graficoRef = useRef(null);
   const temGrafico = !!curva?.pico;
   useEffect(() => {
@@ -35,8 +38,8 @@ export default function MareDoDia({ curva, agoraMin, reservasHoje = 0, erro = nu
 
   const cabecalho = (
     <div className="flex flex-col gap-1">
-      <h2 id="mare-titulo" className="font-display font-semibold text-base lg:text-lg text-white">{t('dashboard.mare.tide.title')}</h2>
-      <span className="text-[13px] font-body text-ocean-200">{t('dashboard.mare.tide.subtitle')}</span>
+      <h2 id="mare-titulo" className="font-display font-semibold text-base lg:text-lg text-white">{t(`${ns}.title`)}</h2>
+      <span className="text-[13px] font-body text-ocean-200">{t(`${ns}.subtitle`)}</span>
     </div>
   );
 
@@ -44,7 +47,7 @@ export default function MareDoDia({ curva, agoraMin, reservasHoje = 0, erro = nu
     return (
       <section aria-labelledby="mare-titulo" className="bg-ocean-900 rounded-[18px] p-4 lg:p-6 text-white flex flex-col gap-3">
         {cabecalho}
-        <p className="text-sm font-body text-ocean-200 py-6">{erro || t(reservasHoje > 0 ? 'dashboard.mare.tide.emptyNoTime' : 'dashboard.mare.tide.empty')}</p>
+        <p className="text-sm font-body text-ocean-200 py-6">{erro || t(reservasHoje > 0 ? `${ns}.emptyNoTime` : `${ns}.empty`)}</p>
       </section>
     );
   }
@@ -85,7 +88,7 @@ export default function MareDoDia({ curva, agoraMin, reservasHoje = 0, erro = nu
     </div>
   );
 
-  const rotuloGrafico = t('dashboard.mare.tide.aria', {
+  const rotuloGrafico = t(`${ns}.aria`, {
     from: horaCheia(curva.inicioHora),
     to: horaCheia(curva.fimHora),
     peak: pico.pessoas,
@@ -98,9 +101,9 @@ export default function MareDoDia({ curva, agoraMin, reservasHoje = 0, erro = nu
       <div className="flex flex-wrap justify-between items-baseline gap-3">
         {cabecalho}
         <div className="flex flex-wrap gap-[22px]">
-          <Numero destaque valor={pico.pessoas} rotulo={t('dashboard.mare.tide.peak', { time: horaCheia(pico.hora) })} />
-          <Numero valor={agora} rotulo={t('dashboard.mare.tide.now', { time: horaDeMinutos(agoraMin) })} />
-          <Numero valor={saidas.length} rotulo={t('dashboard.mare.tide.departures')} />
+          <Numero destaque valor={pico.pessoas} rotulo={t(`${ns}.peak`, { time: horaCheia(pico.hora) })} />
+          <Numero valor={agora} rotulo={t(`${ns}.now`, { time: horaDeMinutos(agoraMin) })} />
+          <Numero valor={sala ? reservasHoje : saidas.length} rotulo={t(sala ? 'dashboard.mare.sala.reservations' : 'dashboard.mare.tide.departures')} />
         </div>
       </div>
 
@@ -137,7 +140,29 @@ export default function MareDoDia({ curva, agoraMin, reservasHoje = 0, erro = nu
       {etiquetasHoras(horasLargo, 'mare-horas-largo', 'hidden md:block')}
       {etiquetasHoras(horasTelemovel, 'mare-horas-telemovel', 'md:hidden')}
 
-      {saidas.length > 0 && (
+      {sala && (
+        <div className="flex flex-col gap-2">
+          {[['lunch', 'almoco'], ['dinner', 'jantar']].map(([chave, servico]) => {
+            const doServico = saidas.filter((s) => s.servico === servico);
+            if (doServico.length === 0) return null;
+            return (
+              <div key={servico} className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-body font-semibold uppercase tracking-wide text-ocean-200">{t(`dashboard.mare.sala.${chave}`)}</span>
+                <ul className="flex flex-wrap gap-2">
+                  {doServico.map((s) => (
+                    <li key={`${s.inicio}|${s.pessoas}`} className="inline-flex gap-2 items-center text-[13px] font-body px-3 py-1.5 rounded-full bg-ocean-800 text-ocean-50 tabular-nums">
+                      <span className="font-mono text-sand-500">{s.inicio}</span>
+                      {` · ${s.pessoas}`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {!sala && saidas.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {saidas.map((s) => (
             <li key={`${s.inicio}|${s.titulo}`} className="inline-flex gap-2 items-center text-[13px] font-body px-3 py-1.5 rounded-full bg-ocean-800 text-ocean-50">
