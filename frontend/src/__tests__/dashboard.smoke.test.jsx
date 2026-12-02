@@ -71,7 +71,7 @@ function servicosAFalhar() {
 const TEXTO_ACTIVITY   = 'Maré do dia';
 const TEXTO_HOTEL      = 'Mapa de Quartos — Hoje';
 const TEXTO_RENTACAR   = 'Frota — Estado Actual';
-const TEXTO_RESTAURANT = 'Covers do mês';
+const TEXTO_RESTAURANT = 'Mapa de Mesas — Hoje';
 const TEXTO_GENERICO   = 'Acções Rápidas';
 const TODOS = [TEXTO_ACTIVITY, TEXTO_HOTEL, TEXTO_RENTACAR, TEXTO_RESTAURANT, TEXTO_GENERICO];
 

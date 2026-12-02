@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { ordenarAgenda } from '../../pages/dashboard/agendaLogic';
+import { servicoDe } from '../../pages/dashboard/salaLogic';
 import { pessoasDe } from '../../pages/dashboard/agendaTipos';
-import { parseVehicleMeta } from '../../pages/dashboard/shared';
+import { parseVehicleMeta, ZONE_KEYS } from '../../pages/dashboard/shared';
 import { reservaDoEvento } from '../../pages/dashboard/estadiasLogic';
-import { eurosDecimais } from '../../pages/reservations/shared';
+import { eurosDecimais, rotuloOcasiao } from '../../pages/reservations/shared';
 import { formatarData, useLingua } from '../../utils/formatoLingua';
 import { nomeDoPais } from './QuemSaoClientes';
 import ReservationDetailModal from '../reservations/ReservationDetailModal';
@@ -38,6 +39,11 @@ function noitesDe(reserva) {
 /* Tom e texto da pilula: "por confirmar" (reserva pendente) sobrepoe-se a chegada/partida */
 function visualDe(evento, reserva) {
   if (reserva?.status === 'pending') return { tom: TONS.alerta, chave: 'pillToConfirm' };
+  if (evento.tipo === 'mesa') {
+    /* restaurante: almoco (antes das 17:00) ocean, jantar sand, sem hora "Mesa" ocean */
+    if (evento.inicioMin === null || evento.inicioMin === undefined) return { tom: TONS.chegada, chave: 'pillTable' };
+    return servicoDe(evento.inicioMin) === 'almoco' ? { tom: TONS.chegada, chave: 'pillLunch' } : { tom: TONS.partida, chave: 'pillDinner' };
+  }
   if (TIPOS_RENTACAR[evento.tipo]) return TIPOS_RENTACAR[evento.tipo];
   if (evento.tipo === 'partida') return { tom: TONS.partida, chave: 'pillDeparture' };
   return { tom: TONS.chegada, chave: 'pillArrival' };
@@ -72,10 +78,48 @@ function linhasRentacar(r, unidade, t, lang) {
   ];
 }
 
+/* JSON de um texto livre: nunca rebenta, devolve {} se invalido ou nao for objeto */
+function jsonSeguro(texto) {
+  if (typeof texto !== 'string' || !texto.trim().startsWith('{')) return {};
+  try {
+    const v = JSON.parse(texto);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+/* Mesa: "Mesa 4 · Esplanada" a partir da descricao (number, zone); sem numero, o nome da unidade */
+function mesaDe(unidade, t) {
+  const m = jsonSeguro(unidade?.description);
+  if (m.number === undefined || m.number === null || m.number === '') return unidade?.name || '—';
+  const zona = typeof m.zone === 'string' && ZONE_KEYS[m.zone] ? t(`dashboard.zones.${m.zone}`) : (typeof m.zone === 'string' ? m.zone : '');
+  return [`${t('dashboard.reservasAgenda.table')} ${m.number}`, zona].filter(Boolean).join(' · ');
+}
+
+/* Linhas do detalhe do restaurante: mesa, hora, pessoas, pre-pedido, ocasiao e pedidos (so se existirem) */
+function linhasRestaurante(r, unidade, t, pedidos) {
+  const notas = jsonSeguro(r.notes_guest);
+  const texto = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const bruta = texto(notas.ocasiao);
+  const ocasiao = bruta ? rotuloOcasiao(bruta, t) : null;
+  const pedidosEspeciais = texto(notas.pedidos_especiais);
+  const comPedido = (Array.isArray(pedidos) ? pedidos : []).some((p) => p && p.reservation_id === r.id && p.status !== 'cancelled');
+  return [
+    [t('dashboard.reservasAgenda.table'), mesaDe(unidade, t)],
+    [t('dashboard.reservasAgenda.time'), typeof r.start_time === 'string' && r.start_time ? r.start_time.slice(0, 5) : '—'],
+    [t('dashboard.reservasAgenda.people'), String(pessoasDe(r))],
+    [t('dashboard.reservasAgenda.preOrder'), t(`dashboard.reservasAgenda.${comPedido ? 'yes' : 'no'}`)],
+    ocasiao ? [t('dashboard.reservasAgenda.occasion'), ocasiao] : null,
+    pedidosEspeciais ? [t('dashboard.reservasAgenda.requests'), pedidosEspeciais] : null,
+  ];
+}
+
 /* Agenda do dia do hotel: chegadas e partidas (esquerda) e detalhe da reserva escolhida (direita;
    no telemovel fica por baixo da lista). Eventos ja normalizados por eventosHotel.
-   erro: texto de erro que substitui a lista e o vazio. tipo: 'hotel' ou 'rentacar'. */
-export default function AgendaReservas({ eventos, reservas, unidades, tipo = 'hotel', vazio, erro = null }) {
+   erro: texto de erro que substitui a lista e o vazio. tipo: 'hotel', 'rentacar' ou 'restaurant'.
+   pedidos: so o restaurante (pre-pedido). */
+export default function AgendaReservas({ eventos, reservas, unidades, tipo = 'hotel', pedidos = [], vazio, erro = null }) {
   const t = useT();
   const lang = useLingua();
   const lista = Array.isArray(eventos) ? eventos : [];
@@ -86,6 +130,7 @@ export default function AgendaReservas({ eventos, reservas, unidades, tipo = 'ho
 
   const escolhido = ordenados.find((e) => e.id === escolhidoId) || ordenados[0];
   const rentacar = tipo === 'rentacar';
+  const restaurante = tipo === 'restaurant';
   const chegadas = lista.filter((e) => e.tipo === (rentacar ? 'levantamento' : 'chegada')).length;
   const partidas = lista.filter((e) => e.tipo === (rentacar ? 'devolucao' : 'partida')).length;
   const reservaDe = (e) => reservaDoEvento(e, reservas);
@@ -96,9 +141,9 @@ export default function AgendaReservas({ eventos, reservas, unidades, tipo = 'ho
     const unidade = r ? (Array.isArray(unidades) ? unidades : []).find((u) => u.id === r.unit_id) : null;
     const porReceber = r ? Math.max(0, (Number(r.total_price) || 0) - (Number(r.amount_paid) || 0)) : 0;
     const dados = r ? [
-      [t(`dashboard.reservasAgenda.${rentacar ? 'customer' : 'guest'}`), r.customer_name || '—'],
+      [t(`dashboard.reservasAgenda.${rentacar || restaurante ? 'customer' : 'guest'}`), r.customer_name || '—'],
       r.customer_country ? [t('dashboard.reservasAgenda.country'), nomeDoPais(r.customer_country, lang)] : null,
-      ...(rentacar ? linhasRentacar(r, unidade, t, lang) : linhasHotel(r, unidade, t, lang)),
+      ...(restaurante ? linhasRestaurante(r, unidade, t, pedidos) : rentacar ? linhasRentacar(r, unidade, t, lang) : linhasHotel(r, unidade, t, lang)),
       [t('dashboard.reservasAgenda.status'), STATUS_KEY[r.status] ? t(`dashboard.status.${STATUS_KEY[r.status]}`) : r.status],
       [t('dashboard.reservasAgenda.toReceive'), eurosDecimais(porReceber), true],
     ].filter(Boolean) : [];
@@ -141,7 +186,9 @@ export default function AgendaReservas({ eventos, reservas, unidades, tipo = 'ho
         <h2 className="font-display font-semibold text-base lg:text-lg text-ocean-900">{t('dashboard.agenda.title')}</h2>
         {!erro && ordenados.length > 0 && (
           <span className="text-[13px] font-body text-n-600 tabular-nums">
-            {t(rentacar ? 'dashboard.agenda.summaryRentacar' : 'dashboard.agenda.summaryHotel', { a: chegadas, d: partidas })}
+            {restaurante
+              ? t('dashboard.agenda.summaryRestaurant', { n: lista.length, p: lista.reduce((s, e) => s + (Number(e.pessoas) || 0), 0) })
+              : t(rentacar ? 'dashboard.agenda.summaryRentacar' : 'dashboard.agenda.summaryHotel', { a: chegadas, d: partidas })}
           </span>
         )}
       </header>
