@@ -282,11 +282,9 @@
       "allClear": "All clear",
       "open": "Open", "confirm": "Confirm", "collect": "Collect", "view": "View",
       "weather": "{{n}} tour(s) affected by weather",
-      "maintenance": "{{n}} unit(s) under maintenance",
       "unconfirmed": "{{n}} booking(s) to confirm",
       "pending": "{{n}} pending booking(s) today",
       "unpaid": "{{n}} payment(s) outstanding",
-      "cleaning": "{{n}} cleaning(s) to do",
       "nearlyFull": "{{n}} date(s) nearly full"
     },
     "view": {
@@ -326,9 +324,6 @@
       "occupied": "Occupied",
       "checkin": "Check-in",
       "checkout": "Check-out",
-      "cleaning": "Cleaning",
-      "maintenance": "Maintenance",
-      "breakdown": "Breakdown",
       "inactive": "Inactive"
     },
     "zones": {
@@ -1494,10 +1489,7 @@
       "active": "Active",
       "inactive": "Inactive",
       "tableActive": "Active",
-      "blocked": "Blocked",
-      "cleaning": "Being cleaned",
-      "maintenance": "Under maintenance",
-      "breakdown": "Breakdown"
+      "blocked": "Blocked"
     },
     "hotel": {
       "number": "Number",

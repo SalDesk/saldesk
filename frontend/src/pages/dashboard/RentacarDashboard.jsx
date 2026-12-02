@@ -84,7 +84,7 @@ function VehicleFleet({ units, getState, onSelect }) {
           );
         })}
       </div>
-      <MapLegend keys={['available', 'occupied', 'maintenance', 'breakdown', 'inactive']} />
+      <MapLegend keys={['available', 'occupied', 'inactive']} />
     </>
   );
 }
@@ -227,15 +227,13 @@ export default function RentacarDashboard() {
 
   const kpis = useMemo(() => {
     const active = units.filter(u => u.is_active !== false);
-    const available  = active.filter(u => !['maintenance', 'breakdown', 'inactive'].includes(u.status) && !vehicleStatusMap[u.id]).length;
+    const available  = active.filter(u => u.status !== 'inactive' && !vehicleStatusMap[u.id]).length;
     const rented     = Object.values(vehicleStatusMap).filter(v => v === 'occupied').length;
-    const inMaint    = active.filter(u => ['maintenance', 'breakdown'].includes(u.status)).length;
     return {
       available,
       ativos:    active.length,
       alugados:  rented,
       ocupacao:  active.length ? Math.min(100, Math.round((rented / active.length) * 100)) : 0,
-      manutencao: inMaint,
     };
   }, [units, vehicleStatusMap]);
 

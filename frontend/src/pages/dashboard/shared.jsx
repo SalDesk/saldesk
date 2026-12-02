@@ -37,16 +37,10 @@ const CELL = {
   occupied:    { bg: 'bg-ocean-50',  text: 'text-ocean-700',   dot: 'bg-ocean-500' },
   checkin:     { bg: 'bg-[#FFFBEB]', text: 'text-[#92400E]',   dot: 'bg-[#F59E0B]' },
   checkout:    { bg: 'bg-[#FEF3C7]', text: 'text-[#78350F]',   dot: 'bg-[#D97706]' },
-  cleaning:    { bg: 'bg-orange-50', text: 'text-orange-700',  dot: 'bg-orange-400' },
-  maintenance: { bg: 'bg-[#FEF2F2]', text: 'text-error',       dot: 'bg-error' },
-  breakdown:   { bg: 'bg-red-100',   text: 'text-red-700',     dot: 'bg-red-600' },
   inactive:    { bg: 'bg-n-50',      text: 'text-n-400',       dot: 'bg-n-300' },
 };
 
 function unitStatus(unit) {
-  if (unit.status === 'breakdown')   return 'breakdown';
-  if (unit.status === 'maintenance') return 'maintenance';
-  if (unit.status === 'cleaning')    return 'cleaning';
   if (unit.status === 'inactive' || unit.is_active === false) return 'inactive';
   return null;
 }
@@ -120,7 +114,7 @@ function HotelMap({ units, todayRes, onSelect }) {
           return <StatusCell key={u.id} name={u.name} status={st} />;
         })}
       </div>
-      <MapLegend keys={['available', 'checkin', 'occupied', 'checkout', 'cleaning', 'maintenance', 'inactive']} />
+      <MapLegend keys={['available', 'checkin', 'occupied', 'checkout', 'inactive']} />
     </>
   );
 }

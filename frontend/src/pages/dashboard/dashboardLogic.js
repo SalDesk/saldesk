@@ -44,7 +44,6 @@ export function buildAttentionItems(input, t) {
   const src = input || {};
   const weather = asList(src.weather).filter(isObject);
   const docAlerts = asList(src.docAlerts);
-  const maintenance = asList(src.maintenance);
   const unconfirmed = asList(src.unconfirmed);
   const pendingToday = asList(src.pendingToday);
   const unpaid = asList(src.unpaid);
@@ -56,7 +55,6 @@ export function buildAttentionItems(input, t) {
       guests: Number.isNaN(numberOf(n.guests)) ? 0 : numberOf(n.guests),
       capacity: numberOf(n.capacity),
     }));
-  const cleaning = Number(src.cleaning) || 0;
 
   const items = [];
 
@@ -96,19 +94,6 @@ export function buildAttentionItems(input, t) {
     }
   });
 
-  /* Unidades em manutencao */
-  if (maintenance.length > 0) {
-    const names = maintenance.map((m) => textOf(m && m.name)).filter(Boolean).join(', ');
-    const item = {
-      id: 'maintenance',
-      severity: 'warning',
-      title: t('dashboard.attention.maintenance', { n: maintenance.length }),
-      to: '/unidades',
-    };
-    if (names) item.detail = names;
-    items.push(item);
-  }
-
   /* Reservas por confirmar */
   if (unconfirmed.length > 0) {
     items.push({
@@ -136,16 +121,6 @@ export function buildAttentionItems(input, t) {
       severity: 'warning',
       title: t('dashboard.attention.unpaid', { n: unpaid.length }),
       to: '/reservas',
-    });
-  }
-
-  /* Limpezas por fazer */
-  if (cleaning > 0) {
-    items.push({
-      id: 'cleaning',
-      severity: 'warning',
-      title: t('dashboard.attention.cleaning', { n: cleaning }),
-      to: '/housekeeping',
     });
   }
 

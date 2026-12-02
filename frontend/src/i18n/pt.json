@@ -282,11 +282,9 @@
       "allClear": "Tudo em ordem",
       "open": "Abrir", "confirm": "Confirmar", "collect": "Cobrar", "view": "Ver",
       "weather": "{{n}} tour(s) afectado(s) pela meteorologia",
-      "maintenance": "{{n}} unidade(s) em manutenção",
       "unconfirmed": "{{n}} reserva(s) por confirmar",
       "pending": "{{n}} reserva(s) pendente(s) para hoje",
       "unpaid": "{{n}} pagamento(s) por regularizar",
-      "cleaning": "{{n}} limpeza(s) por fazer",
       "nearlyFull": "{{n}} data(s) quase cheia(s)"
     },
     "view": {
@@ -326,9 +324,6 @@
       "occupied": "Ocupado",
       "checkin": "Check-in",
       "checkout": "Check-out",
-      "cleaning": "Limpeza",
-      "maintenance": "Manutenção",
-      "breakdown": "Avaria",
       "inactive": "Inactivo"
     },
     "zones": {
@@ -1494,10 +1489,7 @@
       "active": "Activo",
       "inactive": "Inactivo",
       "tableActive": "Activa",
-      "blocked": "Bloqueada",
-      "cleaning": "Em limpeza",
-      "maintenance": "Em manutenção",
-      "breakdown": "Avaria"
+      "blocked": "Bloqueada"
     },
     "hotel": {
       "number": "Número",
