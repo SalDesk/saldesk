@@ -47,6 +47,17 @@ jest.mock('../config/supabase', () => {
 const { precoActividade, verificarDisponibilidadeSlot } = require('../helpers/bookingHelpers');
 const { criarReserva } = require('../controllers/publicController');
 
+/* Relogio fixo, so a data (os temporizadores ficam reais): as reservas destes testes
+   sao para datas fixas e tem de ficar no futuro, senao a regra "horario ja comecou"
+   (slotJaComecou) recusa-as com 409 quando o calendario passa por elas. */
+const AGORA = new Date('2026-11-20T12:00:00Z');
+beforeAll(() => jest.useFakeTimers({
+  now: AGORA,
+  doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout',
+    'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'],
+}));
+afterAll(() => jest.useRealTimers());
+
 const TIERS = { price_tiers: [{ pax_min: 1, pax_max: 2, price: 120 }, { pax_min: 3, pax_max: 4, price: 150 }] };
 
 describe('precoActividade', () => {
