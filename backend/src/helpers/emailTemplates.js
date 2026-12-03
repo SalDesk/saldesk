@@ -514,6 +514,23 @@ function operatorWelcomeEmail({ operatorName }) {
   return { subject, html: htmlComSignOff, text };
 }
 
+/* ── g) Aviso ao operador sobre uma reserva entre parceiros (nova, cancelada).
+   So vai para operators.email; nunca leva dados de contacto do turista. ── */
+function avisoParceiroEmail({ titulo, texto, ctaUrl }) {
+  const escapar = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+  const ctaLabel = 'Abrir no SalDesk';
+  const html = wrapEmail({
+    title: escapar(titulo),
+    bodyHtml: paragraph(escapar(texto)),
+    ctaUrl,
+    ctaLabel,
+  });
+  const text = [texto, '', `${ctaLabel}: ${ctaUrl}`].join('\n');
+  return { subject: titulo, html, text };
+}
+
 module.exports = {
   confirmacaoClienteEmail,
   notificacaoOperadorEmail,
@@ -522,4 +539,5 @@ module.exports = {
   travelerVerifyEmail,
   operatorWelcomeEmail,
   operatorFirstAccessEmail,
+  avisoParceiroEmail,
 };
