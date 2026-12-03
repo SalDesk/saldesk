@@ -3239,6 +3239,7 @@
     "needsSave": "Speichern Sie die Tour zuerst, um sie mit Partnern zu teilen.",
     "helper": "Ihre Partner sehen diese Tour zum Partnerpreis und buchen mit den tatsächlich freien Plätzen.",
     "loadError": "Die Freigabe konnte nicht geladen werden.",
+    "invalid": "Geben Sie einen gültigen Partnerpreis und eine Frist in ganzen Stunden an (0 bis 720).",
     "saveError": "Die Freigabe konnte nicht gespeichert werden."
   },
   "apiMessages": {

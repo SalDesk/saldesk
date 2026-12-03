@@ -43,6 +43,22 @@ describe('PartnerOfferSection', () => {
     expect(await screen.findByText('Partilha guardada')).toBeTruthy();
   });
 
+  it('preco vazio mostra erro e nao chama o servico', async () => {
+    getPartnerOffer.mockResolvedValue(null);
+    render(<PartnerOfferSection unit={{ id: 'u1' }} />);
+    await screen.findByLabelText('Preço de parceiro');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar partilha' }));
+    expect(await screen.findByText('Indique um preço de parceiro válido e um prazo em horas inteiras (0 a 720).')).toBeTruthy();
+    expect(savePartnerOffer).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Preço de parceiro'), { target: { value: '30' } });
+    fireEvent.change(screen.getByLabelText('Prazo de cancelamento (horas antes)'), { target: { value: '1.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar partilha' }));
+    expect(savePartnerOffer).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Prazo de cancelamento (horas antes)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar partilha' }));
+    expect(savePartnerOffer).not.toHaveBeenCalled();
+  });
+
   it('mostra o erro do servidor', async () => {
     getPartnerOffer.mockResolvedValue(null);
     savePartnerOffer.mockRejectedValue({

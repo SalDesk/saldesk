@@ -3239,6 +3239,7 @@
     "needsSave": "Sla de tour eerst op om hem met partners te delen.",
     "helper": "Uw partners zien deze tour tegen de partnerprijs en boeken met de echte beschikbaarheid.",
     "loadError": "Het delen kon niet worden geladen.",
+    "invalid": "Voer een geldige partnerprijs in en een termijn in hele uren (0 tot 720).",
     "saveError": "Het delen kon niet worden opgeslagen."
   },
   "apiMessages": {

@@ -4532,6 +4532,7 @@
     "needsSave": "Guarde o passeio primeiro para o partilhar com parceiros.",
     "helper": "Os seus parceiros vêem este passeio com o preço de parceiro e reservam com as vagas reais.",
     "loadError": "Não foi possível carregar a partilha.",
+    "invalid": "Indique um preço de parceiro válido e um prazo em horas inteiras (0 a 720).",
     "saveError": "Não foi possível guardar a partilha."
   },
   "apiMessages": {

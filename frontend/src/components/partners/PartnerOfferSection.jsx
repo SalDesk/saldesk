@@ -45,13 +45,23 @@ export default function PartnerOfferSection({ unit }) {
   async function guardar() {
     setErro('');
     setGuardado(false);
+    /* Validacao local: vazio nao vale zero; prazo inteiro de 0 a 720 */
+    const textoPreco = String(form.partner_price).trim();
+    const textoPrazo = String(form.cancel_hours).trim();
+    const preco = Number(textoPreco);
+    const prazo = Number(textoPrazo);
+    if (!textoPreco || !Number.isFinite(preco) || preco < 0
+      || !textoPrazo || !Number.isInteger(prazo) || prazo < 0 || prazo > 720) {
+      setErro(t('partnerOffer.invalid'));
+      return;
+    }
     setAGuardar(true);
     try {
       await savePartnerOffer(unitId, {
         active: form.active,
-        partner_price: Number(form.partner_price),
+        partner_price: preco,
         price_basis: form.price_basis,
-        cancel_hours: Number(form.cancel_hours),
+        cancel_hours: prazo,
       });
       setGuardado(true);
     } catch (err) {

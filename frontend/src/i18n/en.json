@@ -4532,6 +4532,7 @@
     "needsSave": "Save the tour first to share it with partners.",
     "helper": "Your partners see this tour at the partner price and book against the real availability.",
     "loadError": "Could not load the sharing settings.",
+    "invalid": "Enter a valid partner price and a deadline in whole hours (0 to 720).",
     "saveError": "Could not save the sharing settings."
   },
   "apiMessages": {
