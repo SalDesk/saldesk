@@ -407,6 +407,19 @@ async function actualizar(req, res, next) {
     const { customer_name, customer_email, customer_phone, customer_country, guests, notes,
             notes_internal, notes_guest, fleet_id, check_in, check_out } = req.body;
 
+    // Reserva de parceiro: data e pessoas vem do servico reservado, nao se editam
+    if (check_in !== undefined || check_out !== undefined || guests !== undefined) {
+      const { data: tipo } = await supabaseAdmin
+        .from('reservations')
+        .select('source')
+        .eq('id', req.params.id)
+        .eq('operator_id', getOperatorId(req))
+        .single();
+      if (tipo?.source === 'partner') {
+        return res.status(409).json({ error: 'Numa reserva de parceiro, a data e as pessoas não se mudam. O vendedor pode cancelar e reservar de novo.', code: 'PARTNER_BOOKING_LOCKED' });
+      }
+    }
+
     const updates = { updated_at: new Date().toISOString() };
     if (customer_name !== undefined) updates.customer_name = customer_name;
     if (customer_email !== undefined) updates.customer_email = customer_email;
@@ -528,7 +541,8 @@ async function mudarStatus(req, res, next) {
         .catch((err) => console.error('[Messaging] Falha a cancelar mensagens da reserva:', err.message));
     }
 
-    if (STATUS_NOTIFICACAO[status]) {
+    // Reserva de parceiro: o cliente e o operador vendedor, sem notificacao de viajante
+    if (STATUS_NOTIFICACAO[status] && reserva.source !== 'partner') {
       criarNotificacaoViajante(
         data.customer_email, status === 'confirmed' ? 'booking_confirmed' : status,
         STATUS_NOTIFICACAO[status](data.operators?.name || 'o operador'),
@@ -546,6 +560,17 @@ async function eliminar(req, res, next) {
   try {
     if (!req.operator) {
       return res.status(403).json({ error: 'Apenas operadores podem gerir esta reserva', code: 'OPERATOR_ONLY' });
+    }
+
+    // Reserva ligada a um servico de parceiro: cancela-se, nao se apaga
+    const { data: ligacoes, error: errLig } = await supabaseAdmin
+      .from('partner_bookings')
+      .select('id')
+      .or(`seller_reservation_id.eq.${req.params.id},provider_reservation_id.eq.${req.params.id}`)
+      .limit(1);
+    if (errLig) throw errLig;
+    if (ligacoes && ligacoes.length > 0) {
+      return res.status(409).json({ error: 'Esta reserva está ligada a um serviço de parceiro. Cancele-a em vez de a apagar.', code: 'PARTNER_BOOKING_LINKED' });
     }
 
     const { error } = await supabaseAdmin

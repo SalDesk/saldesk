@@ -48,7 +48,9 @@ async function processarUmaAutomacao(auto, hoje) {
     .from('reservations')
     .select('id, customer_id, customer_name, customer_email, customer_phone, check_in, check_out, start_time, total_price, customers(language), units(name)')
     .eq('operator_id', auto.operators.id)
-    .neq('status', 'cancelled');
+    .neq('status', 'cancelled')
+    // Reservas de parceiro: o cliente e o operador vendedor, nunca recebem automacoes
+    .neq('source', 'partner');
 
   switch (auto.trigger_type) {
     case 'booking_confirmed':
