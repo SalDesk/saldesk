@@ -12,9 +12,15 @@ const TRANSICOES = {
   cancelled: [],
 };
 
+/* Origens validas de um pedido (mesma regra do CHECK orders_source_check) */
+const ORIGENS = ['qr', 'staff', 'reservation'];
+
 async function listar(req, res, next) {
   try {
-    const { status, unit_id, date } = req.query;
+    const { status, unit_id, date, source } = req.query;
+    if (source !== undefined && !ORIGENS.includes(source)) {
+      return res.status(400).json({ error: 'Origem inválida', code: 'INVALID_SOURCE' });
+    }
     let q = supabaseAdmin
       .from('orders')
       .select('*, units(name, description), order_items(*), reservations(check_in, start_time, party_size:guests)')
@@ -23,6 +29,7 @@ async function listar(req, res, next) {
       .limit(200);
     if (status)  q = q.eq('status', status);
     if (unit_id) q = q.eq('unit_id', unit_id);
+    if (source)  q = q.eq('source', source);
     if (date) {
       q = q.gte('created_at', `${date}T00:00:00`).lte('created_at', `${date}T23:59:59`);
     }

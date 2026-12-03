@@ -843,7 +843,7 @@
       "INVALID_RANGE": "Intervalo inválido.",
       "INVALID_RATING": "Nota inválida.",
       "INVALID_REFRESH_TOKEN": "Sessão expirada.",
-      "INVALID_STATUS": "Estado inválido.",
+      "INVALID_STATUS": "Estado inválido.", "INVALID_SOURCE": "Origem do pedido inválida.",
       "INVALID_TEMPLATE": "Modelo inválido.",
       "INVALID_TIME_SLOT": "Horário inválido.",
       "INVALID_TOKEN": "Link ou sessão inválidos.",
