@@ -9,10 +9,12 @@ const { obterOuCriarCliente } = require('../helpers/customerHelper');
 const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 const { saoParceiros, prazoCancelamento, totalParceiro } = require('../helpers/parceiros');
 const { avisarOperador, dataCurta, horaCurta } = require('../helpers/avisosParceiro');
+const { avisarPrestadorCancelado, passouPrazo, ligacaoJaCancelada } = require('../helpers/cancelamentoParceiro');
 
 const SEM_VAGAS = { error: 'O parceiro não tem vagas suficientes neste horário', code: 'PARTNER_UNAVAILABLE' };
 const RESERVA_NAO_ELEGIVEL = { error: 'Só pode juntar serviços de parceiros a reservas pendentes ou confirmadas, de hoje em diante', code: 'PARTNER_RESERVATION_NOT_ELIGIBLE' };
 const OFERTA_INDISPONIVEL = { error: 'Este serviço já não está disponível para parceiros', code: 'PARTNER_OFFER_UNAVAILABLE' };
+const LIGACAO_NAO_ACTIVA = { error: 'Este serviço de parceiro já foi cancelado', code: 'PARTNER_BOOKING_NOT_ACTIVE' };
 
 function getOperatorId(req) {
   return req.operator?.id;
@@ -225,4 +227,40 @@ async function listarDaReserva(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { criar, listarDaReserva };
+// O vendedor remove o servico de parceiro: a reserva do vendedor continua, a do prestador cai
+// e o preco de venda sai do total. So antes do prazo de cancelamento da oferta.
+async function cancelar(req, res, next) {
+  try {
+    const me = getOperatorId(req);
+    const { data: ligacao, error } = await supabaseAdmin
+      .from('partner_bookings')
+      .select('id, seller_operator_id, provider_operator_id, unit_name, service_date, start_time, guests, cancel_deadline, status')
+      .eq('id', req.params.id).eq('seller_operator_id', me).maybeSingle();
+    if (error) throw error;
+    if (!ligacao) return res.status(404).json({ error: 'Não encontrado', code: 'NOT_FOUND' });
+    if (ligacao.status !== 'active') return res.status(409).json(LIGACAO_NAO_ACTIVA);
+    if (passouPrazo(ligacao)) {
+      return res.status(409).json({ error: 'O prazo de cancelamento deste serviço já passou. Fale com o parceiro.', code: 'PARTNER_CANCEL_DEADLINE' });
+    }
+
+    const { error: rpcErr } = await supabaseAdmin.rpc('cancelar_reserva_parceiro', {
+      p_id: ligacao.id,
+      p_novo_estado: 'cancelled_by_seller',
+      p_cancelar_prestador: true,
+      p_ajustar_total: true,
+    });
+    if (rpcErr) {
+      if (ligacaoJaCancelada(rpcErr)) return res.status(409).json(LIGACAO_NAO_ACTIVA);
+      throw rpcErr;
+    }
+
+    // Vaga libertada no prestador: avisa os canais OTA ja
+    dispararSyncImediato(ligacao.provider_operator_id);
+    // Aviso ao prestador sem esperar pelo email
+    avisarPrestadorCancelado(req.operator.name, ligacao);
+
+    res.json({ data: { id: ligacao.id, status: 'cancelled_by_seller' } });
+  } catch (err) { next(err); }
+}
+
+module.exports = { criar, listarDaReserva, cancelar };

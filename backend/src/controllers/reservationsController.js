@@ -9,6 +9,7 @@ const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { frontendBase } = require('../utils/urls');
 const { lerFiltrosDeData, aplicarFiltrosDeData } = require('../helpers/reservationFilters');
+const { aoCancelarReservaDoVendedor, aoCancelarReservaDoPrestador } = require('../helpers/cancelamentoParceiro');
 
 const STATUS_NOTIFICACAO = {
   confirmed:   (opName) => `A sua reserva com ${opName} foi confirmada.`,
@@ -518,13 +519,33 @@ async function mudarStatus(req, res, next) {
       });
     }
 
-    const { data, error } = await supabaseAdmin
-      .from('reservations')
-      .update({ status, updated_at: new Date().toISOString() })
-      .eq('id', req.params.id)
-      .eq('operator_id', getOperatorId(req))
-      .select('*, units(name, unit_type), operators(name)')
-      .single();
+    // Reservas entre parceiros: o prestador cancela pela rpc (ja muda a reserva); o vendedor
+    // trata primeiro as ligacoes e, se isso falhar, a reserva nao e cancelada
+    let jaCanceladaPelaRpc = false;
+    if (status === 'cancelled') {
+      if (reserva.source === 'partner') {
+        jaCanceladaPelaRpc = await aoCancelarReservaDoPrestador(req.operator, req.params.id);
+      } else {
+        await aoCancelarReservaDoVendedor(req.operator, req.params.id);
+      }
+    }
+
+    const campos = '*, units(name, unit_type), operators(name)';
+    const { data, error } = jaCanceladaPelaRpc
+      // A rpc ja cancelou: so se rele a reserva para a resposta
+      ? await supabaseAdmin
+        .from('reservations')
+        .select(campos)
+        .eq('id', req.params.id)
+        .eq('operator_id', getOperatorId(req))
+        .single()
+      : await supabaseAdmin
+        .from('reservations')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', req.params.id)
+        .eq('operator_id', getOperatorId(req))
+        .select(campos)
+        .single();
 
     if (error) throw error;
 

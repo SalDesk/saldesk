@@ -877,6 +877,8 @@
       "PAID_AFTER_EXPIRY": "Pagamento recebido depois de o lugar ser ocupado.",
       "PARTNER_BOOKING_LINKED": "Esta reserva está ligada a um serviço de parceiro. Cancele-a em vez de a apagar.",
       "PARTNER_BOOKING_LOCKED": "Numa reserva de parceiro, a data e as pessoas não se mudam. O vendedor pode cancelar e reservar de novo.",
+      "PARTNER_BOOKING_NOT_ACTIVE": "Este serviço de parceiro já foi cancelado.",
+      "PARTNER_CANCEL_DEADLINE": "O prazo de cancelamento deste serviço já passou. Fale com o parceiro.",
       "PARTNER_CURRENCY_MISMATCH": "Este parceiro usa outra moeda. Por agora, só é possível reservar serviços de parceiros com a mesma moeda.",
       "PARTNER_DATE_OUT_OF_STAY": "A data do serviço tem de estar dentro das datas da reserva.",
       "PARTNER_MESSAGES_DISABLED": "As reservas de parceiro não recebem mensagens automáticas.",
