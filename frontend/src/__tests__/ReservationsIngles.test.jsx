@@ -165,7 +165,7 @@ describe('Reservations page em ingles', () => {
     const linha = within(screen.getByRole('table')).getAllByRole('row')[1];
 
     fireEvent.click(within(linha).getByRole('button', { name: 'More actions' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Reschedule', 'Send voucher', 'No-show', 'Assign team', 'Delete']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Reschedule', 'Send voucher', 'No-show', 'Cancel booking', 'Assign team', 'Delete']);
     semPortugues();
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reschedule' }));

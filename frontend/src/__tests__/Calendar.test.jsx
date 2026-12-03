@@ -5,7 +5,7 @@ import Calendar from '../pages/Calendar';
 import useUiStore from '../store/uiStore';
 import { getCalendar, createBlockedDates, updateReservation } from '../services/calendarService';
 import { listStaff } from '../services/staffService';
-import { createReservation } from '../services/reservationsService';
+import { createReservation, changeStatus } from '../services/reservationsService';
 import { getFleetAvailability } from '../services/fleetService';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
@@ -19,7 +19,7 @@ vi.mock('../services/calendarService', () => ({
 vi.mock('../services/staffService', () => ({
   listStaff: vi.fn(),
 }));
-vi.mock('../services/reservationsService', () => ({ createReservation: vi.fn() }));
+vi.mock('../services/reservationsService', () => ({ createReservation: vi.fn(), changeStatus: vi.fn() }));
 vi.mock('../services/fleetService', () => ({ getFleetAvailability: vi.fn() }));
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
@@ -708,6 +708,7 @@ describe('Calendar', () => {
       updateReservation.mockReset().mockResolvedValue({});
       getFleetAvailability.mockReset().mockResolvedValue([]);
       createReservation.mockReset().mockResolvedValue({ id: 'nova' });
+      changeStatus.mockReset().mockResolvedValue({});
       carregaServicos({
         dados: {
           units: [{ ...UNIDADES[0], capacity: 6 }, UNIDADES[1]],
@@ -852,7 +853,35 @@ describe('Calendar', () => {
 
       /* o valor gravado e o de sempre */
       fireEvent.click(modal.getByRole('button', { name: 'Check-in' }));
-      await waitFor(() => expect(updateReservation).toHaveBeenCalledWith('r1', { status: 'checked_in' }));
+      await waitFor(() => expect(changeStatus).toHaveBeenCalledWith('r1', 'checked_in'));
+      expect(updateReservation).not.toHaveBeenCalled();
+    });
+
+    it('Cancelar no detalhe muda o estado pela rota de estado e nao pela edicao', async () => {
+      await abreVista('Semana');
+      fireEvent.click(screen.getAllByTitle('Alfa Silva · Confirmada')[0]);
+      const modal = within(screen.getByRole('dialog'));
+      fireEvent.click(modal.getByRole('button', { name: 'Cancelar' }));
+      await waitFor(() => expect(changeStatus).toHaveBeenCalledWith('r1', 'cancelled'));
+      expect(updateReservation).not.toHaveBeenCalled();
+    });
+
+    it('Check-in no detalhe muda o estado pela rota de estado', async () => {
+      await abreVista('Semana');
+      fireEvent.click(screen.getAllByTitle('Alfa Silva · Confirmada')[0]);
+      const modal = within(screen.getByRole('dialog'));
+      fireEvent.click(modal.getByRole('button', { name: 'Check-in' }));
+      await waitFor(() => expect(changeStatus).toHaveBeenCalledWith('r1', 'checked_in'));
+      expect(updateReservation).not.toHaveBeenCalled();
+    });
+
+    it('se o servidor recusa a transicao, o detalhe mostra o motivo', async () => {
+      changeStatus.mockRejectedValue({ response: { data: { error: 'Transição não permitida', code: 'INVALID_TRANSITION' } } });
+      await abreVista('Semana');
+      fireEvent.click(screen.getAllByTitle('Alfa Silva · Confirmada')[0]);
+      const modal = within(screen.getByRole('dialog'));
+      fireEvent.click(modal.getByRole('button', { name: 'Cancelar' }));
+      expect(await screen.findByText('Transição não permitida')).toBeInTheDocument();
     });
 
     it('em portugues o detalhe da reserva le como sempre: datas gravadas e montante pt-PT', async () => {

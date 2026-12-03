@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardList, Pencil, Trash2, ChevronRight, CalendarDays, Mail, UserX, Users, Eye } from 'lucide-react';
+import { ClipboardList, Pencil, Trash2, ChevronRight, CalendarDays, Mail, UserX, Users, Eye, XCircle } from 'lucide-react';
 import { changeStatus } from '../../services/reservationsService';
 import { useT } from '../../i18n';
 import Button from '../../components/ui/Button';
@@ -15,6 +15,19 @@ export default function ActivityTable({ reservations, units, guides, onEdit, onD
   const t = useT();
   const [actionLoading, setActionLoading] = useState(null);
   const [assignRes, setAssignRes] = useState(null);
+
+  async function handleCancel(r) {
+    if (!window.confirm(t('reservations.confirmCancel', { name: r.customer_name }))) return;
+    setActionLoading(r.id);
+    try {
+      const updated = await changeStatus(r.id, 'cancelled');
+      onUpdate(updated);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  }
 
   async function handleNextStatus(r) {
     const next = STATUS_NEXT[r.status];
@@ -114,6 +127,9 @@ export default function ActivityTable({ reservations, units, guides, onEdit, onD
           { key: 'voucher', label: t('reservations.actions.sendVoucher'), icon: Mail, onClick: () => onVoucher(r), disabled: voucherLoading === r.id },
           ...(!['cancelled', 'no_show', 'checked_out'].includes(r.status)
             ? [{ key: 'no-show', label: t('reservations.actions.noShow'), icon: UserX, onClick: () => onNoShow(r) }]
+            : []),
+          ...(['pending', 'confirmed', 'checked_in'].includes(r.status)
+            ? [{ key: 'cancelar', label: t('reservations.actions.cancelReservation'), icon: XCircle, onClick: () => handleCancel(r), danger: true }]
             : []),
           ...(!['cancelled', 'no_show'].includes(r.status)
             ? [{ key: 'equipa', label: t('reservations.actions.assignTeam'), icon: Users, onClick: () => setAssignRes(r) }]
