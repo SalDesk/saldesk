@@ -128,8 +128,9 @@ export default function RestaurantDashboard() {
       listReservations(estadiaEm(somarDias(TODAY, -13), somarDias(TODAY, 14))).catch(() => null),
       /* Pagamentos por regularizar de QUALQUER mes */
       listReservations({ payment_status: 'pending,partial' }).catch(() => []),
-      /* pre-pedidos (ultimos 200), cruzados por reservation_id na agenda */
-      listOrders().catch(() => null),
+      /* so pre-pedidos (ultimos 200), cruzados por reservation_id na agenda: os pedidos de QR
+         e de balcao ficam de fora para nao empurrarem os pre-pedidos para la do limite */
+      listOrders({ source: 'reservation' }).catch(() => null),
     ])
       .then(([u, tRes, jRes, uRes, ords]) => {
         setUnits(Array.isArray(u) ? u : null);

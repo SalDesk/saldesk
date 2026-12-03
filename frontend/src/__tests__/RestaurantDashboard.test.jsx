@@ -261,6 +261,8 @@ describe('RestaurantDashboard (Hoje)', () => {
     expect(pedidos).toContainEqual({ payment_status: 'pending,partial' });
     expect(pedidos).not.toContainEqual({ status: 'checked_in' });
     expect(listOrders).toHaveBeenCalled();
+    /* so pre-pedidos: os pedidos de QR e de balcao nao gastam o limite de 200 */
+    listOrders.mock.calls.forEach(([filtros]) => expect(filtros).toEqual({ source: 'reservation' }));
   });
 
   it('uma janela de 1000 linhas mostra a nota no mapa e tira a tendência dos cartões', async () => {
