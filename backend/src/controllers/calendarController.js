@@ -22,11 +22,11 @@ async function getCalendar(req, res, next) {
     const [reservasRes, bloqueiosRes] = await Promise.all([
       supabaseAdmin
         .from('reservations')
-        .select('id, unit_id, customer_name, check_in, check_out, status, guests')
+        .select('id, unit_id, customer_name, check_in, check_out, status, guests, source, start_time')
         .eq('operator_id', req.operator.id)
         .neq('status', 'cancelled')
         .lte('check_in', end)
-        .gt('check_out', start)
+        .gte('check_out', start)
         .order('check_in'),
 
       unitIds.length > 0
@@ -42,7 +42,8 @@ async function getCalendar(req, res, next) {
     return res.json({
       data: {
         units: unidades || [],
-        reservations: reservasRes.data || [],
+        // um so dia (check_in === check_out) conta; hotel que sai no 1.o dia nao
+        reservations: (reservasRes.data || []).filter((r) => r.check_out > start || r.check_in === r.check_out),
         blocked_dates: bloqueiosRes.data || []
       },
       message: 'Calendário carregado'
