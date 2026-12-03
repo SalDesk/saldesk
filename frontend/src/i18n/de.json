@@ -3226,6 +3226,21 @@
     "text": "In der Anwendung ist ein unerwarteter Fehler aufgetreten.",
     "reload": "Seite neu laden"
   },
+  "partnerOffer": {
+    "title": "Mit Partnern teilen",
+    "active": "Für Partner verfügbar",
+    "price": "Partnerpreis",
+    "basis": "Preisbasis",
+    "perPerson": "Pro Person",
+    "perBooking": "Pro Buchung",
+    "cancelHours": "Stornofrist (Stunden vorher)",
+    "save": "Freigabe speichern",
+    "saved": "Freigabe gespeichert",
+    "needsSave": "Speichern Sie die Tour zuerst, um sie mit Partnern zu teilen.",
+    "helper": "Ihre Partner sehen diese Tour zum Partnerpreis und buchen mit den tatsächlich freien Plätzen.",
+    "loadError": "Die Freigabe konnte nicht geladen werden.",
+    "saveError": "Die Freigabe konnte nicht gespeichert werden."
+  },
   "apiMessages": {
     "demoReadOnly": "Demokonto — nur Lesezugriff, diese Änderung wurde nicht gespeichert."
   }

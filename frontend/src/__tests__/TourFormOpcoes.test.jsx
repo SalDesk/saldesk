@@ -9,6 +9,9 @@ vi.mock('../services/uploadService', () => ({
   validateImageFile: vi.fn(() => null),
   ALLOWED_IMAGE_TYPES: ['image/jpeg', 'image/png', 'image/webp'],
 }));
+/* Sem rede: a secao de partilha com parceiros consulta a oferta do passeio */
+vi.mock('../services/partnerBookingsService', () => ({ getPartnerOffer: vi.fn(() => Promise.resolve(null)), savePartnerOffer: vi.fn() }));
+
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div>{children}</div>,
   TileLayer: () => null,

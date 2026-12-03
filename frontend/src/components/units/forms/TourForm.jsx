@@ -11,6 +11,7 @@ import {
   SeccoesOpcoes, opcoesParaForm, suplementosParaForm, ofertasParaForm,
   temErrosOpcoes, opcoesParaMeta, suplementosParaMeta, ofertasParaMeta,
 } from './OpcoesActividade';
+import PartnerOfferSection from '../../partners/PartnerOfferSection';
 import { useT } from '../../../i18n';
 import { DIFICULDADE_CHAVE, rotuloDificuldade, rotuloComodidadeActividade, rotuloTipoUnidade } from '../rotulosUnidades';
 import { useLingua } from '../../../utils/formatoLingua';
@@ -401,6 +402,9 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
         <SectionLabel>{t('unitForm.section.timeSlots')}</SectionLabel>
         <TimeSlotsEditor slots={form.time_slots} onChange={time_slots => setForm(f => ({ ...f, time_slots }))} />
       </div>
+
+      {/* Partilhar com parceiros: grava a oferta por si, so depois de o passeio existir */}
+      <PartnerOfferSection unit={unit} />
 
       <div className={CAIXA_SECAO}>
         <SectionLabel>{t('unitForm.section.itinerary')}</SectionLabel>

@@ -3226,6 +3226,21 @@
     "text": "Er is een onverwachte fout opgetreden in de toepassing.",
     "reload": "Pagina opnieuw laden"
   },
+  "partnerOffer": {
+    "title": "Delen met partners",
+    "active": "Beschikbaar voor partners",
+    "price": "Partnerprijs",
+    "basis": "Prijsbasis",
+    "perPerson": "Per persoon",
+    "perBooking": "Per boeking",
+    "cancelHours": "Annuleringstermijn (uren van tevoren)",
+    "save": "Delen opslaan",
+    "saved": "Delen opgeslagen",
+    "needsSave": "Sla de tour eerst op om hem met partners te delen.",
+    "helper": "Uw partners zien deze tour tegen de partnerprijs en boeken met de echte beschikbaarheid.",
+    "loadError": "Het delen kon niet worden geladen.",
+    "saveError": "Het delen kon niet worden opgeslagen."
+  },
   "apiMessages": {
     "demoReadOnly": "Demoaccount — alleen lezen, deze wijziging is niet opgeslagen."
   }

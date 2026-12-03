@@ -4519,6 +4519,21 @@
     "text": "Ocorreu um erro inesperado na aplicação.",
     "reload": "Recarregar a página"
   },
+  "partnerOffer": {
+    "title": "Partilhar com parceiros",
+    "active": "Disponível para parceiros",
+    "price": "Preço de parceiro",
+    "basis": "Base do preço",
+    "perPerson": "Por pessoa",
+    "perBooking": "Por reserva",
+    "cancelHours": "Prazo de cancelamento (horas antes)",
+    "save": "Guardar partilha",
+    "saved": "Partilha guardada",
+    "needsSave": "Guarde o passeio primeiro para o partilhar com parceiros.",
+    "helper": "Os seus parceiros vêem este passeio com o preço de parceiro e reservam com as vagas reais.",
+    "loadError": "Não foi possível carregar a partilha.",
+    "saveError": "Não foi possível guardar a partilha."
+  },
   "apiMessages": {
     "demoReadOnly": "Conta de demonstração — apenas leitura, esta alteração não foi guardada."
   }

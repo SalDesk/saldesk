@@ -4519,6 +4519,21 @@
     "text": "An unexpected error occurred in the application.",
     "reload": "Reload the page"
   },
+  "partnerOffer": {
+    "title": "Share with partners",
+    "active": "Available to partners",
+    "price": "Partner price",
+    "basis": "Price basis",
+    "perPerson": "Per person",
+    "perBooking": "Per booking",
+    "cancelHours": "Cancellation deadline (hours before)",
+    "save": "Save sharing",
+    "saved": "Sharing saved",
+    "needsSave": "Save the tour first to share it with partners.",
+    "helper": "Your partners see this tour at the partner price and book against the real availability.",
+    "loadError": "Could not load the sharing settings.",
+    "saveError": "Could not save the sharing settings."
+  },
   "apiMessages": {
     "demoReadOnly": "Demo account — read-only, this change was not saved."
   }
