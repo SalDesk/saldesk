@@ -28,7 +28,38 @@ async function listar(req, res, next) {
     const { data, error } = await supabaseAdmin
       .from('partners').select('*').eq('operator_id', getOperatorId(req)).order('created_at', { ascending: false });
     if (error) throw error;
-    return res.json({ data: data || [], message: 'Parceiros' });
+    const lista = data || [];
+
+    /* Parceiros SalDesk aceites: contadores reais a partir das ligacoes (uma so consulta) */
+    if (lista.some((p) => p.partner_operator_id && p.status === 'accepted')) {
+      const me = getOperatorId(req);
+      const { data: ligacoes, error: lerErr } = await supabaseAdmin
+        .from('partner_bookings')
+        .select('seller_operator_id, provider_operator_id, partner_price, paid_at')
+        .eq('status', 'active')
+        .or(`seller_operator_id.eq.${me},provider_operator_id.eq.${me}`);
+      if (lerErr) throw lerErr;
+      for (const p of lista) {
+        if (!p.partner_operator_id || p.status !== 'accepted') continue;
+        let enviadas = 0, recebidas = 0, aReceber = 0, aPagar = 0;
+        for (const l of ligacoes || []) {
+          const preco = Number(l.partner_price) || 0;
+          if (l.seller_operator_id === me && l.provider_operator_id === p.partner_operator_id) {
+            enviadas += 1;
+            if (!l.paid_at) aPagar += preco;
+          } else if (l.provider_operator_id === me && l.seller_operator_id === p.partner_operator_id) {
+            recebidas += 1;
+            if (!l.paid_at) aReceber += preco;
+          }
+        }
+        p.bookings_sent = enviadas;
+        p.bookings_received = recebidas;
+        p.to_receive = Math.round(aReceber * 100) / 100;
+        p.to_pay = Math.round(aPagar * 100) / 100;
+        p.counts_automatic = true;
+      }
+    }
+    return res.json({ data: lista, message: 'Parceiros' });
   } catch (err) { next(err); }
 }
 
@@ -89,8 +120,11 @@ async function registarReserva(req, res, next) {
     const inc = Number(delta) || 1;
 
     const { data: parceiro } = await supabaseAdmin
-      .from('partners').select('bookings_sent, bookings_received').eq('id', req.params.id).eq('operator_id', getOperatorId(req)).maybeSingle();
+      .from('partners').select('bookings_sent, bookings_received, partner_operator_id').eq('id', req.params.id).eq('operator_id', getOperatorId(req)).maybeSingle();
     if (!parceiro) return res.status(404).json({ error: 'Parceiro nao encontrado', code: 'NOT_FOUND' });
+    if (parceiro.partner_operator_id) {
+      return res.status(409).json({ error: 'Com operadores SalDesk, as reservas são contadas automaticamente', code: 'PARTNER_COUNTS_AUTOMATIC' });
+    }
 
     const updates = direction === 'sent'
       ? { bookings_sent: parceiro.bookings_sent + inc }

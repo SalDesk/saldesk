@@ -263,4 +263,94 @@ async function cancelar(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { criar, listarDaReserva, cancelar };
+const MES_INVALIDO = { error: 'Mês inválido (YYYY-MM)', code: 'INVALID_MONTH' };
+const PAGAMENTO_INVALIDO = { error: 'Escolha os serviços e o método de pagamento (transferência ou numerário)', code: 'PARTNER_PAY_INVALID' };
+
+const arredondar = (n) => Math.round(n * 100) / 100;
+
+// Agrupa as ligacoes por parceiro (contraparte), com total e pendente; ordenado por nome.
+function agruparPorParceiro(ligacoes, campoParceiro, nomes) {
+  const grupos = new Map();
+  for (const l of ligacoes) {
+    const id = l[campoParceiro];
+    if (!grupos.has(id)) {
+      grupos.set(id, { partner_operator_id: id, partner_name: nomes.get(id) || null, total: 0, pendente: 0, linhas: [] });
+    }
+    const g = grupos.get(id);
+    const preco = Number(l.partner_price) || 0;
+    g.total += preco;
+    if (!l.paid_at) g.pendente += preco;
+    g.linhas.push({
+      id: l.id, service_date: l.service_date, start_time: l.start_time, unit_name: l.unit_name,
+      guests: l.guests, partner_price: l.partner_price, paid_at: l.paid_at, paid_method: l.paid_method,
+    });
+  }
+  const lista = [...grupos.values()];
+  for (const g of lista) {
+    g.total = arredondar(g.total);
+    g.pendente = arredondar(g.pendente);
+    g.linhas.sort((a, b) => String(a.service_date).localeCompare(String(b.service_date))
+      || String(a.start_time).localeCompare(String(b.start_time)));
+  }
+  return lista.sort((a, b) => String(a.partner_name || '').localeCompare(String(b.partner_name || '')));
+}
+
+// Contas do mes: o que tenho a receber (sou prestador) e a pagar (sou vendedor), por parceiro.
+async function contas(req, res, next) {
+  try {
+    const me = getOperatorId(req);
+    const month = req.query?.month;
+    if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      return res.status(400).json(MES_INVALIDO);
+    }
+    const [ano, mes] = month.split('-').map(Number);
+    const inicio = `${month}-01`;
+    const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+    const fim = `${month}-${String(ultimo).padStart(2, '0')}`;
+
+    const { data, error } = await supabaseAdmin
+      .from('partner_bookings')
+      .select('id, seller_operator_id, provider_operator_id, unit_name, service_date, start_time, guests, partner_price, paid_at, paid_method')
+      .eq('status', 'active')
+      .gte('service_date', inicio).lte('service_date', fim)
+      .or(`seller_operator_id.eq.${me},provider_operator_id.eq.${me}`);
+    if (error) throw error;
+    const ligacoes = data || [];
+
+    const ids = [...new Set(ligacoes.map((l) => (l.seller_operator_id === me ? l.provider_operator_id : l.seller_operator_id)))];
+    let nomes = new Map();
+    if (ids.length > 0) {
+      const { data: ops, error: opsErr } = await supabaseAdmin.from('operators').select('id, name').in('id', ids);
+      if (opsErr) throw opsErr;
+      nomes = new Map((ops || []).map((o) => [o.id, o.name]));
+    }
+
+    res.json({
+      data: {
+        month,
+        receber: agruparPorParceiro(ligacoes.filter((l) => l.provider_operator_id === me), 'seller_operator_id', nomes),
+        pagar: agruparPorParceiro(ligacoes.filter((l) => l.seller_operator_id === me), 'provider_operator_id', nomes),
+      },
+    });
+  } catch (err) { next(err); }
+}
+
+// O prestador marca servicos como pagos (a funcao SQL so toca nos que lhe pertencem).
+async function marcarPagas(req, res, next) {
+  try {
+    const me = getOperatorId(req);
+    const { ids, method } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0 || ids.some((i) => typeof i !== 'string' || !i)
+      || !['transfer', 'cash'].includes(method)) {
+      return res.status(400).json(PAGAMENTO_INVALIDO);
+    }
+    const { hoje } = hojeEHoraCaboVerde();
+    const { data, error } = await supabaseAdmin.rpc('marcar_reservas_parceiro_pagas', {
+      p_provider_operator_id: me, p_ids: ids, p_method: method, p_date: hoje,
+    });
+    if (error) throw error;
+    res.json({ data: { marked: data } });
+  } catch (err) { next(err); }
+}
+
+module.exports = { criar, listarDaReserva, cancelar, contas, marcarPagas };
