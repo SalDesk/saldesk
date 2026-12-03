@@ -1,7 +1,7 @@
 /* Reservas de parceiro (source 'partner'): o cliente e o operador vendedor, por isso nenhum
    fluxo automatico contacta o turista, e a data e as pessoas ficam bloqueadas. */
 jest.mock('node-cron', () => ({ schedule: jest.fn() }));
-jest.mock('../services/pedidoAvaliacaoService', () => ({ enviarPedidosAutomaticos: jest.fn() }));
+jest.mock('../services/pedidoAvaliacaoService', () => ({ enviarPedidosAutomaticos: jest.fn(), enviarPedido: jest.fn(async () => ({ ok: true, token: 't', link: 'l' })) }));
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn() }));
 jest.mock('../messaging/service', () => ({ enfileirarAutomacao: jest.fn() }));
 jest.mock('../messaging/context', () => ({ nomeDoGuia: jest.fn() }));
@@ -40,6 +40,8 @@ const { processarAutomacoes } = require('../services/cronService');
 const { enviarParaReserva } = jest.requireActual('../messaging/service');
 const { mudarStatus, actualizar, eliminar } = require('../controllers/reservationsController');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
+const { requestReview } = require('../controllers/reviewController');
+const { enviarPedido } = require('../services/pedidoAvaliacaoService');
 
 function criarRes() {
   const res = {};
@@ -128,4 +130,21 @@ test('apagar reserva sem ligacao apaga', async () => {
   await eliminar(reqDe(), res, jest.fn());
   expect(estado.operacoes.filter((o) => o.op === 'delete')).toHaveLength(1);
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Reserva eliminada' }));
+});
+
+test('pedido manual de avaliacao a reserva de parceiro da 409 e nao envia', async () => {
+  estado.respostas.reservations = { select: { data: { id: 'r1', source: 'partner', customer_email: 'v@op.cv' }, error: null } };
+  const res = criarRes();
+  await requestReview(reqDe({ body: { reservation_id: 'r1' } }), res, jest.fn());
+  expect(res.status).toHaveBeenCalledWith(409);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'PARTNER_MESSAGES_DISABLED' }));
+  expect(enviarPedido).not.toHaveBeenCalled();
+});
+
+test('pedido manual de avaliacao a reserva normal continua a enviar', async () => {
+  estado.respostas.reservations = { select: { data: { id: 'r1', source: 'public', customer_email: 'a@b.cv' }, error: null } };
+  const res = criarRes();
+  await requestReview(reqDe({ body: { reservation_id: 'r1' } }), res, jest.fn());
+  expect(enviarPedido).toHaveBeenCalledTimes(1);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Pedido de avaliação enviado' }));
 });
