@@ -2703,7 +2703,8 @@
     "tabs": {
       "partners": "Partners",
       "requests": "Verzoeken",
-      "dashboard": "Dashboard"
+      "dashboard": "Dashboard",
+      "accounts": "Rekeningen"
     },
     "empty": {
       "title": "Geen partners ingesteld",
@@ -2734,15 +2735,39 @@
       "cancel": "Verzoek annuleren",
       "cancelAria": "Verzoek {{name}} annuleren"
     },
+    "accounts": {
+      "receivable": "Te ontvangen",
+      "payable": "Te betalen",
+      "total": "Totaal",
+      "pending": "Openstaand",
+      "paid": "Betaald",
+      "unpaid": "Onbetaald",
+      "empty": "Geen partnerboekingen deze maand.",
+      "noneBlock": "Niets deze maand.",
+      "guests": "{{n}} personen",
+      "markPaid": "Markeren als betaald",
+      "markMonthPaid": "Maand markeren als betaald",
+      "methodTitle": "Hoe is er betaald?",
+      "methodHelp": "Kies de betaalmethode.",
+      "transfer": "Overboeking",
+      "cash": "Contant",
+      "cancel": "Annuleren",
+      "prevMonth": "Vorige maand",
+      "nextMonth": "Volgende maand",
+      "errLoad": "Fout bij het laden van de rekeningen",
+      "errPay": "Fout bij het markeren als betaald"
+    },
     "dashboard": {
       "activePartners": "Actieve partners",
       "sent": "Verstuurde boekingen",
       "received": "Ontvangen boekingen",
       "balance": "Saldo (ontvangen - verstuurd)",
+      "toReceiveSaldesk": "Te ontvangen van SalDesk-partners",
+      "toPaySaldesk": "Te betalen aan SalDesk-partners",
       "payable": "Te betalen commissies",
-      "payableHelp": "Voor boekingen die u naar partners met commissie hebt gestuurd.",
+      "payableHelp": "Voor boekingen die partners naar u hebben gestuurd.",
       "receivable": "Te ontvangen commissies",
-      "receivableHelp": "Voor boekingen die partners naar u hebben gestuurd.",
+      "receivableHelp": "Voor boekingen die u naar partners met commissie hebt gestuurd.",
       "needsAvg": "Vereist per partner ingestelde gemiddelde prijzen.",
       "noteLabel": "Opmerking:",
       "noteText": "Om automatische aanbevelingen te activeren (e-mail na een bevestigde tour, enz.), stelt u de bijbehorende automatiseringen in bij"

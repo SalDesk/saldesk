@@ -3996,7 +3996,8 @@
     "tabs": {
       "partners": "Parceiros",
       "requests": "Pedidos",
-      "dashboard": "Dashboard"
+      "dashboard": "Dashboard",
+      "accounts": "Contas"
     },
     "empty": {
       "title": "Sem parceiros configurados",
@@ -4027,15 +4028,39 @@
       "cancel": "Cancelar pedido",
       "cancelAria": "Cancelar pedido {{name}}"
     },
+    "accounts": {
+      "receivable": "A receber",
+      "payable": "A pagar",
+      "total": "Total",
+      "pending": "Pendente",
+      "paid": "Pago",
+      "unpaid": "Por pagar",
+      "empty": "Sem reservas de parceiros neste mês.",
+      "noneBlock": "Nada neste mês.",
+      "guests": "{{n}} pessoas",
+      "markPaid": "Marcar como pago",
+      "markMonthPaid": "Marcar o mês como pago",
+      "methodTitle": "Como foi pago?",
+      "methodHelp": "Escolha o método de pagamento.",
+      "transfer": "Transferência",
+      "cash": "Numerário",
+      "cancel": "Cancelar",
+      "prevMonth": "Mês anterior",
+      "nextMonth": "Mês seguinte",
+      "errLoad": "Erro ao carregar as contas",
+      "errPay": "Erro ao marcar como pago"
+    },
     "dashboard": {
       "activePartners": "Parceiros activos",
       "sent": "Reservas enviadas",
       "received": "Reservas recebidas",
       "balance": "Balanco (recebidas - enviadas)",
+      "toReceiveSaldesk": "A receber de parceiros SalDesk",
+      "toPaySaldesk": "A pagar a parceiros SalDesk",
       "payable": "Comissões a pagar",
-      "payableHelp": "Por reservas que enviaste aos parceiros com comissão.",
+      "payableHelp": "Por reservas que os parceiros te enviaram.",
       "receivable": "Comissões a receber",
-      "receivableHelp": "Por reservas que os parceiros te enviaram.",
+      "receivableHelp": "Por reservas que enviaste aos parceiros com comissão.",
       "needsAvg": "Requer preços médios configurados por parceiro.",
       "noteLabel": "Nota:",
       "noteText": "Para activar as recomendações automáticas (email após tour confirmado, etc.), configura as automações correspondentes em"

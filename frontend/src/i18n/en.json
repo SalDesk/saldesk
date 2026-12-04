@@ -3996,7 +3996,8 @@
     "tabs": {
       "partners": "Partners",
       "requests": "Requests",
-      "dashboard": "Dashboard"
+      "dashboard": "Dashboard",
+      "accounts": "Accounts"
     },
     "empty": {
       "title": "No partners set up",
@@ -4027,15 +4028,39 @@
       "cancel": "Cancel request",
       "cancelAria": "Cancel request {{name}}"
     },
+    "accounts": {
+      "receivable": "To receive",
+      "payable": "To pay",
+      "total": "Total",
+      "pending": "Pending",
+      "paid": "Paid",
+      "unpaid": "Unpaid",
+      "empty": "No partner bookings this month.",
+      "noneBlock": "Nothing this month.",
+      "guests": "{{n}} guests",
+      "markPaid": "Mark as paid",
+      "markMonthPaid": "Mark the month as paid",
+      "methodTitle": "How was it paid?",
+      "methodHelp": "Choose the payment method.",
+      "transfer": "Bank transfer",
+      "cash": "Cash",
+      "cancel": "Cancel",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "errLoad": "Error loading accounts",
+      "errPay": "Error marking as paid"
+    },
     "dashboard": {
       "activePartners": "Active partners",
       "sent": "Bookings sent",
       "received": "Bookings received",
       "balance": "Balance (received - sent)",
+      "toReceiveSaldesk": "To receive from SalDesk partners",
+      "toPaySaldesk": "To pay to SalDesk partners",
       "payable": "Commissions payable",
-      "payableHelp": "For bookings you sent to partners with commission.",
+      "payableHelp": "For bookings partners sent you.",
       "receivable": "Commissions receivable",
-      "receivableHelp": "For bookings partners sent you.",
+      "receivableHelp": "For bookings you sent to partners with commission.",
       "needsAvg": "Requires average prices set per partner.",
       "noteLabel": "Note:",
       "noteText": "To activate automatic recommendations (email after a confirmed tour, etc.), set up the corresponding automations in"

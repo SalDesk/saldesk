@@ -2703,7 +2703,8 @@
     "tabs": {
       "partners": "Partner",
       "requests": "Anfragen",
-      "dashboard": "Dashboard"
+      "dashboard": "Dashboard",
+      "accounts": "Abrechnung"
     },
     "empty": {
       "title": "Keine Partner eingerichtet",
@@ -2734,15 +2735,39 @@
       "cancel": "Anfrage abbrechen",
       "cancelAria": "Anfrage {{name}} abbrechen"
     },
+    "accounts": {
+      "receivable": "Zu erhalten",
+      "payable": "Zu zahlen",
+      "total": "Gesamt",
+      "pending": "Offen",
+      "paid": "Bezahlt",
+      "unpaid": "Unbezahlt",
+      "empty": "Keine Partnerbuchungen in diesem Monat.",
+      "noneBlock": "Nichts in diesem Monat.",
+      "guests": "{{n}} Personen",
+      "markPaid": "Als bezahlt markieren",
+      "markMonthPaid": "Monat als bezahlt markieren",
+      "methodTitle": "Wie wurde bezahlt?",
+      "methodHelp": "Wählen Sie die Zahlungsart.",
+      "transfer": "Überweisung",
+      "cash": "Bargeld",
+      "cancel": "Abbrechen",
+      "prevMonth": "Voriger Monat",
+      "nextMonth": "Nächster Monat",
+      "errLoad": "Fehler beim Laden der Abrechnung",
+      "errPay": "Fehler beim Markieren als bezahlt"
+    },
     "dashboard": {
       "activePartners": "Aktive Partner",
       "sent": "Gesendete Buchungen",
       "received": "Erhaltene Buchungen",
       "balance": "Bilanz (erhalten - gesendet)",
+      "toReceiveSaldesk": "Zu erhalten von SalDesk-Partnern",
+      "toPaySaldesk": "Zu zahlen an SalDesk-Partner",
       "payable": "Zu zahlende Provisionen",
-      "payableHelp": "Für Buchungen, die Sie an Partner mit Provision gesendet haben.",
+      "payableHelp": "Für Buchungen, die Partner Ihnen gesendet haben.",
       "receivable": "Zu erhaltende Provisionen",
-      "receivableHelp": "Für Buchungen, die Partner Ihnen gesendet haben.",
+      "receivableHelp": "Für Buchungen, die Sie an Partner mit Provision gesendet haben.",
       "needsAvg": "Erfordert pro Partner festgelegte Durchschnittspreise.",
       "noteLabel": "Hinweis:",
       "noteText": "Um automatische Empfehlungen zu aktivieren (E-Mail nach bestätigter Tour usw.), richten Sie die entsprechenden Automatisierungen ein unter"

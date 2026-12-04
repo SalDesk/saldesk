@@ -22,7 +22,8 @@ import { useT } from '../i18n';
 import { mensagemErro } from '../utils/mensagemErro';
 import { useLingua } from '../utils/formatoLingua';
 import { euroPreco } from '../utils/formatoVendedor';
-import { eurosInteiros } from './reservations/shared';
+import { eurosInteiros, eurosDecimais } from './reservations/shared';
+import ContasParceiros from './partners/ContasParceiros';
 
 /* ── Estilo Mare: cartao de pagina, titulo de cartao e figuras (comissoes, contagens, valores) ── */
 const CARTAO = 'bg-white rounded-[18px] border border-mare-card p-[22px] min-w-0';
@@ -362,16 +363,22 @@ export default function Partners() {
   /* Dashboard stats -- so sobre parcerias activas, nunca pendentes/recusadas */
   const totalSent      = activePartners.reduce((s, p) => s + (p.bookings_sent || 0), 0);
   const totalReceived  = activePartners.reduce((s, p) => s + (p.bookings_received || 0), 0);
-  const commPayable    = activePartners
-    .filter(p => p.partnership_type === 'commission' && p.commission_pct > 0)
+  /* Estimativa de comissao so para parceiros externos (sem operador SalDesk): quem recebe a minha reserva paga-me
+     comissao (a receber, enviadas); quem me envia reservas recebe comissao de mim (a pagar, recebidas) */
+  const comissaoExterna = activePartners.filter(p => !p.partner_operator_id && p.partnership_type === 'commission' && p.commission_pct > 0);
+  const commReceivable = comissaoExterna
     .reduce((s, p) => s + (p.bookings_sent || 0) * (p.avg_booking_value || 0) * (p.commission_pct / 100), 0);
-  const commReceivable = activePartners
-    .filter(p => p.partnership_type === 'commission' && p.commission_pct > 0)
+  const commPayable    = comissaoExterna
     .reduce((s, p) => s + (p.bookings_received || 0) * (p.avg_booking_value || 0) * (p.commission_pct / 100), 0);
+  /* Valores reais com parceiros SalDesk: so linhas aceites, vindos do servidor */
+  const aceites        = partners.filter(p => p.status === 'accepted');
+  const toReceiveReal  = aceites.reduce((s, p) => s + (Number(p.to_receive) || 0), 0);
+  const toPayReal      = aceites.reduce((s, p) => s + (Number(p.to_pay) || 0), 0);
 
   const TABS = [
     { id: 'parceiros', label: t('partnersPage.tabs.partners') },
     { id: 'pedidos',   label: t('partnersPage.tabs.requests'), count: pendingReceived.length > 0 ? pendingReceived.length : undefined },
+    { id: 'contas',    label: t('partnersPage.tabs.accounts') },
     { id: 'dashboard', label: t('partnersPage.tabs.dashboard') },
   ];
 
@@ -437,8 +444,11 @@ export default function Partners() {
                       </div>
                     </div>
                     <div className="flex items-center gap-0.5 shrink-0">
-                      <IconBtn icon={Handshake} label={t('partnersPage.actions.recordAria', { name: p.name })} title={t('partnersPage.actions.record')}
-                        onClick={() => setLogModal(p)} hover={EDIT_HOVER} />
+                      {/* com operador SalDesk (aceite ou pendente) as contagens sao automaticas: sem +/- manual */}
+                      {!p.partner_operator_id && (
+                        <IconBtn icon={Handshake} label={t('partnersPage.actions.recordAria', { name: p.name })} title={t('partnersPage.actions.record')}
+                          onClick={() => setLogModal(p)} hover={EDIT_HOVER} />
+                      )}
                       <IconBtn icon={p.active ? ToggleRight : ToggleLeft}
                         label={t(p.active ? 'partnersPage.actions.deactivateAria' : 'partnersPage.actions.activateAria', { name: p.name })}
                         onClick={() => handleToggle(p)} hover="hover:text-n-800 hover:bg-n-100"
@@ -528,6 +538,8 @@ export default function Partners() {
         </div>
       )}
 
+      {activeTab === 'contas' && <ContasParceiros />}
+
       {activeTab === 'dashboard' && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -535,6 +547,8 @@ export default function Partners() {
             <MareStat label={t('partnersPage.dashboard.sent')} value={totalSent} icon={ArrowUpRight} />
             <MareStat label={t('partnersPage.dashboard.received')} value={totalReceived} icon={ArrowDownRight} tone="bom" />
             <MareStat label={t('partnersPage.dashboard.balance')} value={totalReceived - totalSent} icon={ArrowLeftRight} tone={(totalReceived - totalSent) >= 0 ? 'bom' : 'mau'} />
+            <MareStat label={t('partnersPage.dashboard.toReceiveSaldesk')} value={eurosDecimais(toReceiveReal, lang)} icon={ArrowDownRight} />
+            <MareStat label={t('partnersPage.dashboard.toPaySaldesk')} value={eurosDecimais(toPayReal, lang)} icon={ArrowUpRight} />
           </div>
 
           {activePartners.some(p => p.partnership_type === 'commission') && (
