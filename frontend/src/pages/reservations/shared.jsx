@@ -10,7 +10,7 @@ export const SOURCES_FILTRO = ['direct', 'public', 'booking_com', 'airbnb', 'via
 
 /* Nomes de marcas: iguais em todas as linguas */
 const MARCAS_ORIGEM = { booking_com: 'Booking.com', airbnb: 'Airbnb', viator: 'Viator', getyourguide: 'GetYourGuide' };
-const ORIGENS_TRADUZIDAS = ['direct', 'public', 'manual', 'conect', 'admin'];
+const ORIGENS_TRADUZIDAS = ['direct', 'public', 'manual', 'conect', 'admin', 'partner'];
 
 /* Rotulo da origem de uma reserva; um valor desconhecido mostra-se tal e qual */
 export function rotuloOrigem(origem, t) {
@@ -27,6 +27,7 @@ export const SOURCE_CLASS = {
   viator:       'bg-orange-50 text-orange-700 border border-orange-200',
   getyourguide: 'bg-[#ECFDF5] text-[#1A7A4A] border border-[#BBF7D0]',
   manual:       'bg-n-50 text-n-600 border border-n-200',
+  partner:      'bg-sand-100 text-sand-600 border border-sand-400',
 };
 
 /* Titulo de um grupo de controlos (chips) sem campo proprio: igual a etiqueta dos campos */
@@ -74,11 +75,11 @@ export function TextoComNome({ chave, nome }) {
   return <>{antes}<strong>{nome}</strong>{depois}</>;
 }
 
-export function SourceBadge({ source }) {
+export function SourceBadge({ source, partnerName }) {
   const t = useT();
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-body font-semibold whitespace-nowrap ${SOURCE_CLASS[source] || SOURCE_CLASS.manual}`}>
-      {rotuloOrigem(source, t)}
+      {source === 'partner' && partnerName ? t('reservations.partnerTag', { name: partnerName }) : rotuloOrigem(source, t)}
     </span>
   );
 }

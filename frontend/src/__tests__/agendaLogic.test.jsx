@@ -79,7 +79,12 @@ describe('agendaLogic: eventos de atividades', () => {
 
   it('clientes_pela_ordem_das_reservas', () => {
     const ev = eventosAtividades({ reservas: [r({ customer_name: 'Ana Silva' }), r({ customer_name: 'Rui Costa' })], tours: [TOUR], atribuicoes: [] });
-    expect(ev[0].clientes).toEqual(['Ana Silva', 'Rui Costa']);
+    expect(ev[0].clientes).toEqual([{ nome: 'Ana Silva', parceiro: false }, { nome: 'Rui Costa', parceiro: false }]);
+  });
+
+  it('reserva_de_parceiro_marca_o_cliente_como_parceiro', () => {
+    const ev = eventosAtividades({ reservas: [r({ customer_name: 'Logan', source: 'partner' }), r({ customer_name: 'Ana Silva', source: 'direct' })], tours: [TOUR], atribuicoes: [] });
+    expect(ev[0].clientes).toEqual([{ nome: 'Logan', parceiro: true }, { nome: 'Ana Silva', parceiro: false }]);
   });
 
   it('estado_pela_hora', () => {

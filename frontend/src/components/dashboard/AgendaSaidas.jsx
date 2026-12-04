@@ -136,6 +136,7 @@ export default function AgendaSaidas({ eventos, reservasHoje, tours, agoraMin, o
                 const tom = TONS[visual.tom];
                 const ativo = escolhido?.id === e.id;
                 const d = detalhes.get(e.id);
+                const parceiros = [...new Set((e.clientes || []).filter((c) => c && c.parceiro).map((c) => c.nome))];
                 const sub = e.guias.length > 0
                   ? t('dashboard.saidas.withGuide', { people: pessoasTexto(d.total), guide: e.guias.join(', ') })
                   : (guiasConhecidos ? t('dashboard.saidas.withoutGuide', { people: pessoasTexto(d.total) }) : pessoasTexto(d.total));
@@ -158,6 +159,9 @@ export default function AgendaSaidas({ eventos, reservasHoje, tours, agoraMin, o
                       <span className="flex flex-col gap-0.5 min-w-0">
                         <span className="font-body text-[15px] font-semibold text-n-900 truncate">{e.titulo}</span>
                         <span className="font-body text-[13px] text-n-600 truncate">{sub}</span>
+                        {parceiros.map((nome) => (
+                          <span key={nome} className="self-start font-body text-xs font-semibold text-sand-600 truncate max-w-full">{t('reservations.partnerTag', { name: nome })}</span>
+                        ))}
                       </span>
                       <span className={`text-xs font-body font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${tom.pilula}`}>
                         {t(`dashboard.saidas.${visual.chave}`)}

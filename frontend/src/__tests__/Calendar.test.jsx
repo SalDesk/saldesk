@@ -317,6 +317,14 @@ describe('Calendar', () => {
       expect(celulas('Quarto Azul')).toEqual(['', 'Alfa', '·', '·', '', 'Bloq.', '']);
     });
 
+    it('o detalhe de uma reserva de parceiro mostra Parceiro: nome', async () => {
+      carregaServicos({ dados: dadosDaSemana(seg, { reservations: [reserva({ id: 'p1', unit_id: 'u1', customer_name: 'Logan', source: 'partner', check_in: somaDias(seg, 1), check_out: somaDias(seg, 2) })] }) });
+      await abreSemana();
+      fireEvent.click(screen.getAllByTitle('Logan · Confirmada')[0]);
+      await screen.findByText('Detalhe da reserva');
+      expect(screen.getByText('Parceiro: Logan')).toBeInTheDocument();
+    });
+
     it('clicar numa reserva abre o detalhe', async () => {
       await abreSemana();
       expect(screen.queryByText('Detalhe da reserva')).not.toBeInTheDocument();

@@ -99,7 +99,8 @@ export function eventosAtividades({ reservas, tours, atribuicoes, incluirConclui
     const ev = eventos.get(id);
     ev.pessoas += positivo(r.guests) ?? 1;
     if (r.status === 'pending') ev.pendentes += 1;
-    if (r.customer_name) ev.clientes.push(r.customer_name);
+    /* reserva de parceiro: o cliente e o operador vendedor; o componente escreve a etiqueta */
+    if (r.customer_name) ev.clientes.push({ nome: r.customer_name, parceiro: r.source === 'partner' });
     (guiasPorReserva.get(r.id) || []).forEach((g) => { if (!ev.guias.includes(g)) ev.guias.push(g); });
   });
 

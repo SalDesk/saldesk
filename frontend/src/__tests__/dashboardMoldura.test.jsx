@@ -53,7 +53,7 @@ describe('DayAgenda', () => {
 
   it('evento_a_decorrer_tem_estado_iniciais_e_hora_de_fim', () => {
     montar(<DayAgenda agoraMin={600} onAbrir={() => {}} vazio={null} eventos={[
-      evento({ clientes: ['Ana Silva', 'Joao Lima', 'Maria Sousa', 'Rui Costa'] }),
+      evento({ clientes: ['Ana Silva', 'Joao Lima', 'Maria Sousa', 'Rui Costa'].map((nome) => ({ nome, parceiro: false })) }),
     ]} />);
     const botao = screen.getByRole('button', { name: /Buggy/ });
     expect(botao).toHaveAttribute('data-estado', 'a_decorrer');
@@ -199,7 +199,7 @@ describe('StatTiles, Shortcuts e NextDaysStrip', () => {
 
   it('sem_cores_hexadecimais_ou_nomeadas', () => {
     const { container } = montar(<>
-      <DayAgenda agoraMin={600} onAbrir={() => {}} vazio={null} eventos={[evento({ pessoas: 18, capacidade: 20, pendentes: 1, clientes: ['Ana Silva'] }), evento({ id: 'z', titulo: 'Z', inicio: null, inicioMin: null, fimMin: null })]} />
+      <DayAgenda agoraMin={600} onAbrir={() => {}} vazio={null} eventos={[evento({ pessoas: 18, capacidade: 20, pendentes: 1, clientes: [{ nome: 'Ana Silva', parceiro: false }] }), evento({ id: 'z', titulo: 'Z', inicio: null, inicioMin: null, fimMin: null })]} />
       <HeroCard receita={1} variacao={3} serie={[1, 2]} ocupacao={50} volume="v" hojeValor="h" hojeDetalhe="d" mesNome="novembro" />
       <StatTiles tiles={['ocean', 'sand', 'success', 'warning'].map((tone) => ({ id: tone, icon: BookOpen, label: tone, value: '1', tone }))} />
       <Shortcuts />

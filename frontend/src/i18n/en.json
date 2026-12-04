@@ -496,7 +496,7 @@
       "cancelled": "Cancelled",
       "no_show": "No-show"
     },
-    "source": {
+    "partnerTag": "Partner: {{name}}", "source": { "partner": "Partner",
       "direct": "Direct",
       "public": "Public page",
       "admin": "Manual",
@@ -560,7 +560,7 @@
       "business": "Business",
       "other": "Other"
     },
-    "sourceLabel": {
+    "sourceLabel": { "partner": "Partner",
       "direct": "Direct",
       "public": "Public page",
       "manual": "Manual",

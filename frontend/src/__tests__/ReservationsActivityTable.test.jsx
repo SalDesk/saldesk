@@ -449,6 +449,11 @@ describe('ActivityTable (tabela de reservas de atividades)', () => {
       expect(props.onEdit).toHaveBeenCalledWith(TRES[1]);
     });
   });
+
+  it('reserva de parceiro mostra Parceiro: nome na origem', () => {
+    renderTabela({ reservations: [reserva({ source: 'partner', customer_name: 'Logan' })] });
+    expect(within(tabela()).getByText('Parceiro: Logan')).toBeInTheDocument();
+  });
 });
 
 describe('ActivityTable: estilo Mare', () => {

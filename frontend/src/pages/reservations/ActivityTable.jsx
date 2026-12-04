@@ -97,7 +97,7 @@ export default function ActivityTable({ reservations, units, guides, onEdit, onD
     {
       key: 'origem',
       label: t('reservations.columns.source'),
-      render: (r) => <SourceBadge source={r.source} />,
+      render: (r) => <SourceBadge source={r.source} partnerName={r.customer_name} />,
     },
     {
       key: 'estado',
@@ -182,7 +182,7 @@ export default function ActivityTable({ reservations, units, guides, onEdit, onD
                 {r.guests && <span>{t('reservations.paxCount', { n: r.guests })}</span>}
               </div>
               <div className="flex items-center justify-between gap-2">
-                <SourceBadge source={r.source} />
+                <SourceBadge source={r.source} partnerName={r.customer_name} />
                 <span className="font-mono tabular-nums font-medium text-sm text-ocean-900">
                   {eurosInteiros(r.total_price || r.total_amount)}
                 </span>

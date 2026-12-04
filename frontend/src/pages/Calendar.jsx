@@ -696,6 +696,11 @@ export default function Calendar() {
                 {rotuloEstado(selectedEvent.status, t)}
               </span>
             </div>
+            {selectedEvent.source === 'partner' && (
+              <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-body font-semibold bg-sand-100 text-sand-600 border border-sand-400">
+                {t('reservations.partnerTag', { name: selectedEvent.customer_name })}
+              </span>
+            )}
 
             <div className="grid grid-cols-2 gap-2 text-sm font-body">
               <div className="bg-n-50 rounded-sm p-3">
