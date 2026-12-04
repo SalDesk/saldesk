@@ -152,6 +152,7 @@ const {
 } = require('../helpers/bookingHelpers');
 const { obterOuCriarCliente } = require('../helpers/customerHelper');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
+const { aoCancelarReservaDoVendedor } = require('../helpers/cancelamentoParceiro');
 const { frontendBase } = require('../utils/urls');
 
 const HOLD_MINUTES = 60;
@@ -174,6 +175,18 @@ function extrairDataHoraLocal(dateTimeStr) {
    de ADULT; nao suporta MILITARY nem as restantes ainda). Ajustar aqui se
    o suporte real mudar. */
 const SUPPORTED_TICKET_CATEGORIES = ['ADULT', 'CHILD'];
+
+/* Servicos de parceiros juntos a uma reserva que a GYG cancelou seguem a regra do vendedor
+   (antes do prazo cai a reserva do parceiro, depois so e avisado). Corre em fundo: nunca
+   atrasa nem faz falhar a resposta a GYG. */
+function cancelarServicosDeParceiroEmFundo(operatorId, reservationId) {
+  (async () => {
+    const { data: operador, error } = await supabaseAdmin
+      .from('operators').select('id, name').eq('id', operatorId).maybeSingle();
+    if (error) throw error;
+    await aoCancelarReservaDoVendedor({ id: operatorId, name: operador?.name || 'Um parceiro' }, reservationId);
+  })().catch((err) => console.error('[Parceiros] Erro ao tratar servicos de parceiro da reserva cancelada pela GYG:', err.message));
+}
 
 function erro(res, errorCode, errorMessage, extra = {}) {
   return res.status(200).json({ errorCode, errorMessage, ...extra });
@@ -669,10 +682,12 @@ async function createBooking(req, res, next) {
       .not('reservation_id', 'is', null)
       .maybeSingle();
 
+    let antigaCancelada = false;
     if (holdAntigo?.reservation_id) {
-      await supabaseAdmin.from('reservations')
+      const { error: errCancelarAntiga } = await supabaseAdmin.from('reservations')
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
         .eq('id', holdAntigo.reservation_id);
+      antigaCancelada = !errCancelarAntiga;
       await supabaseAdmin.from('ota_reservation_holds')
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
         .eq('id', holdAntigo.id);
@@ -736,6 +751,10 @@ async function createBooking(req, res, next) {
       .update({ status: 'booked', reservation_id: reserva.id, updated_at: new Date().toISOString() })
       .eq('id', hold.id);
 
+    /* A substituicao ficou feita: a reserva antiga fica mesmo cancelada (se a nova falhasse,
+       a antiga era reactivada acima e os servicos de parceiros ficavam como estavam). */
+    if (antigaCancelada) cancelarServicosDeParceiroEmFundo(hold.operator_id, holdAntigo.reservation_id);
+
     notifyAvailabilityChanged(hold.unit_id).catch(() => {});
     /* So dispara se o email da reserva GYG coincidir com uma conta de
        viajante SalDesk ja existente -- normalmente nao coincide, ja que
@@ -790,6 +809,7 @@ async function cancelBooking(req, res, next) {
     }
 
     notifyAvailabilityChanged(data.unit_id).catch(() => {});
+    cancelarServicosDeParceiroEmFundo(data.operator_id, data.id);
     criarNotificacaoViajante(
       data.customer_email, 'cancelled', 'A sua reserva foi cancelada.', `${frontendBase()}/viajante`,
     ).catch(() => {});

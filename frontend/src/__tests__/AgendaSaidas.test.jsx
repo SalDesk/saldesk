@@ -50,6 +50,12 @@ describe('AgendaSaidas', () => {
     botoes.forEach((b) => expect(b).toHaveAttribute('aria-pressed'));
   });
 
+  it('as saidas com reservas de parceiro mostram Parceiro: nome', () => {
+    montar({ eventos: [{ ...EVENTOS[0], clientes: [{ nome: 'Logan', parceiro: true }, { nome: 'Ana', parceiro: false }] }, EVENTOS[1], EVENTOS[2]] });
+    expect(screen.getByText('Parceiro: Logan')).toBeInTheDocument();
+    expect(screen.queryByText('Parceiro: Ana')).toBeNull();
+  });
+
   it('lista e detalhe so ficam lado a lado em ecras muito largos (a 1280 px os nomes ficavam cortados)', () => {
     montar();
     const lista = screen.getAllByRole('button', { name: /Buggy/ })[0].closest('ul, ol, div.grid');

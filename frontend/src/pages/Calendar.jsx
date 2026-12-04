@@ -7,7 +7,7 @@ import {
   getCalendar, createBlockedDates, deleteBlockedDate, updateReservation,
 } from '../services/calendarService';
 import { listStaff } from '../services/staffService';
-import { createReservation } from '../services/reservationsService';
+import { createReservation, changeStatus } from '../services/reservationsService';
 import useAuthStore from '../store/authStore';
 import ReservationForm from '../components/reservations/ReservationForm';
 import { useT } from '../i18n';
@@ -89,6 +89,9 @@ export default function Calendar() {
 
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [detalheErro, setDetalheErro] = useState('');
+  // O erro do detalhe pertence a reserva aberta: limpa ao abrir outra ou fechar
+  useEffect(() => { setDetalheErro(''); }, [selectedEvent?.id]);
 
   /* Dia livre: escolher entre criar uma reserva e bloquear datas */
   const { operator } = useAuthStore();
@@ -238,12 +241,14 @@ export default function Calendar() {
 
   async function handleStatusChange(id, status) {
     setActionLoading(true);
+    setDetalheErro('');
     try {
-      await updateReservation(id, { status });
+      // Rota propria de estado: valida a transicao e corre os efeitos (a edicao nao o faz)
+      await changeStatus(id, status);
       setSelectedEvent(prev => prev ? { ...prev, status } : null);
       await carregar();
     } catch (err) {
-      console.error(err);
+      setDetalheErro(mensagemErro(err, t));
     } finally {
       setActionLoading(false);
     }
@@ -691,6 +696,11 @@ export default function Calendar() {
                 {rotuloEstado(selectedEvent.status, t)}
               </span>
             </div>
+            {selectedEvent.source === 'partner' && (
+              <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-body font-semibold bg-sand-100 text-sand-600 border border-sand-400">
+                {t('reservations.partnerTag', { name: selectedEvent.customer_name })}
+              </span>
+            )}
 
             <div className="grid grid-cols-2 gap-2 text-sm font-body">
               <div className="bg-n-50 rounded-sm p-3">
@@ -723,6 +733,10 @@ export default function Calendar() {
                 </div>
               )}
             </div>
+
+            {detalheErro && (
+              <p role="alert" className="text-sm text-[var(--error)]">{detalheErro}</p>
+            )}
 
             <div className="flex flex-wrap gap-2 pt-2 border-t border-n-100">
               {selectedEvent.status === 'pending' && (

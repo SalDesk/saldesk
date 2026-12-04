@@ -39,6 +39,8 @@ vi.mock('../services/reservationsService', () => ({
   deleteReservation: vi.fn(),
   getReservation: vi.fn(),
 }));
+/* Sem rede: a secao de servicos de parceiros consulta as reservas de parceiro */
+vi.mock('../services/partnerBookingsService', () => ({ listPartnerBookings: vi.fn(() => new Promise(() => {})), listAvailableOffers: vi.fn(), createPartnerBooking: vi.fn(), cancelPartnerBooking: vi.fn() }));
 vi.mock('../services/unitsService', () => ({ listUnits: vi.fn() }));
 vi.mock('../services/staffService', () => ({ listStaff: vi.fn() }));
 vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
@@ -165,7 +167,7 @@ describe('Reservations page em ingles', () => {
     const linha = within(screen.getByRole('table')).getAllByRole('row')[1];
 
     fireEvent.click(within(linha).getByRole('button', { name: 'More actions' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Reschedule', 'Send voucher', 'No-show', 'Assign team', 'Delete']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Reschedule', 'Send voucher', 'No-show', 'Cancel booking', 'Assign team', 'Delete']);
     semPortugues();
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reschedule' }));

@@ -52,7 +52,7 @@ export const CATEGORIA_DESPESA_CHAVE = {
   'Salarios': 'salaries', 'Comissoes vendedores': 'sellerCommissions', 'Seguro viatura': 'vehicleInsurance',
   'Manutencao': 'maintenance', 'Combustivel': 'fuel', 'Renda': 'rent', 'Electricidade': 'electricity',
   'Internet': 'internet', 'Equipamento': 'equipment', 'Marketing': 'marketing', 'Subscricao SalDesk': 'saldeskSubscription',
-  'INPS': 'inps', 'IUR': 'iur', 'Outro': 'other',
+  'INPS': 'inps', 'IUR': 'iur', 'Parceiros': 'partners', 'Outro': 'other',
 };
 export const CATEGORIA_RECEITA_CHAVE = {
   'Venda ao balcao': 'counterSale', 'Comissao de parceiro': 'partnerCommission', 'Merchandising': 'merchandising',

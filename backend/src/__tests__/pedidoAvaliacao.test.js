@@ -71,3 +71,7 @@ test('reserva_marcada_directa_e_elegivel', () => {
   /* 'direct' e a opcao "Directa" do formulario de reserva (ReservationForm) */
   expect(R.reservaElegivel({ ...RES, source: 'direct' }, OP, JAN)).toBe(true);
 });
+
+test('origem partner nao recebe pedido de avaliacao', () => {
+  expect(R.reservaElegivel({ ...RES, source: 'partner' }, OP, JAN)).toBe(false);
+});

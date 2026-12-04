@@ -28,7 +28,38 @@ async function listar(req, res, next) {
     const { data, error } = await supabaseAdmin
       .from('partners').select('*').eq('operator_id', getOperatorId(req)).order('created_at', { ascending: false });
     if (error) throw error;
-    return res.json({ data: data || [], message: 'Parceiros' });
+    const lista = data || [];
+
+    /* Parceiros SalDesk aceites: contadores reais a partir das ligacoes (uma so consulta) */
+    if (lista.some((p) => p.partner_operator_id && p.status === 'accepted')) {
+      const me = getOperatorId(req);
+      const { data: ligacoes, error: lerErr } = await supabaseAdmin
+        .from('partner_bookings')
+        .select('seller_operator_id, provider_operator_id, partner_price, paid_at')
+        .eq('status', 'active')
+        .or(`seller_operator_id.eq.${me},provider_operator_id.eq.${me}`);
+      if (lerErr) throw lerErr;
+      for (const p of lista) {
+        if (!p.partner_operator_id || p.status !== 'accepted') continue;
+        let enviadas = 0, recebidas = 0, aReceber = 0, aPagar = 0;
+        for (const l of ligacoes || []) {
+          const preco = Number(l.partner_price) || 0;
+          if (l.seller_operator_id === me && l.provider_operator_id === p.partner_operator_id) {
+            enviadas += 1;
+            if (!l.paid_at) aPagar += preco;
+          } else if (l.provider_operator_id === me && l.seller_operator_id === p.partner_operator_id) {
+            recebidas += 1;
+            if (!l.paid_at) aReceber += preco;
+          }
+        }
+        p.bookings_sent = enviadas;
+        p.bookings_received = recebidas;
+        p.to_receive = Math.round(aReceber * 100) / 100;
+        p.to_pay = Math.round(aPagar * 100) / 100;
+        p.counts_automatic = true;
+      }
+    }
+    return res.json({ data: lista, message: 'Parceiros' });
   } catch (err) { next(err); }
 }
 
@@ -61,17 +92,19 @@ async function eliminar(req, res, next) {
   try {
     const operatorId = getOperatorId(req);
     const { data: linha } = await supabaseAdmin
-      .from('partners').select('status, partnership_group_id').eq('id', req.params.id).eq('operator_id', operatorId).maybeSingle();
+      .from('partners').select('status, partnership_group_id, partner_operator_id').eq('id', req.params.id).eq('operator_id', operatorId).maybeSingle();
     if (!linha) return res.status(404).json({ error: 'Parceiro nao encontrado', code: 'NOT_FOUND' });
 
-    /* Um pedido ainda pendente cancelado por qualquer um dos lados nao deve
-       deixar a linha do outro lado pendurada para sempre num pedido que nao
-       vai a lado nenhum -- apaga as duas. Parcerias ja aceites/recusadas so
-       apagam a propria linha (remover da minha lista, nao um "desfazer
-       parceria" para os dois lados). */
-    if (linha.status === 'pending' && linha.partnership_group_id) {
+    /* Um pedido pendente cancelado por qualquer um dos lados nao deve deixar
+       a linha do outro lado pendurada -- apaga as duas. Uma parceria aceite
+       tambem e bilateral: terminar apaga as duas linhas e avisa o outro
+       operador. Parcerias recusadas so apagam a propria linha. */
+    if (['pending', 'accepted'].includes(linha.status) && linha.partnership_group_id) {
       const { error } = await supabaseAdmin.from('partners').delete().eq('partnership_group_id', linha.partnership_group_id);
       if (error) throw error;
+      if (linha.status === 'accepted') {
+        notificarOperador(linha.partner_operator_id, 'partnership_ended', `${req.operator.name} terminou a parceria`, '/parcerias');
+      }
     } else {
       const { error } = await supabaseAdmin.from('partners').delete().eq('id', req.params.id).eq('operator_id', operatorId);
       if (error) throw error;
@@ -87,8 +120,11 @@ async function registarReserva(req, res, next) {
     const inc = Number(delta) || 1;
 
     const { data: parceiro } = await supabaseAdmin
-      .from('partners').select('bookings_sent, bookings_received').eq('id', req.params.id).eq('operator_id', getOperatorId(req)).maybeSingle();
+      .from('partners').select('bookings_sent, bookings_received, partner_operator_id').eq('id', req.params.id).eq('operator_id', getOperatorId(req)).maybeSingle();
     if (!parceiro) return res.status(404).json({ error: 'Parceiro nao encontrado', code: 'NOT_FOUND' });
+    if (parceiro.partner_operator_id) {
+      return res.status(409).json({ error: 'Com operadores SalDesk, as reservas são contadas automaticamente', code: 'PARTNER_COUNTS_AUTOMATIC' });
+    }
 
     const updates = direction === 'sent'
       ? { bookings_sent: parceiro.bookings_sent + inc }

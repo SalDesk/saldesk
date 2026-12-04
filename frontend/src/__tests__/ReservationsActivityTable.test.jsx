@@ -337,6 +337,33 @@ describe('ActivityTable (tabela de reservas de atividades)', () => {
     });
   });
 
+  describe('cancelar reserva (menu "...")', () => {
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it.each(['pending', 'confirmed', 'checked_in'])('estado %s: o menu tem Cancelar reserva e cancela depois de confirmar', async (estado) => {
+      const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      renderTabela({ reservations: [reserva({ id: 'r1', status: estado, customer_name: 'Cliente Alfa' })] });
+      fireEvent.click(acao(linhas()[0], 'Cancelar reserva'));
+      expect(confirmar).toHaveBeenCalledWith('Cancelar a reserva de Cliente Alfa?');
+      await waitFor(() => expect(changeStatus).toHaveBeenCalledWith('r1', 'cancelled'));
+      await waitFor(() => expect(props.onUpdate).toHaveBeenCalledWith({ id: 'r1', status: 'cancelled' }));
+    });
+
+    it('se o utilizador nao confirmar, nada acontece', () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(false);
+      renderTabela({ reservations: [reserva({ id: 'r1', status: 'confirmed' })] });
+      fireEvent.click(acao(linhas()[0], 'Cancelar reserva'));
+      expect(changeStatus).not.toHaveBeenCalled();
+      expect(props.onUpdate).not.toHaveBeenCalled();
+    });
+
+    it.each(['cancelled', 'no_show', 'checked_out'])('estado %s: o menu nao tem Cancelar reserva', (estado) => {
+      renderTabela({ reservations: [reserva({ status: estado })] });
+      const menu = abrirMenu(linhas()[0]);
+      expect(within(menu).queryByRole('menuitem', { name: 'Cancelar reserva' })).not.toBeInTheDocument();
+    });
+  });
+
   describe('ordenacao com o componente Table', () => {
     const TRES = [
       reserva({ id: 'cccccccc-0003', check_in: DEPOIS, guests: 10, total_price: 20 }),
@@ -421,6 +448,11 @@ describe('ActivityTable (tabela de reservas de atividades)', () => {
       fireEvent.click(botao(linhas()[0], 'Editar'));
       expect(props.onEdit).toHaveBeenCalledWith(TRES[1]);
     });
+  });
+
+  it('reserva de parceiro mostra Parceiro: nome na origem', () => {
+    renderTabela({ reservations: [reserva({ source: 'partner', customer_name: 'Logan' })] });
+    expect(within(tabela()).getByText('Parceiro: Logan')).toBeInTheDocument();
   });
 });
 

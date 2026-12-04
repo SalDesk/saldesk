@@ -13,6 +13,16 @@ function eMetodoCartao(metodo) {
   return metodo === 'paypal' || metodo === 'sisp';
 }
 
+// Lugar retido ainda vivo: reserva com cartao pendente e por pagar, dentro do prazo.
+function retencaoActiva(r, agora = new Date()) {
+  return !!r
+    && r.status === 'pending'
+    && r.payment_status === 'pending'
+    && eMetodoCartao(r.payment_method)
+    && !!r.hold_expires_at
+    && new Date(r.hold_expires_at).getTime() > agora.getTime();
+}
+
 function fimDaRetencao(agora = new Date()) {
   return new Date(agora.getTime() + MINUTOS_RETENCAO * 60 * 1000).toISOString();
 }
@@ -117,11 +127,7 @@ const opcaoDaLinha = (r) => {
    pre-pedido nunca e repetido. */
 function classificarRecentes(recentes, nova, agora = new Date()) {
   const linhas = recentes || [];
-  const retidosProprios = linhas.filter((r) => r.status === 'pending'
-    && r.payment_status === 'pending'
-    && eMetodoCartao(r.payment_method)
-    && !!r.hold_expires_at
-    && new Date(r.hold_expires_at).getTime() > agora.getTime()
+  const retidosProprios = linhas.filter((r) => retencaoActiva(r, agora)
     && nomeNormal(r.customer_name) === nomeNormal(nova.customerName));
   const igual = (r) => !nova.temPedido
     && r.check_out === nova.checkOut
@@ -293,7 +299,7 @@ async function registarPagamentoDuplicado(supabase, reservationId, { metodo, val
 }
 
 module.exports = {
-  MINUTOS_RETENCAO, eMetodoCartao, fimDaRetencao, lugarAindaLivre, expirarReservasNaoPagas,
+  MINUTOS_RETENCAO, eMetodoCartao, retencaoActiva, fimDaRetencao, lugarAindaLivre, expirarReservasNaoPagas,
   reservasRecentesDoCliente, classificarRecentes, prepararPagamento, registarPagoSemLugar,
   registarPagamentoDuplicado,
 };

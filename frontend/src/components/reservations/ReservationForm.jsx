@@ -5,6 +5,7 @@ import Button from '../ui/Button';
 import FleetSelector from '../fleet/FleetSelector';
 import { parseTourMeta } from '../units/UnitForm';
 import useUiStore from '../../store/uiStore';
+import PartnerServicesSection from '../partners/PartnerServicesSection';
 import { eurosDecimais } from '../../pages/reservations/shared';
 import {
   opcoesValidas, nomeOpcao, unidadeOpcao, limitarVeiculos, precoEstimado, opcaoMaisBarata,
@@ -14,7 +15,7 @@ const SOURCES = ['direct', 'booking_com', 'airbnb', 'viator', 'getyourguide', 'm
 
 /* `initial`: valores de partida de uma reserva NOVA (ex: unidade e data clicadas no Calendario).
    `reservation`: reserva existente a editar (activa o modo de edicao). */
-export default function ReservationForm({ reservation, initial, units, operatorType, onSave, onCancel, loading, error }) {
+export default function ReservationForm({ reservation, initial, units, operatorType, onSave, onCancel, loading, error, onPartnerChanged }) {
   const t = useT();
   const lang = useUiStore((s) => s.lang);
   const langOpcao = lang === 'pt' ? 'pt' : 'en';
@@ -235,6 +236,8 @@ export default function ReservationForm({ reservation, initial, units, operatorT
       </Select>
 
       <Textarea label={t('reservations.internalNotes')} value={form.notes} onChange={set('notes')} rows={2} placeholder={t('reservations.form.internalPlaceholder')} />
+
+      {reservation?.id && <PartnerServicesSection reservation={reservation} onChanged={onPartnerChanged} />}
 
       {error && (
         <p className="text-sm font-body px-3 py-2 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">{error}</p>

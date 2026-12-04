@@ -1,6 +1,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { obterOuCriarCliente } = require('../helpers/customerHelper');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
+const { aoCancelarReservaDoVendedor } = require('../helpers/cancelamentoParceiro');
 const { frontendBase } = require('../utils/urls');
 
 /* Normaliza payload Viator → estrutura interna */
@@ -120,6 +121,11 @@ async function processWebhookJob({ data }) {
         .maybeSingle();
 
       if (cancelada) {
+        /* Servicos de parceiros juntos a esta reserva seguem a regra do vendedor. Em fundo:
+           nunca atrasa nem faz falhar o webhook. */
+        aoCancelarReservaDoVendedor({ id: operatorId, name: operatorRow?.name || 'Um parceiro' }, cancelada.id)
+          .catch((err) => console.error('[Parceiros] Erro ao tratar servicos de parceiro da reserva cancelada via webhook:', err.message));
+
         supabaseAdmin.from('notifications').insert({
           operator_id:       operatorId,
           notification_type: 'cancellation',

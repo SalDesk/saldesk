@@ -319,6 +319,7 @@ export default function Reservations() {
             onCancel={() => setModal(null)}
             loading={formLoading}
             error={formError}
+            onPartnerChanged={carregar}
           />
         )}
       </Modal>

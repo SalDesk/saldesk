@@ -21,7 +21,7 @@ const ROTULOS_GATILHO = {
 async function carregarReserva(operatorId, reservationId) {
   const { data } = await supabaseAdmin
     .from('reservations')
-    .select('id, status, customer_id, customer_name, customer_phone, customer_country, check_in, check_out, start_time, total_price, whatsapp_opt_in, customers(language, phone), units(name)')
+    .select('id, status, source, customer_id, customer_name, customer_phone, customer_country, check_in, check_out, start_time, total_price, whatsapp_opt_in, customers(language, phone), units(name)')
     .eq('id', reservationId).eq('operator_id', operatorId)
     .maybeSingle();
   return data || null;
@@ -41,6 +41,11 @@ async function enviarParaReserva({ operatorId, reservationId, trigger, resend = 
 
   const reserva = await carregarReserva(operatorId, reservationId);
   if (!reserva) throw erro(404, 'NOT_FOUND', 'Reserva nao encontrada');
+
+  // Reserva de parceiro: o cliente e o operador vendedor, nao ha mensagens ao turista
+  if (reserva.source === 'partner') {
+    throw erro(409, 'PARTNER_MESSAGES_DISABLED', 'As reservas de parceiro não recebem mensagens automáticas');
+  }
 
   if (!ESTADOS_PERMITIDOS[trigger].includes(reserva.status)) {
     throw erro(409, 'STATE_NOT_ALLOWED', `Nao e possivel enviar ${ROTULOS_GATILHO[trigger]} com a reserva em "${reserva.status}"`);

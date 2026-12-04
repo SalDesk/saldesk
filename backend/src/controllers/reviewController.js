@@ -68,9 +68,14 @@ async function requestReview(req, res, next) {
     const { reservation_id } = req.body;
     const { data: reserva } = await supabaseAdmin
       .from('reservations')
-      .select('id, customer_name, customer_email, customer_id, customer_country, check_out, operator_id, units(name)')
+      .select('id, source, customer_name, customer_email, customer_id, customer_country, check_out, operator_id, units(name)')
       .eq('id', reservation_id).eq('operator_id', req.operator.id).single();
     if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
+
+    // Reserva de parceiro: o cliente e o operador vendedor, nunca recebe pedido de avaliacao
+    if (reserva.source === 'partner') {
+      return res.status(409).json({ error: 'As reservas de parceiro não recebem mensagens automáticas', code: 'PARTNER_MESSAGES_DISABLED' });
+    }
 
     /* mesmo codigo da tarefa diaria; nunca substitui uma avaliacao ja dada */
     const r = await enviarPedido(reserva, { operadorId: req.operator.id });

@@ -56,7 +56,7 @@ function evento({ tipo, reserva, inicioMin, duracao, detalhe, t, acaoPendente = 
     capacidade: null,
     pendentes: reserva.status === 'pending' ? 1 : 0,
     guias: [],
-    clientes: reserva.customer_name ? [reserva.customer_name] : [],
+    clientes: reserva.customer_name ? [{ nome: reserva.customer_name, parceiro: false }] : [],
     /* so entram chegadas/partidas/levantamentos/devolucoes ainda por fazer: nunca ficam "concluidas" pela hora */
     acaoPendente,
   };

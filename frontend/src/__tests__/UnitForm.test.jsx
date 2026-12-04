@@ -17,6 +17,9 @@ vi.mock('../services/uploadService', () => ({
   ALLOWED_IMAGE_TYPES: ['image/jpeg', 'image/png', 'image/webp'],
 }));
 
+/* Sem rede: a secao de partilha com parceiros consulta a oferta do passeio */
+vi.mock('../services/partnerBookingsService', () => ({ getPartnerOffer: vi.fn(() => Promise.resolve(null)), savePartnerOffer: vi.fn() }));
+
 /* O mapa do ponto de encontro (react-leaflet) nao corre em jsdom: fica uma caixa simples */
 /* conta quantas vezes o mapa nasce (recarregar o mapa a cada tecla e lento e salta) */
 const mockMapa = { montagens: 0, centro: null };

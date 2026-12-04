@@ -103,8 +103,8 @@ function Evento({ evento, agoraMin, onAbrir }) {
         {aDecorrer && clientes.length > 0 && (
           <span className="hidden sm:flex shrink-0" aria-hidden="true">
             {clientes.map((c, i) => (
-              <span key={`${c}-${i}`} className="-ml-1.5 first:ml-0 w-6 h-6 rounded-full border-2 border-white bg-ocean-100 text-ocean-700 text-[10px] font-body font-bold grid place-items-center">
-                {iniciais(c)}
+              <span key={`${c.nome}-${i}`} className="-ml-1.5 first:ml-0 w-6 h-6 rounded-full border-2 border-white bg-ocean-100 text-ocean-700 text-[10px] font-body font-bold grid place-items-center">
+                {iniciais(c.nome)}
               </span>
             ))}
             {resto > 0 && (

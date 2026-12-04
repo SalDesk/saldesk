@@ -48,7 +48,7 @@ describe('agendaTipos: hotel', () => {
   it('hotel_detalhe_quarto_hospedes_noites', () => {
     const [e] = eventosHotel({ reservas: [r({ check_out: '2026-11-23' })], unidades: [QUARTO], hoje: HOJE, t });
     expect(e.detalhe).toBe('Suite 12 · dashboard.agenda.guests{"n":2} · dashboard.agenda.nights{"n":3}');
-    expect(e).toMatchObject({ capacidade: null, pessoas: 2, clientes: ['Ana Silva'], guias: [] });
+    expect(e).toMatchObject({ capacidade: null, pessoas: 2, clientes: [{ nome: 'Ana Silva', parceiro: false }], guias: [] });
   });
 
   it('hotel_pendente_conta_como_por_confirmar', () => {

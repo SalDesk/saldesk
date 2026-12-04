@@ -25,6 +25,9 @@ const P4 = { id: 'p4', name: 'Tours Sal', partner_type: 'activity', partnership_
 const P5 = { id: 'p5', name: 'Surf CV', partner_type: 'activity', status: 'pending', requested_by_operator_id: 'op1' };
 const P6 = { id: 'p6', name: 'Dive CV', partner_type: 'activity', partnership_type: 'commission', commission_pct: 12, status: 'pending', requested_by_operator_id: 'op3' };
 const PARCEIROS = [P1, P2, P3, P4, P5, P6];
+/* P1 sem operador SalDesk: parceiro externo, com contagens manuais e estimativa de comissao */
+const P1X = { ...P1, partner_operator_id: null };
+const PARCEIROS_EXT = [P1X, P2, P3, P4, P5, P6];
 
 let spyErr; let spyWarn; let spyConfirm;
 beforeEach(() => {
@@ -108,10 +111,10 @@ describe('Parcerias: lista', () => {
     deletePartner.mockResolvedValue();
     await montar();
     spyConfirm.mockReturnValueOnce(false);
-    fireEvent.click(botoes('Hotel Morabeza')[3]);
+    fireEvent.click(botoes('Hotel Morabeza')[2]);
     expect(spyConfirm).toHaveBeenCalledWith('Eliminar este parceiro?');
     expect(deletePartner).not.toHaveBeenCalled();
-    fireEvent.click(botoes('Hotel Morabeza')[3]);
+    fireEvent.click(botoes('Hotel Morabeza')[2]);
     await waitFor(() => expect(deletePartner).toHaveBeenCalledWith('p1'));
     await waitFor(() => expect(screen.queryByText('Hotel Morabeza')).not.toBeInTheDocument());
   });
@@ -231,10 +234,12 @@ describe('Parcerias: dashboard', () => {
   });
 
   it('comissoes_a_pagar_e_a_receber_so_com_tipo_comissao_e_pct_maior_que_zero', async () => {
-    await abrirDashboard([P1, { id: 'p7', name: 'Pct Zero', partnership_type: 'commission', commission_pct: 0, status: 'accepted', active: true, bookings_sent: 10, bookings_received: 10, avg_booking_value: 100 }]);
-    expect(screen.getByText('Comissões a pagar').nextSibling.textContent).toBe('€24');
-    expect(screen.getByText('Comissões a receber').nextSibling.textContent).toBe('€16');
-    expect(screen.getByText(/Por reservas que enviaste aos parceiros com comissão\./)).toBeInTheDocument();
+    await abrirDashboard([P1X, { id: 'p7', name: 'Pct Zero', partnership_type: 'commission', commission_pct: 0, status: 'accepted', active: true, bookings_sent: 10, bookings_received: 10, avg_booking_value: 100 }]);
+    /* enviadas 3 x 80 x 10% = 24 a receber; recebidas 2 x 80 x 10% = 16 a pagar */
+    expect(screen.getByText('Comissões a pagar').nextSibling.textContent).toBe('€16');
+    expect(screen.getByText('Comissões a receber').nextSibling.textContent).toBe('€24');
+    expect(screen.getByText('Comissões a receber').closest('section')).toHaveTextContent('Por reservas que enviaste aos parceiros com comissão.');
+    expect(screen.getByText('Comissões a pagar').closest('section')).toHaveTextContent('Por reservas que os parceiros te enviaram.');
   });
 
   it('sem_parceiros_de_comissao_nao_mostra_os_blocos_de_comissao', async () => {
@@ -242,6 +247,26 @@ describe('Parcerias: dashboard', () => {
     expect(screen.queryByText('Comissões a pagar')).not.toBeInTheDocument();
     expect(screen.queryByText('Comissões a receber')).not.toBeInTheDocument();
     expect(metrica('Balanco (recebidas - enviadas)')).toBe('-1');
+  });
+
+  it('dashboard mostra valores reais', async () => {
+    const A = { id: 's1', name: 'Blue Sal', partner_type: 'activity', partnership_type: 'recommendation', active: true, status: 'accepted', partner_operator_id: 'op2', counts_automatic: true, bookings_sent: 5, bookings_received: 2, to_receive: 120.5, to_pay: 40 };
+    const B = { ...A, id: 's2', name: 'Sal Aventura', partner_operator_id: 'op3', to_receive: 30, to_pay: 10.25 };
+    const PENDENTE = { ...A, id: 's3', name: 'Pendente', status: 'pending', requested_by_operator_id: 'op1', to_receive: 999, to_pay: 999 };
+    await abrirDashboard([A, B, PENDENTE]);
+    expect(metrica('A receber de parceiros SalDesk')).toBe('€150.50');
+    expect(metrica('A pagar a parceiros SalDesk')).toBe('€50.25');
+    /* contagens reais dos parceiros SalDesk entram nos totais */
+    expect(metrica('Reservas enviadas')).toBe('10');
+  });
+
+  it('estimativa de comissao usa a direccao certa', async () => {
+    /* so parceiros externos: a receber = enviadas x media x %, a pagar = recebidas x media x % */
+    const EXT = { id: 'x1', name: 'Externo', partner_type: 'hotel', partnership_type: 'commission', commission_pct: 10, avg_booking_value: 100, bookings_sent: 5, bookings_received: 2, active: true, status: 'accepted' };
+    const SAL = { ...EXT, id: 'x2', name: 'Via SalDesk', partner_operator_id: 'op9', bookings_sent: 50, bookings_received: 50 };
+    await abrirDashboard([EXT, SAL]);
+    expect(screen.getByText('Comissões a receber').nextSibling.textContent).toBe('€50');
+    expect(screen.getByText('Comissões a pagar').nextSibling.textContent).toBe('€20');
   });
 
   it('nota_sobre_automacoes', async () => {
@@ -270,6 +295,7 @@ describe('Parcerias: design system (separadores, lista, pedidos e dashboard)', (
   });
 
   it('os_botoes_de_icone_tem_nome_acessivel', async () => {
+    listPartners.mockResolvedValue(PARCEIROS_EXT); /* parceiro externo: tem os botoes manuais */
     await montar();
     expect(screen.getByRole('button', { name: 'Registar reservas Hotel Morabeza' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Desactivar Hotel Morabeza' })).toBeInTheDocument();
@@ -518,7 +544,7 @@ describe('Parcerias: modal de parceiro (operador SalDesk)', () => {
   it('parceiro_real_existente_nao_deixa_trocar_o_operador_e_guarda_com_updatePartner', async () => {
     updatePartner.mockResolvedValue({ ...P1, commission_pct: 15 });
     await montar();
-    fireEvent.click(botoes('Hotel Morabeza')[2]);
+    fireEvent.click(botoes('Hotel Morabeza')[1]);
     const d = dialogo();
     expect(within(d).queryByText('Parceiro externo')).not.toBeInTheDocument();
     expect(within(d).queryByText('Nome do parceiro')).not.toBeInTheDocument();
@@ -538,9 +564,22 @@ describe('Parcerias: modal de parceiro (operador SalDesk)', () => {
   });
 });
 
+describe('Parcerias: contagens automaticas', () => {
+  it('parceiro SalDesk nao tem botoes manuais', async () => {
+    const PEND = { id: 'p9', name: 'Pendente SalDesk', partner_type: 'hotel', status: 'accepted', active: true, partner_operator_id: 'op8' };
+    listPartners.mockResolvedValue([P1, PEND, P2]);
+    await montar();
+    expect(screen.queryByRole('button', { name: 'Registar reservas Hotel Morabeza' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registar reservas Pendente SalDesk' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Registar reservas Rent Sal' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Editar Hotel Morabeza' })).toBeInTheDocument();
+  });
+});
+
 describe('Parcerias: registar reservas', () => {
   it('registar_chama_registerPartnerBooking_com_id_direccao_e_numero_e_fecha', async () => {
-    registerPartnerBooking.mockResolvedValue({ ...P1, bookings_sent: 4 });
+    listPartners.mockResolvedValue(PARCEIROS_EXT); /* parceiro externo: tem os botoes manuais */
+    registerPartnerBooking.mockResolvedValue({ ...P1X, bookings_sent: 4 });
     await montar();
     fireEvent.click(botoes('Hotel Morabeza')[0]);
     expect(within(dialogo()).getByText('Registar reservas — Hotel Morabeza')).toBeInTheDocument();
@@ -552,7 +591,8 @@ describe('Parcerias: registar reservas', () => {
   });
 
   it('recebidas_muda_a_direccao_e_numero_invalido_vale_1', async () => {
-    registerPartnerBooking.mockResolvedValue({ ...P1, bookings_received: 5 });
+    listPartners.mockResolvedValue(PARCEIROS_EXT); /* parceiro externo: tem os botoes manuais */
+    registerPartnerBooking.mockResolvedValue({ ...P1X, bookings_received: 5 });
     await montar();
     fireEvent.click(botoes('Hotel Morabeza')[0]);
     fireEvent.click(segmento('Reserva recebida do parceiro'));
@@ -566,6 +606,7 @@ describe('Parcerias: registar reservas', () => {
   });
 
   it('cancelar_fecha_o_modal_de_reservas', async () => {
+    listPartners.mockResolvedValue(PARCEIROS_EXT); /* parceiro externo: tem os botoes manuais */
     await montar();
     fireEvent.click(botoes('Hotel Morabeza')[0]);
     submeter('Cancelar');
@@ -604,6 +645,7 @@ describe('Parcerias: design system (modais)', () => {
   });
 
   it('o_modal_de_reservas_tem_campo_e_seletor_acessiveis', async () => {
+    listPartners.mockResolvedValue(PARCEIROS_EXT); /* parceiro externo: tem os botoes manuais */
     await montar();
     fireEvent.click(screen.getByRole('button', { name: 'Registar reservas Hotel Morabeza' }));
     expect(within(dialogo()).getByLabelText('Número de reservas')).toHaveValue(1);
@@ -635,6 +677,7 @@ describe('Parcerias: design system (modais)', () => {
       expect(input.getAttribute('aria-label')).toBeTruthy();
     }
     cleanup();
+    listPartners.mockResolvedValue(PARCEIROS_EXT);
     await montar();
     fireEvent.click(screen.getByRole('button', { name: 'Registar reservas Hotel Morabeza' }));
     html += document.body.innerHTML;
@@ -662,6 +705,7 @@ describe('Parcerias: painel em ingles', () => {
   };
 
   it('a_lista_mostra_rotulos_em_ingles_sem_portugues_nem_chaves_cruas', async () => {
+    listPartners.mockResolvedValue(PARCEIROS_EXT); /* parceiro externo: tem os botoes manuais */
     await montar();
     expect(screen.getByText('Cross-selling partnerships')).toBeInTheDocument();
     expect(cartao('Hotel Morabeza')).toHaveTextContent('Hotel / Accommodation · Commission per referred booking');
@@ -695,21 +739,21 @@ describe('Parcerias: painel em ingles', () => {
   });
 
   it('o_dashboard_usa_separador_de_milhares_en_e_pt_fica_como_sempre', async () => {
-    listPartners.mockResolvedValue([{ ...P1, bookings_sent: 30, bookings_received: 10, avg_booking_value: 1000 }]);
+    listPartners.mockResolvedValue([{ ...P1X, bookings_sent: 30, bookings_received: 10, avg_booking_value: 1000 }]);
     await montar();
     fireEvent.click(tabEn('Dashboard'));
     expect(screen.getByText('Active partners')).toBeInTheDocument();
     expect(screen.getByText('Bookings sent')).toBeInTheDocument();
     expect(screen.getByText('Balance (received - sent)')).toBeInTheDocument();
-    expect(screen.getByText('Commissions payable').nextSibling).toHaveTextContent('€3,000');
-    expect(screen.getByText('Commissions receivable').nextSibling).toHaveTextContent('€1,000');
+    expect(screen.getByText('Commissions payable').nextSibling).toHaveTextContent('€1,000');
+    expect(screen.getByText('Commissions receivable').nextSibling).toHaveTextContent('€3,000');
     expect(screen.getByText('Communication Automations')).toBeInTheDocument();
     expect(portuguesNoEcra(DADOS)).toEqual([]);
     cleanup();
     useUiStore.setState({ lang: 'pt' });
     await montar();
     fireEvent.click(separador('Dashboard'));
-    expect(screen.getByText('Comissões a pagar').nextSibling).toHaveTextContent('€3000');
+    expect(screen.getByText('Comissões a receber').nextSibling).toHaveTextContent('€3000');
   });
 
   it('criar_um_parceiro_externo_em_ingles_grava_os_tipos_gravados', async () => {
@@ -752,7 +796,8 @@ describe('Parcerias: painel em ingles', () => {
   });
 
   it('registar_reservas_activar_e_eliminar_gravam_valores_gravados_e_perguntam_em_ingles', async () => {
-    registerPartnerBooking.mockImplementation(async (id) => ({ ...PARCEIROS.find(p => p.id === id), bookings_received: 5 }));
+    listPartners.mockResolvedValue(PARCEIROS_EXT); /* parceiro externo: tem os botoes manuais */
+    registerPartnerBooking.mockImplementation(async (id) => ({ ...PARCEIROS_EXT.find(p => p.id === id), bookings_received: 5 }));
     updatePartner.mockImplementation(async (id, d) => ({ ...PARCEIROS.find(p => p.id === id), ...d }));
     const confirma = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await montar();
@@ -814,6 +859,7 @@ describe('Parcerias: estilo Mare', () => {
   });
 
   it('os_botoes_de_icone_tem_44px_e_o_eliminar_mantem_o_hover_vermelho', async () => {
+    listPartners.mockResolvedValue(PARCEIROS_EXT); /* parceiro externo: tem os botoes manuais */
     await montar();
     for (const n of ['Registar reservas Hotel Morabeza', 'Desactivar Hotel Morabeza', 'Editar Hotel Morabeza', 'Eliminar Hotel Morabeza']) {
       expect(screen.getByRole('button', { name: n }).className).toContain('min-h-11');
