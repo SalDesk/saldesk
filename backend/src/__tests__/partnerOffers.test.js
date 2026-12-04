@@ -108,6 +108,8 @@ describe('guardar oferta', () => {
 
 describe('ofertas disponiveis', () => {
   const parceria = (extra = {}) => ({ operator_id: 'op1', partner_operator_id: 'op2', status: 'accepted', active: true, name: 'Parceiro Dois', ...extra });
+  // A linha do outro lado: o parceiro tambem aceitou e mantem a parceria activa
+  const inversa = (extra = {}) => ({ operator_id: 'op2', partner_operator_id: 'op1', status: 'accepted', active: true, name: 'Eu', ...extra });
   const oferta = (extra = {}) => ({ id: 'o1', operator_id: 'op2', unit_id: 'u2', partner_price: 25, price_basis: 'per_person', cancel_hours: 24, active: true, ...extra });
   const unidade2 = { id: 'u2', operator_id: 'op2', name: 'Passeio Dois', status: 'active', description: JSON.stringify({ time_slots: [{ time: '09:00', capacity: 10 }] }) };
 
@@ -117,20 +119,34 @@ describe('ofertas disponiveis', () => {
   });
 
   it('disponiveis so de parceiros aceites e activos', async () => {
-    estado.tabelas.partners = [parceria()];
+    estado.tabelas.partners = [parceria(), inversa()];
     const ok = await chamar(disponiveis, { query: { date: '2026-12-10' } });
     const dados = ok.res.json.mock.calls[0][0].data;
     expect(dados.offers).toHaveLength(1);
     expect(dados.offers[0]).toMatchObject({ id: 'o1', unit_id: 'u2', unit_name: 'Passeio Dois', partner_operator_id: 'op2', partner_name: 'Parceiro Dois', partner_price: 25, price_basis: 'per_person', cancel_hours: 24 });
     expect(dados.offers[0].slots).toEqual([{ time: '09:00', capacity: 10, remaining: 9 }]);
 
-    estado.tabelas.partners = [parceria({ status: 'rejected' })];
+    estado.tabelas.partners = [parceria({ status: 'rejected' }), inversa()];
     const rec = await chamar(disponiveis, { query: { date: '2026-12-10' } });
     expect(rec.res.json.mock.calls[0][0].data.offers).toEqual([]);
 
-    estado.tabelas.partners = [parceria({ active: false })];
+    estado.tabelas.partners = [parceria({ active: false }), inversa()];
     const inat = await chamar(disponiveis, { query: { date: '2026-12-10' } });
     expect(inat.res.json.mock.calls[0][0].data.offers).toEqual([]);
+  });
+
+  it('parceiro que desactivou a parceria do seu lado deixa de aparecer', async () => {
+    estado.tabelas.partners = [parceria(), inversa({ active: false })];
+    const desactivou = await chamar(disponiveis, { query: { date: '2026-12-10' } });
+    expect(desactivou.res.json.mock.calls[0][0].data).toEqual({ offers: [], other_currency_partners: [] });
+
+    estado.tabelas.partners = [parceria(), inversa({ status: 'pending' })];
+    const pendente = await chamar(disponiveis, { query: { date: '2026-12-10' } });
+    expect(pendente.res.json.mock.calls[0][0].data.offers).toEqual([]);
+
+    estado.tabelas.partners = [parceria()];
+    const semLinha = await chamar(disponiveis, { query: { date: '2026-12-10' } });
+    expect(semLinha.res.json.mock.calls[0][0].data.offers).toEqual([]);
   });
 
   it('ofertas de ex-parceiro nao aparecem', async () => {
@@ -140,21 +156,21 @@ describe('ofertas disponiveis', () => {
   });
 
   it('parceiro com outra moeda vai para other_currency_partners', async () => {
-    estado.tabelas.partners = [parceria({ partner_operator_id: 'op3', name: 'Parceiro Tres' })];
+    estado.tabelas.partners = [parceria({ partner_operator_id: 'op3', name: 'Parceiro Tres' }), inversa({ operator_id: 'op3' })];
     estado.tabelas.partner_offers = [oferta({ operator_id: 'op3' })];
     const { res } = await chamar(disponiveis, { query: { date: '2026-12-10' } });
     expect(res.json.mock.calls[0][0].data).toEqual({ offers: [], other_currency_partners: ['Parceiro Tres'] });
   });
 
   it('slots ja iniciados hoje vem com remaining 0', async () => {
-    estado.tabelas.partners = [parceria()];
+    estado.tabelas.partners = [parceria(), inversa()];
     // 12:00 UTC = 11:00 em Cabo Verde; o slot das 09:00 ja comecou
     const { res } = await chamar(disponiveis, { query: { date: '2026-12-03' } });
     expect(res.json.mock.calls[0][0].data.offers[0].slots[0].remaining).toBe(0);
   });
 
   it('unidade inactiva nao conta', async () => {
-    estado.tabelas.partners = [parceria()];
+    estado.tabelas.partners = [parceria(), inversa()];
     estado.tabelas.units[2] = { ...unidade2, status: 'inactive' };
     const { res } = await chamar(disponiveis, { query: { date: '2026-12-10' } });
     expect(res.json.mock.calls[0][0].data.offers).toEqual([]);

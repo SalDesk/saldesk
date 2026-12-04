@@ -408,16 +408,28 @@ async function actualizar(req, res, next) {
     const { customer_name, customer_email, customer_phone, customer_country, guests, notes,
             notes_internal, notes_guest, fleet_id, check_in, check_out } = req.body;
 
-    // Reserva de parceiro: data e pessoas vem do servico reservado, nao se editam
+    // Reserva de parceiro: data e pessoas vem do servico reservado, nao se editam.
+    // O formulario envia sempre os tres campos: so recusa quando um valor muda mesmo.
+    let manterDataEPessoas = false;
     if (check_in !== undefined || check_out !== undefined || guests !== undefined) {
-      const { data: tipo } = await supabaseAdmin
+      const { data: actualTipo, error: tipoErr } = await supabaseAdmin
         .from('reservations')
-        .select('source')
+        .select('source, check_in, check_out, guests')
         .eq('id', req.params.id)
         .eq('operator_id', getOperatorId(req))
         .single();
-      if (tipo?.source === 'partner') {
-        return res.status(409).json({ error: 'Numa reserva de parceiro, a data e as pessoas não se mudam. O vendedor pode cancelar e reservar de novo.', code: 'PARTNER_BOOKING_LOCKED' });
+      if (tipoErr && tipoErr.code !== 'PGRST116') throw tipoErr;
+      if (!actualTipo) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
+      if (actualTipo.source === 'partner') {
+        const dia = (v) => (v === undefined || v === null || v === '' ? null : String(v).slice(0, 10));
+        const mudou = (check_in !== undefined && dia(check_in) !== dia(actualTipo.check_in))
+          || (check_out !== undefined && dia(check_out) !== dia(actualTipo.check_out))
+          || (guests !== undefined && Number(guests) !== Number(actualTipo.guests));
+        if (mudou) {
+          return res.status(409).json({ error: 'Numa reserva de parceiro, a data e as pessoas não se mudam. O vendedor pode cancelar e reservar de novo.', code: 'PARTNER_BOOKING_LOCKED' });
+        }
+        // Valores iguais aos actuais: nao se reescrevem nem se reverifica a disponibilidade
+        manterDataEPessoas = true;
       }
     }
 
@@ -426,7 +438,7 @@ async function actualizar(req, res, next) {
     if (customer_email !== undefined) updates.customer_email = customer_email;
     if (customer_phone !== undefined) updates.customer_phone = customer_phone;
     if (customer_country !== undefined) updates.customer_country = customer_country;
-    if (guests !== undefined) updates.guests = guests;
+    if (guests !== undefined && !manterDataEPessoas) updates.guests = guests;
     if (notes !== undefined) updates.notes = notes;
     if (notes_internal !== undefined) updates.notes_internal = notes_internal;
     if (notes_guest !== undefined) updates.notes_guest = notes_guest;
@@ -436,7 +448,7 @@ async function actualizar(req, res, next) {
        sem isto, o pedido "tinha sucesso" mas ou nunca persistia a nova data (campos
        fora do whitelist anterior) ou podia sobrepor outra reserva ja confirmada sem
        qualquer aviso. */
-    if (check_in !== undefined || check_out !== undefined) {
+    if (!manterDataEPessoas && (check_in !== undefined || check_out !== undefined)) {
       const { data: actual } = await supabaseAdmin
         .from('reservations')
         .select('unit_id, check_in, check_out')

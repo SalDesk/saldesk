@@ -14,6 +14,8 @@ export default function PartnerServicesSection({ reservation, onChanged }) {
   const t = useT();
   const lang = useLingua();
   const reservationId = reservation?.id;
+  /* Reserva de parceiro (o vendedor e o cliente): nao se revende, por isso nao ha seccao */
+  const deParceiro = reservation?.source === 'partner';
   const [linhas, setLinhas] = useState([]);
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState('');
@@ -21,7 +23,7 @@ export default function PartnerServicesSection({ reservation, onChanged }) {
 
   /* Carrega a lista de servicos desta reserva */
   const carregar = useCallback(async () => {
-    if (!reservationId) return;
+    if (!reservationId || deParceiro) return;
     try {
       const dados = await listPartnerBookings(reservationId);
       setLinhas(Array.isArray(dados) ? dados : []);
@@ -29,7 +31,7 @@ export default function PartnerServicesSection({ reservation, onChanged }) {
       setErro(mensagemErro(err, t, t('partnerBookings.loadError')));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reservationId]);
+  }, [reservationId, deParceiro]);
 
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -60,7 +62,7 @@ export default function PartnerServicesSection({ reservation, onChanged }) {
     if (onChanged) onChanged();
   }
 
-  if (!reservationId) return null;
+  if (!reservationId || deParceiro) return null;
   /* Sem servicos e sem poder adicionar: nada para mostrar */
   if (!linhas.length && !podeAdicionar && !erro) return null;
 

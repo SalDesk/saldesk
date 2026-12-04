@@ -105,6 +105,50 @@ test('editar data de reserva de parceiro da 409 PARTNER_BOOKING_LOCKED', async (
   expect(estado.operacoes.filter((o) => o.op === 'update')).toHaveLength(0);
 });
 
+/* O formulario envia sempre check_in, check_out e guests, mesmo quando so mudam as notas */
+const ACTUAL_PARCEIRO = { source: 'partner', check_in: '2026-12-20', check_out: '2026-12-20', guests: 4 };
+const FORMULARIO = {
+  customer_name: 'Logan', customer_email: 'logan@exemplo.cv', customer_phone: '', customer_country: '',
+  check_in: '2026-12-20', check_out: '2026-12-20', guests: 4, notes: 'Levar toalha',
+};
+
+test('formulario completo de reserva de parceiro com as mesmas datas e pessoas grava as notas', async () => {
+  estado.respostas.reservations = {
+    select: { data: ACTUAL_PARCEIRO, error: null },
+    update: { data: { id: 'r1', notes: 'Levar toalha' }, error: null },
+  };
+  const res = criarRes();
+  const next = jest.fn();
+  await actualizar(reqDe({ body: FORMULARIO }), res, next);
+  expect(next).not.toHaveBeenCalled();
+  expect(res.status).not.toHaveBeenCalled();
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ data: { id: 'r1', notes: 'Levar toalha' } }));
+  const updates = estado.operacoes.filter((o) => o.op === 'update');
+  expect(updates).toHaveLength(1);
+  expect(updates[0].args[0]).toMatchObject({ notes: 'Levar toalha' });
+});
+
+test('formulario de reserva de parceiro com pessoas mudadas continua a dar 409', async () => {
+  estado.respostas.reservations = { select: { data: ACTUAL_PARCEIRO, error: null } };
+  for (const body of [{ ...FORMULARIO, guests: 5 }, { ...FORMULARIO, guests: '5' }, { ...FORMULARIO, check_in: '2026-12-21' }]) {
+    const res = criarRes();
+    await actualizar(reqDe({ body }), res, jest.fn());
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'PARTNER_BOOKING_LOCKED' }));
+  }
+  expect(estado.operacoes.filter((o) => o.op === 'update')).toHaveLength(0);
+});
+
+test('erro a ler a reserva antes de editar vai para next', async () => {
+  const falha = { message: 'ligacao perdida', code: '08006' };
+  estado.respostas.reservations = { select: { data: null, error: falha } };
+  const res = criarRes();
+  const next = jest.fn();
+  await actualizar(reqDe({ body: FORMULARIO }), res, next);
+  expect(next).toHaveBeenCalledWith(falha);
+  expect(estado.operacoes.filter((o) => o.op === 'update')).toHaveLength(0);
+});
+
 test('editar notas de reserva de parceiro funciona', async () => {
   estado.respostas.reservations = { update: { data: { id: 'r1', notes: 'x' }, error: null } };
   const res = criarRes();

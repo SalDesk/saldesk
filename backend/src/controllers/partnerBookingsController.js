@@ -10,6 +10,7 @@ const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 const { saoParceiros, prazoCancelamento, totalParceiro } = require('../helpers/parceiros');
 const { avisarOperador, dataCurta, horaCurta } = require('../helpers/avisosParceiro');
 const { avisarPrestadorCancelado, passouPrazo, ligacaoJaCancelada } = require('../helpers/cancelamentoParceiro');
+const { retencaoActiva } = require('../helpers/lugarRetido');
 
 const SEM_VAGAS = { error: 'O parceiro não tem vagas suficientes neste horário', code: 'PARTNER_UNAVAILABLE' };
 const RESERVA_NAO_ELEGIVEL = { error: 'Só pode juntar serviços de parceiros a reservas pendentes ou confirmadas, de hoje em diante', code: 'PARTNER_RESERVATION_NOT_ELIGIBLE' };
@@ -69,16 +70,19 @@ async function criar(req, res, next) {
     // 2. Reserva do vendedor
     const { data: reserva, error: resErr } = await supabaseAdmin
       .from('reservations')
-      .select('id, status, check_in, check_out, customer_name, notes_guest')
+      .select('id, status, source, check_in, check_out, customer_name, notes_guest, payment_status, payment_method, hold_expires_at')
       .eq('id', seller_reservation_id).eq('operator_id', me).maybeSingle();
     if (resErr) throw resErr;
     if (!reserva) return res.status(404).json({ error: 'Não encontrado', code: 'NOT_FOUND' });
 
-    // 3. So reservas pendentes ou confirmadas que ainda nao terminaram
+    // 3. So reservas pendentes ou confirmadas que ainda nao terminaram. Nunca uma reserva de
+    // parceiro (nao se revende) nem um lugar retido por pagar com cartao (pode expirar ou ser
+    // substituido sem passar pelo cancelamento do vendedor).
     const { hoje } = hojeEHoraCaboVerde();
     const inicioEstadia = reserva.check_in;
     const fimEstadia = reserva.check_out || reserva.check_in;
-    if (!['pending', 'confirmed'].includes(reserva.status) || fimEstadia < hoje) {
+    if (!['pending', 'confirmed'].includes(reserva.status) || fimEstadia < hoje
+      || reserva.source === 'partner' || retencaoActiva(reserva)) {
       return res.status(409).json(RESERVA_NAO_ELEGIVEL);
     }
 
@@ -167,9 +171,10 @@ async function criar(req, res, next) {
     // 13. Disponibilidade do prestador mudou: avisa os canais OTA ja
     dispararSyncImediato(prestador.id);
 
-    // 14. Aviso ao prestador (painel + email); nunca ao turista
+    // 14. Aviso ao prestador (painel + email); nunca ao turista. Nao se espera: um email lento
+    // atrasaria o 201 e o vendedor podia confirmar outra vez. avisarOperador nunca lanca.
     const dia = dataCurta(service_date);
-    await avisarOperador({
+    avisarOperador({
       operatorId: prestador.id,
       tipo: 'partner_booking_new',
       texto: `${vendedor.name} reservou ${unidade.name} para ${guests} pessoas a ${dia} às ${hora}`,

@@ -63,6 +63,8 @@ async function chamar(fn, req) {
 }
 
 const reservar = (extra = {}) => chamar(criar, { body: { ...CORPO, ...extra } });
+/* O aviso ao prestador nao e esperado antes da resposta: deixa correr o que ficou pendente */
+const esvaziar = () => new Promise((r) => setImmediate(r));
 const notificacoes = () => estado.inseridos.filter((i) => i.tabela === 'notifications').map((i) => i.row);
 
 function esperarRecusa(res, http, code) {
@@ -75,7 +77,7 @@ function esperarRecusa(res, http, code) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.useFakeTimers({ now: new Date('2026-12-03T12:00:00Z') });
+  jest.useFakeTimers({ now: new Date('2026-12-03T12:00:00Z'), doNotFake: ['setImmediate'] });
   estado.inseridos = [];
   estado.rpcs = [];
   estado.rpcResposta = { data: 'pb1', error: null };
@@ -84,7 +86,10 @@ beforeEach(() => {
     reservations: [RESERVA],
     partner_offers: [OFERTA],
     units: [UNIDADE],
-    partners: [{ operator_id: 'op1', partner_operator_id: 'op2', status: 'accepted', active: true }],
+    partners: [
+      { operator_id: 'op1', partner_operator_id: 'op2', status: 'accepted', active: true },
+      { operator_id: 'op2', partner_operator_id: 'op1', status: 'accepted', active: true },
+    ],
     blocked_dates: [],
     partner_bookings: [],
   };
@@ -135,6 +140,7 @@ describe('criar reserva de parceiro', () => {
 
   it('avisa o prestador com o texto certo', async () => {
     await reservar();
+    await esvaziar();
     expect(notificacoes()).toEqual([{
       operator_id: 'op2',
       notification_type: 'partner_booking_new',
@@ -153,6 +159,7 @@ describe('criar reserva de parceiro', () => {
 
   it('nao contacta o turista', async () => {
     await reservar();
+    await esvaziar();
     expect(enviarEmail).toHaveBeenCalledTimes(1);
     for (const [args] of enviarEmail.mock.calls) {
       expect(args.to).toBe('buggy@exemplo.cv');
@@ -235,6 +242,55 @@ describe('criar reserva de parceiro', () => {
     const { res } = await reservar();
     esperarRecusa(res, 403, 'PARTNER_NOT_PARTNER');
   });
+
+  it('prestador que desactivou a parceria do seu lado da 403 PARTNER_NOT_PARTNER', async () => {
+    estado.tabelas.partners[1] = { ...estado.tabelas.partners[1], active: false };
+    const desactivou = await reservar();
+    esperarRecusa(desactivou.res, 403, 'PARTNER_NOT_PARTNER');
+
+    // sem a linha do prestador tambem nao ha parceria
+    estado.tabelas.partners = [estado.tabelas.partners[0]];
+    const semLinha = await reservar();
+    esperarRecusa(semLinha.res, 403, 'PARTNER_NOT_PARTNER');
+  });
+
+  it('reserva de parceiro nao se revende: 409 PARTNER_RESERVATION_NOT_ELIGIBLE', async () => {
+    estado.tabelas.reservations = [{ ...RESERVA, source: 'partner' }];
+    const { res } = await reservar();
+    esperarRecusa(res, 409, 'PARTNER_RESERVATION_NOT_ELIGIBLE');
+  });
+
+  it('reserva com lugar retido por pagar com cartao da 409 PARTNER_RESERVATION_NOT_ELIGIBLE', async () => {
+    const retida = {
+      ...RESERVA, source: 'public', status: 'pending', payment_status: 'pending', payment_method: 'sisp',
+      hold_expires_at: '2026-12-03T12:20:00Z',
+    };
+    estado.tabelas.reservations = [retida];
+    const { res } = await reservar();
+    esperarRecusa(res, 409, 'PARTNER_RESERVATION_NOT_ELIGIBLE');
+  });
+
+  it('reserva com retencao vencida ou ja paga pode receber servicos', async () => {
+    const base = {
+      ...RESERVA, source: 'public', status: 'pending', payment_status: 'pending', payment_method: 'paypal',
+      hold_expires_at: '2026-12-03T11:50:00Z',
+    };
+    estado.tabelas.reservations = [base];
+    const vencida = await reservar();
+    expect(vencida.res.status).toHaveBeenCalledWith(201);
+
+    estado.tabelas.reservations = [{ ...base, status: 'confirmed', payment_status: 'paid', hold_expires_at: '2026-12-03T12:20:00Z' }];
+    const paga = await reservar();
+    expect(paga.res.status).toHaveBeenCalledWith(201);
+  });
+
+  it('email lento ao prestador nao atrasa a resposta 201', async () => {
+    enviarEmail.mockImplementationOnce(() => new Promise(() => {}));
+    const { res, next } = await reservar();
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(res.json).toHaveBeenCalledWith({ data: { id: 'pb1' } });
+  }, 2000);
 
   it('moedas diferentes da 409', async () => {
     estado.tabelas.operators[1] = { ...PRESTADOR, currency: 'CVE' };

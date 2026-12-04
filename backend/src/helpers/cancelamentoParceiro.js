@@ -47,13 +47,17 @@ function avisarPrestadorCancelamentoTardio(nomeVendedor, ligacao) {
   });
 }
 
-// Aviso ao vendedor: o prestador cancelou a reserva de parceiro
-function avisarVendedorCanceladoPeloPrestador(nomePrestador, ligacao) {
+// Aviso ao vendedor: o prestador cancelou a reserva de parceiro. So diz que o servico saiu do
+// total quando saiu mesmo (a reserva do vendedor ainda estava em curso).
+function avisarVendedorCanceladoPeloPrestador(nomePrestador, ligacao, ajustouTotal) {
   const dia = dataCurta(ligacao.service_date);
+  const total = ajustouTotal
+    ? 'O serviço saiu do total da reserva; o reembolso ao cliente fica consigo.'
+    : 'A reserva do cliente já não estava activa; nada a pagar por este serviço.';
   avisarOperador({
     operatorId: ligacao.seller_operator_id,
     tipo: 'partner_booking_provider_cancelled',
-    texto: `${nomePrestador} cancelou ${ligacao.unit_name} de ${dia} às ${horaCurta(ligacao.start_time)} (${ligacao.guests} pessoas). O serviço saiu do total da reserva; o reembolso ao cliente fica consigo.`,
+    texto: `${nomePrestador} cancelou ${ligacao.unit_name} de ${dia} às ${horaCurta(ligacao.start_time)} (${ligacao.guests} pessoas). ${total}`,
     assunto: `Reserva de parceiro cancelada: ${ligacao.unit_name}, ${dia}`,
   });
 }
@@ -115,7 +119,7 @@ async function aoCancelarReservaDoPrestador(providerOperator, providerReservatio
     throw rpcErr;
   }
 
-  avisarVendedorCanceladoPeloPrestador(providerOperator.name, ligacao);
+  avisarVendedorCanceladoPeloPrestador(providerOperator.name, ligacao, ajustarTotal);
   return true;
 }
 

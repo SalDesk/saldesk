@@ -256,6 +256,17 @@ describe('prestador cancela a reserva de parceiro', () => {
     }
   });
 
+  it('aviso ao vendedor sem ajuste do total diz que nao ha nada a pagar', async () => {
+    estado.tabelas.reservations[0].status = 'cancelled';
+    await cancelarReserva(PRESTADOR, 'r2');
+    expect(estado.rpcs).toEqual([rpcCancelar('cancelled_by_provider', true, false)]);
+    const [aviso] = notificacoes();
+    expect(aviso.content).toBe('Sal Buggy cancelou Buggy de 20/12 às 09:00 (4 pessoas). A reserva do cliente já não estava activa; nada a pagar por este serviço.');
+    expect(aviso.content).not.toContain('saiu do total');
+    const [email] = enviarEmail.mock.calls[0];
+    expect(email.text).toContain('nada a pagar por este serviço');
+  });
+
   it('sem ligacao activa segue a actualizacao normal', async () => {
     estado.tabelas.partner_bookings[0].status = 'cancelled_by_seller';
     const { res } = await cancelarReserva(PRESTADOR, 'r2');

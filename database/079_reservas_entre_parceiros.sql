@@ -186,7 +186,8 @@ begin
     raise exception 'PARTNER_UNAVAILABLE';
   end if;
 
-  -- 3. Reconta a ocupacao da sessao (depois das trancas); reserva de grupo conta como cheia
+  -- 3. Reconta a ocupacao da sessao (depois das trancas); reserva de grupo conta como cheia.
+  --    Capacidade desconhecida (null) falha fechada: nunca se reserva sem limite.
   select coalesce(sum(r.guests), 0),
          coalesce(bool_or(coalesce(r.is_group_booking, false)), false)
     into v_ocupados, v_grupo
@@ -196,7 +197,7 @@ begin
      and r.start_time = p_start_time
      and r.status in ('pending', 'confirmed', 'checked_in');
 
-  if v_grupo or v_ocupados + p_guests > p_capacity then
+  if p_capacity is null or v_grupo or v_ocupados + p_guests > p_capacity then
     raise exception 'PARTNER_UNAVAILABLE';
   end if;
 

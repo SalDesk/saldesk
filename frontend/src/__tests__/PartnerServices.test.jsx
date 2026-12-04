@@ -54,6 +54,16 @@ async function abrirModal(reservation = RESERVA, onChanged = vi.fn()) {
 }
 
 describe('PartnerServicesSection', () => {
+  it('numa reserva de parceiro nao mostra nada nem carrega servicos', async () => {
+    const { container } = render(
+      <PartnerServicesSection reservation={{ ...RESERVA, source: 'partner' }} onChanged={vi.fn()} />,
+    );
+    await Promise.resolve();
+    expect(container.innerHTML).toBe('');
+    expect(screen.queryByRole('button', { name: 'Adicionar serviço de parceiro' })).toBeNull();
+    expect(listPartnerBookings).not.toHaveBeenCalled();
+  });
+
   it('lista os servicos e o custo', async () => {
     listPartnerBookings.mockResolvedValue([RESERVA_PARCEIRO]);
     render(<PartnerServicesSection reservation={RESERVA} onChanged={vi.fn()} />);

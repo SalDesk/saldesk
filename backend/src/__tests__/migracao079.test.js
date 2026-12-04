@@ -53,6 +53,10 @@ describe('migracao 079: reservas entre parceiros', () => {
     }
   });
 
+  test('capacidade nula falha fechada com PARTNER_UNAVAILABLE', () => {
+    expect(sql).toMatch(/if p_capacity is null or v_grupo or v_ocupados \+ p_guests > p_capacity then\s+raise exception 'PARTNER_UNAVAILABLE';/);
+  });
+
   test('so o service role executa as funcoes', () => {
     for (const f of ['criar_reserva_parceiro', 'cancelar_reserva_parceiro', 'marcar_reservas_parceiro_pagas']) {
       expect(sql).toMatch(new RegExp(`revoke all on function public\\.${f}\\([^)]*\\) from public, anon, authenticated;`));
