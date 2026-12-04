@@ -1401,6 +1401,7 @@
       "saldeskSubscription": "SalDesk-abonnement",
       "inps": "INPS",
       "iur": "IUR",
+      "partners": "Partners",
       "other": "Overig"
     },
     "revenueCategories": {

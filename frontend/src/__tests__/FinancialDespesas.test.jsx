@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import DespesasTab from '../pages/financial/DespesasTab';
 import { CAT_COLORS } from '../pages/financial/shared';
+import useUiStore from '../store/uiStore';
 import { listExpenses, addExpenseLocal, updateExpenseLocal, deleteExpenseLocal } from '../services/expensesService';
 import { coresDosGraficos, dadosDoGrafico } from './helpers/rechartsMock';
 import { MES, STAFF, eur, cve, fmtDate } from './helpers/financeFixtures';
@@ -219,6 +220,25 @@ describe('Despesas: registar, editar e eliminar', () => {
     fireEvent.click(botoes()[1]);
     await waitFor(() => expect(deleteExpenseLocal).toHaveBeenCalledWith('e1'));
     await waitFor(() => expect(screen.queryByText('Escritorio')).toBeNull());
+  });
+});
+
+describe('Despesas: categoria Parceiros', () => {
+  afterEach(() => { cleanup(); useUiStore.setState({ lang: 'pt' }); });
+
+  it('despesa da categoria Parceiros aparece traduzida em ingles', async () => {
+    useUiStore.setState({ lang: 'en' });
+    listExpenses.mockResolvedValue([{ id: 'p1', category: 'Parceiros', amount: 80, date: `${MES}-08`, staff_id: '', is_recurring: false, notes: 'Parceiro X' }]);
+    render(<DespesasTab currency="EUR" staff={STAFF} />);
+    const linha = (await screen.findByText('Parceiro X')).closest('tr');
+    expect(within(linha).getAllByRole('cell')[1].textContent).toBe('Partners');
+    await waitFor(() => expect(document.querySelector('[role="status"], .animate-spin')).toBeNull());
+  });
+
+  it('a_categoria_Parceiros_aparece_na_lista_do_filtro', async () => {
+    await montar();
+    const valores = Array.from(filtros().categoria.options).map(o => o.value);
+    expect(valores).toContain('Parceiros');
   });
 });
 
