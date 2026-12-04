@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ContasParceiros from '../pages/partners/ContasParceiros';
 import useUiStore from '../store/uiStore';
 import { getPartnerAccounts, markPartnerBookingsPaid } from '../services/partnerBookingsService';
@@ -98,5 +98,21 @@ describe('Contas com parceiros', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mês seguinte' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mês seguinte' }));
     await waitFor(() => expect(getPartnerAccounts).toHaveBeenLastCalledWith('2027-01'));
+  });
+
+  it('resposta antiga de outro mes nao substitui o mes actual', async () => {
+    const adiado = () => { let res; const p = new Promise(r => { res = r; }); return { p, res }; };
+    const nov = adiado(); const out = adiado();
+    const conta = (nome) => ({ month: 'x', receber: [{ partner_operator_id: nome, partner_name: nome, total: 1, pendente: 1, linhas: [] }], pagar: [] });
+    getPartnerAccounts.mockImplementation((m) => (m === '2026-11' ? nov.p : m === '2026-10' ? out.p : Promise.resolve(CONTAS)));
+    render(<ContasParceiros />);
+    await screen.findByText('Blue Sal');
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await waitFor(() => expect(getPartnerAccounts).toHaveBeenLastCalledWith('2026-10'));
+    await act(async () => { out.res(conta('Parceiro Outubro')); });
+    await act(async () => { nov.res(conta('Parceiro Novembro')); });
+    expect(await screen.findByText('Parceiro Outubro')).toBeInTheDocument();
+    expect(screen.queryByText('Parceiro Novembro')).not.toBeInTheDocument();
   });
 });

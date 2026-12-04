@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Wallet } from 'lucide-react';
 import { getPartnerAccounts, markPartnerBookingsPaid } from '../../services/partnerBookingsService';
 import Button from '../../components/ui/Button';
@@ -103,17 +103,21 @@ export default function ContasParceiros() {
   const [erro,    setErro]    = useState('');
   const [aMarcar, setAMarcar] = useState(null); /* ids a marcar, a espera do metodo */
   const [aGravar, setAGravar] = useState(false);
+  const pedido = useRef(0); /* contador: so a resposta do pedido mais recente conta */
 
   const carregar = useCallback(async () => {
+    const meu = ++pedido.current;
     setLoading(true);
     setErro('');
     try {
-      setDados(await getPartnerAccounts(mes));
+      const r = await getPartnerAccounts(mes);
+      if (meu === pedido.current) setDados(r);
     } catch (err) {
+      if (meu !== pedido.current) return;
       setDados(null);
       setErro(mensagemErro(err, t, t('partnersPage.accounts.errLoad')));
     } finally {
-      setLoading(false);
+      if (meu === pedido.current) setLoading(false);
     }
   }, [mes]); // eslint-disable-line react-hooks/exhaustive-deps
 
