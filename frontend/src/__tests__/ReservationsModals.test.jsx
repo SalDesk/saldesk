@@ -9,6 +9,8 @@ import ManifestoModal from '../pages/reservations/ManifestoModal';
 import { updateReservation, changeStatus } from '../services/reservationsService';
 
 /* Sem rede: os modais so importam o servico de reservas */
+/* Sem rede: a secao de servicos de parceiros consulta as reservas de parceiro */
+vi.mock('../services/partnerBookingsService', () => ({ listPartnerBookings: vi.fn(() => new Promise(() => {})), listAvailableOffers: vi.fn(), createPartnerBooking: vi.fn(), cancelPartnerBooking: vi.fn() }));
 vi.mock('../services/reservationsService', () => ({
   updateReservation: vi.fn(),
   changeStatus: vi.fn(),

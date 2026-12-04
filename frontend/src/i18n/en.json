@@ -4535,6 +4535,37 @@
     "invalid": "Enter a valid partner price and a deadline in whole hours (0 to 720).",
     "saveError": "Could not save the sharing settings."
   },
+  "partnerBookings": {
+    "section": "Partner services",
+    "add": "Add partner service",
+    "addTitle": "Add partner service",
+    "service": "Partner and service",
+    "date": "Date",
+    "time": "Time",
+    "guests": "Guests",
+    "cost": "Cost (partner price)",
+    "salePrice": "Sale price to the customer",
+    "slot": "{{time}} · {{n}} seats left",
+    "confirm": "Book with partner",
+    "empty": "Your partners have not shared any services for this date yet.",
+    "otherCurrency": "{{names}}: uses another currency. For now, partner services can only be booked in the same currency.",
+    "line": "{{unit}}, {{provider}}, {{guests}} guests, {{price}}",
+    "costLine": "Cost {{cost}}",
+    "remove": "Remove service",
+    "deadlinePassed": "Cancellation deadline has passed",
+    "cancelledByProvider": "Cancelled by the partner",
+    "cancelled": "Cancelled",
+    "rescheduleWarning": "This booking has partner services. Changing the date here does not change those services.",
+    "confirmRemove": "Remove this service? The booking with the partner is cancelled.",
+    "invalid": "Enter a valid sale price and a whole number of guests, at least 1.",
+    "loadError": "Could not load partner services.",
+    "offersError": "Could not load the partners' services.",
+    "createError": "Could not book with the partner.",
+    "removeError": "Could not remove the service.",
+    "choose": "Choose a service",
+    "chooseSlot": "Choose a time",
+    "cancel": "Cancel"
+  },
   "apiMessages": {
     "demoReadOnly": "Demo account — read-only, this change was not saved."
   }

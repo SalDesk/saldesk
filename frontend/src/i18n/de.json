@@ -3242,6 +3242,37 @@
     "invalid": "Geben Sie einen gültigen Partnerpreis und eine Frist in ganzen Stunden an (0 bis 720).",
     "saveError": "Die Freigabe konnte nicht gespeichert werden."
   },
+  "partnerBookings": {
+    "section": "Partnerleistungen",
+    "add": "Partnerleistung hinzufügen",
+    "addTitle": "Partnerleistung hinzufügen",
+    "service": "Partner und Leistung",
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "guests": "Personen",
+    "cost": "Kosten (Partnerpreis)",
+    "salePrice": "Verkaufspreis an den Kunden",
+    "slot": "{{time}} · {{n}} Plätze frei",
+    "confirm": "Beim Partner buchen",
+    "empty": "Ihre Partner haben für dieses Datum noch keine Leistungen freigegeben.",
+    "otherCurrency": "{{names}}: verwendet eine andere Währung. Vorerst können Partnerleistungen nur in derselben Währung gebucht werden.",
+    "line": "{{unit}}, {{provider}}, {{guests}} Personen, {{price}}",
+    "costLine": "Kosten {{cost}}",
+    "remove": "Leistung entfernen",
+    "deadlinePassed": "Die Stornofrist ist abgelaufen",
+    "cancelledByProvider": "Vom Partner storniert",
+    "cancelled": "Storniert",
+    "rescheduleWarning": "Diese Buchung hat Partnerleistungen. Eine Datumsänderung hier ändert diese Leistungen nicht.",
+    "confirmRemove": "Diese Leistung entfernen? Die Buchung beim Partner wird storniert.",
+    "invalid": "Geben Sie einen gültigen Verkaufspreis und eine ganze Personenzahl von mindestens 1 an.",
+    "loadError": "Partnerleistungen konnten nicht geladen werden.",
+    "offersError": "Die Leistungen der Partner konnten nicht geladen werden.",
+    "createError": "Die Buchung beim Partner war nicht möglich.",
+    "removeError": "Die Leistung konnte nicht entfernt werden.",
+    "choose": "Leistung wählen",
+    "chooseSlot": "Uhrzeit wählen",
+    "cancel": "Abbrechen"
+  },
   "apiMessages": {
     "demoReadOnly": "Demokonto — nur Lesezugriff, diese Änderung wurde nicht gespeichert."
   }

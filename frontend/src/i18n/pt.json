@@ -4535,6 +4535,37 @@
     "invalid": "Indique um preço de parceiro válido e um prazo em horas inteiras (0 a 720).",
     "saveError": "Não foi possível guardar a partilha."
   },
+  "partnerBookings": {
+    "section": "Serviços de parceiros",
+    "add": "Adicionar serviço de parceiro",
+    "addTitle": "Adicionar serviço de parceiro",
+    "service": "Parceiro e serviço",
+    "date": "Data",
+    "time": "Horário",
+    "guests": "Pessoas",
+    "cost": "Custo (preço de parceiro)",
+    "salePrice": "Preço de venda ao cliente",
+    "slot": "{{time}} · {{n}} lugares livres",
+    "confirm": "Reservar no parceiro",
+    "empty": "Os seus parceiros ainda não partilharam serviços para esta data.",
+    "otherCurrency": "{{names}}: usa outra moeda. Por agora só é possível reservar serviços de parceiros com a mesma moeda.",
+    "line": "{{unit}}, {{provider}}, {{guests}} pessoas, {{price}}",
+    "costLine": "Custo {{cost}}",
+    "remove": "Remover serviço",
+    "deadlinePassed": "Prazo de cancelamento passou",
+    "cancelledByProvider": "Cancelado pelo parceiro",
+    "cancelled": "Cancelado",
+    "rescheduleWarning": "Esta reserva tem serviços de parceiros. Mudar a data aqui não muda esses serviços.",
+    "confirmRemove": "Remover este serviço? A reserva no parceiro é cancelada.",
+    "invalid": "Indique um preço de venda válido e um número de pessoas inteiro, com pelo menos 1.",
+    "loadError": "Não foi possível carregar os serviços de parceiros.",
+    "offersError": "Não foi possível carregar os serviços dos parceiros.",
+    "createError": "Não foi possível reservar no parceiro.",
+    "removeError": "Não foi possível remover o serviço.",
+    "choose": "Escolha um serviço",
+    "chooseSlot": "Escolha um horário",
+    "cancel": "Cancelar"
+  },
   "apiMessages": {
     "demoReadOnly": "Conta de demonstração — apenas leitura, esta alteração não foi guardada."
   }

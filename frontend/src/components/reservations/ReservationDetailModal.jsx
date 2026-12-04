@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Mail, Phone, Globe, Car, StickyNote, Clock } from 'lucide-react';
 import { getReservation } from '../../services/reservationsService';
+import PartnerServicesSection from '../partners/PartnerServicesSection';
 import { useT } from '../../i18n';
 import Modal from '../ui/Modal';
 import Badge from '../ui/Badge';
@@ -57,6 +58,11 @@ export default function ReservationDetailModal({ reservationId, open, onClose })
       .catch((err) => setError(mensagemErro(err, t, t('errors.generic'))))
       .finally(() => setLoading(false));
   }, [open, reservationId]);
+
+  /* Depois de juntar ou remover um servico de parceiro, recarrega a reserva (o total muda) sem fechar nada */
+  function recarregar() {
+    getReservation(reservationId).then(setReservation).catch(() => {});
+  }
 
   const sameDay = reservation && reservation.check_in === reservation.check_out;
 
@@ -163,6 +169,8 @@ export default function ReservationDetailModal({ reservationId, open, onClose })
               <Row icon={StickyNote} label={t('reservations.notes')} value={reservation.notes} />
             </div>
           )}
+
+          <PartnerServicesSection reservation={reservation} onChanged={recarregar} />
 
           <div className="pt-4 border-t border-n-100">
             <Row icon={Clock} label={t('reservations.createdAt')} value={formatDateTime(reservation.created_at, lang)} />

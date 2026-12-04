@@ -3242,6 +3242,37 @@
     "invalid": "Voer een geldige partnerprijs in en een termijn in hele uren (0 tot 720).",
     "saveError": "Het delen kon niet worden opgeslagen."
   },
+  "partnerBookings": {
+    "section": "Partnerdiensten",
+    "add": "Partnerdienst toevoegen",
+    "addTitle": "Partnerdienst toevoegen",
+    "service": "Partner en dienst",
+    "date": "Datum",
+    "time": "Tijd",
+    "guests": "Personen",
+    "cost": "Kosten (partnerprijs)",
+    "salePrice": "Verkoopprijs aan de klant",
+    "slot": "{{time}} · {{n}} plaatsen vrij",
+    "confirm": "Boeken bij partner",
+    "empty": "Uw partners hebben voor deze datum nog geen diensten gedeeld.",
+    "otherCurrency": "{{names}}: gebruikt een andere munteenheid. Voorlopig kunnen partnerdiensten alleen in dezelfde munteenheid worden geboekt.",
+    "line": "{{unit}}, {{provider}}, {{guests}} personen, {{price}}",
+    "costLine": "Kosten {{cost}}",
+    "remove": "Dienst verwijderen",
+    "deadlinePassed": "De annuleringstermijn is verstreken",
+    "cancelledByProvider": "Geannuleerd door de partner",
+    "cancelled": "Geannuleerd",
+    "rescheduleWarning": "Deze boeking heeft partnerdiensten. Hier de datum wijzigen verandert die diensten niet.",
+    "confirmRemove": "Deze dienst verwijderen? De boeking bij de partner wordt geannuleerd.",
+    "invalid": "Vul een geldige verkoopprijs en een geheel aantal personen in, minimaal 1.",
+    "loadError": "Partnerdiensten konden niet worden geladen.",
+    "offersError": "De diensten van de partners konden niet worden geladen.",
+    "createError": "Boeken bij de partner is niet gelukt.",
+    "removeError": "De dienst kon niet worden verwijderd.",
+    "choose": "Kies een dienst",
+    "chooseSlot": "Kies een tijd",
+    "cancel": "Annuleren"
+  },
   "apiMessages": {
     "demoReadOnly": "Demoaccount — alleen lezen, deze wijziging is niet opgeslagen."
   }
