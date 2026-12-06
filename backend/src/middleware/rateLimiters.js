@@ -39,4 +39,14 @@ const chatLimiter = rateLimit({
   message: { error: 'Demasiadas tentativas.', code: 'RATE_LIMIT' },
 });
 
-module.exports = { publicLimiter, authLimiter, chatLimiter, demoLimiter };
+/* Emails escritos pelo operador aos clientes saem do endereco da SalDesk:
+   limite por operador (depois do auth) para a rota nao servir para envios
+   em massa que estraguem a reputacao do envio para todos. */
+const emailClienteLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 30,
+  standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req) => `op:${req.operator?.id || req.staff?.operator_id || 'anon'}`,
+  message: { error: 'Demasiados emails enviados na última hora. Tente mais tarde.', code: 'RATE_LIMIT' },
+});
+
+module.exports = { publicLimiter, authLimiter, chatLimiter, demoLimiter, emailClienteLimiter };

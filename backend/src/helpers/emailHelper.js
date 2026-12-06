@@ -10,7 +10,9 @@ sgMail.setApiKey(process.env.SENDGRID_API_KEY);
    attachments: [{ filename, content: Buffer, contentType }] -- callers
    passam sempre um Buffer real (nunca base64 pre-codificado), a conversao
    para o formato que o SendGrid exige fica so aqui, num sitio unico. */
-function montarMensagem({ to, subject, html, text, attachments }) {
+/* fromName/replyTo: emails escritos por um operador ao seu cliente saem do endereco da SalDesk com o nome do
+   operador, e as respostas do cliente vao para o email do operador. */
+function montarMensagem({ to, subject, html, text, attachments, fromName, replyTo }) {
   const finalHtml = html || `<p style="font-family:Arial,sans-serif;line-height:1.6">${(text || '').replace(/\n/g, '<br>')}</p>`;
   const finalText = text || (html ? html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '');
 
@@ -31,7 +33,8 @@ function montarMensagem({ to, subject, html, text, attachments }) {
   return {
     to,
     ...(jaIncluido ? {} : { bcc: bccEmail }),
-    from: { email: process.env.SENDGRID_FROM_EMAIL, name: 'SalDesk' },
+    from: { email: process.env.SENDGRID_FROM_EMAIL, name: fromName || 'SalDesk' },
+    ...(replyTo ? { replyTo } : {}),
     subject,
     text: finalText,
     html: finalHtml,
@@ -82,8 +85,8 @@ function registarFalha(args, kind, err) {
 }
 
 /* kind: 'transactional' (por omissao) ou 'alert' (alertas do proprio sistema: reenviam-se, mas nunca geram outro alerta). */
-async function enviarEmail({ to, subject, html, text, attachments, kind = 'transactional' }) {
-  const args = { to, subject, html, text, attachments };
+async function enviarEmail({ to, subject, html, text, attachments, fromName, replyTo, kind = 'transactional' }) {
+  const args = { to, subject, html, text, attachments, fromName, replyTo };
   try {
     await sgMail.send(montarMensagem(args));
   } catch (err) {

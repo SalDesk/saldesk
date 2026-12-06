@@ -17,6 +17,7 @@ import { useLingua } from '../../utils/formatoLingua';
 import { eurosInteiros, formatDate } from '../../pages/reservations/shared';
 import { eurosDuasCasas } from '../../utils/formatoEuros';
 import { rotuloEtiqueta } from './rotulosClientes';
+import { mensagemErro } from '../../utils/mensagemErro';
 
 function InfoRow({ label, value, mono = false }) {
   return (
@@ -44,6 +45,7 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
   const [emailBody,    setEmailBody]    = useState('');
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailSent,    setEmailSent]    = useState(false);
+  const [emailError,   setEmailError]   = useState('');
 
   // Tags
   const [tagInput, setTagInput] = useState('');
@@ -105,6 +107,7 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
     e.preventDefault();
     if (!emailSubject.trim() || !emailBody.trim()) return;
     setSendingEmail(true);
+    setEmailError('');
     try {
       await api.post(`/customers/${customerId}/email`, {
         subject: emailSubject,
@@ -115,7 +118,7 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
       setEmailBody('');
       setTimeout(() => setEmailSent(false), 3000);
     } catch (err) {
-      console.error(err);
+      setEmailError(mensagemErro(err, t, t('customerDetail.sendError')));
     } finally { setSendingEmail(false); }
   }
 
@@ -315,6 +318,7 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
                         <Textarea label={t('customerDetail.message')} value={emailBody}
                           onChange={e => setEmailBody(e.target.value)} required
                           rows={4} placeholder={t('customerDetail.bodyPlaceholder')} />
+                        {emailError && <p role="alert" className="text-xs font-body text-[var(--error)]">{emailError}</p>}
                         <Button type="submit" loading={sendingEmail} icon={Send} className="w-full">
                           {t('customerDetail.sendEmail')}
                         </Button>

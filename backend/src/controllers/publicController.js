@@ -18,6 +18,7 @@ const { getDiscoverCatalog } = require('../services/discoverCatalogService');
 const { notifyOperator } = require('../services/pushService');
 const { emitToOperator } = require('../services/socketService');
 const { validarConfig, deveResponder, textoDaResposta, JANELA_SILENCIO_HORAS } = require('../helpers/chatAutoReply');
+const { filtroOrIlike } = require('../helpers/pesquisaTexto');
 
 async function getOperador(req, res, next) {
   try {
@@ -788,8 +789,8 @@ async function discover(req, res, next) {
     if (type && ['hotel', 'activity', 'rentacar', 'restaurant'].includes(type)) {
       q = q.eq('operator_type', type);
     }
-    if (search) {
-      q = q.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
+    if (search && String(search).trim()) {
+      q = q.or(filtroOrIlike(['name', 'description'], search));
     }
     if (featured === 'true') {
       const { data: featuredLinks } = await supabaseAdmin

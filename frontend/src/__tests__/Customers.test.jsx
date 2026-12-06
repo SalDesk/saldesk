@@ -212,6 +212,43 @@ describe('Customers', () => {
     expect(await within(dialogo).findByText('Erro ao criar cliente')).toBeInTheDocument();
   });
 
+  it('criar com um email que já existe mostra a recusa do servidor e o modal fica aberto', async () => {
+    createCustomer.mockRejectedValueOnce({ response: { status: 409, data: { error: 'Já existe um cliente com este email.', code: 'CUSTOMER_EXISTS', data: { id: 'c1' } } } });
+    await abre();
+    fireEvent.click(screen.getByRole('button', { name: 'Novo Cliente' }));
+    const dialogo = await screen.findByRole('dialog');
+    fireEvent.change(campo(dialogo, 'Nome *'), { target: { value: 'Outra Ana' } });
+    fireEvent.change(campo(dialogo, 'Email *'), { target: { value: 'ana@x.cv' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Criar cliente' }));
+    expect(await within(dialogo).findByText('Já existe um cliente com este email.')).toBeInTheDocument();
+    expect(screen.queryByText('Cliente criado com sucesso.')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('se a pesquisa falhar mostra o erro e não deixa os resultados antigos no ecrã', async () => {
+    await abre();
+    listCustomers.mockRejectedValueOnce({ response: { status: 500, data: { error: 'Ocorreu um erro. Tente de novo.', code: 'INTERNAL_ERROR' } } });
+    const campoPesquisa = screen.getByPlaceholderText('Pesquisar...');
+    fireEvent.change(campoPesquisa, { target: { value: 'Silva, Ana' } });
+    fireEvent.submit(campoPesquisa.closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ocorreu um erro. Tente de novo.');
+    expect(screen.queryByText('Ana Silva')).not.toBeInTheDocument();
+    /* a pesquisa seguinte que corre bem tira o aviso */
+    fireEvent.submit(campoPesquisa.closest('form'));
+    expect(await screen.findByText('Ana Silva')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('se a lista nao carregar sem resposta do servidor usa o aviso de carregar', async () => {
+    listCustomers.mockReset().mockRejectedValue(new Error('x'));
+    render(
+      <MemoryRouter future={FUTURE}>
+        <Customers />
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os clientes. Tente de novo.');
+  });
+
   it('importar CSV envia o ficheiro e mostra o número de clientes importados', async () => {
     await abre();
     fireEvent.click(screen.getByRole('button', { name: 'Importar CSV' }));
@@ -422,6 +459,27 @@ describe('Customers em ingles', () => {
     /* as etiquetas gravadas continuam a ser os valores de sempre */
     expect(createCustomer).toHaveBeenCalledWith(expect.objectContaining({ name: 'Novo', tags: ['turista', 'corporativo'], custom_price: '45' }));
     expect(await screen.findByText('Customer created successfully.')).toBeInTheDocument();
+  });
+
+  it('criar_com_email_repetido_em_ingles_mostra_a_recusa_traduzida', async () => {
+    createCustomer.mockRejectedValueOnce({ response: { status: 409, data: { error: 'Já existe um cliente com este email.', code: 'CUSTOMER_EXISTS' } } });
+    await abreEn();
+    fireEvent.click(screen.getByRole('button', { name: 'New Customer' }));
+    const dialogo = await screen.findByRole('dialog');
+    fireEvent.change(campo(dialogo, 'Name *'), { target: { value: 'Outra Ana' } });
+    fireEvent.change(campo(dialogo, 'Email *'), { target: { value: 'ana@x.cv' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Create customer' }));
+    expect(await within(dialogo).findByText('A customer with this email already exists.')).toBeInTheDocument();
+  });
+
+  it('a_lista_que_nao_carrega_em_ingles_mostra_o_aviso_traduzido', async () => {
+    await abreEn();
+    listCustomers.mockRejectedValueOnce(new Error('x'));
+    const campoPesquisa = screen.getByPlaceholderText('Search...');
+    fireEvent.change(campoPesquisa, { target: { value: 'x' } });
+    fireEvent.submit(campoPesquisa.closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the customers. Please try again.');
+    expect(portuguesNoEcra(DADOS)).toEqual([]);
   });
 
   it('importar_csv_em_ingles_traduz_o_modal_e_mantem_o_formato_esperado', async () => {

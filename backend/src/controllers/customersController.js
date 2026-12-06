@@ -1,6 +1,8 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { detectarIdioma } = require('../helpers/languageHelper');
 const { parse } = require('csv-parse/sync');
+const { filtroOrIlike } = require('../helpers/pesquisaTexto');
+const { enviarEmail } = require('../helpers/emailHelper');
 
 function getOperatorId(req) {
   return req.operator?.id || req.staff?.operator_id;
@@ -19,7 +21,7 @@ async function listar(req, res, next) {
       .select('*')
       .eq('operator_id', getOperatorId(req));
 
-    if (search) q = q.or(`name.ilike.%${search}%,email.ilike.%${search}%`);
+    if (search && String(search).trim()) q = q.or(filtroOrIlike(['name', 'email'], search));
     if (country_code) q = q.eq('country_code', country_code.toUpperCase());
 
     const sortField = ['total_spent', 'total_visits', 'created_at', 'name'].includes(sort)
@@ -73,10 +75,12 @@ async function obter(req, res, next) {
    pela propria Nerita (Satur) na comunidade de WhatsApp: "so vejo o botao
    para importar, tem que ser adicionado atraves do importe?". Um operador
    com poucos clientes e precos negociados individualmente nao devia ter de
-   montar um CSV so para adicionar um. Mesmo formato/validacao do
-   importarCsv (nome+email obrigatorios, upsert por operator_id+email para
-   nunca duplicar se o operador tentar adicionar o mesmo cliente duas
-   vezes). */
+   montar um CSV so para adicionar um. Mesma validacao do importarCsv
+   (nome+email obrigatorios). Se ja existe um cliente com o mesmo email,
+   recusa com 409 e devolve o id dele: antes era um upsert que gravava por
+   cima em silencio (apagava telefone, pais, etiquetas, preco e notas). */
+const CLIENTE_EXISTE = { error: 'Já existe um cliente com este email.', code: 'CUSTOMER_EXISTS' };
+
 async function criar(req, res, next) {
   try {
     if (!req.operator) {
@@ -97,9 +101,18 @@ async function criar(req, res, next) {
       ? Number(custom_price)
       : null;
 
+    const { data: existente, error: errExistente } = await supabaseAdmin
+      .from('customers')
+      .select('id')
+      .eq('operator_id', getOperatorId(req))
+      .eq('email', emailNorm)
+      .maybeSingle();
+    if (errExistente) throw errExistente;
+    if (existente) return res.status(409).json({ ...CLIENTE_EXISTE, data: { id: existente.id } });
+
     const { data, error } = await supabaseAdmin
       .from('customers')
-      .upsert({
+      .insert({
         operator_id:  getOperatorId(req),
         name:         nameNorm,
         email:        emailNorm,
@@ -110,9 +123,11 @@ async function criar(req, res, next) {
         tags:         tagsNorm,
         custom_price: customPriceNorm,
         updated_at:   new Date().toISOString(),
-      }, { onConflict: 'operator_id,email' })
+      })
       .select()
       .single();
+    /* 23505: outro pedido criou o mesmo email entre a verificacao e o insert */
+    if (error?.code === '23505') return res.status(409).json(CLIENTE_EXISTE);
     if (error) throw error;
 
     return res.status(201).json({ data, message: 'Cliente criado' });
@@ -303,4 +318,75 @@ async function importarCsv(req, res, next) {
   }
 }
 
-module.exports = { listar, obter, criar, actualizar, segmentos, exportCsv, importarCsv };
+/* Email escrito pelo operador a um cliente (botao "Enviar email" no detalhe do cliente).
+   Sai do endereco da SalDesk com o nome do operador; as respostas do cliente vao para o
+   email do operador. Se o envio falhar fica guardado em email_failures (emailHelper). */
+const MAX_ASSUNTO = 200;
+const MAX_MENSAGEM = 5000;
+
+function escaparHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+async function enviarEmailCliente(req, res, next) {
+  try {
+    if (!req.operator) {
+      return res.status(403).json({ error: 'Apenas operadores podem gerir clientes', code: 'OPERATOR_ONLY' });
+    }
+
+    const assunto = String(req.body?.subject ?? '').trim();
+    const mensagem = String(req.body?.body ?? '').trim();
+    if (!assunto || !mensagem) {
+      return res.status(400).json({ error: 'Assunto e mensagem sao obrigatorios', code: 'MISSING_FIELDS' });
+    }
+    if (assunto.length > MAX_ASSUNTO || mensagem.length > MAX_MENSAGEM) {
+      return res.status(400).json({
+        error: `O assunto tem no maximo ${MAX_ASSUNTO} caracteres e a mensagem ${MAX_MENSAGEM}.`,
+        code: 'TOO_LONG',
+      });
+    }
+
+    const { data: cliente, error } = await supabaseAdmin
+      .from('customers')
+      .select('id, name, email')
+      .eq('id', req.params.id)
+      .eq('operator_id', getOperatorId(req))
+      .maybeSingle();
+    if (error) throw error;
+    if (!cliente) return res.status(404).json({ error: 'Cliente nao encontrado', code: 'NOT_FOUND' });
+    if (!cliente.email) {
+      return res.status(400).json({ error: 'Este cliente nao tem email.', code: 'NO_EMAIL' });
+    }
+
+    const nomeOperador = String(req.operator.name || '').trim() || 'SalDesk';
+    const html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1A2332">'
+      + `<p style="margin:0 0 16px">${escaparHtml(mensagem).replace(/\r?\n/g, '<br>')}</p>`
+      + `<p style="margin:24px 0 0;color:#6B7280;font-size:13px">${escaparHtml(nomeOperador)}</p>`
+      + '</div>';
+
+    try {
+      await enviarEmail({
+        to: cliente.email,
+        subject: assunto,
+        text: `${mensagem}\n\n${nomeOperador}`,
+        html,
+        fromName: nomeOperador,
+        replyTo: req.operator.email || undefined,
+      });
+    } catch (errEnvio) {
+      console.error('[customers] email ao cliente falhou:', errEnvio.message);
+      return res.status(502).json({
+        error: 'Não foi possível enviar o email. Tente de novo mais tarde.',
+        code: 'EMAIL_FAILED',
+      });
+    }
+
+    return res.json({ message: 'Email enviado' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { listar, obter, criar, actualizar, segmentos, exportCsv, importarCsv, enviarEmailCliente };
