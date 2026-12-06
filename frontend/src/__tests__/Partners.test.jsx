@@ -6,12 +6,17 @@ import {
   listPartners, createPartner, updatePartner, deletePartner, registerPartnerBooking,
   searchOperators, requestPartnership, respondPartnership,
 } from '../services/partnersService';
+import { getPartnerAccounts, markPartnerBookingsPaid } from '../services/partnerBookingsService';
 import useUiStore from '../store/uiStore';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
 vi.mock('../services/partnersService', () => ({
   listPartners: vi.fn(), createPartner: vi.fn(), updatePartner: vi.fn(), deletePartner: vi.fn(),
   registerPartnerBooking: vi.fn(), searchOperators: vi.fn(), requestPartnership: vi.fn(), respondPartnership: vi.fn(),
+}));
+vi.mock('../services/partnerBookingsService', () => ({
+  getPartnerAccounts: vi.fn(() => Promise.resolve({ month: '2026-12', receber: [], pagar: [] })),
+  markPartnerBookingsPaid: vi.fn(() => Promise.resolve({ marked: 1 })),
 }));
 
 const HEX = /#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z])/;
@@ -225,7 +230,7 @@ describe('Parcerias: dashboard', () => {
     await abrirDashboard();
     expect(metrica('Reservas enviadas')).toBe('8');
     expect(metrica('Reservas recebidas')).toBe('3');
-    expect(metrica('Balanco (recebidas - enviadas)')).toBe('-5');
+    expect(metrica('Balanço (recebidas - enviadas)')).toBe('-5');
   });
 
   it('parceiros_activos_exclui_inactivos_recusados_e_pendentes', async () => {
@@ -246,7 +251,7 @@ describe('Parcerias: dashboard', () => {
     await abrirDashboard([P2]);
     expect(screen.queryByText('Comissões a pagar')).not.toBeInTheDocument();
     expect(screen.queryByText('Comissões a receber')).not.toBeInTheDocument();
-    expect(metrica('Balanco (recebidas - enviadas)')).toBe('-1');
+    expect(metrica('Balanço (recebidas - enviadas)')).toBe('-1');
   });
 
   it('dashboard mostra valores reais', async () => {
@@ -258,6 +263,27 @@ describe('Parcerias: dashboard', () => {
     expect(metrica('A pagar a parceiros SalDesk')).toBe('€50.25');
     /* contagens reais dos parceiros SalDesk entram nos totais */
     expect(metrica('Reservas enviadas')).toBe('10');
+  });
+
+  it('marcar como pago em Contas actualiza o dashboard sem recarregar a pagina', async () => {
+    const A = { id: 's1', name: 'Blue Sal', partner_type: 'activity', partnership_type: 'recommendation', active: true, status: 'accepted', partner_operator_id: 'op2', counts_automatic: true, bookings_sent: 0, bookings_received: 1, to_receive: 60, to_pay: 0 };
+    listPartners.mockResolvedValueOnce([A]).mockResolvedValue([{ ...A, to_receive: 0 }]);
+    getPartnerAccounts.mockResolvedValue({
+      month: '2026-12',
+      receber: [{ partner_operator_id: 'op2', partner_name: 'Blue Sal', total: 60, pendente: 60, linhas: [
+        { id: 'b1', service_date: '2026-12-20', start_time: '09:00:00', unit_name: 'Passeio de Barco', guests: 2, partner_price: 60, paid_at: null, paid_method: null },
+      ] }],
+      pagar: [],
+    });
+    await montar('Blue Sal');
+    fireEvent.click(separador('Contas'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Marcar como pago' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Transferência' }));
+    await waitFor(() => expect(markPartnerBookingsPaid).toHaveBeenCalledWith({ ids: ['b1'], method: 'transfer' }));
+    await waitFor(() => expect(listPartners).toHaveBeenCalledTimes(2));
+    fireEvent.click(separador('Dashboard'));
+    await screen.findByText('Reservas enviadas');
+    expect(metrica('A receber de parceiros SalDesk')).toBe('€0.00');
   });
 
   it('estimativa de comissao usa a direccao certa', async () => {
@@ -893,7 +919,7 @@ describe('Parcerias: estilo Mare', () => {
   });
 
   it('o_saldo_das_parcerias_e_vermelho_se_negativo_e_bom_a_partir_de_zero', async () => {
-    const tinta = () => screen.getByText('Balanco (recebidas - enviadas)').closest('article').querySelector('[data-mare-stat-tint]').className.split(/\s+/);
+    const tinta = () => screen.getByText('Balanço (recebidas - enviadas)').closest('article').querySelector('[data-mare-stat-tint]').className.split(/\s+/);
     const abre = async (lista) => {
       listPartners.mockResolvedValue(lista);
       await montar();
@@ -917,7 +943,7 @@ describe('Parcerias: estilo Mare', () => {
     await montar();
     fireEvent.click(separador('Dashboard'));
     await screen.findByText('Reservas enviadas');
-    for (const [rotulo, valor] of [['Parceiros activos', '1'], ['Reservas enviadas', '8'], ['Reservas recebidas', '3'], ['Balanco (recebidas - enviadas)', '-5']]) {
+    for (const [rotulo, valor] of [['Parceiros activos', '1'], ['Reservas enviadas', '8'], ['Reservas recebidas', '3'], ['Balanço (recebidas - enviadas)', '-5']]) {
       const artigo = screen.getByText(rotulo).closest('article');
       eMare(artigo);
       expect(artigo.querySelector('[data-mare-stat-tint]')).not.toBeNull();

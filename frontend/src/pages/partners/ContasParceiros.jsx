@@ -93,8 +93,9 @@ function BlocoContas({ titulo, grupos, lang, podeMarcar, onMarcar }) {
   );
 }
 
-/* ── Contas com parceiros SalDesk, mes a mes ── */
-export default function ContasParceiros() {
+/* ── Contas com parceiros SalDesk, mes a mes ──
+   onPaid: avisa a pagina depois de marcar como pago, para os totais do dashboard se actualizarem */
+export default function ContasParceiros({ onPaid } = {}) {
   const t = useT();
   const lang = useLingua();
   const [mes,     setMes]     = useState(() => hojeCaboVerde().slice(0, 7));
@@ -130,6 +131,7 @@ export default function ContasParceiros() {
     try {
       await markPartnerBookingsPaid({ ids, method });
       setAMarcar(null);
+      if (onPaid) onPaid();
       await carregar();
     } catch (err) {
       setAMarcar(null);

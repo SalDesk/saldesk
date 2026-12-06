@@ -68,6 +68,26 @@ describe('Contas com parceiros', () => {
     await waitFor(() => expect(getPartnerAccounts).toHaveBeenCalledTimes(2));
   });
 
+  it('avisa a pagina depois de marcar como pago, para os totais se actualizarem', async () => {
+    const onPaid = vi.fn();
+    render(<ContasParceiros onPaid={onPaid} />);
+    await screen.findByText('Blue Sal');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Marcar como pago' })[0]);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Transferência' }));
+    await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1));
+  });
+
+  it('nao avisa a pagina quando marcar como pago falha', async () => {
+    const onPaid = vi.fn();
+    markPartnerBookingsPaid.mockRejectedValue(new Error('falhou'));
+    render(<ContasParceiros onPaid={onPaid} />);
+    await screen.findByText('Blue Sal');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Marcar como pago' })[0]);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Transferência' }));
+    await screen.findByRole('alert');
+    expect(onPaid).not.toHaveBeenCalled();
+  });
+
   it('marcar uma linha como paga pede o metodo e envia so esse id', async () => {
     render(<ContasParceiros />);
     await screen.findByText('Blue Sal');
