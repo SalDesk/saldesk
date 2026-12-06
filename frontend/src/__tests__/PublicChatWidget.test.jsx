@@ -15,7 +15,7 @@ function simularRede({ autoReply, historico = 'pendente' } = {}) {
   global.fetch = vi.fn((url, opts) => {
     chamadas.push({ url: String(url), opts });
     if (String(url).includes('/chat/send')) {
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: { message: ENVIADA, customer_id: 'c1', ...(autoReply ? { auto_reply: autoReply } : {}) } }) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: { message: ENVIADA, customer_id: 'c1', token: 't1', ...(autoReply ? { auto_reply: autoReply } : {}) } }) });
     }
     if (historico === 'pendente') return new Promise(() => {});
     return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: [ENVIADA, ...(autoReply ? [autoReply] : [])] }) });

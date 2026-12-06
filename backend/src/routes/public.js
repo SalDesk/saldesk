@@ -19,6 +19,7 @@ const {
   slugContact,
   sendGuestChatMessage,
   getGuestChatHistory,
+  verifyGuestChat,
   getUnit,
   getUnitReviews,
   marcarReviewUtil,
@@ -93,6 +94,8 @@ router.post('/affiliates/login', authLimiter, affiliatePortalLogin);
 router.post('/:slug/contact',      publicLimiter, slugContact);
 router.post('/:slug/chat/send',    chatLimiter, sendGuestChatMessage);
 router.get('/:slug/chat/history',  chatLimiter, getGuestChatHistory);
+router.post('/:slug/chat/history', chatLimiter, getGuestChatHistory);
+router.post('/:slug/chat/verify',  chatLimiter, verifyGuestChat);
 router.post('/:slug/payments/sisp/init', publicLimiter, publicInitSisp);
 router.get('/:slug/payments/paypal/client-id',  publicPaypalClientId);
 router.post('/:slug/payments/paypal/create-intent', publicLimiter, publicCreatePaypalIntent);

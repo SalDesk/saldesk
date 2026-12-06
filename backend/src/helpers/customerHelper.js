@@ -53,6 +53,20 @@ async function obterOuCriarCliente(operatorId, { name, email, phone, country_cod
   return data;
 }
 
+// Procura cliente existente por email+operador, sem criar (o chat publico usa-o
+// para saber se tem de pedir o codigo de verificacao antes de abrir a conversa)
+async function procurarClientePorEmail(operatorId, email) {
+  const emailNorm = String(email ?? '').toLowerCase().trim();
+  if (!emailNorm) return null;
+  const { data } = await supabaseAdmin
+    .from('customers')
+    .select('*')
+    .eq('operator_id', operatorId)
+    .eq('email', emailNorm)
+    .maybeSingle();
+  return data || null;
+}
+
 /* Incrementa total_visits, total_spent e pontos de fidelizacao apos checkout */
 async function actualizarStatsCheckout(operatorId, customerId, totalPrice, source = 'admin', reservationId = null) {
   const { data: customer } = await supabaseAdmin
@@ -88,4 +102,4 @@ async function actualizarStatsCheckout(operatorId, customerId, totalPrice, sourc
   }
 }
 
-module.exports = { obterOuCriarCliente, actualizarStatsCheckout };
+module.exports = { obterOuCriarCliente, procurarClientePorEmail, actualizarStatsCheckout };
