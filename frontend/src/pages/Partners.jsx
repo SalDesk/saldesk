@@ -317,6 +317,11 @@ export default function Partners() {
     listPartners().then(d => setPartners(d || [])).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
+  /* Depois de marcar como pago em Contas: relê a lista para o dashboard (a receber / a pagar) ficar certo */
+  function recarregarParceiros() {
+    listPartners().then(d => setPartners(d || [])).catch(() => {});
+  }
+
   async function handleSave(id, dados) {
     const saved = id ? await updatePartner(id, dados) : await createPartner(dados);
     setPartners(prev => prev.find(p => p.id === saved.id) ? prev.map(p => p.id === saved.id ? saved : p) : [saved, ...prev]);
@@ -538,7 +543,7 @@ export default function Partners() {
         </div>
       )}
 
-      {activeTab === 'contas' && <ContasParceiros />}
+      {activeTab === 'contas' && <ContasParceiros onPaid={recarregarParceiros} />}
 
       {activeTab === 'dashboard' && (
         <div className="space-y-5">
