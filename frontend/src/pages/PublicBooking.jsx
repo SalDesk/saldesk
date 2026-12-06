@@ -391,16 +391,41 @@ function playChatPing() {
   } catch { /* silencioso */ }
 }
 
+/* Erros do chat publico: o servidor responde em portugues; em ingles usa-se o codigo. */
+function textoErroChat(corpo, lang) {
+  const en = lang === 'en';
+  const porCodigo = {
+    INVALID_CODE:      en ? 'Invalid or expired code.' : 'Código inválido ou expirado.',
+    TOO_MANY_ATTEMPTS: en ? 'Too many attempts. Try again in 20 minutes.' : 'Demasiadas tentativas. Tente de novo daqui a 20 minutos.',
+    CHAT_FORBIDDEN:    en ? 'This conversation is no longer open in this browser. Write again with your email.' : 'A conversa já não está aberta neste navegador. Escreva de novo com o seu email.',
+    TOO_LONG:          en ? 'The message is too long.' : 'A mensagem é demasiado longa.',
+  };
+  if (corpo?.code && porCodigo[corpo.code]) return porCodigo[corpo.code];
+  if (!en && corpo?.error) return corpo.error;
+  return en ? 'Could not send. Please try again.' : 'Não foi possível enviar. Tente de novo.';
+}
+
+const ERRO_REDE_CHAT = {
+  pt: 'Não foi possível enviar. Verifique a ligação e tente de novo.',
+  en: 'Could not send. Check your connection and try again.',
+};
+
 export function ChatWidget({ slug, opName, lang }) {
   const storageKey = `sd-chat-${slug}`;
+  const en = lang === 'en';
   const [open, setOpen]         = useState(false);
-  const [session, setSession]   = useState(null); // { customer_id, name, email }
+  /* { customer_id, token, name, email } -- a chave (token) e o que da acesso a conversa */
+  const [session, setSession]   = useState(null);
   const [messages, setMessages] = useState([]);
   const [name, setName]         = useState('');
   const [email, setEmail]       = useState('');
   const [text, setText]         = useState('');
   const [sending, setSending]   = useState(false);
   const [unread, setUnread]     = useState(0);
+  const [erro, setErro]         = useState('');
+  /* email que ja e cliente: a conversa so abre com o codigo enviado para esse email */
+  const [aVerificar, setAVerificar] = useState(false);
+  const [codigo, setCodigo]     = useState('');
 
   const listRef      = useRef(null);
   const seenIdsRef    = useRef(new Set());
@@ -410,14 +435,38 @@ export function ChatWidget({ slug, opName, lang }) {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-      if (saved?.customer_id) setSession(saved);
+      /* sessoes antigas (so com customer_id) ja nao abrem a conversa */
+      if (saved?.customer_id && saved?.token) setSession(saved);
+      else if (saved) localStorage.removeItem(storageKey);
     } catch { /* localStorage indisponivel -- widget continua a funcionar sem persistencia */ }
   }, [storageKey]);
 
-  async function fetchHistory(customerId, panelOpen) {
+  function guardarSessao(nova) {
+    setSession(nova);
+    try { localStorage.setItem(storageKey, JSON.stringify(nova)); } catch { /* sem persistencia */ }
+  }
+
+  function esquecerSessao() {
+    setSession(null);
+    setMessages([]);
+    seenIdsRef.current = new Set();
+    firstLoadRef.current = true;
+    try { localStorage.removeItem(storageKey); } catch { /* sem persistencia */ }
+  }
+
+  async function fetchHistory(sess, panelOpen) {
     try {
-      const res  = await fetch(`${API}/public/${slug}/chat/history?customer_id=${customerId}`);
+      const res  = await fetch(`${API}/public/${slug}/chat/history`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customer_id: sess.customer_id, token: sess.token }),
+      });
       const json = await res.json();
+      if (res.status === 403) {
+        esquecerSessao();
+        setErro(textoErroChat({ code: 'CHAT_FORBIDDEN' }, lang));
+        return;
+      }
+      if (!res.ok) return;
       const list = json?.data || [];
       setMessages(list);
 
@@ -432,16 +481,16 @@ export function ChatWidget({ slug, opName, lang }) {
           if (!panelOpen) setUnread(u => u + novas.length);
         }
       }
-    } catch { /* poll falhado -- tenta de novo no proximo ciclo, sem UI de erro */ }
+    } catch { /* poll falhado -- tenta de novo no proximo ciclo */ }
   }
 
   useEffect(() => {
     if (!session?.customer_id) return;
-    fetchHistory(session.customer_id, open);
-    pollRef.current = setInterval(() => fetchHistory(session.customer_id, open), open ? 5000 : 20000);
+    fetchHistory(session, open);
+    pollRef.current = setInterval(() => fetchHistory(session, open), open ? 5000 : 20000);
     return () => clearInterval(pollRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.customer_id, open]);
+  }, [session?.customer_id, session?.token, open]);
 
   useEffect(() => {
     if (open) {
@@ -450,31 +499,38 @@ export function ChatWidget({ slug, opName, lang }) {
     }
   }, [open, messages]);
 
-  async function send(e) {
-    e.preventDefault();
-    unlockChatAudio();
-    const content = text.trim();
-    if (!content) return;
-    if (!session?.customer_id && !email.trim()) return;
+  /* Envia uma mensagem. sess = sessao a usar (a de agora ou a acabada de confirmar). */
+  async function enviarMensagem(content, sess) {
     setSending(true);
+    setErro('');
     try {
       const res = await fetch(`${API}/public/${slug}/chat/send`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customer_id: session?.customer_id || undefined,
-          name:  session ? undefined : name,
-          email: session ? undefined : email,
+          customer_id: sess?.customer_id || undefined,
+          token: sess?.token || undefined,
+          name:  sess ? undefined : name,
+          email: sess ? undefined : email.trim(),
           content,
-          lang, /* idioma da resposta automatica fora de horas */
+          lang, /* idioma da resposta automatica fora de horas e do email com o codigo */
         }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error || 'Falha ao enviar');
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && sess) {
+        esquecerSessao();
+        setErro(textoErroChat({ code: 'CHAT_FORBIDDEN' }, lang));
+        return;
+      }
+      if (!res.ok) { setErro(textoErroChat(json, lang)); return; }
 
-      if (!session?.customer_id && json?.data?.customer_id) {
-        const newSession = { customer_id: json.data.customer_id, name: name.trim() || email.trim(), email: email.trim() };
-        setSession(newSession);
-        localStorage.setItem(storageKey, JSON.stringify(newSession));
+      if (json?.data?.verification_required) {
+        setAVerificar(true);
+        setCodigo('');
+        return;
+      }
+
+      if (!sess && json?.data?.customer_id && json?.data?.token) {
+        guardarSessao({ customer_id: json.data.customer_id, token: json.data.token, name: name.trim() || email.trim(), email: email.trim() });
       }
       if (json?.data?.message) {
         const sentMsg = json.data.message;
@@ -488,11 +544,55 @@ export function ChatWidget({ slug, opName, lang }) {
         setMessages(prev => prev.find(m => m.id === auto.id) ? prev : [...prev, auto]);
       }
       setText('');
-    } catch { /* silencioso -- widget publico, sem UI de erro tecnico */ }
-    finally { setSending(false); }
+    } catch {
+      setErro(ERRO_REDE_CHAT[en ? 'en' : 'pt']);
+    } finally { setSending(false); }
+  }
+
+  async function send(e) {
+    e.preventDefault();
+    unlockChatAudio();
+    const content = text.trim();
+    if (!content) return;
+    if (!session?.customer_id && !email.trim()) return;
+    await enviarMensagem(content, session);
+  }
+
+  /* Confirma o codigo; com a conversa aberta, envia a mensagem que ficou pendente. */
+  async function confirmarCodigo(e) {
+    e.preventDefault();
+    if (!codigo.trim()) return;
+    setSending(true);
+    setErro('');
+    let nova = null;
+    try {
+      const res = await fetch(`${API}/public/${slug}/chat/verify`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), code: codigo.trim() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.data?.token) { setErro(textoErroChat(json, lang)); return; }
+      nova = { customer_id: json.data.customer_id, token: json.data.token, name: json.data.name || name.trim() || email.trim(), email: email.trim() };
+    } catch {
+      setErro(ERRO_REDE_CHAT[en ? 'en' : 'pt']);
+      return;
+    } finally { setSending(false); }
+
+    setAVerificar(false);
+    setCodigo('');
+    guardarSessao(nova);
+    const pendente = text.trim();
+    if (pendente) await enviarMensagem(pendente, nova);
+  }
+
+  function usarOutroEmail() {
+    setAVerificar(false);
+    setCodigo('');
+    setErro('');
   }
 
   const hasSession = !!session?.customer_id;
+  const alerta = erro ? <p role="alert" className="text-xs font-body text-error leading-relaxed">{erro}</p> : null;
 
   return (
     <div className="fixed bottom-20 left-4 z-30">
@@ -509,7 +609,32 @@ export function ChatWidget({ slug, opName, lang }) {
             </div>
           </div>
 
-          {!hasSession ? (
+          {!hasSession && aVerificar ? (
+            <form onSubmit={confirmarCodigo} className="p-4 space-y-2 flex-1 overflow-y-auto">
+              <div className="bg-n-50 rounded-xl px-3 py-2.5 text-xs font-body text-n-600 leading-relaxed mb-3">
+                {en
+                  ? <>This email already has a conversation with us. We sent a 6-digit code to <strong>{email.trim()}</strong>. Type it here to continue.</>
+                  : <>Este email já tem uma conversa connosco. Enviámos um código de 6 dígitos para <strong>{email.trim()}</strong>. Escreva-o aqui para continuar.</>}
+              </div>
+              <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codigo}
+                onChange={e => setCodigo(e.target.value.replace(/\D/g, ''))}
+                aria-label={en ? 'Code' : 'Código'} placeholder={en ? 'Code' : 'Código'}
+                className="w-full border border-n-200 rounded-lg px-3 py-2 text-sm font-body tracking-[0.3em] text-center focus:outline-none focus:border-brand-500" />
+              {alerta}
+              <button type="submit" disabled={sending || codigo.length < 6}
+                className="w-full bg-brand-700 text-white text-xs font-body font-semibold py-2 rounded-lg hover:bg-brand-500 transition-colors disabled:opacity-50">
+                {en ? 'Confirm' : 'Confirmar'}
+              </button>
+              <div className="flex items-center justify-between pt-1">
+                <button type="button" onClick={usarOutroEmail} className="text-[11px] font-body text-n-500 hover:text-n-700 underline">
+                  {en ? 'Use another email' : 'Usar outro email'}
+                </button>
+                <button type="button" disabled={sending} onClick={() => enviarMensagem(text.trim(), null)} className="text-[11px] font-body text-brand-700 hover:text-brand-500 underline disabled:opacity-50">
+                  {en ? 'Send a new code' : 'Enviar novo código'}
+                </button>
+              </div>
+            </form>
+          ) : !hasSession ? (
             <form onSubmit={send} className="p-4 space-y-2 flex-1 overflow-y-auto">
               <div className="bg-n-50 rounded-xl px-3 py-2.5 text-xs font-body text-n-600 leading-relaxed mb-3">
                 {lang === 'en' ? 'Hello! How can I help you?' : 'Olá! Como posso ajudar?'}
@@ -522,6 +647,7 @@ export function ChatWidget({ slug, opName, lang }) {
               <textarea rows={3} required value={text} onChange={e => setText(e.target.value)}
                 placeholder={lang === 'en' ? 'Write your message...' : 'Escreva a sua mensagem...'}
                 className="w-full border border-n-200 rounded-lg px-3 py-2 text-xs font-body resize-none focus:outline-none focus:border-brand-500" />
+              {alerta}
               <button type="submit" disabled={sending}
                 className="w-full bg-brand-700 text-white text-xs font-body font-semibold py-2 rounded-lg flex items-center justify-center gap-1.5 hover:bg-brand-500 transition-colors disabled:opacity-50">
                 <Send size={12} strokeWidth={1.75} />
@@ -547,6 +673,7 @@ export function ChatWidget({ slug, opName, lang }) {
                   );
                 })}
               </div>
+              {erro && <div className="px-3 pt-2 bg-white border-t border-n-200">{alerta}</div>}
               <form onSubmit={send} className="p-2.5 border-t border-n-200 flex items-center gap-2 shrink-0 bg-white">
                 <input value={text} onChange={e => setText(e.target.value)}
                   placeholder={lang === 'en' ? 'Write a message...' : 'Escreva uma mensagem...'}

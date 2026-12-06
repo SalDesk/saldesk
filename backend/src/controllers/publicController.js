@@ -3,7 +3,8 @@ const { estadoInicialReserva } = require('../helpers/politicaOperador');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { frontendBase } = require('../utils/urls');
 const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes } = require('../helpers/bookingHelpers');
-const { obterOuCriarCliente } = require('../helpers/customerHelper');
+const { obterOuCriarCliente, procurarClientePorEmail } = require('../helpers/customerHelper');
+const chatSessao = require('../helpers/chatPublicoSessao');
 const { enviarEmail } = require('../helpers/emailHelper');
 const { detectarIdioma } = require('../helpers/languageHelper');
 const { confirmacaoClienteEmail, notificacaoOperadorEmail } = require('../helpers/emailTemplates');
@@ -1212,10 +1213,35 @@ async function responderAutomaticamente(operator, customer, lang) {
   }
 }
 
+/* Codigo de 6 digitos para quem escreve no chat com o email de um cliente que ja existe:
+   so quem le esse email pode abrir a conversa (antes recebia o customer_id e lia tudo). */
+function escaparHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function enviarCodigoChat(operator, customer, lang) {
+  const chave = `${operator.id}:${customer.id}`;
+  if (!chatSessao.podeEnviarCodigo(chave)) return;
+  chatSessao.marcarEnvio(chave);
+  const codigo = chatSessao.codigoVerificacao(operator.id, customer.id);
+  const nome = operator.business_name || operator.name || 'SalDesk';
+  const en = lang === 'en';
+  const subject = en ? `Your code to continue the conversation with ${nome}` : `Código para continuar a conversa com ${nome}`;
+  const linhas = en
+    ? [`Your code is ${codigo}.`, 'Type it in the chat on the website to continue the conversation. It is valid for 10 minutes.', 'If you did not ask for this code, you can ignore this email.']
+    : [`O seu código é ${codigo}.`, 'Escreva-o no chat da página para continuar a conversa. É válido durante 10 minutos.', 'Se não pediu este código, pode ignorar este email.'];
+  const html = `<p>${escaparHtml(linhas[0]).replace(codigo, `<strong style="font-size:20px;letter-spacing:2px">${codigo}</strong>`)}</p><p>${escaparHtml(linhas[1])}</p><p style="color:#6B7280">${escaparHtml(linhas[2])}</p>`;
+  try {
+    await enviarEmail({ to: customer.email, subject, text: linhas.join('\n\n'), html, fromName: nome, kind: 'chat_codigo' });
+  } catch (err) {
+    console.error('[chat] codigo nao enviado:', err.message);
+  }
+}
+
 async function sendGuestChatMessage(req, res, next) {
   try {
     const { slug } = req.params;
-    const { customer_id, name, email, phone, content } = req.body;
+    const { customer_id, token, name, email, phone, content } = req.body;
     const lang = req.body.lang === 'en' ? 'en' : 'pt';
     const trimmedContent = String(content || '').trim();
     if (!trimmedContent) return res.status(400).json({ error: 'Mensagem obrigatoria', code: 'MISSING_FIELDS' });
@@ -1231,6 +1257,9 @@ async function sendGuestChatMessage(req, res, next) {
 
     let customer;
     if (customer_id) {
+      if (!chatSessao.chaveValida(operator.id, customer_id, token)) {
+        return res.status(403).json({ error: 'Conversa não autorizada. Comece de novo com o seu email.', code: 'CHAT_FORBIDDEN' });
+      }
       const { data: existente } = await supabaseAdmin
         .from('customers').select('*').eq('id', customer_id).eq('operator_id', operator.id).maybeSingle();
       if (!existente) return res.status(404).json({ error: 'Conversa não encontrada', code: 'NOT_FOUND' });
@@ -1239,12 +1268,25 @@ async function sendGuestChatMessage(req, res, next) {
       if (!email || !String(email).trim()) {
         return res.status(400).json({ error: 'Email obrigatorio', code: 'MISSING_FIELDS' });
       }
+      /* Email que ja e cliente: a mensagem nao e gravada e a conversa so abre com o
+         codigo enviado para esse email (o widget guarda a mensagem e reenvia-a). */
+      const jaCliente = await procurarClientePorEmail(operator.id, email);
+      if (jaCliente) {
+        await enviarCodigoChat(operator, jaCliente, lang);
+        return res.status(202).json({
+          data: { verification_required: true },
+          message: lang === 'en' ? 'We sent a code to your email.' : 'Enviámos um código para o seu email.',
+        });
+      }
       customer = await obterOuCriarCliente(operator.id, {
         name: (name || '').trim() || email.trim(),
         email: email.trim(),
         phone: phone || null,
       });
     }
+
+    /* calculada antes de gravar: sem segredo no servidor falha ja, sem mensagem orfa */
+    const tokenConversa = chatSessao.chaveConversa(operator.id, customer.id);
 
     const { data: msg, error } = await supabaseAdmin
       .from('messages')
@@ -1293,19 +1335,26 @@ async function sendGuestChatMessage(req, res, next) {
 
     const autoReply = await enviarRespostaAutomatica(operator, customer, lang);
 
-    return res.status(201).json({ data: { message: msg, customer_id: customer.id, ...(autoReply ? { auto_reply: autoReply } : {}) }, message: 'Mensagem enviada' });
+    return res.status(201).json({ data: { message: msg, customer_id: customer.id, token: tokenConversa, ...(autoReply ? { auto_reply: autoReply } : {}) }, message: 'Mensagem enviada' });
   } catch (err) { next(err); }
 }
 
+/* POST /:slug/chat/history { customer_id, token } -- a chave vai no corpo, nunca no endereco
+   (os endereços ficam nos registos). O GET antigo cai aqui sem chave e e recusado. */
 async function getGuestChatHistory(req, res, next) {
   try {
     const { slug } = req.params;
-    const { customer_id } = req.query;
+    const customer_id = req.body?.customer_id || req.query?.customer_id;
+    const token = req.body?.token;
     if (!customer_id) return res.json({ data: [] });
 
     const { data: operator } = await supabaseAdmin
       .from('operators').select('id').eq('slug', slug).eq('onboarding_complete', true).maybeSingle();
     if (!operator) return res.status(404).json({ error: 'Operador não encontrado', code: 'NOT_FOUND' });
+
+    if (!chatSessao.chaveValida(operator.id, customer_id, token)) {
+      return res.status(403).json({ error: 'Conversa não autorizada. Comece de novo com o seu email.', code: 'CHAT_FORBIDDEN' });
+    }
 
     const { data: customer } = await supabaseAdmin
       .from('customers').select('id').eq('id', customer_id).eq('operator_id', operator.id).maybeSingle();
@@ -1321,6 +1370,37 @@ async function getGuestChatHistory(req, res, next) {
     if (error) throw error;
 
     return res.json({ data: data || [] });
+  } catch (err) { next(err); }
+}
+
+/* POST /:slug/chat/verify { email, code } -> { customer_id, token, name }
+   Resposta igual para email desconhecido e codigo errado (nao revela quem e cliente).
+   5 tentativas erradas por conversa bloqueiam durante 20 minutos. */
+async function verifyGuestChat(req, res, next) {
+  try {
+    const { slug } = req.params;
+    const email = String(req.body?.email ?? '').trim();
+    const code = String(req.body?.code ?? '').trim();
+    if (!email || !code) return res.status(400).json({ error: 'Email e código obrigatórios', code: 'MISSING_FIELDS' });
+
+    const { data: operator } = await supabaseAdmin
+      .from('operators').select('id').eq('slug', slug).eq('onboarding_complete', true).maybeSingle();
+    if (!operator) return res.status(404).json({ error: 'Operador não encontrado', code: 'NOT_FOUND' });
+
+    const invalido = () => res.status(400).json({ error: 'Código inválido ou expirado.', code: 'INVALID_CODE' });
+    const customer = await procurarClientePorEmail(operator.id, email);
+    if (!customer) return invalido();
+
+    const chave = `${operator.id}:${customer.id}`;
+    if (chatSessao.bloqueado(chave)) {
+      return res.status(429).json({ error: 'Demasiadas tentativas. Tente de novo daqui a 20 minutos.', code: 'TOO_MANY_ATTEMPTS' });
+    }
+    if (!chatSessao.codigoValido(operator.id, customer.id, code)) {
+      chatSessao.registarFalha(chave);
+      return invalido();
+    }
+    chatSessao.limparFalhas(chave);
+    return res.json({ data: { customer_id: customer.id, token: chatSessao.chaveConversa(operator.id, customer.id), name: customer.name } });
   } catch (err) { next(err); }
 }
 
@@ -2035,6 +2115,7 @@ module.exports = {
   slugContact,
   sendGuestChatMessage,
   getGuestChatHistory,
+  verifyGuestChat,
   getUnit,
   cotarActividade,
   callWaiter,

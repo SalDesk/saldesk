@@ -1,7 +1,8 @@
 /* sendGuestChatMessage: resposta automatica fora de horas.
    Modulos pesados do controlador simulados; a base de dados e um falso por tabela. */
+process.env.ENCRYPTION_KEY = 'c'.repeat(64);
 jest.mock('../helpers/bookingHelpers', () => ({}));
-jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn() }));
+jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(), procurarClientePorEmail: jest.fn(() => Promise.resolve(null)) }));
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn() }));
 jest.mock('../helpers/languageHelper', () => ({ detectarIdioma: jest.fn() }));
 jest.mock('../helpers/emailTemplates', () => ({}));
