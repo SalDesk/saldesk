@@ -184,17 +184,29 @@ describe('CustomerDetail', () => {
     expect(await screen.findByText('Email enviado com sucesso')).toBeInTheDocument();
   });
 
-  it('se o email falhar regista o erro e mantem o formulário', async () => {
-    esperaErros = true;
+  it('se o email falhar mostra o erro do servidor, mantem o formulário e o erro sai ao reenviar', async () => {
+    api.post.mockRejectedValueOnce({ response: { data: { error: 'Não foi possível enviar o email. Tente de novo mais tarde.', code: 'EMAIL_FAILED' } } });
+    await abre();
+    seccao('Comunicação');
+    fireEvent.change(screen.getByPlaceholderText('Assunto do email'), { target: { value: 'Olá' } });
+    fireEvent.change(screen.getByPlaceholderText('Corpo do email...'), { target: { value: 'Corpo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar email' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível enviar o email. Tente de novo mais tarde.');
+    expect(screen.getByPlaceholderText('Assunto do email').value).toBe('Olá');
+    expect(screen.queryByText('Email enviado com sucesso')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar email' }));
+    expect(await screen.findByText('Email enviado com sucesso')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('sem resposta do servidor o erro do email diz que nao foi enviado', async () => {
     api.post.mockRejectedValueOnce(new Error('rede'));
     await abre();
     seccao('Comunicação');
     fireEvent.change(screen.getByPlaceholderText('Assunto do email'), { target: { value: 'Olá' } });
     fireEvent.change(screen.getByPlaceholderText('Corpo do email...'), { target: { value: 'Corpo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar email' }));
-    await waitFor(() => expect(errSpy).toHaveBeenCalled());
-    expect(screen.getByPlaceholderText('Assunto do email').value).toBe('Olá');
-    expect(screen.queryByText('Email enviado com sucesso')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível enviar o email. Tente de novo.');
   });
 
   it('o botão Email salta para a comunicação', async () => {
@@ -454,6 +466,17 @@ describe('CustomerDetail em ingles', () => {
       'Olá! Lembrete do seu tour amanhã. Não se esqueça de trazer protector solar e água.',
       'Obrigado pela sua visita! Pode deixar a sua avaliação em: https://app.saldesk.cv',
     ]);
+  });
+
+  it('o_erro_do_email_em_ingles_vem_traduzido_pelo_codigo', async () => {
+    api.post.mockRejectedValueOnce({ response: { data: { error: 'Não foi possível enviar o email. Tente de novo mais tarde.', code: 'EMAIL_FAILED' } } });
+    await abreEn();
+    seccao('Communication');
+    fireEvent.change(screen.getByPlaceholderText('Email subject'), { target: { value: 'Olá' } });
+    fireEvent.change(screen.getByPlaceholderText('Email body...'), { target: { value: 'Corpo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The email could not be sent. Please try again later.');
+    expect(portuguesNoEcra(DADOS)).toEqual([]);
   });
 
   it('sem_numero_de_WhatsApp_em_ingles_mostra_o_aviso_traduzido', async () => {

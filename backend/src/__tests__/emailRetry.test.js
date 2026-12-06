@@ -97,6 +97,12 @@ describe('guardar e recuperar o conteudo', () => {
     expect(q.destinatarioEmTexto('x@y.cv')).toBe('x@y.cv');
     expect(q.destinatarioEmTexto(undefined)).toBeNull();
   });
+
+  test('nome do remetente e endereco de resposta voltam iguais no reenvio', () => {
+    const { payload } = q.serializarPayload({ to: 'a@b.cv', subject: 's', text: 'x', fromName: 'Sal Buggy', replyTo: 'buggy@exemplo.cv' });
+    const volta = q.desserializarPayload(JSON.parse(JSON.stringify(payload)));
+    expect(volta).toMatchObject({ fromName: 'Sal Buggy', replyTo: 'buggy@exemplo.cv' });
+  });
 });
 
 /* ───────── reenvio ───────── */

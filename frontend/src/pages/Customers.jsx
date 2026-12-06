@@ -262,17 +262,28 @@ export default function Customers() {
   const [csvModal,     setCsvModal]   = useState(false);
   const [newModal,     setNewModal]   = useState(false);
   const [importMsg,    setImportMsg]  = useState('');
+  const [loadError,    setLoadError]  = useState(null); /* o erro; a mensagem sai na lingua do painel */
+  const pedido = useRef(0); /* so a resposta da pesquisa mais recente conta */
 
+  /* Se falhar, a lista esvazia-se: mostrar os resultados antigos sob uma pesquisa nova enganava. */
   const carregar = useCallback(async (q = search, country = countryFilter) => {
+    const meu = ++pedido.current;
     setLoading(true);
+    setLoadError(null);
     try {
       const filtros = {};
       if (q) filtros.search = q;
       if (country) filtros.country_code = country;
       const data = await listCustomers(filtros);
-      setCustomers(data);
-    } finally { setLoading(false); }
-  }, []);
+      if (meu === pedido.current) setCustomers(data);
+    } catch (err) {
+      if (meu !== pedido.current) return;
+      setCustomers([]);
+      setLoadError(err || {});
+    } finally {
+      if (meu === pedido.current) setLoading(false);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { carregar('', ''); }, []);
 
@@ -390,6 +401,8 @@ export default function Customers() {
           />
         )}
       </div>
+
+      {loadError && <p role="alert" className="mb-3 text-sm font-body text-[var(--error)]">{mensagemErro(loadError, t, t('customersPage.loadError'))}</p>}
 
       {/* Tabela */}
       <div className="bg-white border border-mare-card rounded-[18px] overflow-hidden">

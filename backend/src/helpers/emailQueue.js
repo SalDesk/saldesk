@@ -46,7 +46,7 @@ function expirado({ context, kind, created_at: criado }, agora = new Date()) {
 
 /* Conteudo guardado para reenviar. Os anexos vao em base64; se forem demasiado grandes ficam de fora e
    anexosDescartados avisa (esse email nao se reenvia: iria sem o anexo). */
-function serializarPayload({ to, subject, html, text, attachments }) {
+function serializarPayload({ to, subject, html, text, attachments, fromName, replyTo }) {
   const lista = [];
   let total = 0;
   let descartados = false;
@@ -57,7 +57,10 @@ function serializarPayload({ to, subject, html, text, attachments }) {
     lista.push({ filename: a.filename, contentType: a.contentType || 'application/octet-stream', content_b64: buf.toString('base64') });
   }
   return {
-    payload: { to, subject: subject ?? null, html: html ?? null, text: text ?? null, attachments: descartados ? [] : lista },
+    payload: {
+      to, subject: subject ?? null, html: html ?? null, text: text ?? null, attachments: descartados ? [] : lista,
+      ...(fromName ? { fromName } : {}), ...(replyTo ? { replyTo } : {}),
+    },
     anexosDescartados: descartados,
   };
 }
@@ -69,6 +72,8 @@ function desserializarPayload(p) {
     html: p.html || undefined,
     text: p.text || undefined,
     attachments: (p.attachments || []).map((a) => ({ filename: a.filename, contentType: a.contentType, content: Buffer.from(a.content_b64, 'base64') })),
+    fromName: p.fromName || undefined,
+    replyTo: p.replyTo || undefined,
   };
 }
 
