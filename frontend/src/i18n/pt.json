@@ -2565,7 +2565,7 @@
       "direct": "Directas {{pct}}",
       "viaOta": "{{n}} via OTA",
       "avgTicket": "Ticket médio",
-      "netMargin": "Margem liquida{{pct}}",
+      "netMargin": "Margem líquida{{pct}}",
       "growth": "crescimento",
       "revenueByPeriod": "Receita por período",
       "byChannel": "Por canal",
@@ -2668,7 +2668,7 @@
       "implementBefore": "Implemente o endpoint ",
       "implementAfter": " no backend.",
       "belowAverage": "Previsão abaixo da média histórica. Considera ações de marketing.",
-      "confirmedRevenue": "Receita confirmada (prox. período)",
+      "confirmedRevenue": "Receita confirmada (próximo período)",
       "samePeriodLastYear": "Mesmo período — ano anterior",
       "historicalAverage": "Média histórica mensal",
       "weekly": "Previsão semanal"
@@ -2760,7 +2760,7 @@
     },
     "commissions": {
       "empty": "Sem vendedores de praia activos.",
-      "emptyHint": "Cria colaboradores com função \"Vendedor de Praia\" na secção Colaboradores.",
+      "emptyHint": "Crie colaboradores com função \"Vendedor de Praia\" na secção Colaboradores.",
       "summary": "{{pct}}% comissão · {{n}} reserva(s) este mês",
       "total": "Total",
       "recordPayment": "Registar pag.",

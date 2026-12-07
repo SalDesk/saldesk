@@ -78,7 +78,7 @@ describe('Receitas manuais: lista e filtros', () => {
   it('lista_so_o_mes_filtrado_ordenada_por_data_decrescente', async () => {
     await montar();
     expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Data', 'Categoria', 'Valor', 'Notas', '']);
-    expect(categoriasDaLista()).toEqual(['Venda ao balcao', 'Merchandising', 'Venda ao balcao']); /* 15, 10, 01 */
+    expect(categoriasDaLista()).toEqual(['Venda ao balcão', 'Merchandising', 'Venda ao balcão']); /* 15, 10, 01 */
     const feira = screen.getByText('Feira').closest('tr');
     expect(feira).toHaveTextContent(fmtDate(`${MES}-01`));
     expect(feira).toHaveTextContent(`+ ${eur(120)}`);
@@ -92,8 +92,8 @@ describe('Receitas manuais: lista e filtros', () => {
     expect(categoriasDaLista()).toEqual(['Merchandising']);
     fireEvent.change(categoria, { target: { value: '' } });
     fireEvent.change(mes, { target: { value: MES_ANT } });
-    expect(categoriasDaLista()).toEqual(['Patrocinio']);
-    expect(Array.from(categoria.options).map(o => o.textContent).slice(0, 3)).toEqual(['Todas as categorias', 'Venda ao balcao', 'Comissao de parceiro']);
+    expect(categoriasDaLista()).toEqual(['Patrocínio']);
+    expect(Array.from(categoria.options).map(o => o.textContent).slice(0, 3)).toEqual(['Todas as categorias', 'Venda ao balcão', 'Comissão de parceiro']);
   });
 
   it('total_e_cartoes_por_categoria_na_moeda_escolhida', async () => {
@@ -266,9 +266,9 @@ describe('Receitas manuais no estilo Mare', () => {
   it('as_accoes_sao_IconBtn_e_o_botao_registar_tem_altura_de_toque', async () => {
     await montar();
     const feira = screen.getByText('Feira').closest('tr');
-    [`Editar receita - Venda ao balcao`, `Eliminar receita - Venda ao balcao`].forEach(nome =>
+    [`Editar receita - Venda ao balcão`, `Eliminar receita - Venda ao balcão`].forEach(nome =>
       expect(within(feira).getByRole('button', { name: nome })).toHaveClass('min-h-11', 'min-w-11', 'md:min-h-9', 'rounded-full', 'focus-visible:ring-sand-500'));
-    expect(within(feira).getByRole('button', { name: 'Eliminar receita - Venda ao balcao' }).className.split(/\s+/)).toContain('text-[var(--error)]');
+    expect(within(feira).getByRole('button', { name: 'Eliminar receita - Venda ao balcão' }).className.split(/\s+/)).toContain('text-[var(--error)]');
     expect(screen.getByText('Registar receita').closest('button')).toHaveClass('min-h-11', 'md:min-h-0');
   });
 });

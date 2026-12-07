@@ -68,12 +68,12 @@ describe('Despesas: lista e filtros', () => {
   it('lista_so_o_mes_filtrado_ordenada_por_data_decrescente', async () => {
     await montar();
     expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Data', 'Categoria', 'Colaborador', 'Valor', 'Recorrente', 'Notas', '']);
-    expect(categoriasDaLista()).toEqual(['Combustivel', 'Salarios', 'Renda']); /* 10, 05, 01 */
+    expect(categoriasDaLista()).toEqual(['Combustível', 'Salários', 'Renda']); /* 10, 05, 01 */
     const renda = screen.getByText('Escritorio').closest('tr');
     expect(renda).toHaveTextContent(fmtDate(`${MES}-01`));
     expect(renda).toHaveTextContent(`- ${eur(300)}`);
     expect(screen.getByText('Julho').closest('tr')).toHaveTextContent('Rui Lopes');
-    expect(linhas().find(l => within(l).getAllByRole('cell')[1].textContent === 'Combustivel')).toHaveTextContent('Recorrente');
+    expect(linhas().find(l => within(l).getAllByRole('cell')[1].textContent === 'Combustível')).toHaveTextContent('Recorrente');
   });
 
   it('muda_de_mes_e_filtra_por_categoria', async () => {
@@ -85,7 +85,7 @@ describe('Despesas: lista e filtros', () => {
     expect(linhas()[0]).toHaveTextContent(fmtDate(`${MES_ANT}-20`));
     fireEvent.change(categoria, { target: { value: 'Seguro viatura' } });
     expect(screen.getByText('Sem despesas no período seleccionado.')).toBeInTheDocument();
-    expect(Array.from(categoria.options).map(o => o.textContent).slice(0, 3)).toEqual(['Todas as categorias', 'Salarios', 'Comissoes vendedores']);
+    expect(Array.from(categoria.options).map(o => o.textContent).slice(0, 3)).toEqual(['Todas as categorias', 'Salários', 'Comissões vendedores']);
   });
 
   it('total_e_resumo_por_categoria_com_percentagens', async () => {
@@ -104,20 +104,20 @@ describe('Despesas: lista e filtros', () => {
   it('grafico_de_pizza_com_as_categorias_por_ordem_de_valor', async () => {
     await montar();
     expect(dadosDoGrafico('pie')).toEqual([
-      { name: 'Renda', total: 300 }, { name: 'Salarios', total: 200 }, { name: 'Combustivel', total: 100 },
+      { name: 'Renda', total: 300 }, { name: 'Salários', total: 200 }, { name: 'Combustível', total: 100 },
     ]);
   });
 
-  it('o_total_fica_em_euro_e_as_linhas_seguem_a_moeda', async () => {
+  it('o_total_e_as_linhas_seguem_a_moeda_escolhida', async () => {
     await montar({ currency: 'CVE' });
-    expect(screen.getByText(eur(600), { selector: 'span.font-bold' })).toBeInTheDocument();
+    expect(screen.getByText(cve(600), { selector: 'span.font-bold' })).toBeInTheDocument();
     expect(screen.getByText('Escritorio').closest('tr')).toHaveTextContent(`- ${cve(300)}`);
   });
 
   it('alerta_de_recorrentes_em_falta_este_mes', async () => {
     await montar();
     expect(screen.getByText('Despesas recorrentes em falta este mês')).toBeInTheDocument();
-    expect(within(screen.getByText('Despesas recorrentes em falta este mês').closest('div')).getByText('Combustivel')).toBeInTheDocument();
+    expect(within(screen.getByText('Despesas recorrentes em falta este mês').closest('div')).getByText('Combustível')).toBeInTheDocument();
     /* com uma despesa normal da mesma categoria no mes o alerta desaparece */
     cleanup();
     listExpenses.mockResolvedValue([...DESPESAS, { id: 'e5', category: 'Combustivel', amount: 40, date: `${MES}-12`, is_recurring: false }]);
@@ -348,10 +348,10 @@ describe('Despesas no estilo Mare', () => {
 
   it('a_marca_recorrente_e_um_Badge_e_as_accoes_sao_IconBtn_com_os_mesmos_nomes', async () => {
     await montar();
-    const comb = linhas().find(l => within(l).getAllByRole('cell')[1].textContent === 'Combustivel');
+    const comb = linhas().find(l => within(l).getAllByRole('cell')[1].textContent === 'Combustível');
     expect(within(comb).getByText('Recorrente')).toHaveClass('app:rounded-full', 'font-semibold');
-    const editar = within(comb).getByRole('button', { name: 'Editar despesa - Combustivel' });
-    const apagar = within(comb).getByRole('button', { name: 'Eliminar despesa - Combustivel' });
+    const editar = within(comb).getByRole('button', { name: 'Editar despesa - Combustível' });
+    const apagar = within(comb).getByRole('button', { name: 'Eliminar despesa - Combustível' });
     expect(apagar.className.split(/\s+/)).toContain('text-[var(--error)]');
     [editar, apagar].forEach(b => expect(b).toHaveClass('min-h-11', 'min-w-11', 'md:min-h-9', 'rounded-full', 'focus-visible:ring-sand-500'));
   });
@@ -365,7 +365,7 @@ describe('Despesas no estilo Mare', () => {
     await montar();
     const pie = document.querySelector('[data-chart="pie"]');
     expect(pie).not.toBeNull();
-    expect(dadosDoGrafico('pie')).toEqual([{ name: 'Renda', total: 300 }, { name: 'Salarios', total: 200 }, { name: 'Combustivel', total: 100 }]);
+    expect(dadosDoGrafico('pie')).toEqual([{ name: 'Renda', total: 300 }, { name: 'Salários', total: 200 }, { name: 'Combustível', total: 100 }]);
     expect(coresDosGraficos().every(c => c.startsWith('var(--'))).toBe(true);
   });
 });

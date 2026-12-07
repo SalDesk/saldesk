@@ -24,7 +24,7 @@ import Input, { Textarea, Select } from '../../components/ui/Input';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../../components/shared/IconBtn';
 import DicaGrafico from '../../components/financial/DicaGrafico';
-import { EXPENSE_CATEGORIES, CAT_COLORS, CARTAO, NUM, CartaoFin, rotuloCategoriaDespesa, fmtDate, fmtMoney, fmtDica, emEur, AvisoErro } from './shared';
+import { EXPENSE_CATEGORIES, CAT_COLORS, CARTAO, NUM, CartaoFin, rotuloCategoriaDespesa, fmtDate, fmtMoney, emEur, AvisoErro } from './shared';
 import { mensagemErro } from '../../utils/mensagemErro';
 import { rotuloCargo } from '../staff/shared';
 import { useLingua } from '../../utils/formatoLingua';
@@ -178,7 +178,7 @@ function DespesasTab({ currency, staff }) {
           <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: payload[0].payload.fill }} />
           {payload[0].name}
         </p>
-        <p className={`${NUM} text-ocean-900`}>{fmtDica(payload[0].value, 'EUR')}</p>
+        <p className={`${NUM} text-ocean-900`}>{fmtMoney(payload[0].value, currency)}</p>
       </DicaGrafico>
     );
   };
@@ -227,7 +227,7 @@ function DespesasTab({ currency, staff }) {
           </Select>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-3">
-          <span className={`text-xs ${NUM} text-n-600`}>{t('financial.form.total')} <span className={`${NUM} font-bold text-n-800`}>{fmtDica(totalPeriod, 'EUR')}</span></span>
+          <span className={`text-xs ${NUM} text-n-600`}>{t('financial.form.total')} <span className={`${NUM} font-bold text-n-800`}>{fmtMoney(totalPeriod, currency)}</span></span>
           <Button icon={Plus} size="sm" className="min-h-11 md:min-h-0" onClick={() => setModal({ _new: true })}>{t('financial.expenses.recordTitle')}</Button>
         </div>
       </div>
@@ -241,7 +241,7 @@ function DespesasTab({ currency, staff }) {
                 <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CAT_COLORS[i] }} />
                 <p className="text-[13px] font-body font-semibold text-n-600 truncate">{c.name}</p>
               </div>
-              <p className={`${NUM} font-bold text-lg text-ocean-900 break-words`}>{fmtDica(c.total, 'EUR')}</p>
+              <p className={`${NUM} font-bold text-lg text-ocean-900 break-words`}>{fmtMoney(c.total, currency)}</p>
             </div>
           ))}
         </div>
@@ -266,7 +266,7 @@ function DespesasTab({ currency, staff }) {
                 <div key={c.cat} className="flex items-center gap-3">
                   <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: CAT_COLORS[i % CAT_COLORS.length] }} />
                   <span className="text-xs font-body text-n-700 flex-1 min-w-0 truncate">{c.name}</span>
-                  <span className={`text-xs ${NUM} font-semibold text-n-800`}>{fmtDica(c.total, 'EUR')}</span>
+                  <span className={`text-xs ${NUM} font-semibold text-n-800`}>{fmtMoney(c.total, currency)}</span>
                   <span className={`text-xs ${NUM} text-n-600 w-12 text-right`}>{totalPeriod > 0 ? ((c.total / totalPeriod) * 100).toFixed(1) : 0}%</span>
                 </div>
               ))}

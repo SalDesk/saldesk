@@ -22,6 +22,7 @@ jest.mock('../config/supabase', () => {
     b.gte = (k, v) => { filtros.push((r) => r[k] >= v); return b; };
     b.lte = (k, v) => { filtros.push((r) => r[k] <= v); return b; };
     b.gt = (k, v) => { filtros.push((r) => r[k] > v); return b; };
+    b.lt = (k, v) => { filtros.push((r) => r[k] < v); return b; };
     b.order = () => b;
     b.limit = () => b;
     b.insert = (linha) => { inserir = linha; return b; };
@@ -159,6 +160,20 @@ describe('endpoints', () => {
     expect(d.despesas).toBe(30);
     expect(d.reservasContadas).toHaveLength(1);
     expect(d.directas).toBe(1);
+  });
+});
+
+describe('previsao', () => {
+  it('cada semana traz as datas de inicio e fim (AAAA-MM-DD) para o ecra formatar', async () => {
+    const res = await chamar(ctrl.forecast);
+    const semanas = res.corpo.data.weeks;
+    expect(semanas).toHaveLength(8);
+    for (const w of semanas) {
+      expect(w.week_start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(w.week_end).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(w.week_end > w.week_start).toBe(true);
+    }
+    expect(semanas[1].week_start > semanas[0].week_end).toBe(true);
   });
 });
 

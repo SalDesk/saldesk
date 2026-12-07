@@ -597,6 +597,9 @@ async function forecast(req, res, next) {
       const daSemana = futuras.filter((r) => r.check_in >= inicioStr && r.check_in <= fimStr);
       weeks.push({
         week_label: `${inicioStr.slice(5)} a ${fimStr.slice(5)}`,
+        /* datas completas: o ecra formata-as na lingua do painel (o week_label fica para versoes antigas) */
+        week_start: inicioStr,
+        week_end: fimStr,
         num_reservas: daSemana.length,
         receita: arred(daSemana.reduce((s, r) => s + Number(r.total_price || 0), 0)),
       });
