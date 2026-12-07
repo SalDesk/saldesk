@@ -16,7 +16,8 @@ import Input from '../../components/ui/Input';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import MareStat from '../../components/shared/MareStat';
 import { IconBtn, EDIT_HOVER } from '../../components/shared/IconBtn';
-import { CARTAO, CAIXA, NUM, PS_VARIANT, fmtMoney, fmtDica } from './shared';
+import { CARTAO, CAIXA, NUM, PS_VARIANT, fmtMoney, fmtDica, AvisoErro } from './shared';
+import { mensagemErro } from '../../utils/mensagemErro';
 import { rotuloCargo } from '../staff/shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
@@ -36,8 +37,12 @@ function SalariosTab({ currency }) {
   const curMonth = now.getMonth() + 1;
   const curYear  = now.getFullYear();
 
-  useEffect(() => {
+  const [erro, setErro] = useState(null);
+  const [erroGravar, setErroGravar] = useState(null);
+
+  function carregar() {
     setLoading(true);
+    setErro(null);
     Promise.all([
       listStaff().then(d => (d || []).filter(s => s.status === 'active')).catch(() => []),
       getSalaryConfig(),
@@ -48,8 +53,11 @@ function SalariosTab({ currency }) {
         setSalaryConfig(cfg);
         setPayments(pay);
       })
+      .catch(err => setErro(err))
       .finally(() => setLoading(false));
-  }, []);
+  }
+
+  useEffect(() => { carregar(); }, []);
 
   function getConfig(staffId) {
     return salaryConfig[staffId] || { base: 0, food: 0, transport: 0, inps_pct: 15 };
@@ -61,14 +69,20 @@ function SalariosTab({ currency }) {
   }
 
   async function handleSaveConfig(staffId, cfg) {
-    await persistSalaryConfig(staffId, cfg);
-    setSalaryConfig(prev => ({ ...prev, [staffId]: cfg }));
+    setErroGravar(null);
+    try {
+      await persistSalaryConfig(staffId, cfg);
+      setSalaryConfig(prev => ({ ...prev, [staffId]: cfg }));
+    } catch (err) { setErroGravar(err); }
     setEditModal(null);
   }
 
   async function handlePayment(staffId, amount) {
-    const payment = await addSalaryPayment({ staffId, month: curMonth, year: curYear, amount });
-    setPayments(prev => [...prev, payment]);
+    setErroGravar(null);
+    try {
+      const payment = await addSalaryPayment({ staffId, month: curMonth, year: curYear, amount });
+      setPayments(prev => [...prev, payment]);
+    } catch (err) { setErroGravar(err); }
     setPayModal(null);
   }
 
@@ -113,6 +127,8 @@ function SalariosTab({ currency }) {
 
   return (
     <div className="space-y-5">
+      {erro && <AvisoErro mensagem={t('financial.errors.loadTab')} onRetry={carregar} />}
+      {erroGravar && <AvisoErro mensagem={mensagemErro(erroGravar, t, t('financial.errors.save'))} />}
       {/* KPIs */}
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3">
         <MareStat label={t('financial.payroll.activeStaff')} value={staffList.length} />

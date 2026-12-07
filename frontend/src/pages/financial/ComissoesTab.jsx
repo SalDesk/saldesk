@@ -10,7 +10,8 @@ import Badge from '../../components/ui/Badge';
 import EmptyState from '../../components/ui/EmptyState';
 import Modal from '../../components/ui/Modal';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
-import { CARTAO, CAIXA, NUM, fmtMoney } from './shared';
+import { CARTAO, CAIXA, NUM, fmtMoney, AvisoErro } from './shared';
+import { mensagemErro } from '../../utils/mensagemErro';
 import { CARGO_VENDEDOR } from '../staff/shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
@@ -26,8 +27,11 @@ function ComissoesTab({ currency }) {
   const [payModal, setPayModal] = useState(null);
   const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
 
-  useEffect(() => {
+  const [erro, setErro] = useState(null);
+
+  function carregar() {
     setLoading(true);
+    setErro(null);
     listStaff()
       .then(async d => {
         const v = (d || []).filter(s => s.role === CARGO_VENDEDOR && s.status === 'active');
@@ -37,9 +41,11 @@ function ComissoesTab({ currency }) {
         );
         setSellerComms(Object.fromEntries(entries));
       })
-      .catch(() => {})
+      .catch(err => setErro({ err, chave: 'financial.errors.loadTab', tentar: carregar }))
       .finally(() => setLoading(false));
-  }, []);
+  }
+
+  useEffect(() => { carregar(); }, []);
 
   function getMonthComms(sellerId) {
     const all = sellerComms[sellerId];
@@ -47,23 +53,35 @@ function ComissoesTab({ currency }) {
     return all.filter(c => (c.created_at || '').startsWith(month));
   }
 
-  function handlePay(sellerId, commId) {
-    markCommPaid(commId);
-    setSellerComms(prev => ({
-      ...prev,
-      [sellerId]: (prev[sellerId] || []).map(c => c.id === commId ? { ...c, status: 'paid', paid_at: new Date().toISOString() } : c),
-    }));
+  /* So marca como paga depois de o servidor confirmar; se falhar, fica pendente e o aviso aparece */
+  async function handlePay(sellerId, commId) {
+    setErro(null);
+    try {
+      await markCommPaid(commId);
+      setSellerComms(prev => ({
+        ...prev,
+        [sellerId]: (prev[sellerId] || []).map(c => c.id === commId ? { ...c, status: 'paid', paid_at: new Date().toISOString() } : c),
+      }));
+    } catch (err) {
+      setErro({ err, chave: 'financial.errors.save' });
+    }
     setPayModal(null);
   }
 
   if (loading) return <div className="flex justify-center py-16"><LoadingSpinner size={32} /></div>;
 
+  const aviso = erro && <AvisoErro mensagem={erro.chave === 'financial.errors.save' ? mensagemErro(erro.err, t, t(erro.chave)) : t(erro.chave)} onRetry={erro.tentar} />;
+
   if (sellers.length === 0) return (
-    <div className={CARTAO}><EmptyState icon={Users} title={t('financial.commissions.empty')} description={t('financial.commissions.emptyHint')} /></div>
+    <div className="space-y-3">
+      {aviso}
+      <div className={CARTAO}><EmptyState icon={Users} title={t('financial.commissions.empty')} description={t('financial.commissions.emptyHint')} /></div>
+    </div>
   );
 
   return (
     <div className="space-y-3">
+      {aviso}
       {sellers.map(s => {
         const comms   = getMonthComms(s.id);
         const total   = comms.reduce((sum, c) => sum + c.amount, 0);

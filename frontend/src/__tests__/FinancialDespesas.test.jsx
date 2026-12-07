@@ -147,6 +147,7 @@ describe('Despesas: registar, editar e eliminar', () => {
     await montar();
     fireEvent.click(screen.getByText('Registar despesa'));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Categoria'), { target: { value: 'Salarios' } });
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '50' } });
     fireEvent.change(campo('input[type="date"]'), { target: { value: `${MES}-15` } });
     fireEvent.change(screen.getAllByRole('textbox').find(t => t.tagName === 'TEXTAREA'), { target: { value: 'Extra' } });
@@ -162,8 +163,11 @@ describe('Despesas: registar, editar e eliminar', () => {
   it('o_campo_colaborador_so_aparece_em_salarios_e_comissoes_com_staff', async () => {
     await montar();
     fireEvent.click(screen.getByText('Registar despesa'));
-    expect(screen.getByText('Colaborador', { selector: 'label' })).toBeInTheDocument(); /* categoria por omissao: Salarios */
+    /* despesa nova comeca sem categoria (antes vinha "Salarios"): sem campo colaborador */
+    expect(screen.queryByText('Colaborador', { selector: 'label' })).toBeNull();
     const categoria = within(screen.getByRole('dialog')).getAllByRole('combobox')[0];
+    fireEvent.change(categoria, { target: { value: 'Salarios' } });
+    expect(screen.getByText('Colaborador', { selector: 'label' })).toBeInTheDocument();
     fireEvent.change(categoria, { target: { value: 'Renda' } });
     expect(screen.queryByText('Colaborador', { selector: 'label' })).toBeNull();
     fireEvent.change(categoria, { target: { value: 'Comissoes vendedores' } });
@@ -181,6 +185,7 @@ describe('Despesas: registar, editar e eliminar', () => {
     await montar();
     fireEvent.click(screen.getByText('Registar despesa'));
     fireEvent.click(interruptor());
+    fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Categoria'), { target: { value: 'Salarios' } });
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Registar' }));
     await waitFor(() => expect(addExpenseLocal).toHaveBeenCalledWith(expect.objectContaining({ is_recurring: true, amount: 7 })));
@@ -263,6 +268,7 @@ describe('Despesas com o design system', () => {
     await montar();
     fireEvent.click(screen.getByText('Registar despesa'));
     const modal = within(screen.getByRole('dialog'));
+    fireEvent.change(modal.getByLabelText('Categoria'), { target: { value: 'Salarios' } }); /* o colaborador so aparece em salarios */
     ['Categoria', 'Moeda', 'Valor', 'Data', 'Colaborador', 'Notas', 'URL do comprovativo'].forEach(r => expect(modal.getByLabelText(r)).toBeInTheDocument());
   });
 

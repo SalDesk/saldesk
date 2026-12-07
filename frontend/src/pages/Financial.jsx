@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { getResumo, getReceita, getUnidades, getTopClientes, getCanais, exportExcel, getTransacoes, exportPdf, getForecast } from '../services/financeiroService';
 import { listStaff } from '../services/staffService';
+import { listExpenses, getSalaryPayments } from '../services/expensesService';
 import usePlan from '../hooks/usePlan';
 import { useT } from '../i18n';
 import PlanGuard from '../components/PlanGuard';
@@ -27,7 +28,7 @@ import ChannelChart from '../components/financial/ChannelChart';
 import ServiceBarChart from '../components/financial/ServiceBarChart';
 import TopCustomersList from '../components/financial/TopCustomersList';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
-import { mesAtual, mesAnterior, esteAno, ultimos30, loadCosts, saveCosts, unitTotalCost, fmtMoney, fmtMoneyOuTraco, CartaoFin, NUM } from './financial/shared';
+import { mesAtual, mesAnterior, esteAno, ultimos30, loadCosts, saveCosts, fmtMoney, fmtMoneyOuTraco, CartaoFin, NUM, CANAIS_DIRECTOS, custosDoPeriodo, AvisoErro } from './financial/shared';
 import CostEditModal from './financial/CostEditModal';
 import TransacoesTable from './financial/TransacoesTable';
 import Comparativo from './financial/Comparativo';
@@ -115,6 +116,14 @@ export default function Financial() {
   const [forecastLoaded,  setForecastLoaded]  = useState(false);
   const [costs,       setCosts]      = useState(loadCosts);
   const [editingUnit, setEditingUnit] = useState(null);
+  const [erroCarga,   setErroCarga]   = useState(null);
+  const [erroExport,  setErroExport]  = useState(null);
+
+  /* Despesas e salarios pagos (so com o Financeiro completo): entram na margem liquida */
+  const completo = canAccess('financeiro-completo');
+  const [despesas,   setDespesas]   = useState([]);
+  const [pagamentos, setPagamentos] = useState([]);
+  const [custosProntos, setCustosProntos] = useState(false);
 
   /* Staff (shared between Salarios and Comissoes tabs) */
   const [staff, setStaff] = useState([]);
@@ -130,7 +139,8 @@ export default function Financial() {
         getCanais(p.inicio, p.fim),
       ]);
       setResumo(r); setReceita(rec); setUnidades(un); setClientes(cli); setCanais(can);
-    } catch (err) { console.error(err); }
+      setErroCarga(null);
+    } catch (err) { setErroCarga(err); }
     finally { setLoading(false); }
   }, []);
 
@@ -149,6 +159,23 @@ export default function Financial() {
   }, []);
 
   useEffect(() => { carregarSazonal(); }, [carregarSazonal]);
+
+  const carregarCustos = useCallback(() => {
+    if (!completo) return;
+    Promise.all([listExpenses(), getSalaryPayments()])
+      .then(([d, p]) => { setDespesas(d || []); setPagamentos(p || []); setCustosProntos(true); })
+      .catch(() => setCustosProntos(false));
+  }, [completo]);
+
+  /* ao voltar as Receitas (depois de lancar despesas ou salarios) a margem e recalculada */
+  useEffect(() => { if (activeSec === 'receitas') carregarCustos(); }, [activeSec, carregarCustos]);
+
+  function tentarDeNovo() {
+    carregar(periodo, granularidade);
+    carregarTx(periodo);
+    carregarSazonal();
+    carregarCustos();
+  }
 
   /* Receitas manuais alteram resumo()/receita() no backend -- este tab
      re-carrega os dados da Visao Geral depois de qualquer CRUD, senao os
@@ -176,9 +203,12 @@ export default function Financial() {
 
   async function handleExport(type) {
     setExporting(type);
+    setErroExport(null);
     try {
       if (type === 'excel') await exportExcel(periodo.inicio, periodo.fim);
       else                  await exportPdf(periodo.inicio, periodo.fim);
+    } catch (err) {
+      setErroExport(err);
     } finally { setExporting(''); }
   }
 
@@ -189,14 +219,18 @@ export default function Financial() {
   }
 
   const atual    = resumo?.atual || {};
-  const directas = (canais || []).filter(c => ['direct', 'public', 'manual'].includes(c.source)).reduce((s, c) => s + (c.num_reservas || 0), 0);
-  const ota = (canais || []).filter(c => !['direct', 'public', 'manual'].includes(c.source)).reduce((s, c) => s + (c.num_reservas || 0), 0);
+  const directas = (canais || []).filter(c => CANAIS_DIRECTOS.includes(c.source)).reduce((s, c) => s + (c.num_reservas || 0), 0);
+  const ota = (canais || []).filter(c => !CANAIS_DIRECTOS.includes(c.source)).reduce((s, c) => s + (c.num_reservas || 0), 0);
   const totalBookings = directas + ota;
   const directaPct = totalBookings > 0 ? Math.round((directas / totalBookings) * 100) : null;
-  const ticketMedio = atual.num_reservas > 0 ? Number(atual.receita || 0) / atual.num_reservas : 0;
-  const totalCustos = Object.values(costs).reduce((s, c) => s + unitTotalCost(c), 0);
+  /* valor medio das reservas, calculado no servidor (sem as receitas manuais) */
+  const ticketMedio = atual.num_reservas > 0 ? atual.valor_medio : null;
   const receitaNum  = Number(atual.receita || 0);
-  const margemLiq   = receitaNum > 0 ? receitaNum - totalCustos : null;
+  /* margem liquida = receita - despesas - salarios do periodo (a mesma conta do Resultado); sem o
+     Financeiro completo (ou sem os custos carregados) fica em traco */
+  const { totalDespesas, totalSalarios } = custosDoPeriodo(despesas, pagamentos, periodo);
+  const totalCustos = totalDespesas + totalSalarios;
+  const margemLiq   = completo && custosProntos ? receitaNum - totalCustos : null;
   /* diferenca da receita em euros face ao periodo anterior (a variacao.receita do servidor e uma %) */
   const difReceita  = resumo?.anterior ? receitaNum - Number(resumo.anterior.receita || 0) : null;
   const crescimento = resumo?.anterior?.receita > 0
@@ -217,6 +251,9 @@ export default function Financial() {
           ) : null
         }
       />
+
+      {erroCarga && <AvisoErro className="mb-4" mensagem={t('financial.errors.load')} onRetry={tentarDeNovo} />}
+      {erroExport && <AvisoErro className="mb-4" mensagem={t('financial.errors.export')} />}
 
       {/* Section tabs (top level) */}
       <div className="mb-5 max-w-full overflow-x-auto">
@@ -261,7 +298,7 @@ export default function Financial() {
                 <MareStat icon={Euro} label={t('financial.overview.totalRevenue')} value={fmtMoneyOuTraco(atual.receita, currency)} hint={difReceita != null ? <Variacao delta={difReceita} rotulo={t('financial.overview.vsPrevious')} currency={currency} /> : undefined} />
                 <MareStat icon={BarChart2} label={t('financial.overview.direct', { pct: directaPct != null ? `${directaPct}%` : '' })} value={String(directas)} hint={ota > 0 ? t('financial.overview.viaOta', { n: ota }) : undefined} />
                 <MareStat icon={Receipt} label={t('financial.overview.avgTicket')} value={fmtMoneyOuTraco(ticketMedio, currency)} />
-                <MareStat icon={TrendingUp} label={t('financial.overview.netMargin', { pct: margemLiq != null && totalCustos > 0 ? ` (${((receitaNum - totalCustos) / receitaNum * 100).toFixed(0)}%)` : '' })} value={fmtMoneyOuTraco(margemLiq, currency)} hint={crescimento != null ? <Variacao delta={crescimento} tipo="pct" rotulo={t('financial.overview.growth')} currency={currency} /> : undefined} />
+                <MareStat icon={TrendingUp} label={t('financial.overview.netMargin', { pct: margemLiq != null && totalCustos > 0 && receitaNum > 0 ? ` (${(margemLiq / receitaNum * 100).toFixed(0)}%)` : '' })} value={fmtMoneyOuTraco(margemLiq, currency)} hint={crescimento != null ? <Variacao delta={crescimento} tipo="pct" rotulo={t('financial.overview.growth')} currency={currency} /> : undefined} />
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 <CartaoFin className="lg:col-span-2" titulo={t('financial.overview.revenueByPeriod')} lado={<span className={`text-xs ${NUM} text-n-600`}>{periodo.inicio} — {periodo.fim}</span>}>
@@ -278,7 +315,7 @@ export default function Financial() {
               )}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <CartaoFin titulo={t('financial.overview.topServices')}><ServiceBarChart data={unidades} currency={currency} /></CartaoFin>
-                <CartaoFin titulo={t('financial.overview.topCustomers')}><TopCustomersList data={clientes} /></CartaoFin>
+                <CartaoFin titulo={t('financial.overview.topCustomers')}><TopCustomersList data={clientes} currency={currency} /></CartaoFin>
               </div>
               {resumo?.anterior && <CartaoFin titulo={t('financial.overview.comparison')}><Comparativo resumo={resumo} currency={currency} /></CartaoFin>}
               <CartaoFin titulo={t('financial.overview.transactions')} lado={<IconBtn icon={RefreshCw} label={t('financial.overview.refreshTransactions')} onClick={() => carregarTx(periodo)} hover={EDIT_HOVER} />}>

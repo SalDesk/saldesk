@@ -1,22 +1,40 @@
 const { supabaseAdmin } = require('../config/supabase');
-const { percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey, emEur } = require('../helpers/financeiroHelpers');
+const {
+  percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey, emEur,
+  ESTADOS_RECEITA, CANAIS_DIRECTOS, contaComoReceita, ocupaDia, diasDoPeriodo, erroValorMoeda,
+} = require('../helpers/financeiroHelpers');
 const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
 
+const arred = (n) => Math.round(n * 100) / 100;
+
+/* Reservas que tocam o periodo: as que comecam ate ao fim e acabam no inicio ou depois. O "gte"
+   (e nao "gt") inclui os passeios do proprio dia no 1.o dia do periodo (check_in = check_out = inicio).
+   O que conta como receita filtra-se depois com contaComoReceita (pela data do servico). */
 async function fetchReservas(operatorId, inicio, fim) {
   const { data } = await supabaseAdmin
     .from('reservations')
-    .select('id, unit_id, total_price, status, check_in, check_out, source, customer_name, customer_email')
+    .select('id, unit_id, total_price, status, check_in, check_out, source, customer_id, customer_name, customer_email')
     .eq('operator_id', operatorId)
     .lte('check_in', fim)
-    .gt('check_out', inicio);
+    .gte('check_out', inicio);
   return data || [];
 }
 
 async function fetchReceitasManuais(operatorId, inicio, fim) {
   const { data } = await supabaseAdmin
     .from('manual_revenues')
-    .select('amount, currency, date')
+    .select('amount, currency, date, category, notes')
+    .eq('operator_id', operatorId)
+    .gte('date', inicio)
+    .lte('date', fim);
+  return data || [];
+}
+
+async function fetchDespesas(operatorId, inicio, fim) {
+  const { data } = await supabaseAdmin
+    .from('expenses')
+    .select('amount, currency, date, category, notes')
     .eq('operator_id', operatorId)
     .gte('date', inicio)
     .lte('date', fim);
@@ -46,17 +64,15 @@ async function resumo(req, res, next) {
 
     /* Receita manual soma-se ao total, mas fica fora de valor_medio/taxa_ocupacao
        -- essas metricas sao calculadas so a partir de reservas reais. */
-    atual.receita_manual    = Math.round(manuaisAtual.reduce((s, r) => s + emEur(r.amount, r.currency), 0) * 100) / 100;
-    anterior.receita_manual = Math.round(manuaisAnterior.reduce((s, r) => s + emEur(r.amount, r.currency), 0) * 100) / 100;
-    atual.receita    = Math.round((atual.receita    + atual.receita_manual)    * 100) / 100;
-    anterior.receita = Math.round((anterior.receita + anterior.receita_manual) * 100) / 100;
+    atual.receita_manual    = arred(manuaisAtual.reduce((s, r) => s + emEur(r.amount, r.currency), 0));
+    anterior.receita_manual = arred(manuaisAnterior.reduce((s, r) => s + emEur(r.amount, r.currency), 0));
+    atual.receita    = arred(atual.receita    + atual.receita_manual);
+    anterior.receita = arred(anterior.receita + anterior.receita_manual);
 
-    const directas = reservasAtual.filter((r) => r.status !== 'cancelled' && (r.source === 'direct' || r.source === 'public' || r.source === 'admin')).length;
-    const poupancaComissoes = Math.round(
-      reservasAtual
-        .filter((r) => r.status === 'checked_out' && (r.source === 'direct' || r.source === 'public' || r.source === 'admin'))
-        .reduce((s, r) => s + Number(r.total_price), 0) * 0.20 * 100
-    ) / 100;
+    const directasLista = reservasAtual.filter((r) => contaComoReceita(r, inicio, fim) && CANAIS_DIRECTOS.includes(r.source));
+    const directas = directasLista.length;
+    /* comissao que uma OTA teria cobrado (20%) sobre as reservas directas */
+    const poupancaComissoes = arred(directasLista.reduce((s, r) => s + Number(r.total_price || 0), 0) * 0.20);
 
     return res.json({
       data: {
@@ -90,20 +106,20 @@ async function receita(req, res, next) {
     const [{ data: reservas }, manuais] = await Promise.all([
       supabaseAdmin
         .from('reservations')
-        .select('check_out, total_price')
+        .select('check_in, total_price')
         .eq('operator_id', req.operator.id)
-        .eq('status', 'checked_out')
-        .gte('check_out', inicio)
-        .lte('check_out', fim)
-        .order('check_out'),
+        .in('status', ESTADOS_RECEITA)
+        .gte('check_in', inicio)
+        .lte('check_in', fim)
+        .order('check_in'),
       fetchReceitasManuais(req.operator.id, inicio, fim),
     ]);
 
     const grupos = {};
     for (const r of reservas || []) {
-      const chave = bucketKey(r.check_out, granularidade);
+      const chave = bucketKey(r.check_in, granularidade);
       if (!grupos[chave]) grupos[chave] = { periodo: chave, receita: 0, num_reservas: 0 };
-      grupos[chave].receita += Number(r.total_price);
+      grupos[chave].receita += Number(r.total_price || 0);
       grupos[chave].num_reservas += 1;
     }
     for (const m of manuais) {
@@ -113,13 +129,29 @@ async function receita(req, res, next) {
     }
 
     const resultado = Object.values(grupos)
-      .map((g) => ({ ...g, receita: Math.round(g.receita * 100) / 100 }))
+      .map((g) => ({ ...g, receita: arred(g.receita) }))
       .sort((a, b) => a.periodo.localeCompare(b.periodo));
 
     return res.json({ data: resultado, message: 'Receita por periodo' });
   } catch (err) {
     next(err);
   }
+}
+
+/* Receita, reservas e ocupacao de cada unidade activa no periodo (as mesmas regras do resumo) */
+function porUnidade(unidadesLista, reservas, inicio, fim) {
+  const dias = diasDoPeriodo(inicio, fim);
+  return unidadesLista.map((unit) => {
+    const reservasUnit = reservas.filter((r) => r.unit_id === unit.id);
+    const contadas = reservasUnit.filter((r) => contaComoReceita(r, inicio, fim));
+    const diasOcupados = dias.filter((d) => reservasUnit.some((r) => ocupaDia(r, d))).length;
+    return {
+      id: unit.id, name: unit.name, unit_type: unit.unit_type,
+      num_reservas: contadas.length,
+      receita: arred(contadas.reduce((s, r) => s + Number(r.total_price || 0), 0)),
+      taxa_ocupacao: dias.length ? Math.min(100, Math.round((diasOcupados / dias.length) * 100)) : 0,
+    };
+  }).sort((a, b) => b.receita - a.receita);
 }
 
 async function unidades(req, res, next) {
@@ -134,34 +166,19 @@ async function unidades(req, res, next) {
       fetchReservas(req.operator.id, inicio, fim),
     ]);
 
-    const totalDias = Math.ceil((new Date(fim + 'T00:00:00Z') - new Date(inicio + 'T00:00:00Z')) / (1000 * 60 * 60 * 24)) + 1;
-
-    const resultado = (unidadesRes.data || []).map((unit) => {
-      const reservasUnit = reservasRes.filter((r) => r.unit_id === unit.id);
-      const checkout = reservasUnit.filter((r) => r.status === 'checked_out' && r.check_out >= inicio && r.check_out <= fim);
-      const receitaUnit = checkout.reduce((s, r) => s + Number(r.total_price), 0);
-
-      let diasOcupados = 0;
-      const cur = new Date(inicio + 'T00:00:00Z');
-      const dtFim = new Date(fim + 'T00:00:00Z');
-      while (cur <= dtFim) {
-        const ds = cur.toISOString().split('T')[0];
-        if (reservasUnit.some((r) => r.status !== 'cancelled' && r.check_in <= ds && r.check_out > ds)) diasOcupados++;
-        cur.setUTCDate(cur.getUTCDate() + 1);
-      }
-
-      return {
-        id: unit.id, name: unit.name, unit_type: unit.unit_type,
-        num_reservas: reservasUnit.filter((r) => r.status !== 'cancelled').length,
-        receita: Math.round(receitaUnit * 100) / 100,
-        taxa_ocupacao: Math.min(100, Math.round((diasOcupados / totalDias) * 100)),
-      };
-    }).sort((a, b) => b.receita - a.receita);
-
-    return res.json({ data: resultado, message: 'Performance por unidade' });
+    return res.json({ data: porUnidade(unidadesRes.data || [], reservasRes, inicio, fim), message: 'Performance por unidade' });
   } catch (err) {
     next(err);
   }
+}
+
+/* Cliente de uma reserva: o registo de cliente, senao o email (sem maiusculas nem espacos); uma
+   reserva sem nenhum dos dois fica sozinha (nunca se junta a outras "sem dados"). */
+function chaveCliente(r) {
+  if (r.customer_id) return `c:${r.customer_id}`;
+  const email = String(r.customer_email || '').trim().toLowerCase();
+  if (email) return `e:${email}`;
+  return `r:${r.id}`;
 }
 
 async function topClientes(req, res, next) {
@@ -173,22 +190,22 @@ async function topClientes(req, res, next) {
 
     const { data: reservas } = await supabaseAdmin
       .from('reservations')
-      .select('customer_id, customer_name, customer_email, total_price')
+      .select('id, customer_id, customer_name, customer_email, total_price')
       .eq('operator_id', req.operator.id)
-      .eq('status', 'checked_out')
-      .gte('check_out', inicio)
-      .lte('check_out', fim);
+      .in('status', ESTADOS_RECEITA)
+      .gte('check_in', inicio)
+      .lte('check_in', fim);
 
     const mapa = {};
     for (const r of reservas || []) {
-      const key = r.customer_id || r.customer_email;
+      const key = chaveCliente(r);
       if (!mapa[key]) mapa[key] = { customer_name: r.customer_name, customer_email: r.customer_email, num_visitas: 0, total_gasto: 0 };
       mapa[key].num_visitas += 1;
-      mapa[key].total_gasto += Number(r.total_price);
+      mapa[key].total_gasto += Number(r.total_price || 0);
     }
 
     const resultado = Object.values(mapa)
-      .map((c) => ({ ...c, total_gasto: Math.round(c.total_gasto * 100) / 100 }))
+      .map((c) => ({ ...c, total_gasto: arred(c.total_gasto) }))
       .sort((a, b) => b.total_gasto - a.total_gasto)
       .slice(0, 10);
 
@@ -206,24 +223,64 @@ async function canais(req, res, next) {
     }
 
     const reservas = await fetchReservas(req.operator.id, inicio, fim);
-    const naoCanceladas = reservas.filter((r) => r.status !== 'cancelled');
+    const contadas = reservas.filter((r) => contaComoReceita(r, inicio, fim));
 
     const mapa = {};
-    for (const r of naoCanceladas) {
+    for (const r of contadas) {
       const source = r.source || 'manual';
       if (!mapa[source]) mapa[source] = { source, num_reservas: 0, receita: 0 };
       mapa[source].num_reservas += 1;
-      if (r.status === 'checked_out') mapa[source].receita += Number(r.total_price);
+      mapa[source].receita += Number(r.total_price || 0);
     }
 
     const resultado = Object.values(mapa)
-      .map((c) => ({ ...c, receita: Math.round(c.receita * 100) / 100 }))
+      .map((c) => ({ ...c, receita: arred(c.receita) }))
       .sort((a, b) => b.num_reservas - a.num_reservas);
 
     return res.json({ data: resultado, message: 'Distribuicao por canal' });
   } catch (err) {
     next(err);
   }
+}
+
+/* Tudo o que o Excel e o PDF mostram, com as mesmas regras do ecra: reservas com servico no periodo
+   (a lista mostra todas; os totais so as que contam), receitas manuais e despesas em euros. */
+async function dadosRelatorio(operatorId, inicio, fim) {
+  const [reservasRes, unidadesRes, manuais, despesasLista] = await Promise.all([
+    supabaseAdmin
+      .from('reservations')
+      .select('*, units(name, unit_type)')
+      .eq('operator_id', operatorId)
+      .gte('check_in', inicio)
+      .lte('check_in', fim)
+      .order('check_in'),
+    supabaseAdmin
+      .from('units')
+      .select('id, name, unit_type')
+      .eq('operator_id', operatorId)
+      .eq('status', 'active'),
+    fetchReceitasManuais(operatorId, inicio, fim),
+    fetchDespesas(operatorId, inicio, fim),
+  ]);
+
+  const reservas = reservasRes.data || [];
+  const reservasContadas = reservas.filter((r) => contaComoReceita(r, inicio, fim));
+  const receitaReservas = arred(reservasContadas.reduce((s, r) => s + Number(r.total_price || 0), 0));
+  const receitaManual = arred(manuais.reduce((s, m) => s + emEur(m.amount, m.currency), 0));
+  const despesas = arred(despesasLista.reduce((s, d) => s + emEur(d.amount, d.currency), 0));
+
+  return {
+    reservas,
+    reservasContadas,
+    receitaReservas,
+    receitaManual,
+    receitaTotal: arred(receitaReservas + receitaManual),
+    despesas,
+    directas: reservasContadas.filter((r) => CANAIS_DIRECTOS.includes(r.source)).length,
+    porUnidade: porUnidade(unidadesRes.data || [], reservas, inicio, fim),
+    manuais,
+    despesasLista,
+  };
 }
 
 async function exportExcel(req, res, next) {
@@ -233,23 +290,7 @@ async function exportExcel(req, res, next) {
       return res.status(400).json({ error: 'inicio e fim sao obrigatorios', code: 'MISSING_FIELDS' });
     }
 
-    const [reservasRes, unidadesRes] = await Promise.all([
-      supabaseAdmin
-        .from('reservations')
-        .select('*, units(name, unit_type)')
-        .eq('operator_id', req.operator.id)
-        .gte('check_in', inicio)
-        .lte('check_out', fim)
-        .order('check_in'),
-      supabaseAdmin
-        .from('units')
-        .select('id, name, unit_type')
-        .eq('operator_id', req.operator.id)
-        .eq('status', 'active'),
-    ]);
-
-    const reservas = reservasRes.data || [];
-    const unidadesData = unidadesRes.data || [];
+    const d = await dadosRelatorio(req.operator.id, inicio, fim);
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'SalDesk';
@@ -259,7 +300,7 @@ async function exportExcel(req, res, next) {
     const WHITE = 'FFFFFFFF';
     const headerStyle = { font: { bold: true, color: { argb: WHITE } }, fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: OCEAN } }, alignment: { vertical: 'middle' } };
 
-    /* Folha 1 — Reservas */
+    /* Folha 1 — Reservas (todas as do periodo, com o estado; os totais so contam as confirmadas) */
     const wsRes = workbook.addWorksheet('Reservas');
     wsRes.columns = [
       { header: 'Check-in',   key: 'check_in',       width: 12 },
@@ -273,7 +314,7 @@ async function exportExcel(req, res, next) {
       { header: 'Fonte',      key: 'source',          width: 14 },
     ];
     wsRes.getRow(1).eachCell((cell) => Object.assign(cell, headerStyle));
-    for (const r of reservas) {
+    for (const r of d.reservas) {
       wsRes.addRow({
         check_in: r.check_in, check_out: r.check_out,
         unit_name: r.units?.name || '',
@@ -293,38 +334,50 @@ async function exportExcel(req, res, next) {
       { header: 'Ocupacao (%)',  key: 'taxa_ocupacao',   width: 14 },
     ];
     wsUnid.getRow(1).eachCell((cell) => Object.assign(cell, headerStyle));
+    for (const u of d.porUnidade) wsUnid.addRow(u);
 
-    const totalDias = Math.ceil((new Date(fim + 'T00:00:00Z') - new Date(inicio + 'T00:00:00Z')) / (1000 * 60 * 60 * 24)) + 1;
-    for (const unit of unidadesData) {
-      const reservasUnit = reservas.filter((r) => r.unit_id === unit.id);
-      const checkout = reservasUnit.filter((r) => r.status === 'checked_out');
-      const receitaUnit = checkout.reduce((s, r) => s + Number(r.total_price), 0);
-      let diasOcupados = 0;
-      const cur = new Date(inicio + 'T00:00:00Z');
-      const dtFim = new Date(fim + 'T00:00:00Z');
-      while (cur <= dtFim) {
-        const ds = cur.toISOString().split('T')[0];
-        if (reservasUnit.some((r) => r.status !== 'cancelled' && r.check_in <= ds && r.check_out > ds)) diasOcupados++;
-        cur.setUTCDate(cur.getUTCDate() + 1);
-      }
-      wsUnid.addRow({
-        name: unit.name, unit_type: unit.unit_type,
-        num_reservas: reservasUnit.filter((r) => r.status !== 'cancelled').length,
-        receita: Math.round(receitaUnit * 100) / 100,
-        taxa_ocupacao: Math.min(100, Math.round((diasOcupados / totalDias) * 100)),
-      });
+    /* Folha 3 — Receitas manuais */
+    const wsMan = workbook.addWorksheet('Receitas manuais');
+    wsMan.columns = [
+      { header: 'Data',       key: 'date',     width: 12 },
+      { header: 'Categoria',  key: 'category', width: 20 },
+      { header: 'Valor',      key: 'amount',   width: 12 },
+      { header: 'Moeda',      key: 'currency', width: 8 },
+      { header: 'Valor (€)',  key: 'eur',      width: 12 },
+      { header: 'Notas',      key: 'notes',    width: 30 },
+    ];
+    wsMan.getRow(1).eachCell((cell) => Object.assign(cell, headerStyle));
+    for (const m of d.manuais) {
+      wsMan.addRow({ date: m.date, category: m.category, amount: Number(m.amount), currency: m.currency || 'EUR', eur: emEur(m.amount, m.currency), notes: m.notes || '' });
     }
 
-    /* Folha 3 — Resumo geral */
+    /* Folha 4 — Despesas */
+    const wsDesp = workbook.addWorksheet('Despesas');
+    wsDesp.columns = [
+      { header: 'Data',       key: 'date',     width: 12 },
+      { header: 'Categoria',  key: 'category', width: 20 },
+      { header: 'Valor',      key: 'amount',   width: 12 },
+      { header: 'Moeda',      key: 'currency', width: 8 },
+      { header: 'Valor (€)',  key: 'eur',      width: 12 },
+      { header: 'Notas',      key: 'notes',    width: 30 },
+    ];
+    wsDesp.getRow(1).eachCell((cell) => Object.assign(cell, headerStyle));
+    for (const e of d.despesasLista) {
+      wsDesp.addRow({ date: e.date, category: e.category, amount: Number(e.amount), currency: e.currency || 'EUR', eur: emEur(e.amount, e.currency), notes: e.notes || '' });
+    }
+
+    /* Folha 5 — Resumo geral */
     const wsRes2 = workbook.addWorksheet('Resumo');
-    wsRes2.columns = [{ header: 'Metrica', key: 'metrica', width: 26 }, { header: 'Valor', key: 'valor', width: 20 }];
+    wsRes2.columns = [{ header: 'Metrica', key: 'metrica', width: 30 }, { header: 'Valor', key: 'valor', width: 20 }];
     wsRes2.getRow(1).eachCell((cell) => Object.assign(cell, headerStyle));
-    const receitaTotal = reservas.filter((r) => r.status === 'checked_out').reduce((s, r) => s + Number(r.total_price), 0);
     wsRes2.addRows([
       { metrica: 'Periodo', valor: `${inicio} a ${fim}` },
-      { metrica: 'Total de reservas', valor: reservas.filter((r) => r.status !== 'cancelled').length },
-      { metrica: 'Receita total (€)', valor: Math.round(receitaTotal * 100) / 100 },
-      { metrica: 'Reservas directas', valor: reservas.filter((r) => r.status !== 'cancelled' && ['direct','public','admin'].includes(r.source)).length },
+      { metrica: 'Reservas confirmadas', valor: d.reservasContadas.length },
+      { metrica: 'Receita de reservas (€)', valor: d.receitaReservas },
+      { metrica: 'Receitas manuais (€)', valor: d.receitaManual },
+      { metrica: 'Receita total (€)', valor: d.receitaTotal },
+      { metrica: 'Despesas (€)', valor: d.despesas },
+      { metrica: 'Reservas directas', valor: d.directas },
       { metrica: 'Operador', valor: req.operator.name },
     ]);
 
@@ -344,34 +397,8 @@ async function exportPdf(req, res, next) {
       return res.status(400).json({ error: 'inicio e fim sao obrigatorios', code: 'MISSING_FIELDS' });
     }
 
-    const [reservasRes, unidadesRes] = await Promise.all([
-      supabaseAdmin
-        .from('reservations')
-        .select('*, units(name, unit_type)')
-        .eq('operator_id', req.operator.id)
-        .gte('check_in', inicio)
-        .lte('check_out', fim)
-        .order('check_in'),
-      supabaseAdmin
-        .from('units')
-        .select('id, name, unit_type')
-        .eq('operator_id', req.operator.id)
-        .eq('status', 'active'),
-    ]);
-
-    const reservas = reservasRes.data || [];
-    const unidadesData = unidadesRes.data || [];
-    const naoCanceladas = reservas.filter((r) => r.status !== 'cancelled');
-    const checkout = reservas.filter((r) => r.status === 'checked_out');
-    const receitaTotal = Math.round(checkout.reduce((s, r) => s + Number(r.total_price), 0) * 100) / 100;
-    const directas = naoCanceladas.filter((r) => ['direct', 'public', 'admin'].includes(r.source)).length;
-
-    const totalDias = Math.ceil((new Date(fim + 'T00:00:00Z') - new Date(inicio + 'T00:00:00Z')) / (1000 * 60 * 60 * 24)) + 1;
-    const porUnidade = unidadesData.map((unit) => {
-      const reservasUnit = reservas.filter((r) => r.unit_id === unit.id);
-      const receitaUnit = reservasUnit.filter((r) => r.status === 'checked_out').reduce((s, r) => s + Number(r.total_price), 0);
-      return { name: unit.name, unit_type: unit.unit_type, num_reservas: reservasUnit.filter((r) => r.status !== 'cancelled').length, receita: Math.round(receitaUnit * 100) / 100 };
-    }).sort((a, b) => b.receita - a.receita);
+    const d = await dadosRelatorio(req.operator.id, inicio, fim);
+    const eur = (v) => `EUR ${Number(v).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     const OCEAN = '#0D5470';
     const N900   = '#1A2332';
@@ -391,9 +418,12 @@ async function exportPdf(req, res, next) {
 
     let y = 118;
     const summary = [
-      ['Receita total (checked-out)', `EUR ${receitaTotal.toLocaleString('pt-PT')}`],
-      ['Total de reservas', String(naoCanceladas.length)],
-      ['Reservas directas', String(directas)],
+      ['Receita de reservas (confirmadas)', eur(d.receitaReservas)],
+      ['Receitas manuais', eur(d.receitaManual)],
+      ['Receita total', eur(d.receitaTotal)],
+      ['Despesas', eur(d.despesas)],
+      ['Reservas confirmadas', String(d.reservasContadas.length)],
+      ['Reservas directas', String(d.directas)],
     ];
     summary.forEach(([label, value]) => {
       doc.font('Helvetica').fontSize(10).fillColor(N500).text(label, 40, y);
@@ -409,31 +439,31 @@ async function exportPdf(req, res, next) {
     y += 14;
     doc.moveTo(40, y).lineTo(555, y).strokeColor(N200).stroke();
     y += 6;
-    for (const u of porUnidade) {
+    for (const u of d.porUnidade) {
       if (y > 760) { doc.addPage(); y = 40; }
       doc.font('Helvetica').fontSize(9).fillColor(N900).text(u.name, cols[0].x, y, { width: cols[0].w });
       doc.text(u.unit_type || '—', cols[1].x, y, { width: cols[1].w });
       doc.text(String(u.num_reservas), cols[2].x, y, { width: cols[2].w });
-      doc.text(`EUR ${u.receita.toLocaleString('pt-PT')}`, cols[3].x, y, { width: cols[3].w });
+      doc.text(eur(u.receita), cols[3].x, y, { width: cols[3].w });
       y += 16;
     }
 
     y += 10;
     if (y > 700) { doc.addPage(); y = 40; }
-    doc.font('Helvetica-Bold').fontSize(11).fillColor(OCEAN).text('Reservas do periodo', 40, y);
+    doc.font('Helvetica-Bold').fontSize(11).fillColor(OCEAN).text('Reservas confirmadas do periodo', 40, y);
     y += 20;
     const rcols = [{ x: 40, w: 60, h: 'Check-in' }, { x: 105, w: 60, h: 'Check-out' }, { x: 170, w: 140, h: 'Cliente' }, { x: 320, w: 120, h: 'Unidade' }, { x: 460, w: 95, h: 'Total' }];
     rcols.forEach((c) => doc.font('Helvetica-Bold').fontSize(8).fillColor(N500).text(c.h.toUpperCase(), c.x, y, { width: c.w }));
     y += 14;
     doc.moveTo(40, y).lineTo(555, y).strokeColor(N200).stroke();
     y += 6;
-    for (const r of naoCanceladas) {
+    for (const r of d.reservasContadas) {
       if (y > 770) { doc.addPage(); y = 40; }
       doc.font('Helvetica').fontSize(8).fillColor(N900).text(r.check_in || '—', rcols[0].x, y, { width: rcols[0].w });
       doc.text(r.check_out || '—', rcols[1].x, y, { width: rcols[1].w });
       doc.text(r.customer_name || '—', rcols[2].x, y, { width: rcols[2].w });
       doc.text(r.units?.name || '—', rcols[3].x, y, { width: rcols[3].w });
-      doc.text(`EUR ${Number(r.total_price).toLocaleString('pt-PT')}`, rcols[4].x, y, { width: rcols[4].w });
+      doc.text(eur(r.total_price), rcols[4].x, y, { width: rcols[4].w });
       y += 14;
     }
 
@@ -461,6 +491,8 @@ async function criarReceitaManual(req, res, next) {
     if (!category || amount === undefined || !date) {
       return res.status(400).json({ error: 'category, amount e date sao obrigatorios', code: 'MISSING_FIELDS' });
     }
+    const invalido = erroValorMoeda(amount, currency);
+    if (invalido) return res.status(400).json(invalido);
     const { data, error } = await supabaseAdmin
       .from('manual_revenues')
       .insert({
@@ -482,10 +514,12 @@ async function criarReceitaManual(req, res, next) {
 async function actualizarReceitaManual(req, res, next) {
   try {
     const { category, amount, currency, date, notes, receipt_url } = req.body;
+    const invalido = erroValorMoeda(amount, currency);
+    if (invalido) return res.status(400).json(invalido);
     const updates = { updated_at: new Date().toISOString() };
     if (category !== undefined)    updates.category = category;
     if (amount !== undefined)      updates.amount = Number(amount);
-    if (currency !== undefined)    updates.currency = currency;
+    if (currency !== undefined && currency !== null && currency !== '') updates.currency = currency;
     if (date !== undefined)        updates.date = date;
     if (notes !== undefined)       updates.notes = notes || null;
     if (receipt_url !== undefined) updates.receipt_url = receipt_url || null;
@@ -529,29 +563,30 @@ async function forecast(req, res, next) {
 
     const seisMesesAtras = new Date(hoje); seisMesesAtras.setUTCMonth(seisMesesAtras.getUTCMonth() - 6);
 
+    /* As mesmas regras da receita: confirmadas, em curso ou concluidas, pela data do servico */
     const [futurasRes, anoPassadoRes, historicoRes] = await Promise.all([
       supabaseAdmin.from('reservations').select('check_in, total_price')
-        .eq('operator_id', operatorId).in('status', ['confirmed', 'checked_in', 'checked_out'])
+        .eq('operator_id', operatorId).in('status', ESTADOS_RECEITA)
         .gte('check_in', hojeStr).lte('check_in', horizonteStr),
       supabaseAdmin.from('reservations').select('total_price')
-        .eq('operator_id', operatorId).eq('status', 'checked_out')
+        .eq('operator_id', operatorId).in('status', ESTADOS_RECEITA)
         .gte('check_in', anoPassadoInicio.toISOString().split('T')[0]).lte('check_in', anoPassadoFim.toISOString().split('T')[0]),
-      supabaseAdmin.from('reservations').select('check_out, total_price')
-        .eq('operator_id', operatorId).eq('status', 'checked_out')
-        .gte('check_out', seisMesesAtras.toISOString().split('T')[0]),
+      supabaseAdmin.from('reservations').select('check_in, total_price')
+        .eq('operator_id', operatorId).in('status', ESTADOS_RECEITA)
+        .gte('check_in', seisMesesAtras.toISOString().split('T')[0]).lt('check_in', hojeStr),
     ]);
 
     const futuras = futurasRes.data || [];
-    const confirmed_future_revenue = Math.round(futuras.reduce((s, r) => s + Number(r.total_price), 0) * 100) / 100;
-    const same_period_last_year = Math.round((anoPassadoRes.data || []).reduce((s, r) => s + Number(r.total_price), 0) * 100) / 100;
+    const confirmed_future_revenue = arred(futuras.reduce((s, r) => s + Number(r.total_price || 0), 0));
+    const same_period_last_year = arred((anoPassadoRes.data || []).reduce((s, r) => s + Number(r.total_price || 0), 0));
 
     const porMes = {};
     for (const r of historicoRes.data || []) {
-      const m = r.check_out.slice(0, 7);
-      porMes[m] = (porMes[m] || 0) + Number(r.total_price);
+      const m = r.check_in.slice(0, 7);
+      porMes[m] = (porMes[m] || 0) + Number(r.total_price || 0);
     }
     const valoresMes = Object.values(porMes);
-    const historical_avg = valoresMes.length ? Math.round((valoresMes.reduce((a, b) => a + b, 0) / valoresMes.length) * 100) / 100 : 0;
+    const historical_avg = valoresMes.length ? arred(valoresMes.reduce((a, b) => a + b, 0) / valoresMes.length) : 0;
 
     const weeks = [];
     for (let i = 0; i < 8; i++) {
@@ -563,7 +598,7 @@ async function forecast(req, res, next) {
       weeks.push({
         week_label: `${inicioStr.slice(5)} a ${fimStr.slice(5)}`,
         num_reservas: daSemana.length,
-        receita: Math.round(daSemana.reduce((s, r) => s + Number(r.total_price), 0) * 100) / 100,
+        receita: arred(daSemana.reduce((s, r) => s + Number(r.total_price || 0), 0)),
       });
     }
 
@@ -609,4 +644,5 @@ async function transacoes(req, res, next) {
 module.exports = {
   resumo, receita, unidades, topClientes, canais, exportExcel, exportPdf, forecast, transacoes,
   listarReceitasManuais, criarReceitaManual, actualizarReceitaManual, eliminarReceitaManual,
+  dadosRelatorio,
 };

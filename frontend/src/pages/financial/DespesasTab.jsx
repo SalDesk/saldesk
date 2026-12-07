@@ -24,7 +24,8 @@ import Input, { Textarea, Select } from '../../components/ui/Input';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../../components/shared/IconBtn';
 import DicaGrafico from '../../components/financial/DicaGrafico';
-import { EXPENSE_CATEGORIES, CAT_COLORS, CARTAO, NUM, CartaoFin, rotuloCategoriaDespesa, fmtDate, fmtMoney, fmtDica, emEur } from './shared';
+import { EXPENSE_CATEGORIES, CAT_COLORS, CARTAO, NUM, CartaoFin, rotuloCategoriaDespesa, fmtDate, fmtMoney, fmtDica, emEur, AvisoErro } from './shared';
+import { mensagemErro } from '../../utils/mensagemErro';
 import { rotuloCargo } from '../staff/shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
@@ -37,7 +38,8 @@ function ExpenseModal({ expense, staff, onSave, onClose }) {
   const isNew = !expense || expense._new;
   const base  = isNew ? null : expense;
   const [form, setForm] = useState({
-    category:     base?.category     || EXPENSE_CATEGORIES[0],
+    /* despesa nova sem categoria escolhida: antes vinha "Salarios" e muitas ficavam mal classificadas */
+    category:     base?.category     || '',
     amount:       base?.amount       || '',
     currency:     base?.currency     || 'EUR',
     date:         base?.date         || new Date().toISOString().slice(0, 10),
@@ -46,16 +48,27 @@ function ExpenseModal({ expense, staff, onSave, onClose }) {
     notes:        base?.notes        || '',
     receipt_url:  base?.receipt_url  || '',
   });
+  const [aGravar, setAGravar] = useState(false);
+  const [erro, setErro] = useState('');
   const set = f => e => setForm(p => ({ ...p, [f]: e.target.value }));
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    onSave({ ...base, ...form, amount: Number(form.amount), id: base?.id || Date.now().toString() });
+    if (aGravar) return;
+    setAGravar(true);
+    setErro('');
+    try {
+      await onSave({ ...base, ...form, amount: Number(form.amount), id: base?.id || Date.now().toString() });
+    } catch (err) {
+      setErro(mensagemErro(err, t, t('financial.errors.save')));
+      setAGravar(false);
+    }
   }
   return (
     <Modal open onClose={onClose} title={isNew ? t('financial.expenses.recordTitle') : t('financial.expenses.editTitle')} size="md">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Select label={t('financial.form.category')} aria-label={t('financial.form.category')} value={form.category} onChange={set('category')}>
+          <Select label={t('financial.form.category')} aria-label={t('financial.form.category')} value={form.category} onChange={set('category')} required>
+            <option value="" disabled>{t('financial.form.chooseCategory')}</option>
             {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{rotuloCategoriaDespesa(c, t, lang)}</option>)}
           </Select>
           <Select label={t('financial.form.currency')} aria-label={t('financial.form.currency')} value={form.currency} onChange={set('currency')}>
@@ -76,9 +89,10 @@ function ExpenseModal({ expense, staff, onSave, onClose }) {
         <Toggle checked={form.is_recurring} onChange={v => setForm(p => ({ ...p, is_recurring: v }))} label={t('financial.expenses.recurringToggle')} />
         <Textarea label={t('financial.form.notes')} aria-label={t('financial.form.notes')} value={form.notes} onChange={set('notes')} rows={2} />
         <Input label={t('financial.form.receiptUrl')} aria-label={t('financial.form.receiptUrl')} value={form.receipt_url} onChange={set('receipt_url')} placeholder="https://..." />
+        {erro && <p role="alert" className="text-sm font-body text-[var(--error)]">{erro}</p>}
         <div className="flex gap-3 pt-1">
           <Button type="button" variant="secondary" onClick={onClose} className="flex-1">{t('common.cancel')}</Button>
-          <Button type="submit" className="flex-1">{isNew ? t('financial.form.record') : t('common.save')}</Button>
+          <Button type="submit" className="flex-1" loading={aGravar} disabled={aGravar}>{isNew ? t('financial.form.record') : t('common.save')}</Button>
         </div>
       </form>
     </Modal>
@@ -97,10 +111,18 @@ function DespesasTab({ currency, staff }) {
     const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
   });
 
-  useEffect(() => {
+  const [erro, setErro] = useState(null);
+
+  function carregar() {
     setLoading(true);
-    listExpenses().then(d => setExpenses(d || [])).finally(() => setLoading(false));
-  }, []);
+    setErro(null);
+    listExpenses()
+      .then(d => setExpenses(d || []))
+      .catch(err => setErro({ err, tentar: carregar, chave: 'financial.errors.loadTab' }))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => { carregar(); }, []);
 
   async function handleSave(exp) {
     if (exp.id && expenses.find(e => e.id === exp.id)) {
@@ -115,8 +137,13 @@ function DespesasTab({ currency, staff }) {
 
   async function handleDelete(id) {
     if (!window.confirm(t('financial.expenses.confirmDelete'))) return;
-    await deleteExpenseLocal(id);
-    setExpenses(prev => prev.filter(e => e.id !== id));
+    setErro(null);
+    try {
+      await deleteExpenseLocal(id);
+      setExpenses(prev => prev.filter(e => e.id !== id));
+    } catch (err) {
+      setErro({ err, chave: 'financial.errors.save' });
+    }
   }
 
   const periodExp = expenses.filter(e => {
@@ -176,6 +203,7 @@ function DespesasTab({ currency, staff }) {
 
   return (
     <div className="space-y-5">
+      {erro && <AvisoErro mensagem={erro.chave === 'financial.errors.save' ? mensagemErro(erro.err, t, t(erro.chave)) : t(erro.chave)} onRetry={erro.tentar} />}
       {/* Alerts */}
       {missingRecurring.length > 0 && (
         <div className="flex items-start gap-3 px-4 py-3 bg-[var(--warning-light)] border border-[var(--warning)] rounded-[14px]">

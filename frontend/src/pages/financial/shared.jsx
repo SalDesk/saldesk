@@ -1,4 +1,7 @@
+import { RefreshCw } from 'lucide-react';
+import Button from '../../components/ui/Button';
 import { formatarData, formatarNumero } from '../../utils/formatoLingua';
+import { useT } from '../../i18n';
 
 /* ── constants ── */
 /* Taxa fixa do escudo (a mesma dos pagamentos e recibos no servidor). O Financeiro conta em euros:
@@ -150,5 +153,38 @@ export function CartaoFin({ titulo, lado, className = '', children }) {
       </div>
       {children}
     </section>
+  );
+}
+
+/* Canais que nao sao OTA (a mesma lista do servidor, financeiroHelpers.CANAIS_DIRECTOS) */
+export const CANAIS_DIRECTOS = ['direct', 'public', 'manual', 'admin'];
+
+/* Despesas e salarios pagos dentro do periodo, em euros: a mesma conta do Resultado e da margem
+   liquida da Visao Geral. Os salarios sao por mes (AAAA-MM), comparados como texto. */
+export function custosDoPeriodo(despesas, pagamentos, periodo) {
+  const totalDespesas = (despesas || [])
+    .filter(e => e.date && e.date >= periodo.inicio && e.date <= periodo.fim)
+    .reduce((s, e) => s + emEur(e.amount, e.currency), 0);
+  const inicioYM = periodo.inicio.slice(0, 7);
+  const fimYM = periodo.fim.slice(0, 7);
+  const totalSalarios = (pagamentos || [])
+    .filter(p => {
+      const ym = `${p.year}-${String(p.month).padStart(2, '0')}`;
+      return ym >= inicioYM && ym <= fimYM;
+    })
+    .reduce((s, p) => s + Number(p.amount || 0), 0);
+  return { totalDespesas, totalSalarios };
+}
+
+/* Aviso de erro do Financeiro (role=alert), com "Tentar de novo" quando ha onRetry */
+export function AvisoErro({ mensagem, onRetry, className = '' }) {
+  const t = useT();
+  return (
+    <div role="alert" className={`flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--error)] bg-[var(--error-light)] px-4 py-3 ${className}`}>
+      <p className="text-sm font-body text-[var(--error)] min-w-0">{mensagem}</p>
+      {onRetry && (
+        <Button type="button" variant="secondary" size="sm" icon={RefreshCw} onClick={onRetry}>{t('financial.errors.retry')}</Button>
+      )}
+    </div>
   );
 }

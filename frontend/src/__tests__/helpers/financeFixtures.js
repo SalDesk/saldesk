@@ -18,7 +18,7 @@ export function ultimos30() {
 }
 
 export const RESUMO = {
-  atual: { receita: 1000, num_reservas: 10, taxa_ocupacao: 50 },
+  atual: { receita: 1000, num_reservas: 10, valor_medio: 100, taxa_ocupacao: 50 },
   anterior: { receita: 800, num_reservas: 8, taxa_ocupacao: 40 },
   variacao: { receita: 25, num_reservas: 25, taxa_ocupacao: 10 },
 };

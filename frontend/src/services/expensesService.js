@@ -1,14 +1,13 @@
 import api from './api';
 
+/* Os erros chegam a quem chama (cada separador mostra o aviso): antes uma falha virava uma lista
+   vazia em silencio, e o operador via "sem despesas" quando o servidor estava em baixo. */
+
 /* ── Expenses ── */
 
 export async function listExpenses() {
-  try {
-    const { data } = await api.get('/expenses');
-    return data.data || [];
-  } catch {
-    return [];
-  }
+  const { data } = await api.get('/expenses');
+  return data.data || [];
 }
 
 export async function addExpenseLocal(expense) {
@@ -28,12 +27,8 @@ export async function deleteExpenseLocal(id) {
 /* ── Salary configs ── */
 
 export async function getSalaryConfig() {
-  try {
-    const { data } = await api.get('/expenses/salary-configs');
-    return data.data || {};
-  } catch {
-    return {};
-  }
+  const { data } = await api.get('/expenses/salary-configs');
+  return data.data || {};
 }
 
 export async function setSalaryConfig(staffId, config) {
@@ -44,12 +39,8 @@ export async function setSalaryConfig(staffId, config) {
 /* ── Salary payments ── */
 
 export async function getSalaryPayments() {
-  try {
-    const { data } = await api.get('/expenses/salary-payments');
-    return data.data || [];
-  } catch {
-    return [];
-  }
+  const { data } = await api.get('/expenses/salary-payments');
+  return data.data || [];
 }
 
 export async function addSalaryPayment(payment) {
@@ -60,12 +51,8 @@ export async function addSalaryPayment(payment) {
 /* ── Obligations ── */
 
 export async function getObligations() {
-  try {
-    const { data } = await api.get('/expenses/obligations');
-    return data.data || {};
-  } catch {
-    return {};
-  }
+  const { data } = await api.get('/expenses/obligations');
+  return data.data || {};
 }
 
 export async function setObligations(next) {

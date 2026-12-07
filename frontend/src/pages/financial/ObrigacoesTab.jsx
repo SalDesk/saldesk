@@ -10,7 +10,8 @@ import Badge from '../../components/ui/Badge';
 import Input, { Textarea, Select } from '../../components/ui/Input';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import { IconBtn, DELETE_HOVER } from '../../components/shared/IconBtn';
-import { CARTAO, CAIXA, TITULO, NUM, fmtDate } from './shared';
+import { CARTAO, CAIXA, TITULO, NUM, fmtDate, AvisoErro } from './shared';
+import { mensagemErro } from '../../utils/mensagemErro';
 import { useLingua } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
 
@@ -33,9 +34,27 @@ function ObrigacoesTab({ currency }) {
   const inpsDue = new Date(now.getFullYear(), now.getMonth(), 15);
   const daysToInps = Math.ceil((inpsDue - now) / (1000 * 60 * 60 * 24));
 
-  useEffect(() => { getObligations().then(setObl).finally(() => setLoading(false)); }, []);
+  const [erro, setErro] = useState(null);
 
-  function saveObl(next) { setObl(next); setObligations(next).catch(() => {}); }
+  function carregar() {
+    setLoading(true);
+    setErro(null);
+    getObligations()
+      .then(d => setObl(d || {}))
+      .catch(err => setErro({ err, chave: 'financial.errors.loadTab', tentar: carregar }))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => { carregar(); }, []);
+
+  /* grava logo (sem botao); se o servidor recusar, o aviso aparece e a alteracao fica so no ecra */
+  function saveObl(next) {
+    setObl(next);
+    const tinhaErroGravar = erro?.chave === 'financial.errors.save';
+    setObligations(next)
+      .then(() => { if (tinhaErroGravar) setErro(null); })
+      .catch(err => setErro({ err, chave: 'financial.errors.save' }));
+  }
 
   function Insurance({ ins, idx }) {
     const renewal = ins.renewal_date ? new Date(ins.renewal_date + 'T00:00:00Z') : null;
@@ -60,6 +79,7 @@ function ObrigacoesTab({ currency }) {
 
   return (
     <div className="space-y-5 max-w-2xl">
+      {erro && <AvisoErro mensagem={erro.chave === 'financial.errors.save' ? mensagemErro(erro.err, t, t(erro.chave)) : t(erro.chave)} onRetry={erro.tentar} />}
       {/* INPS */}
       <section className={CARTAO}>
         <div className="flex flex-wrap items-start justify-between gap-2 mb-3">

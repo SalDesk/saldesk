@@ -88,6 +88,7 @@ const NOMEADAS = /(?:^|[\s"'])(?:[a-z-]+:)?(?:text|bg|border)-(?:green|yellow|bl
 
 describe('Visão Geral: KPIs e gráficos da página', () => {
   it('kpis_receita_directas_ticket_medio_e_margem_sem_custos', async () => {
+    exp.listExpenses.mockResolvedValue([]);
     montarPagina();
     await paginaPronta();
     expect(screen.getByText('Receita total')).toBeInTheDocument();
@@ -97,16 +98,18 @@ describe('Visão Geral: KPIs e gráficos da página', () => {
     expect(screen.getByText('4 via OTA')).toBeInTheDocument();
     expect(screen.getByText('Ticket médio')).toBeInTheDocument();
     expect(screen.getAllByText(eur(100)).length).toBeGreaterThan(0);
-    /* sem custos guardados a margem e a propria receita e o rotulo nao leva percentagem */
-    expect(screen.getByText('Margem liquida')).toBeInTheDocument();
+    /* sem despesas nem salarios a margem e a propria receita e o rotulo nao leva percentagem */
+    expect(await screen.findByText('Margem liquida')).toBeInTheDocument();
   });
 
-  it('margem_liquida_desconta_os_custos_guardados_em_localStorage', async () => {
+  it('custos_por_tour_nao_entram_na_margem_liquida', async () => {
+    /* os custos por tour (localStorage) ficam no separador Por Tour; a margem e receita - despesas - salarios */
     localStorage.setItem('saldesk_tour_costs_v1', JSON.stringify({ u1: { guide: 100, transport: 50 } }));
+    exp.listExpenses.mockResolvedValue([]);
     montarPagina();
     await paginaPronta();
-    expect(screen.getByText('Margem liquida (85%)')).toBeInTheDocument();
-    expect(screen.getAllByText(eur(850)).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Margem liquida')).toBeInTheDocument();
+    expect(screen.queryByText('Margem liquida (85%)')).toBeNull();
     expect(screen.getByText('crescimento')).toBeInTheDocument();
   });
 

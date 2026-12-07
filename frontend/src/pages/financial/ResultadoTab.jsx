@@ -19,7 +19,7 @@ import Button from '../../components/ui/Button';
 import MareStat from '../../components/shared/MareStat';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import DicaGrafico from '../../components/financial/DicaGrafico';
-import { EUR_CVE, CARTAO, CartaoFin, TITULO, NUM, fmtMoney, fmtEixo, fmtDica, emEur } from './shared';
+import { EUR_CVE, CARTAO, CartaoFin, TITULO, NUM, fmtMoney, fmtEixo, fmtDica, emEur, custosDoPeriodo, AvisoErro } from './shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { rotuloMes } from '../../utils/rotuloMes';
 import { useT } from '../../i18n';
@@ -54,43 +54,30 @@ function ResultadoTab({ resumo, currency, periodo }) {
   const [salPayments, setSalPayments] = useState([]);
   const [loading,    setLoading]    = useState(true);
   const [exporting,  setExporting]  = useState(false);
+  const [erro,       setErro]       = useState(null);
 
-  useEffect(() => {
+  function carregar() {
     setLoading(true);
+    setErro(null);
     /* Receita mensal dos ultimos 6 meses (o grafico), pedida aqui para nao depender do ano corrente:
        GET /financial/receita devolve { periodo: 'AAAA-MM', receita, num_reservas } por mes. */
     const hoje = new Date();
     const inicio6 = ymd(new Date(hoje.getFullYear(), hoje.getMonth() - 5, 1));
     const fim6 = ymd(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
     Promise.all([listExpenses(), getSalaryPayments(), getReceita(inicio6, fim6, 'month').catch(() => [])])
-      .then(([exp, pay, rec]) => { setAllExp(exp); setSalPayments(pay || []); setMensal(rec || []); })
+      .then(([exp, pay, rec]) => { setAllExp(exp || []); setSalPayments(pay || []); setMensal(rec || []); })
+      .catch(err => setErro({ err, chave: 'financial.errors.loadTab', tentar: carregar }))
       .finally(() => setLoading(false));
-  }, []);
+  }
+
+  useEffect(() => { carregar(); }, []);
 
   const now = new Date();
-  /* A receita ja respeitava o periodo seleccionado (resumo.atual), mas
-     despesas e folha salarial usavam sempre o mes calendario actual --
-     "Resultado liquido" ficava incoerente sempre que o periodo escolhido
-     no topo da pagina nao era o mes corrente. Filtra ambas pelo mesmo
-     periodo real (periodo.inicio/periodo.fim). */
-  const monthExp = allExp.filter(e => e.date && e.date >= periodo.inicio && e.date <= periodo.fim);
-
-  /* Folha salarial usa os pagamentos REAIS registados (salary_payments),
-     nao uma extrapolacao da configuracao actual -- essa configuracao
-     representa o custo mensal corrente, sem nocao nenhuma do periodo
-     historico seleccionado. Comparacao "YYYY-MM" e lexicograficamente
-     igual a cronologica. */
-  const startYM = periodo.inicio.slice(0, 7);
-  const endYM   = periodo.fim.slice(0, 7);
-  const totalSal = salPayments
-    .filter(p => {
-      const ym = `${p.year}-${String(p.month).padStart(2, '0')}`;
-      return ym >= startYM && ym <= endYM;
-    })
-    .reduce((s, p) => s + Number(p.amount || 0), 0);
+  /* Despesas e salarios pagos (salary_payments reais, nao a configuracao actual) do mesmo periodo
+     da receita; a mesma conta da margem liquida da Visao Geral (custosDoPeriodo). */
+  const { totalDespesas, totalSalarios: totalSal } = custosDoPeriodo(allExp, salPayments, periodo);
 
   const receita   = Number(resumo?.atual?.receita || 0);
-  const totalDespesas = monthExp.reduce((s, e) => s + emEur(e.amount, e.currency), 0);
   const resultado = receita - totalDespesas - totalSal;
   const margem    = receita > 0 ? (resultado / receita) * 100 : 0;
 
@@ -107,9 +94,12 @@ function ResultadoTab({ resumo, currency, periodo }) {
 
   async function handleExport(type) {
     setExporting(true);
+    setErro(null);
     try {
       if (type === 'excel') await exportExcel(periodo.inicio, periodo.fim);
       else                  await exportPdf(periodo.inicio, periodo.fim);
+    } catch (err) {
+      setErro({ err, chave: 'financial.errors.export' });
     } finally { setExporting(false); }
   }
 
@@ -121,6 +111,7 @@ function ResultadoTab({ resumo, currency, periodo }) {
 
   return (
     <div className="space-y-5">
+      {erro && <AvisoErro mensagem={t(erro.chave)} onRetry={erro.tentar} />}
       {/* Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <MareStat label={t('financial.result.grossRevenue')}      value={fmtMoney(receita, currency)} />

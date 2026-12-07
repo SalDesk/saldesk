@@ -45,13 +45,14 @@ describe('calcularPeriodoAnterior', () => {
 
 describe('calcularMetricas', () => {
   describe('receita', () => {
-    it('soma apenas reservas com status checked_out no período', () => {
+    it('soma reservas confirmadas e concluidas pela data do servico (regra do dono, 2026-12-07)', () => {
       const reservas = [
         { unit_id: 'u1', status: 'checked_out', total_price: 300, check_in: '2026-01-01', check_out: '2026-01-04' },
-        { unit_id: 'u2', status: 'confirmed',   total_price: 200, check_in: '2026-01-05', check_out: '2026-01-08' }
+        { unit_id: 'u2', status: 'confirmed',   total_price: 200, check_in: '2026-01-05', check_out: '2026-01-08' },
+        { unit_id: 'u2', status: 'pending',     total_price: 900, check_in: '2026-01-09', check_out: '2026-01-10' }
       ];
       const { receita } = calcularMetricas(reservas, 2, '2026-01-01', '2026-01-31');
-      expect(receita).toBe(300);
+      expect(receita).toBe(500);
     });
 
     it('exclui checked_out fora do período', () => {
