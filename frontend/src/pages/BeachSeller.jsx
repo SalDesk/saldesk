@@ -123,7 +123,7 @@ export default function BeachSeller() {
     setLoading(true);
     Promise.all([
       listReservations({ seller_id: sellerId }).catch(() => []),
-      listSellerCommissions(sellerId),
+      listSellerCommissions(sellerId).catch(() => []),
     ]).then(([res, comms]) => {
       setReservations(res || []);
       setCommissions(comms || []);

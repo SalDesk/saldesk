@@ -1,4 +1,5 @@
 const { supabaseAdmin } = require('../config/supabase');
+const { erroValorMoeda } = require('../helpers/financeiroHelpers');
 
 function getOperatorId(req) {
   return req.operator?.id || req.staff?.operator_id;
@@ -36,6 +37,8 @@ async function criarDespesa(req, res, next) {
     if (!category || amount === undefined || !date) {
       return res.status(400).json({ error: 'category, amount e date sao obrigatorios', code: 'MISSING_FIELDS' });
     }
+    const invalido = erroValorMoeda(amount, currency);
+    if (invalido) return res.status(400).json(invalido);
     const { data, error } = await supabaseAdmin
       .from('expenses')
       .insert({
@@ -59,10 +62,12 @@ async function criarDespesa(req, res, next) {
 async function actualizarDespesa(req, res, next) {
   try {
     const { category, amount, currency, date, staff_id, is_recurring, notes, receipt_url } = req.body;
+    const invalido = erroValorMoeda(amount, currency);
+    if (invalido) return res.status(400).json(invalido);
     const updates = { updated_at: new Date().toISOString() };
     if (category !== undefined)     updates.category = category;
     if (amount !== undefined)       updates.amount = Number(amount);
-    if (currency !== undefined)     updates.currency = currency;
+    if (currency !== undefined && currency !== null && currency !== '') updates.currency = currency;
     if (date !== undefined)         updates.date = date;
     if (staff_id !== undefined)     updates.staff_id = staff_id || null;
     if (is_recurring !== undefined) updates.is_recurring = !!is_recurring;

@@ -14,6 +14,7 @@ jest.mock('../config/supabase', () => {
     b.gte = (k, v) => { filtros.push((r) => r[k] >= v); return b; };
     b.lte = (k, v) => { filtros.push((r) => r[k] <= v); return b; };
     b.gt = (k, v) => { filtros.push((r) => r[k] > v); return b; };
+    b.in = (k, vs) => { filtros.push((r) => vs.includes(r[k])); return b; };
     b.order = () => b;
     b.limit = () => b;
     b.then = (ok, ko) => Promise.resolve({ data: (mockBD[tabela] || []).filter((r) => filtros.every((f) => f(r))), error: null }).then(ok, ko);

@@ -39,43 +39,77 @@ function bucketKey(dateStr, granularidade) {
   return dateStr;
 }
 
-function calcularMetricas(reservas, numUnidades, inicio, fim) {
-  const naoCanceladas = reservas.filter((r) => r.status !== 'cancelled');
-  const checkout = reservas.filter(
-    (r) => r.status === 'checked_out' && r.check_out >= inicio && r.check_out <= fim
-  );
+/* Regras do Financeiro (dono, 2026-12-07): conta como receita a reserva confirmada, em curso ou
+   concluida, na data do servico (check_in). Pendentes (a espera de pagamento), canceladas e no-show
+   nao contam. */
+const ESTADOS_RECEITA = ['confirmed', 'checked_in', 'checked_out'];
+/* Tudo o que nao vem de uma OTA: site/pagina publica, painel (manual) e administracao */
+const CANAIS_DIRECTOS = ['direct', 'public', 'manual', 'admin'];
 
-  const receita = checkout.reduce((sum, r) => sum + Number(r.total_price), 0);
-  const valorMedio = checkout.length > 0 ? receita / checkout.length : 0;
+function contaComoReceita(r, inicio, fim) {
+  return ESTADOS_RECEITA.includes(r.status) && r.check_in >= inicio && r.check_in <= fim;
+}
 
-  const dtIn = new Date(inicio + 'T00:00:00Z');
+/* Um passeio, mesa ou actividade (entrada e saida no mesmo dia) ocupa esse dia; uma estadia ocupa
+   as noites (do check_in ao dia antes do check_out). */
+function ocupaDia(r, dia) {
+  if (r.status === 'cancelled' || r.status === 'no_show') return false;
+  if (r.check_out <= r.check_in) return r.check_in === dia;
+  return r.check_in <= dia && r.check_out > dia;
+}
+
+function diasDoPeriodo(inicio, fim) {
+  const dias = [];
+  const cur = new Date(inicio + 'T00:00:00Z');
   const dtFim = new Date(fim + 'T00:00:00Z');
-  const totalDias = Math.ceil((dtFim - dtIn) / (1000 * 60 * 60 * 24)) + 1;
-
-  let diasOcupados = 0;
-  const cur = new Date(dtIn);
-
   while (cur <= dtFim) {
-    const dataStr = cur.toISOString().split('T')[0];
-    const unidadesOcupadas = new Set();
-    for (const r of naoCanceladas) {
-      if (r.check_in <= dataStr && r.check_out > dataStr) {
-        unidadesOcupadas.add(r.unit_id);
-      }
-    }
-    diasOcupados += unidadesOcupadas.size;
+    dias.push(cur.toISOString().split('T')[0]);
     cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return dias;
+}
+
+const arred = (n) => Math.round(n * 100) / 100;
+
+function calcularMetricas(reservas, numUnidades, inicio, fim) {
+  const contadas = reservas.filter((r) => contaComoReceita(r, inicio, fim));
+  const receita = contadas.reduce((sum, r) => sum + Number(r.total_price || 0), 0);
+  const valorMedio = contadas.length > 0 ? receita / contadas.length : 0;
+
+  const dias = diasDoPeriodo(inicio, fim);
+  let diasOcupados = 0;
+  for (const dia of dias) {
+    const unidadesOcupadas = new Set();
+    for (const r of reservas) if (ocupaDia(r, dia)) unidadesOcupadas.add(r.unit_id);
+    diasOcupados += unidadesOcupadas.size;
   }
 
   return {
-    receita: Math.round(receita * 100) / 100,
-    num_reservas: naoCanceladas.length,
-    valor_medio: Math.round(valorMedio * 100) / 100,
+    receita: arred(receita),
+    num_reservas: contadas.length,
+    valor_medio: arred(valorMedio),
     taxa_ocupacao: numUnidades > 0
-      ? Math.min(100, Math.round((diasOcupados / (numUnidades * totalDias)) * 100))
+      ? Math.min(100, Math.round((diasOcupados / (numUnidades * dias.length)) * 100))
       : 0
   };
 }
 
+const MOEDAS = ['EUR', 'CVE'];
+
+/* Valor e moeda de uma receita ou despesa manual: devolve o erro (para responder 400) ou null.
+   O valor tem de ser um numero maior que zero; a moeda, se vier, EUR ou CVE. */
+function erroValorMoeda(amount, currency) {
+  if (amount !== undefined) {
+    const n = Number(amount);
+    if (amount === null || amount === '' || !Number.isFinite(n) || n <= 0) {
+      return { error: 'O valor tem de ser um numero maior que zero.', code: 'INVALID_AMOUNT' };
+    }
+  }
+  if (currency !== undefined && currency !== null && currency !== '' && !MOEDAS.includes(currency)) {
+    return { error: 'Moeda invalida (EUR ou CVE).', code: 'INVALID_CURRENCY' };
+  }
+  return null;
+}
+
 module.exports = {
-  CVE_POR_EUR, emEur, percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey };
+  MOEDAS, erroValorMoeda, CVE_POR_EUR, emEur, ESTADOS_RECEITA, CANAIS_DIRECTOS, contaComoReceita, ocupaDia, diasDoPeriodo, percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey };

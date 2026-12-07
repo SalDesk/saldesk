@@ -832,6 +832,8 @@
       "INVALID_AMOUNT": "Invalid amount.",
       "INVALID_METHOD": "Invalid payment method. Use cash or bank transfer.",
       "AMOUNT_TOO_HIGH": "The amount is more than what is still due.",
+      "INVALID_CURRENCY": "Invalid currency. Use EUR or CVE.",
+      "PLAN_REQUIRED": "This feature is not included in your plan.",
       "RESERVATION_NOT_PAYABLE": "This booking is cancelled or refunded and cannot receive payments.",
       "INVALID_AUTO_CONFIRM": "Automatic confirmation must be on or off.",
       "INVALID_BOOKING_MODE": "This activity has no private booking available.",
@@ -2523,6 +2525,13 @@
     }
   },
   "financial": {
+    "errors": {
+      "load": "Could not load Financial.",
+      "loadTab": "Could not load this data.",
+      "export": "Could not export the report.",
+      "save": "Could not save. Please try again.",
+      "retry": "Try again"
+    },
     "title": "Financial",
     "sections": {
       "receitas": "Revenue",
@@ -2665,6 +2674,7 @@
       "weekly": "Weekly forecast"
     },
     "form": {
+      "chooseCategory": "Choose a category",
       "category": "Category",
       "currency": "Currency",
       "amount": "Amount",

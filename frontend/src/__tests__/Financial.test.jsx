@@ -58,7 +58,7 @@ const eur = (n) => norm(`€${Math.round(n).toLocaleString('pt-PT')}`);
 const cve = (n) => norm(`${Math.round(n * 110.265).toLocaleString('pt-PT')} CVE`);
 
 const RESUMO = {
-  atual: { receita: 1000, num_reservas: 10, taxa_ocupacao: 50 },
+  atual: { receita: 1000, num_reservas: 10, valor_medio: 100, taxa_ocupacao: 50 },
   anterior: { receita: 800, num_reservas: 8, taxa_ocupacao: 40 },
   variacao: { receita: 25, num_reservas: 25, taxa_ocupacao: 10 },
 };
@@ -293,13 +293,13 @@ describe('Financeiro: página inteira', () => {
   });
 
   it('falha_do_carregamento_nao_rebenta', async () => {
-    errosEsperados = true;
     fin.getResumo.mockRejectedValue(new Error('falhou'));
     fin.getTransacoes.mockRejectedValue(new Error('falhou'));
     montar();
     expect(await screen.findByText('Receita total')).toBeInTheDocument();
-    await waitFor(() => expect(spyErr).toHaveBeenCalled()); /* carregar() regista o erro */
-    expect(screen.getAllByText(eur(0)).length).toBeGreaterThan(0);
+    /* o erro aparece no ecra (com "Tentar de novo"), nao so na consola */
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o Financeiro.');
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0); /* sem dados: traco, nao um zero inventado */
     expect(await screen.findByText('Sem transações no período')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Financeiro' })).toBeInTheDocument();
   });
@@ -440,8 +440,10 @@ describe('Financeiro no estilo Mare', () => {
   });
 
   it('os_quatro_quadros_de_numeros_sao_MareStat_com_os_mesmos_valores', async () => {
+    exp.listExpenses.mockResolvedValue([]); /* sem despesas a margem e a propria receita */
     montar();
     await prontaVisaoGeral();
+    await waitFor(() => expect(norm(screen.getByText('Margem liquida').closest('article').textContent)).toContain(eur(1000)));
     const valores = ['Receita total', 'Directas 60%', 'Ticket médio', 'Margem liquida'].map(r => {
       const q = screen.getByText(r).closest('article');
       expect(q).toHaveClass(...CARTAO_MARE);
@@ -546,6 +548,7 @@ describe('Financeiro: variacao face ao periodo anterior', () => {
   });
 
   it('crescimento_da_margem_e_uma_percentagem', async () => {
+    exp.listExpenses.mockResolvedValue([]);
     montar();
     await prontaVisaoGeral();
     const quadro = norm(screen.getByText('Margem liquida').closest('article').textContent);
@@ -564,6 +567,7 @@ describe('Financeiro: variacao face ao periodo anterior', () => {
 
   it('periodo_anterior_sem_receita_mostra_so_a_diferenca', async () => {
     fin.getResumo.mockResolvedValue({ ...RESUMO, anterior: { ...RESUMO.anterior, receita: 0 }, variacao: { ...RESUMO.variacao, receita: 100 } });
+    exp.listExpenses.mockResolvedValue([]);
     montar();
     await prontaVisaoGeral();
     expect(norm(screen.getByText('Receita total').closest('article').textContent)).toContain(`+${eur(1000)}`);

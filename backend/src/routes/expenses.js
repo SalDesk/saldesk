@@ -9,10 +9,13 @@ const {
 const auth  = require('../middleware/auth');
 const reqOp = require('../middleware/requireOperator');
 const requirePlanActive = require('../middleware/requirePlanActive');
+const requirePlano = require('../middleware/requirePlano');
 
 router.use(auth);
 router.use(reqOp);
 router.use(requirePlanActive);
+/* Despesas, salarios e obrigacoes sao do Financeiro completo (plano Pro ou acima) */
+router.use(requirePlano('pro'));
 
 /* Rotas literais primeiro -- "/:id" abaixo apanharia "/obligations" etc.
    como se fosse um id de despesa (Express faz match por ordem). */

@@ -832,6 +832,8 @@
       "INVALID_AMOUNT": "Montante inválido.",
       "INVALID_METHOD": "Método de pagamento inválido. Use dinheiro ou transferência.",
       "AMOUNT_TOO_HIGH": "O valor é maior do que o que falta pagar.",
+      "INVALID_CURRENCY": "Moeda inválida. Use EUR ou CVE.",
+      "PLAN_REQUIRED": "Esta funcionalidade não está incluída no seu plano.",
       "RESERVATION_NOT_PAYABLE": "Esta reserva está cancelada ou reembolsada e não pode receber pagamentos.",
       "INVALID_AUTO_CONFIRM": "Valor inválido.",
       "INVALID_BOOKING_MODE": "Modo de reserva indisponível.",
@@ -2523,6 +2525,13 @@
     }
   },
   "financial": {
+    "errors": {
+      "load": "Não foi possível carregar o Financeiro.",
+      "loadTab": "Não foi possível carregar estes dados.",
+      "export": "Não foi possível exportar o relatório.",
+      "save": "Não foi possível gravar. Tente de novo.",
+      "retry": "Tentar de novo"
+    },
     "title": "Financeiro",
     "sections": {
       "receitas": "Receitas",
@@ -2665,6 +2674,7 @@
       "weekly": "Previsão semanal"
     },
     "form": {
+      "chooseCategory": "Escolha a categoria",
       "category": "Categoria",
       "currency": "Moeda",
       "amount": "Valor",

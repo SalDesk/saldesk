@@ -3,6 +3,7 @@ import { listSellerCommissions, markCommissionPaid } from '../../services/seller
 import Badge from '../../components/ui/Badge';
 import { StaffAvatar, rotuloZona } from './shared';
 import { useT } from '../../i18n';
+import { mensagemErro } from '../../utils/mensagemErro';
 import { useLingua } from '../../utils/formatoLingua';
 
 /* Estilo Mare: cartao de pagina, caixa interior calma e figuras em mono */
@@ -18,6 +19,7 @@ export default function SellerCard({ seller }) {
   const lang = useLingua();
   const [comms, setComms] = useState([]);
   const [paying, setPaying] = useState(false);
+  const [erroPagar, setErroPagar] = useState('');
 
   useEffect(() => {
     let vivo = true;
@@ -38,10 +40,14 @@ export default function SellerCard({ seller }) {
   async function handlePay() {
     if (!window.confirm(t('staff.seller.confirmPay', { amount: Math.round(totalPending), name: seller.name }))) return;
     setPaying(true);
+    setErroPagar('');
     try {
       const ids = pendingComms.map(c => c.id);
-      await Promise.all(ids.map(id => markCommissionPaid(id)));
-      setComms(prev => prev.map(c => (ids.includes(c.id) ? { ...c, status: 'paid', paid_at: new Date().toISOString() } : c)));
+      const resultados = await Promise.allSettled(ids.map(id => markCommissionPaid(id)));
+      const pagas = ids.filter((_, i) => resultados[i].status === 'fulfilled');
+      setComms(prev => prev.map(c => (pagas.includes(c.id) ? { ...c, status: 'paid', paid_at: new Date().toISOString() } : c)));
+      const falha = resultados.find(r => r.status === 'rejected');
+      if (falha) setErroPagar(mensagemErro(falha.reason, t, t('financial.errors.save')));
     } finally {
       setPaying(false);
     }
@@ -82,6 +88,7 @@ export default function SellerCard({ seller }) {
             </button>
           )}
         </div>
+        {erroPagar && <p role="alert" className="text-sm font-body text-[var(--error)]">{erroPagar}</p>}
       </div>
     </article>
   );
