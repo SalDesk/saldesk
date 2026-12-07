@@ -22,7 +22,7 @@ jest.mock('../config/supabase', () => {
   return { supabaseAdmin: { from: jest.fn((t) => construir(t)) } };
 });
 
-const { resumo, transacoes } = require('../controllers/financeiroController');
+const { resumo, receita, transacoes } = require('../controllers/financeiroController');
 
 async function chamar(fn, query) {
   const res = { corpo: null, statusCode: 200 };
@@ -62,6 +62,23 @@ describe('resumo com receitas manuais em moedas diferentes', () => {
     const res = await chamar(resumo, { inicio: '2026-12-01', fim: '2026-12-31' });
     expect(res.corpo.data.atual.receita_manual).toBe(69.88);
     expect(res.corpo.data.atual.receita).toBe(169.88);
+  });
+});
+
+describe('grafico de receita com receitas manuais em moedas diferentes', () => {
+  it('soma a receita manual convertida em euros no dia dela', async () => {
+    mockBD.reservations = [{
+      id: 'r1', operator_id: 'op1', total_price: 100, status: 'checked_out', check_in: '2026-12-05', check_out: '2026-12-05',
+    }];
+    mockBD.manual_revenues = [
+      { operator_id: 'op1', amount: 5500, currency: 'CVE', date: '2026-12-05' },
+      { operator_id: 'op1', amount: 20, currency: 'EUR', date: '2026-12-06' },
+    ];
+    const res = await chamar(receita, { inicio: '2026-12-01', fim: '2026-12-31', granularidade: 'day' });
+    expect(res.corpo.data).toEqual([
+      { periodo: '2026-12-05', receita: 149.88, num_reservas: 1 },
+      { periodo: '2026-12-06', receita: 20, num_reservas: 0 },
+    ]);
   });
 });
 
