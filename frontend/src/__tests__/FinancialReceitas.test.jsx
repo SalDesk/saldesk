@@ -99,7 +99,7 @@ describe('Visão Geral: KPIs e gráficos da página', () => {
     expect(screen.getByText('Ticket médio')).toBeInTheDocument();
     expect(screen.getAllByText(eur(100)).length).toBeGreaterThan(0);
     /* sem despesas nem salarios a margem e a propria receita e o rotulo nao leva percentagem */
-    expect(await screen.findByText('Margem liquida')).toBeInTheDocument();
+    expect(await screen.findByText('Margem líquida')).toBeInTheDocument();
   });
 
   it('custos_por_tour_nao_entram_na_margem_liquida', async () => {
@@ -108,8 +108,8 @@ describe('Visão Geral: KPIs e gráficos da página', () => {
     exp.listExpenses.mockResolvedValue([]);
     montarPagina();
     await paginaPronta();
-    expect(await screen.findByText('Margem liquida')).toBeInTheDocument();
-    expect(screen.queryByText('Margem liquida (85%)')).toBeNull();
+    expect(await screen.findByText('Margem líquida')).toBeInTheDocument();
+    expect(screen.queryByText('Margem líquida (85%)')).toBeNull();
     expect(screen.getByText('crescimento')).toBeInTheDocument();
   });
 
@@ -510,7 +510,7 @@ describe('Previsão', () => {
   it('mostra_kpis_semanas_e_o_aviso_abaixo_de_80_da_media', () => {
     render(<PrevisaoTab forecast={FORECAST} currency="EUR" loading={false} />);
     expect(screen.getByText('Previsão abaixo da média histórica. Considera ações de marketing.')).toBeInTheDocument();
-    expect(screen.getByText('Receita confirmada (prox. período)')).toBeInTheDocument();
+    expect(screen.getByText('Receita confirmada (próximo período)')).toBeInTheDocument();
     [500, 700, 900].forEach(v => expect(screen.getAllByText(eur(v)).length).toBeGreaterThan(0));
     expect(screen.getByText('Previsão semanal')).toBeInTheDocument();
     expect(screen.getByText('Semana 1')).toBeInTheDocument();

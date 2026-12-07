@@ -98,8 +98,8 @@ describe('Visão Geral: margem, ticket, directas, clientes', () => {
     localStorage.setItem('saldesk_tour_costs_v1', JSON.stringify({ u1: { guide: 500 } }));
     montarPagina();
     await paginaPronta();
-    expect(await screen.findByText('Margem liquida (60%)')).toBeInTheDocument();
-    expect(quadro('Margem liquida (60%)')).toContain(eur(600));
+    expect(await screen.findByText('Margem líquida (60%)')).toBeInTheDocument();
+    expect(quadro('Margem líquida (60%)')).toContain(eur(600));
   });
 
   it('plano_sem_financeiro_completo_nao_pede_despesas_e_a_margem_fica_em_traco', async () => {
@@ -108,7 +108,7 @@ describe('Visão Geral: margem, ticket, directas, clientes', () => {
     await paginaPronta();
     expect(exp.listExpenses).not.toHaveBeenCalled();
     expect(exp.getSalaryPayments).not.toHaveBeenCalled();
-    expect(quadro('Margem liquida')).toContain('—');
+    expect(quadro('Margem líquida')).toContain('—');
   });
 
   it('ticket_medio_e_o_valor_medio_do_servidor', async () => {

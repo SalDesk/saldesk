@@ -443,8 +443,8 @@ describe('Financeiro no estilo Mare', () => {
     exp.listExpenses.mockResolvedValue([]); /* sem despesas a margem e a propria receita */
     montar();
     await prontaVisaoGeral();
-    await waitFor(() => expect(norm(screen.getByText('Margem liquida').closest('article').textContent)).toContain(eur(1000)));
-    const valores = ['Receita total', 'Directas 60%', 'Ticket médio', 'Margem liquida'].map(r => {
+    await waitFor(() => expect(norm(screen.getByText('Margem líquida').closest('article').textContent)).toContain(eur(1000)));
+    const valores = ['Receita total', 'Directas 60%', 'Ticket médio', 'Margem líquida'].map(r => {
       const q = screen.getByText(r).closest('article');
       expect(q).toHaveClass(...CARTAO_MARE);
       return norm(q.querySelector('p.font-display').textContent);
@@ -495,7 +495,7 @@ describe('Financeiro no estilo Mare', () => {
     await prontaVisaoGeral();
     abrir('Previsão');
     await screen.findByText('Previsão semanal');
-    for (const r of ['Receita confirmada (prox. período)', 'Mesmo período — ano anterior', 'Média histórica mensal']) {
+    for (const r of ['Receita confirmada (próximo período)', 'Mesmo período — ano anterior', 'Média histórica mensal']) {
       expect(screen.getByText(r).closest('article')).toHaveClass(...CARTAO_MARE);
     }
     expect(screen.getByText('Previsão semanal', { selector: 'h3' }).closest('.border-mare-card')).toHaveClass(...CARTAO_MARE);
@@ -551,7 +551,7 @@ describe('Financeiro: variacao face ao periodo anterior', () => {
     exp.listExpenses.mockResolvedValue([]);
     montar();
     await prontaVisaoGeral();
-    const quadro = norm(screen.getByText('Margem liquida').closest('article').textContent);
+    const quadro = norm(screen.getByText('Margem líquida').closest('article').textContent);
     expect(quadro).toContain('+25%');
     expect(quadro).not.toContain(`+${eur(25)}`);
   });
@@ -571,6 +571,6 @@ describe('Financeiro: variacao face ao periodo anterior', () => {
     montar();
     await prontaVisaoGeral();
     expect(norm(screen.getByText('Receita total').closest('article').textContent)).toContain(`+${eur(1000)}`);
-    expect(norm(screen.getByText('Margem liquida').closest('article').textContent)).not.toContain('%)');
+    expect(norm(screen.getByText('Margem líquida').closest('article').textContent)).not.toContain('%)');
   });
 });

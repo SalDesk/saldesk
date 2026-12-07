@@ -174,7 +174,7 @@ export default function Reservations() {
       <PageHeader
         eyebrow={t('nav.sections.operacao')}
         title={t('reservations.title')}
-        subtitle={t('reservations.subtitle', { n: filtered.length })}
+        subtitle={loading ? undefined : t('reservations.subtitle', { n: filtered.length })}
         actions={
           <div className="flex flex-wrap gap-2">
             {isActivity && (

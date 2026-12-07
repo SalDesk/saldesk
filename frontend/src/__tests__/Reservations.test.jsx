@@ -126,6 +126,16 @@ describe('Reservations', () => {
     useAuthStore.setState({ operator: null });
   });
 
+  it('enquanto carrega nao mostra 0 resultados', async () => {
+    let soltar;
+    listReservations.mockReset().mockReturnValue(new Promise((ok) => { soltar = ok; }));
+    renderPagina('activity');
+    expect(screen.getByRole('heading', { name: 'Reservas' })).toBeInTheDocument();
+    expect(screen.queryByText('0 resultado(s)')).toBeNull();
+    soltar(DUAS);
+    expect(await screen.findByText('2 resultado(s)')).toBeInTheDocument();
+  });
+
   describe('por tipo de operador', () => {
     it('atividade: título e colunas da tabela de tours', async () => {
       renderPagina('activity');

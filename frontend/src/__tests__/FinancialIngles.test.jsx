@@ -230,11 +230,11 @@ describe('Financeiro em inglês: despesas', () => {
     expect(exp.addExpenseLocal.mock.calls[0][0]).toMatchObject({ category: 'Salarios', amount: 750, staff_id: 's1' });
   });
 
-  it('em_portugues_as_categorias_mostram_o_valor_gravado_como_sempre', async () => {
+  it('em_portugues_as_categorias_mostram_o_nome_com_acentos', async () => {
     useUiStore.setState({ lang: 'pt' });
     render(<DespesasTab currency="EUR" staff={STAFF} />);
     await screen.findByText('Escritorio');
-    expect(opcoes(screen.getByLabelText('Categoria')).slice(0, 3)).toEqual([['', 'Todas as categorias'], ['Salarios', 'Salarios'], ['Comissoes vendedores', 'Comissoes vendedores']]);
+    expect(opcoes(screen.getByLabelText('Categoria')).slice(0, 3)).toEqual([['', 'Todas as categorias'], ['Salarios', 'Salários'], ['Comissoes vendedores', 'Comissões vendedores']]);
     expect(dadosDoGrafico('pie')).toEqual([{ name: 'Renda', total: 300 }]);
   });
 });

@@ -2,7 +2,7 @@ import { TrendingUp, CalendarDays, BarChart2, AlertTriangle } from 'lucide-react
 import EmptyState from '../../components/ui/EmptyState';
 import MareStat from '../../components/shared/MareStat';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
-import { CARTAO, CartaoFin, NUM, fmtMoney, fmtMoneyOuTraco } from './shared';
+import { CARTAO, CartaoFin, NUM, fmtMoney, fmtMoneyOuTraco, fmtDate } from './shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
 
@@ -33,7 +33,7 @@ function PrevisaoTab({ forecast, currency, loading }) {
         <CartaoFin titulo={t('financial.forecast.weekly')}>
           <div className="space-y-0">{weeks.map((w, i) => (
             <div key={i} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3 border-b border-n-100 last:border-0">
-              <span className={`text-xs ${NUM} text-n-600 break-words min-w-0`}>{w.week_label || w.week}</span>
+              <span className={`text-xs ${NUM} text-n-600 break-words min-w-0`}>{w.week_start && w.week_end ? `${fmtDate(w.week_start)} – ${fmtDate(w.week_end)}` : (w.week_label || w.week)}</span>
               <div className="flex items-center gap-6">
                 <span className="text-xs font-body text-n-600">{t('financial.bookingsCount', { n: w.num_reservas })}</span>
                 <span className={`${NUM} font-semibold text-ocean-900 text-sm`}>{fmtMoney(w.receita, currency)}</span>

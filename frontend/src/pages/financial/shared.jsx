@@ -57,8 +57,8 @@ export function rotuloCanal(canal, t) {
 export const COST_FIELDS = ['guide', 'transport', 'tickets', 'meals', 'other'].map(key => ({ key }));
 
 /* Categorias gravadas em cada despesa e receita manual (e comparadas no codigo): o valor nunca muda com a
-   lingua. Em pt mostra-se o proprio valor, como sempre (alguns gravados sem acento); nas outras linguas vai a
-   traducao de financial.expenseCategories / financial.revenueCategories. INPS e IUR sao nomes oficiais e
+   lingua (alguns foram gravados sem acento). O rotulo vem sempre de financial.expenseCategories /
+   financial.revenueCategories, tambem em pt (com os acentos). INPS e IUR sao nomes oficiais e
    ficam iguais em todas as linguas. Uma categoria que o mapa nao conhece mostra-se tal e qual. */
 export const CATEGORIA_DESPESA_CHAVE = {
   'Salarios': 'salaries', 'Comissoes vendedores': 'sellerCommissions', 'Seguro viatura': 'vehicleInsurance',
@@ -74,7 +74,7 @@ export const EXPENSE_CATEGORIES = Object.keys(CATEGORIA_DESPESA_CHAVE);
 export const MANUAL_REVENUE_CATEGORIES = Object.keys(CATEGORIA_RECEITA_CHAVE);
 
 function rotuloGuardado(valor, mapa, prefixo, t, lang) {
-  if (!valor || lang === 'pt' || !Object.prototype.hasOwnProperty.call(mapa, valor)) return valor;
+  if (!valor || !Object.prototype.hasOwnProperty.call(mapa, valor)) return valor;
   return t(`${prefixo}.${mapa[valor]}`);
 }
 export const rotuloCategoriaDespesa = (valor, t, lang) => rotuloGuardado(valor, CATEGORIA_DESPESA_CHAVE, 'financial.expenseCategories', t, lang);
