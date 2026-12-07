@@ -109,7 +109,7 @@ async function receita(req, res, next) {
     for (const m of manuais) {
       const chave = bucketKey(m.date, granularidade);
       if (!grupos[chave]) grupos[chave] = { periodo: chave, receita: 0, num_reservas: 0 };
-      grupos[chave].receita += Number(m.amount);
+      grupos[chave].receita += emEur(m.amount, m.currency);
     }
 
     const resultado = Object.values(grupos)
