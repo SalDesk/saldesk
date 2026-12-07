@@ -67,20 +67,22 @@ const MOEDAS = [
 ];
 const GRANULARIDADES = ['day', 'week', 'month'];
 
-/* Variacao face ao periodo anterior: icone, sinal e valor (nunca so a cor); o delta e em euro, como sempre */
-function variacaoEuro(delta, currency) {
-  if (currency === 'CVE') return `${delta > 0 ? '+' : ''}${fmtMoney(delta, currency)}`;
-  const n = Math.round(Number(delta || 0));
-  return `${n > 0 ? '+' : n < 0 ? '-' : ''}${fmtMoney(Math.abs(n), currency)}`;
+/* Variacao face ao periodo anterior: icone, sinal e valor (nunca so a cor). tipo 'dinheiro': o delta e
+   uma diferenca em euros (convertida para CVE se for o caso); tipo 'pct': o delta e uma percentagem. */
+function textoVariacao(delta, currency, tipo) {
+  const n = Number(delta || 0);
+  const sinal = n > 0 ? '+' : n < 0 ? '-' : '';
+  if (tipo === 'pct') return `${sinal}${Math.abs(Math.round(n))}%`;
+  return `${sinal}${fmtMoney(Math.abs(n), currency)}`;
 }
-function Variacao({ delta, rotulo, currency }) {
+function Variacao({ delta, rotulo, currency, tipo = 'dinheiro' }) {
   if (delta == null) return null;
   const neutro = delta === 0;
   const Icone = neutro ? Minus : delta > 0 ? TrendingUp : TrendingDown;
   const cor = neutro ? 'text-n-600' : delta > 0 ? 'text-[var(--success)]' : 'text-[var(--error)]';
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <span className={`inline-flex items-center gap-1 ${NUM} ${cor}`}><Icone size={12} strokeWidth={2} />{variacaoEuro(delta, currency)}</span>
+      <span className={`inline-flex items-center gap-1 ${NUM} ${cor}`}><Icone size={12} strokeWidth={2} />{textoVariacao(delta, currency, tipo)}</span>
       {rotulo && <span className="font-body text-n-600">{rotulo}</span>}
     </span>
   );
@@ -187,7 +189,6 @@ export default function Financial() {
   }
 
   const atual    = resumo?.atual || {};
-  const variacao = resumo?.variacao || {};
   const directas = (canais || []).filter(c => ['direct', 'public', 'manual'].includes(c.source)).reduce((s, c) => s + (c.num_reservas || 0), 0);
   const ota = (canais || []).filter(c => !['direct', 'public', 'manual'].includes(c.source)).reduce((s, c) => s + (c.num_reservas || 0), 0);
   const totalBookings = directas + ota;
@@ -196,7 +197,9 @@ export default function Financial() {
   const totalCustos = Object.values(costs).reduce((s, c) => s + unitTotalCost(c), 0);
   const receitaNum  = Number(atual.receita || 0);
   const margemLiq   = receitaNum > 0 ? receitaNum - totalCustos : null;
-  const crescimento = variacao.receita != null && resumo?.anterior?.receita > 0
+  /* diferenca da receita em euros face ao periodo anterior (a variacao.receita do servidor e uma %) */
+  const difReceita  = resumo?.anterior ? receitaNum - Number(resumo.anterior.receita || 0) : null;
+  const crescimento = resumo?.anterior?.receita > 0
     ? ((receitaNum - Number(resumo.anterior.receita)) / Number(resumo.anterior.receita)) * 100
     : null;
 
@@ -255,10 +258,10 @@ export default function Financial() {
           ) : activeTab === 'geral' ? (
             <div className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <MareStat icon={Euro} label={t('financial.overview.totalRevenue')} value={fmtMoneyOuTraco(atual.receita, currency)} hint={variacao.receita != null ? <Variacao delta={variacao.receita} rotulo={t('financial.overview.vsPrevious')} currency={currency} /> : undefined} />
+                <MareStat icon={Euro} label={t('financial.overview.totalRevenue')} value={fmtMoneyOuTraco(atual.receita, currency)} hint={difReceita != null ? <Variacao delta={difReceita} rotulo={t('financial.overview.vsPrevious')} currency={currency} /> : undefined} />
                 <MareStat icon={BarChart2} label={t('financial.overview.direct', { pct: directaPct != null ? `${directaPct}%` : '' })} value={String(directas)} hint={ota > 0 ? t('financial.overview.viaOta', { n: ota }) : undefined} />
                 <MareStat icon={Receipt} label={t('financial.overview.avgTicket')} value={fmtMoneyOuTraco(ticketMedio, currency)} />
-                <MareStat icon={TrendingUp} label={t('financial.overview.netMargin', { pct: margemLiq != null && totalCustos > 0 ? ` (${((receitaNum - totalCustos) / receitaNum * 100).toFixed(0)}%)` : '' })} value={fmtMoneyOuTraco(margemLiq, currency)} hint={crescimento != null ? <Variacao delta={crescimento} rotulo={t('financial.overview.growth')} currency={currency} /> : undefined} />
+                <MareStat icon={TrendingUp} label={t('financial.overview.netMargin', { pct: margemLiq != null && totalCustos > 0 ? ` (${((receitaNum - totalCustos) / receitaNum * 100).toFixed(0)}%)` : '' })} value={fmtMoneyOuTraco(margemLiq, currency)} hint={crescimento != null ? <Variacao delta={crescimento} tipo="pct" rotulo={t('financial.overview.growth')} currency={currency} /> : undefined} />
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 <CartaoFin className="lg:col-span-2" titulo={t('financial.overview.revenueByPeriod')} lado={<span className={`text-xs ${NUM} text-n-600`}>{periodo.inicio} — {periodo.fim}</span>}>
@@ -279,7 +282,7 @@ export default function Financial() {
               </div>
               {resumo?.anterior && <CartaoFin titulo={t('financial.overview.comparison')}><Comparativo resumo={resumo} currency={currency} /></CartaoFin>}
               <CartaoFin titulo={t('financial.overview.transactions')} lado={<IconBtn icon={RefreshCw} label={t('financial.overview.refreshTransactions')} onClick={() => carregarTx(periodo)} hover={EDIT_HOVER} />}>
-                <TransacoesTable transacoes={transacoes} currency={currency} loading={loadingTx} />
+                <TransacoesTable transacoes={transacoes} currency={currency} loading={loadingTx} onPagamentoRegistado={() => carregarTx(periodo)} />
               </CartaoFin>
             </div>
           ) : activeTab === 'portour' ? (

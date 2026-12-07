@@ -1,3 +1,12 @@
+/* Taxa fixa do escudo (a mesma dos pagamentos e recibos). O Financeiro conta tudo em euros:
+   um valor guardado em CVE converte-se antes de somar. */
+const CVE_POR_EUR = 110.265;
+
+function emEur(valor, moeda) {
+  const n = Number(valor) || 0;
+  return Math.round((moeda === 'CVE' ? n / CVE_POR_EUR : n) * 100) / 100;
+}
+
 function percentChange(atual, anterior) {
   if (anterior === 0) return atual > 0 ? 100 : 0;
   return Math.round(((atual - anterior) / anterior) * 100);
@@ -68,4 +77,5 @@ function calcularMetricas(reservas, numUnidades, inicio, fim) {
   };
 }
 
-module.exports = { percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey };
+module.exports = {
+  CVE_POR_EUR, emEur, percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey };

@@ -55,7 +55,7 @@ const ANO = new Date().getFullYear();
 /* o Intl usa espacos finos; o Testing Library normaliza-os para espaco simples */
 const norm = (t) => t.replace(/\s/g, ' ');
 const eur = (n) => norm(`€${Math.round(n).toLocaleString('pt-PT')}`);
-const cve = (n) => norm(`${Math.round(n * 110).toLocaleString('pt-PT')} CVE`);
+const cve = (n) => norm(`${Math.round(n * 110.265).toLocaleString('pt-PT')} CVE`);
 
 const RESUMO = {
   atual: { receita: 1000, num_reservas: 10, taxa_ocupacao: 50 },
@@ -264,7 +264,7 @@ describe('Financeiro: página inteira', () => {
     expect(listStaff).toHaveBeenCalledTimes(1);
   });
 
-  it('interruptor_de_moeda_converte_com_110_e_vale_nas_outras_areas', async () => {
+  it('interruptor_de_moeda_converte_com_110_265_e_vale_nas_outras_areas', async () => {
     montar();
     await prontaVisaoGeral();
     fireEvent.click(screen.getByRole('button', { name: 'CVE' }));
@@ -524,5 +524,49 @@ describe('Financeiro no estilo Mare', () => {
     for (const q of quadros) {
       expect([...q.querySelectorAll('p')].filter(p => p.textContent.trim() === '')).toHaveLength(0);
     }
+  });
+});
+
+/* A variacao da receita face ao periodo anterior e uma diferenca em dinheiro (actual - anterior),
+   nunca a percentagem que o servidor manda mostrada como se fosse dinheiro. O crescimento e em %. */
+describe('Financeiro: variacao face ao periodo anterior', () => {
+  it('quadro_da_receita_mostra_a_diferenca_em_euros', async () => {
+    montar();
+    await prontaVisaoGeral();
+    const quadro = norm(screen.getByText('Receita total').closest('article').textContent);
+    expect(quadro).toContain(`+${eur(200)}`);
+    expect(quadro).not.toContain(`+${eur(25)}`);
+  });
+
+  it('quadro_da_receita_em_CVE_converte_a_diferenca', async () => {
+    montar();
+    await prontaVisaoGeral();
+    fireEvent.click(screen.getByRole('button', { name: 'CVE' }));
+    expect(norm(screen.getByText('Receita total').closest('article').textContent)).toContain(`+${cve(200)}`);
+  });
+
+  it('crescimento_da_margem_e_uma_percentagem', async () => {
+    montar();
+    await prontaVisaoGeral();
+    const quadro = norm(screen.getByText('Margem liquida').closest('article').textContent);
+    expect(quadro).toContain('+25%');
+    expect(quadro).not.toContain(`+${eur(25)}`);
+  });
+
+  it('comparativo_mostra_a_diferenca_da_receita_em_euros_e_a_percentagem', async () => {
+    montar();
+    await prontaVisaoGeral();
+    const tabela = screen.getByText('Comparativo com período anterior', { selector: 'h3' }).closest('section, article, div').parentElement;
+    const linha = within(tabela).getAllByRole('row').find(r => r.textContent.includes('Receita'));
+    const ultima = within(linha).getAllByRole('cell').at(-1).textContent;
+    expect(norm(ultima)).toBe(`+${eur(200)} (+25%)`);
+  });
+
+  it('periodo_anterior_sem_receita_mostra_so_a_diferenca', async () => {
+    fin.getResumo.mockResolvedValue({ ...RESUMO, anterior: { ...RESUMO.anterior, receita: 0 }, variacao: { ...RESUMO.variacao, receita: 100 } });
+    montar();
+    await prontaVisaoGeral();
+    expect(norm(screen.getByText('Receita total').closest('article').textContent)).toContain(`+${eur(1000)}`);
+    expect(norm(screen.getByText('Margem liquida').closest('article').textContent)).not.toContain('%)');
   });
 });

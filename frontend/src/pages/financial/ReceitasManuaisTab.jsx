@@ -13,7 +13,7 @@ import Modal from '../../components/ui/Modal';
 import Input, { Textarea, Select } from '../../components/ui/Input';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../../components/shared/IconBtn';
-import { MANUAL_REVENUE_CATEGORIES, CAT_COLORS, CARTAO, NUM, rotuloCategoriaReceita, fmtDate, fmtMoney } from './shared';
+import { MANUAL_REVENUE_CATEGORIES, CAT_COLORS, CARTAO, NUM, rotuloCategoriaReceita, fmtDate, fmtMoney, emEur } from './shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
 
@@ -107,19 +107,19 @@ function ReceitasManuaisTab({ currency, onChange }) {
     return monthMatch && catMatch;
   });
 
-  const totalPeriod = periodRec.reduce((s, r) => s + Number(r.amount || 0), 0);
+  const totalPeriod = periodRec.reduce((s, r) => s + emEur(r.amount, r.currency), 0);
 
   /* cat e o valor gravado, name o rotulo na lingua do painel */
   const byCat = MANUAL_REVENUE_CATEGORIES.map(cat => ({
     cat,
     name: rotulo(cat),
-    total: periodRec.filter(r => r.category === cat).reduce((s, r) => s + Number(r.amount || 0), 0),
+    total: periodRec.filter(r => r.category === cat).reduce((s, r) => s + emEur(r.amount, r.currency), 0),
   })).filter(c => c.total > 0).sort((a, b) => b.total - a.total);
 
   const columns = [
     { key: 'data', label: t('financial.columns.date'), render: r => <span className={`text-xs ${NUM} text-n-600 whitespace-nowrap`}>{fmtDate(r.date)}</span> },
     { key: 'categoria', label: t('financial.columns.category'), render: r => <span className="font-body font-semibold text-n-800">{rotulo(r.category)}</span> },
-    { key: 'valor', label: t('financial.columns.value'), render: r => <span className={`${NUM} font-bold text-[var(--success)] whitespace-nowrap`}>+ {fmtMoney(r.amount, currency)}</span> },
+    { key: 'valor', label: t('financial.columns.value'), render: r => <span className={`${NUM} font-bold text-[var(--success)] whitespace-nowrap`}>+ {fmtMoney(emEur(r.amount, r.currency), currency)}</span> },
     { key: 'notas', label: t('financial.columns.notes'), render: r => <span className="block max-w-[220px] truncate text-xs font-body text-n-600">{r.notes || '—'}</span> },
     {
       key: 'acoes', label: '',

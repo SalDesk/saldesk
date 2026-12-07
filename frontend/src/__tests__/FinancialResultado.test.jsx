@@ -207,8 +207,8 @@ describe('Resultado', () => {
     expect(valor('Resultado líquido')).toBe(cve(400));
     const emCve = dadosDoGrafico('bar');
     expect(eur[5].receita).toBe(700);
-    expect(emCve[5].receita).toBe(700 * 110);
-    emCve.forEach((m, i) => expect(m.despesas).toBe(eur[i].despesas * 110));
+    expect(emCve[5].receita).toBe(Math.round(700 * 110.265));
+    emCve.forEach((m, i) => expect(m.despesas).toBe(Math.round(eur[i].despesas * 110.265)));
   });
 
   it('os_eixos_e_a_dica_do_grafico_seguem_a_moeda', () => {
@@ -337,5 +337,17 @@ describe('Resultado no estilo Mare', () => {
     const d = dadosDoGrafico('bar');
     expect(d).toHaveLength(6);
     expect(d.every(m => m.receita === 0 && m.despesas === 0)).toBe(true);
+  });
+});
+
+describe('Resultado: despesas lancadas em escudos', () => {
+  it('despesa_em_CVE_conta_em_euros_no_resultado', async () => {
+    listExpenses.mockResolvedValue([
+      { id: 'e1', amount: 300, currency: 'EUR', date: `${MES}-05` },
+      { id: 'e2', amount: 11026.5, currency: 'CVE', date: `${MES}-06` },
+    ]);
+    await montar();
+    expect(valor('Despesas operacionais')).toBe(eur(400));
+    expect(valor('Resultado líquido')).toBe(eur(1000 - 400 - 200));
   });
 });

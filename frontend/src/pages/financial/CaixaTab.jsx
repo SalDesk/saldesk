@@ -12,9 +12,16 @@ function CaixaTab({ transacoes, currency, loading }) {
   useLingua();
   const t = useT();
   const cash     = (transacoes || []).filter(tx => tx.payment_method === 'cash');
-  const totalRec = cash.reduce((s, tx) => s + Number(tx.total_price || 0), 0);
-  const pago     = cash.filter(tx => tx.payment_status === 'paid').reduce((s, tx) => s + Number(tx.total_price || 0), 0);
-  const pendente = cash.filter(tx => tx.payment_status === 'pending').reduce((s, tx) => s + Number(tx.total_price || 0), 0);
+  /* Recebido = o que ja foi pago (amount_paid; uma reserva paga sem esse valor conta o total);
+     por confirmar = o que ainda falta nas reservas em dinheiro nao pagas (contando as parciais). */
+  const recebido = tx => {
+    const pagoTx = Number(tx.amount_paid || 0);
+    return tx.payment_status === 'paid' && !(pagoTx > 0) ? Number(tx.total_price || 0) : pagoTx;
+  };
+  const pago     = cash.filter(tx => tx.payment_status !== 'refunded').reduce((s, tx) => s + recebido(tx), 0);
+  const pendente = cash.filter(tx => tx.payment_status === 'pending' || tx.payment_status === 'partial')
+    .reduce((s, tx) => s + Math.max(0, Number(tx.total_price || 0) - recebido(tx)), 0);
+  const totalRec = pago + pendente;
   const columns = [
     { key: 'data', label: t('financial.columns.date'), render: tx => <span className={`text-xs ${NUM} text-n-600 whitespace-nowrap`}>{fmtDate(tx.check_in)}</span> },
     { key: 'cliente', label: t('financial.columns.customer'), render: tx => <span className="font-body text-n-800 whitespace-nowrap">{tx.customer_name || '—'}</span> },
