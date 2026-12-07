@@ -363,3 +363,19 @@ describe('Despesas no estilo Mare', () => {
     expect(coresDosGraficos().every(c => c.startsWith('var(--'))).toBe(true);
   });
 });
+
+/* Cada despesa guarda a moeda em que foi lancada: uma despesa em escudos conta em euros (110,265). */
+describe('Despesas: moeda de cada despesa', () => {
+  it('despesa_em_CVE_conta_em_euros_na_lista_e_no_total', async () => {
+    listExpenses.mockResolvedValue([
+      { id: 'e1', category: 'Renda', amount: 300, currency: 'EUR', date: `${MES}-01`, staff_id: '', is_recurring: false, notes: 'Escritorio' },
+      { id: 'e9', category: 'Combustivel', amount: 11026.5, currency: 'CVE', date: `${MES}-02`, staff_id: '', is_recurring: false, notes: 'Gasoleo' },
+    ]);
+    await montar();
+    expect(screen.getByText('Gasoleo').closest('tr')).toHaveTextContent(`- ${eur(100)}`);
+    expect(screen.getAllByText(eur(400)).length).toBeGreaterThan(0); /* 300 + 100 */
+    cleanup();
+    await montar({ currency: 'CVE' });
+    expect(screen.getByText('Gasoleo').closest('tr')).toHaveTextContent('11 027 CVE');
+  });
+});

@@ -272,3 +272,25 @@ describe('Receitas manuais no estilo Mare', () => {
     expect(screen.getByText('Registar receita').closest('button')).toHaveClass('min-h-11', 'md:min-h-0');
   });
 });
+
+/* Cada receita guarda a moeda em que foi lancada: uma receita em escudos converte-se para euros
+   (110,265) antes de somar, e o botao CVE volta a mostrar o valor original. */
+describe('Receitas manuais: moeda de cada receita', () => {
+  const COM_CVE = [
+    { id: 'r1', category: 'Venda ao balcao', amount: 120, currency: 'EUR', date: `${MES}-01`, notes: 'Feira' },
+    { id: 'r5', category: 'Outro', amount: 5500, currency: 'CVE', date: `${MES}-02`, notes: 'Escudos' },
+  ];
+
+  it('receita_em_CVE_conta_em_euros_na_lista_e_no_total', async () => {
+    fin.getReceitasManuais.mockResolvedValue(COM_CVE);
+    await montar();
+    expect(screen.getByText('Escudos').closest('tr')).toHaveTextContent(`+ ${eur(50)}`);
+    expect(screen.getByText(eur(170), { selector: 'span.font-bold' })).toBeInTheDocument(); /* 120 + 49,88 */
+  });
+
+  it('com_o_botao_CVE_mostra_o_valor_original', async () => {
+    fin.getReceitasManuais.mockResolvedValue(COM_CVE);
+    await montar({ currency: 'CVE' });
+    expect(screen.getByText('Escudos').closest('tr')).toHaveTextContent(`+ ${cve(5500 / 110.265)}`);
+  });
+});

@@ -24,7 +24,7 @@ import Input, { Textarea, Select } from '../../components/ui/Input';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../../components/shared/IconBtn';
 import DicaGrafico from '../../components/financial/DicaGrafico';
-import { EXPENSE_CATEGORIES, CAT_COLORS, CARTAO, NUM, CartaoFin, rotuloCategoriaDespesa, fmtDate, fmtMoney, fmtDica } from './shared';
+import { EXPENSE_CATEGORIES, CAT_COLORS, CARTAO, NUM, CartaoFin, rotuloCategoriaDespesa, fmtDate, fmtMoney, fmtDica, emEur } from './shared';
 import { rotuloCargo } from '../staff/shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
@@ -126,13 +126,13 @@ function DespesasTab({ currency, staff }) {
     return monthMatch && catMatch;
   });
 
-  const totalPeriod = periodExp.reduce((s, e) => s + Number(e.amount || 0), 0);
+  const totalPeriod = periodExp.reduce((s, e) => s + emEur(e.amount, e.currency), 0);
 
   /* Category summary: cat e o valor gravado, name o rotulo na lingua do painel */
   const byCat = EXPENSE_CATEGORIES.map(cat => ({
     cat,
     name: rotulo(cat),
-    total: periodExp.filter(e => e.category === cat).reduce((s, e) => s + Number(e.amount || 0), 0),
+    total: periodExp.filter(e => e.category === cat).reduce((s, e) => s + emEur(e.amount, e.currency), 0),
   })).filter(c => c.total > 0).sort((a, b) => b.total - a.total);
 
   /* Recurring alerts */
@@ -160,7 +160,7 @@ function DespesasTab({ currency, staff }) {
     { key: 'data', label: t('financial.columns.date'), render: e => <span className={`text-xs ${NUM} text-n-600 whitespace-nowrap`}>{fmtDate(e.date)}</span> },
     { key: 'categoria', label: t('financial.columns.category'), render: e => <span className="font-body font-semibold text-n-800">{rotulo(e.category)}</span> },
     { key: 'colaborador', label: t('financial.columns.staff'), render: e => <span className="text-xs font-body text-n-600">{e.staff_id ? (staff.find(s => s.id === e.staff_id)?.name || '—') : '—'}</span> },
-    { key: 'valor', label: t('financial.columns.value'), render: e => <span className={`${NUM} font-bold text-[var(--error)] whitespace-nowrap`}>- {fmtMoney(e.amount, currency)}</span> },
+    { key: 'valor', label: t('financial.columns.value'), render: e => <span className={`${NUM} font-bold text-[var(--error)] whitespace-nowrap`}>- {fmtMoney(emEur(e.amount, e.currency), currency)}</span> },
     { key: 'recorrente', label: t('financial.columns.recurring'), render: e => (e.is_recurring ? <Badge variant="info">{t('financial.columns.recurring')}</Badge> : '—') },
     { key: 'notas', label: t('financial.columns.notes'), render: e => <span className="block max-w-[150px] truncate text-xs font-body text-n-600">{e.notes || '—'}</span> },
     {

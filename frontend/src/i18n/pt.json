@@ -481,6 +481,15 @@
     "skip": "Saltar tour"
   },
   "reservations": {
+    "manualPayment": {
+      "title": "Registar pagamento",
+      "open": "Registar pagamento",
+      "amount": "Valor recebido",
+      "method": "Método",
+      "remaining": "Falta pagar: {{valor}}",
+      "submit": "Registar",
+      "done": "Pagamento registado."
+    },
     "paymentNotCompleted": "Pagamento não concluído",
     "awaitingPayment": "A aguardar pagamento",
     "paidAfterExpiry": "Pago sem lugar — reembolsar",
@@ -821,6 +830,9 @@
       "HOLD_EXPIRED": "Este lugar já não está disponível.",
       "INTERNAL_ERROR": "Erro interno do servidor.",
       "INVALID_AMOUNT": "Montante inválido.",
+      "INVALID_METHOD": "Método de pagamento inválido. Use dinheiro ou transferência.",
+      "AMOUNT_TOO_HIGH": "O valor é maior do que o que falta pagar.",
+      "RESERVATION_NOT_PAYABLE": "Esta reserva está cancelada ou reembolsada e não pode receber pagamentos.",
       "INVALID_AUTO_CONFIRM": "Valor inválido.",
       "INVALID_BOOKING_MODE": "Modo de reserva indisponível.",
       "INVALID_BRAND_COLOR": "Cor inválida.",

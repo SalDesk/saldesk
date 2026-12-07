@@ -642,10 +642,13 @@ async function sispCallback(req, res, next) {
 
 /* ─── Manual + Histórico ────────────────────────────────── */
 
+/* Pagamentos recebidos fora da plataforma; PayPal e SISP so entram pelo proprio fluxo online. */
+const METODOS_MANUAIS = ['cash', 'transfer'];
+
 async function registerManualPayment(req, res, next) {
   try {
     const { reservation_id, amount, method } = req.body;
-    if (!reservation_id || !amount || !method) {
+    if (!reservation_id || amount == null || amount === '' || !method) {
       return res.status(400).json({ error: 'reservation_id, amount e method obrigatórios', code: 'MISSING_FIELDS' });
     }
     /* reservations nao tem coluna "total_amount" -- a coluna real e
@@ -653,11 +656,28 @@ async function registerManualPayment(req, res, next) {
        fazendo o registo de pagamento manual devolver um falso 404 antes
        mesmo de tentar gravar. (notes_internal existe -- ver migracao
        reservations_notes_split_and_no_show -- so nao e usada aqui.) */
-    const { data: reserva } = await supabaseAdmin.from('reservations').select('total_price, amount_paid').eq('id', reservation_id).eq('operator_id', req.operator.id).single();
+    const valor = Number(amount);
+    if (!Number.isFinite(valor) || valor <= 0) {
+      return res.status(400).json({ error: 'O valor tem de ser maior que zero.', code: 'INVALID_AMOUNT' });
+    }
+    if (!METODOS_MANUAIS.includes(method)) {
+      return res.status(400).json({ error: 'Método de pagamento inválido. Use dinheiro ou transferência.', code: 'INVALID_METHOD' });
+    }
+    const { data: reserva } = await supabaseAdmin.from('reservations').select('total_price, amount_paid, status, payment_status').eq('id', reservation_id).eq('operator_id', req.operator.id).single();
     if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
+    if (reserva.status === 'cancelled' || reserva.payment_status === 'refunded') {
+      return res.status(409).json({ error: 'Esta reserva está cancelada ou reembolsada e não pode receber pagamentos.', code: 'RESERVATION_NOT_PAYABLE' });
+    }
 
-    const newPaid = Number(reserva.amount_paid || 0) + Number(amount);
-    const isPaid  = newPaid >= Number(reserva.total_price);
+    const jaPago = Number(reserva.amount_paid || 0);
+    const total  = Number(reserva.total_price || 0);
+    const emFalta = Math.round((total - jaPago) * 100) / 100;
+    if (valor > emFalta + 0.005) {
+      return res.status(400).json({ error: `O valor é maior do que o que falta pagar (${emFalta.toFixed(2)}).`, code: 'AMOUNT_TOO_HIGH' });
+    }
+
+    const newPaid = Math.round((jaPago + valor) * 100) / 100;
+    const isPaid  = newPaid >= total - 0.005;
 
     const { data, error } = await supabaseAdmin
       .from('reservations')

@@ -43,7 +43,7 @@ describe('formatoLingua', () => {
     expect(fmtDate('2026-12-05')).toBe(new Date('2026-12-05T00:00:00Z').toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', timeZone: 'UTC' }));
     useUiStore.setState({ lang: 'en' });
     expect(fmtMoney(1234.4)).toBe('€1,234');
-    expect(fmtMoney(10, 'CVE')).toBe('1,100 CVE');
+    expect(fmtMoney(10, 'CVE')).toBe('1,103 CVE'); /* taxa fixa 110,265 */
     expect(fmtDica(1234, 'CVE')).toBe('1,234 CVE');
     expect(fmtEixo(2500, 'EUR')).toBe('€3k');
     expect(fmtDate('2026-12-05')).toContain('Dec');

@@ -19,7 +19,7 @@ import Button from '../../components/ui/Button';
 import MareStat from '../../components/shared/MareStat';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import DicaGrafico from '../../components/financial/DicaGrafico';
-import { EUR_CVE, CARTAO, CartaoFin, TITULO, NUM, fmtMoney, fmtEixo, fmtDica } from './shared';
+import { EUR_CVE, CARTAO, CartaoFin, TITULO, NUM, fmtMoney, fmtEixo, fmtDica, emEur } from './shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { rotuloMes } from '../../utils/rotuloMes';
 import { useT } from '../../i18n';
@@ -90,7 +90,7 @@ function ResultadoTab({ resumo, currency, periodo }) {
     .reduce((s, p) => s + Number(p.amount || 0), 0);
 
   const receita   = Number(resumo?.atual?.receita || 0);
-  const totalDespesas = monthExp.reduce((s, e) => s + Number(e.amount || 0), 0);
+  const totalDespesas = monthExp.reduce((s, e) => s + emEur(e.amount, e.currency), 0);
   const resultado = receita - totalDespesas - totalSal;
   const margem    = receita > 0 ? (resultado / receita) * 100 : 0;
 
@@ -100,7 +100,7 @@ function ResultadoTab({ resumo, currency, periodo }) {
     const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
     const m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const rec = mensal.find(s => s.periodo === m);
-    const dep = allExp.filter(e => (e.date || '').startsWith(m)).reduce((s, e) => s + Number(e.amount || 0), 0);
+    const dep = allExp.filter(e => (e.date || '').startsWith(m)).reduce((s, e) => s + emEur(e.amount, e.currency), 0);
     const sal = salPayments.filter(p => `${p.year}-${String(p.month).padStart(2, '0')}` === m).reduce((s, p) => s + Number(p.amount || 0), 0);
     return { name: rotuloMes(d.getMonth(), t), receita: Math.round(Number(rec?.receita || 0) * taxa), despesas: Math.round((dep + sal) * taxa) };
   });

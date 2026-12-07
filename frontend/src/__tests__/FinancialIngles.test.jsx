@@ -110,7 +110,7 @@ describe('Financeiro em inglês: visão geral', () => {
     expect(cabecalhos(comparativo)).toEqual(['Metric', 'Current period', 'Previous period', 'Change']);
     expect(within(comparativo).getAllByRole('row').slice(1).map(r => within(r).getAllByRole('cell')[0].textContent))
       .toEqual(['Revenue', 'Bookings', 'Occupancy']);
-    expect(cabecalhos(transaccoes)).toEqual(['Date', 'Customer', 'Service', 'Channel', 'Method', 'Amount', 'Status']);
+    expect(cabecalhos(transaccoes)).toEqual(['Date', 'Customer', 'Service', 'Channel', 'Method', 'Amount', 'Status', '']); /* a ultima coluna e a accao de registar pagamento */
     const ana = within(transaccoes).getByText('Ana Silva').closest('tr');
     expect(ana).toHaveTextContent(dataEn(`${MES}-03`));
     expect(ana).toHaveTextContent('Direct');

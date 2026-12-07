@@ -7,6 +7,7 @@ import Modal from '../ui/Modal';
 import Badge from '../ui/Badge';
 import LoadingSpinner from '../shared/LoadingSpinner';
 import WhatsAppSend from '../messaging/WhatsAppSend';
+import RegistarPagamento from './RegistarPagamento';
 import { rotuloEstadoReserva } from '../../utils/estadoReserva';
 import { mensagemErro } from '../../utils/mensagemErro';
 import { localeDe, useLingua } from '../../utils/formatoLingua';
@@ -121,6 +122,9 @@ export default function ReservationDetailModal({ reservationId, open, onClose })
               <Row label={t('reservations.paymentMethod')} value={rotuloMetodoReserva(reservation.payment_method, t, lang)} />
             )}
           </div>
+
+          {/* Pagamento recebido em dinheiro ou transferencia (some quando a reserva fica paga) */}
+          <RegistarPagamento key={reservation.id} reserva={reservation} onRegistado={recarregar} />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-n-100">
             <Row label={t('reservations.customer')} value={reservation.customer_name} />

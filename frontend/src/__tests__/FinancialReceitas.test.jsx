@@ -156,7 +156,7 @@ describe('TransacoesTable', () => {
 
   it('mostra_as_colunas_e_as_linhas', () => {
     montar();
-    expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Data', 'Cliente', 'Serviço', 'Canal', 'Método', 'Montante', 'Estado']);
+    expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Data', 'Cliente', 'Serviço', 'Canal', 'Método', 'Montante', 'Estado', '']); /* a ultima coluna e a accao de registar pagamento */
     const linha = screen.getByText('Ana Silva').closest('tr');
     expect(linha).toHaveTextContent(fmtDate(`${MES}-03`));
     expect(linha).toHaveTextContent('Tour Ilha');
@@ -232,7 +232,8 @@ describe('Comparativo', () => {
     const receita = screen.getByText('Receita').closest('tr');
     expect(receita).toHaveTextContent(eur(1000));
     expect(receita).toHaveTextContent(eur(800));
-    expect(receita).toHaveTextContent(`+${eur(25)}`);
+    /* a diferenca em dinheiro (1000 - 800) e a percentagem; nunca a % como se fosse dinheiro */
+    expect(receita).toHaveTextContent(`+${eur(200)} (+25%)`);
     expect(screen.getByText('Reservas').closest('tr')).toHaveTextContent('+25');
     const ocup = screen.getByText('Ocupação').closest('tr');
     expect(ocup).toHaveTextContent('50.0%');
@@ -241,11 +242,16 @@ describe('Comparativo', () => {
   });
 
   it('variacao_zero_ou_nula_mostra_travessao_e_negativa_nao_leva_mais', () => {
-    const resumo = { ...RESUMO, variacao: { receita: 0, num_reservas: null, taxa_ocupacao: -5 } };
+    const resumo = { ...RESUMO, anterior: { ...RESUMO.anterior, receita: 1000 }, variacao: { receita: 0, num_reservas: null, taxa_ocupacao: -5 } };
     render(<Comparativo resumo={resumo} currency="EUR" />);
     expect(within(screen.getByText('Receita').closest('tr')).getByText('—')).toBeInTheDocument();
     expect(within(screen.getByText('Reservas').closest('tr')).getByText('—')).toBeInTheDocument();
     expect(screen.getByText('Ocupação').closest('tr')).toHaveTextContent('-5.0 p.p.');
+  });
+
+  it('receita_a_descer_mostra_menos_e_a_percentagem_negativa', () => {
+    render(<Comparativo resumo={{ ...RESUMO, atual: { ...RESUMO.atual, receita: 600 } }} currency="EUR" />);
+    expect(screen.getByText('Receita').closest('tr')).toHaveTextContent(`-${eur(200)} (-25%)`);
   });
 
   it('nao_desenha_nada_sem_periodo_anterior_ou_variacao', () => {
@@ -258,7 +264,7 @@ describe('Comparativo', () => {
   it('moeda_cve_converte_receita_e_variacao', () => {
     render(<Comparativo resumo={RESUMO} currency="CVE" />);
     expect(screen.getByText('Receita').closest('tr')).toHaveTextContent(cve(1000));
-    expect(screen.getByText('Receita').closest('tr')).toHaveTextContent(`+${cve(25)}`);
+    expect(screen.getByText('Receita').closest('tr')).toHaveTextContent(`+${cve(200)} (+25%)`);
   });
 });
 
@@ -330,7 +336,7 @@ describe('Visão Geral com o design system', () => {
   it('as_duas_tabelas_tem_role_table_e_as_colunas_esperadas', () => {
     render(<TransacoesTable transacoes={TRANSACOES} currency="EUR" loading={false} />);
     const tabela = screen.getByRole('table');
-    expect(within(tabela).getAllByRole('columnheader')).toHaveLength(7);
+    expect(within(tabela).getAllByRole('columnheader')).toHaveLength(8); /* + accao de registar pagamento */
     cleanup();
     render(<Comparativo resumo={RESUMO} currency="EUR" />);
     expect(within(screen.getByRole('table')).getAllByRole('columnheader')).toHaveLength(4);

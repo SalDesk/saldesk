@@ -1,7 +1,16 @@
 import { formatarData, formatarNumero } from '../../utils/formatoLingua';
 
 /* ── constants ── */
-export const EUR_CVE = 110;
+/* Taxa fixa do escudo (a mesma dos pagamentos e recibos no servidor). O Financeiro conta em euros:
+   o botao CVE so muda a forma de mostrar. */
+export const EUR_CVE = 110.265;
+
+/* Despesas e receitas manuais guardam a moeda em que foram lancadas: converter para euros antes de
+   somar ou mostrar (e o botao CVE volta a mostrar o valor original). */
+export function emEur(valor, moeda) {
+  const n = Number(valor) || 0;
+  return moeda === 'CVE' ? n / EUR_CVE : n;
+}
 export const TOUR_COSTS_KEY = 'saldesk_tour_costs_v1';
 
 

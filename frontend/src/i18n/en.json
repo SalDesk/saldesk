@@ -481,6 +481,15 @@
     "skip": "Skip tour"
   },
   "reservations": {
+    "manualPayment": {
+      "title": "Record payment",
+      "open": "Record payment",
+      "amount": "Amount received",
+      "method": "Method",
+      "remaining": "Still due: {{valor}}",
+      "submit": "Record",
+      "done": "Payment recorded."
+    },
     "paymentNotCompleted": "Payment not completed",
     "awaitingPayment": "Awaiting payment",
     "paidAfterExpiry": "Paid without a place — refund",
@@ -821,6 +830,9 @@
       "HOLD_EXPIRED": "This spot is no longer available. No charge was made.",
       "INTERNAL_ERROR": "Something went wrong on the server. Please try again.",
       "INVALID_AMOUNT": "Invalid amount.",
+      "INVALID_METHOD": "Invalid payment method. Use cash or bank transfer.",
+      "AMOUNT_TOO_HIGH": "The amount is more than what is still due.",
+      "RESERVATION_NOT_PAYABLE": "This booking is cancelled or refunded and cannot receive payments.",
       "INVALID_AUTO_CONFIRM": "Automatic confirmation must be on or off.",
       "INVALID_BOOKING_MODE": "This activity has no private booking available.",
       "INVALID_BRAND_COLOR": "The brand colour is not valid.",

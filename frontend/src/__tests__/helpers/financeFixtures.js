@@ -7,7 +7,7 @@ export const ANO = new Date().getFullYear();
 /* o Intl usa espacos finos; o Testing Library normaliza-os para espaco simples */
 export const norm = (t) => t.replace(/\s/g, ' ');
 export const eur = (n) => norm(`€${Math.round(n).toLocaleString('pt-PT')}`);
-export const cve = (n) => norm(`${Math.round(n * 110).toLocaleString('pt-PT')} CVE`);
+export const cve = (n) => norm(`${Math.round(n * 110.265).toLocaleString('pt-PT')} CVE`);
 export function fmtDate(d) {
   return norm(new Date(d + 'T00:00:00Z').toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', timeZone: 'UTC' }));
 }

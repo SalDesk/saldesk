@@ -1,5 +1,5 @@
 const { supabaseAdmin } = require('../config/supabase');
-const { percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey } = require('../helpers/financeiroHelpers');
+const { percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey, emEur } = require('../helpers/financeiroHelpers');
 const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
 
@@ -16,7 +16,7 @@ async function fetchReservas(operatorId, inicio, fim) {
 async function fetchReceitasManuais(operatorId, inicio, fim) {
   const { data } = await supabaseAdmin
     .from('manual_revenues')
-    .select('amount, date')
+    .select('amount, currency, date')
     .eq('operator_id', operatorId)
     .gte('date', inicio)
     .lte('date', fim);
@@ -46,8 +46,8 @@ async function resumo(req, res, next) {
 
     /* Receita manual soma-se ao total, mas fica fora de valor_medio/taxa_ocupacao
        -- essas metricas sao calculadas so a partir de reservas reais. */
-    atual.receita_manual    = Math.round(manuaisAtual.reduce((s, r) => s + Number(r.amount), 0) * 100) / 100;
-    anterior.receita_manual = Math.round(manuaisAnterior.reduce((s, r) => s + Number(r.amount), 0) * 100) / 100;
+    atual.receita_manual    = Math.round(manuaisAtual.reduce((s, r) => s + emEur(r.amount, r.currency), 0) * 100) / 100;
+    anterior.receita_manual = Math.round(manuaisAnterior.reduce((s, r) => s + emEur(r.amount, r.currency), 0) * 100) / 100;
     atual.receita    = Math.round((atual.receita    + atual.receita_manual)    * 100) / 100;
     anterior.receita = Math.round((anterior.receita + anterior.receita_manual) * 100) / 100;
 
@@ -585,7 +585,7 @@ async function transacoes(req, res, next) {
 
     const { data, error } = await supabaseAdmin
       .from('reservations')
-      .select('id, check_in, check_out, customer_name, source, payment_method, payment_status, total_price, units(name)')
+      .select('id, check_in, check_out, customer_name, source, payment_method, payment_status, total_price, amount_paid, units(name)')
       .eq('operator_id', req.operator.id)
       .neq('status', 'cancelled')
       .lte('check_in', fim)
