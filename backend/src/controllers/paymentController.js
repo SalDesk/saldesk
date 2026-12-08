@@ -524,7 +524,7 @@ async function sispCallback(req, res, next) {
       .eq('id', reservationId)
       .single();
 
-    if (!reserva) return res.redirect(`${frontBase}/book/cancel`);
+    if (!reserva) return res.redirect(`${frontBase}/book/cancel?erro=processamento`);
 
     const { data: operatorRow } = await supabaseAdmin
       .from('operators')
@@ -606,7 +606,7 @@ async function sispCallback(req, res, next) {
       const preparado = await prepararPagamento(supabaseAdmin, reservationId);
       if (preparado.code === 'ALREADY_PAID') return jaPago();
       if (!preparado.ok && preparado.code === 'HOLD_EXPIRED') return lugarPerdido();
-      if (!preparado.ok) return res.redirect(`${frontBase}/book/cancel`);
+      if (!preparado.ok) return res.redirect(`${frontBase}/book/cancel?res=${reservationId}&erro=processamento`);
 
       /* Mesmos updates condicionais do PayPal: so marca paga uma reserva viva e por pagar. */
       const { data: reservaPaga, error: errPaga } = await marcarPagamentoTotal(reservationId, {
@@ -640,8 +640,9 @@ async function sispCallback(req, res, next) {
     console.error('[SISP Callback] Pagamento nao validado:', resultado.status, resultado.errorDescription || '');
     return res.redirect(`${frontBase}/book/cancel?res=${reservationId}&erro=${resultado.status}`);
   } catch (err) {
+    /* Falha do nosso lado: o banco pode ter cobrado -- a pagina nunca diz "nao houve cobranca" */
     console.error('[SISP Callback] Erro:', err.message);
-    return res.redirect(`${frontBase}/book/cancel?res=${reservationId}`);
+    return res.redirect(`${frontBase}/book/cancel?res=${reservationId}&erro=processamento`);
   }
 }
 

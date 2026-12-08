@@ -54,6 +54,14 @@ jest.mock('../config/supabase', () => {
 
 const { criarReserva, cotarActividade, getUnit } = require('../controllers/publicController');
 
+/* Estes testes usam datas fixas (2026-12-01...): o "hoje" fica antes delas, porque a reserva publica
+   recusa datas passadas */
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] });
+});
+afterEach(() => { jest.useRealTimers(); });
+
+
 function resposta() {
   const res = {};
   res.status = jest.fn(() => res);

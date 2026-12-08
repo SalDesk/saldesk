@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Check, X, ArrowRight } from 'lucide-react';
+import { EUR_CVE } from '../../utils/cambio';
+import { hojeCaboVerde } from '../../utils/hojeCaboVerde';
 
 /* Extraído de PublicBooking.jsx para ser reutilizado também pela ficha
    própria de um prato/menu de degustação (ServiceDetail.jsx) -- mesmo
@@ -7,7 +9,6 @@ import { Check, X, ArrowRight } from 'lucide-react';
    pré-pedido/contactos), sem duplicar lógica. */
 
 const API     = import.meta.env.VITE_API_URL || 'http://localhost:3001/api/v1';
-const EUR_CVE = 110;
 
 export const MENU_CATEGORY_LABELS = {
   entradas:           { pt: 'Entradas',          en: 'Starters' },
@@ -231,7 +232,7 @@ export function MenuCartPicker({ units, lang, opCurrency, currency, cart, setQty
    página do restaurante (sem prato pré-seleccionado) como na ficha própria
    de um prato (ServiceDetail.jsx, com `preselectedDishId` fixo). ── */
 export function RestaurantReservationSection({ slug, lang, units, opCurrency, currency, preselectedDishId }) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = hojeCaboVerde();
   const [resStatus, setResStatus] = useState(null);
   const [date, setDate]           = useState('');
   const [time, setTime]           = useState('');
@@ -272,13 +273,25 @@ export function RestaurantReservationSection({ slug, lang, units, opCurrency, cu
 
   async function checkAvailability() {
     if (!date || !time || !party) return;
+    /* o campo de data deixa escrever um dia passado */
+    if (date < today) {
+      setTables(null);
+      setError(lang === 'en' ? 'The selected date is in the past.' : 'A data escolhida já passou.');
+      return;
+    }
     setChecking(true);
     setError('');
     try {
       const params = new URLSearchParams({ date, time, party_size: String(party) });
       if (zone) params.set('zone', zone);
       const r = await fetch(`${API}/public/${slug}/restaurant-availability?${params}`);
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        /* Recusa do servidor (data ou hora ja passada...): mostra o motivo, nunca "sem mesas" */
+        setTables(null);
+        setError((lang === 'en' ? j.message_en : j.error) || (lang === 'en' ? 'Could not check availability. Try again.' : 'Não foi possível verificar disponibilidade. Tente novamente.'));
+        return;
+      }
       setTables(j.data?.tables || []);
     } catch {
       setError(lang === 'en' ? 'Could not check availability. Try again.' : 'Não foi possível verificar disponibilidade. Tente novamente.');
@@ -322,7 +335,7 @@ export function RestaurantReservationSection({ slug, lang, units, opCurrency, cu
         }),
       });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error || (lang === 'en' ? 'Could not submit reservation' : 'Erro ao submeter reserva'));
+      if (!r.ok) throw new Error((lang === 'en' ? j.message_en : j.error) || j.error || (lang === 'en' ? 'Could not submit reservation' : 'Erro ao submeter reserva'));
       if (cartEntries.length && j.pre_order?.created === false) setPreOrderFailed(true);
       setResStatus(j.data?.status || null);
       setResId(j.data?.id || 'ok');

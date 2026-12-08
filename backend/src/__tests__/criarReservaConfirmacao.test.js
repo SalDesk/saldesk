@@ -1,6 +1,7 @@
 /* Reserva publica (criarReserva): estado inicial pela confirmacao automatica do operador e
    o que acontece quando a reserva ja nasce confirmada (notificacao do viajante, aviso ao operador). */
 jest.mock('../helpers/bookingHelpers', () => ({
+  perdeuOLugar: jest.fn(() => Promise.resolve(false)),
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),
   parseUnitMeta: jest.fn(() => ({})),
   calcularPreco: jest.fn(),
@@ -51,6 +52,14 @@ jest.mock('../config/supabase', () => {
 const { criarReserva } = require('../controllers/publicController');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { notificacaoOperadorEmail } = require('../helpers/emailTemplates');
+
+/* Estes testes usam datas fixas (2026-12-01...): o "hoje" fica antes delas, porque a reserva publica
+   recusa datas passadas */
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] });
+});
+afterEach(() => { jest.useRealTimers(); });
+
 
 function resposta() {
   const res = {};

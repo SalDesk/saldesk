@@ -1,5 +1,6 @@
 /* Reserva publica com cartao: guarda o lugar 30 minutos e so avisa depois do pagamento. */
 jest.mock('../helpers/bookingHelpers', () => ({
+  perdeuOLugar: jest.fn(() => Promise.resolve(false)),
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),
   parseUnitMeta: jest.fn(() => ({})),
   calcularPreco: jest.fn(),
@@ -54,6 +55,14 @@ const { criarReserva } = require('../controllers/publicController');
 const { concluirReservaPaga } = require('../helpers/avisosReserva');
 const { enviarEmail } = require('../helpers/emailHelper');
 const { registarUsoVoucher } = require('../controllers/vouchersController');
+
+/* Estes testes usam datas fixas (2026-12-01...): o "hoje" fica antes delas, porque a reserva publica
+   recusa datas passadas */
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] });
+});
+afterEach(() => { jest.useRealTimers(); });
+
 
 function resposta() {
   const res = {};

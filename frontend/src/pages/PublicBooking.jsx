@@ -14,13 +14,14 @@ import { useIsWidget, useWidgetResize } from '../utils/widgetMode';
 import { useBrandColor } from '../utils/brandPalette';
 import { textoBeneficioCancelamento } from '../utils/politicaCancelamento';
 import AvisoReservasFechadas from '../components/servico/AvisoReservasFechadas';
+import { EUR_CVE } from '../utils/cambio';
+import { hojeCaboVerde } from '../utils/hojeCaboVerde';
 import {
   parseMenuMeta, MENU_CATEGORY_LABELS, MENU_ALLERGEN_LABELS, MENU_DIET_LABELS, ZONE_LABELS,
   fmtMoney, MenuCartPicker, RestaurantReservationSection,
 } from '../components/restaurant/RestaurantReservationWidget';
 
 const API     = import.meta.env.VITE_API_URL || 'http://localhost:3001/api/v1';
-const EUR_CVE = 110;
 const FALLBACK_IMGS = [
   'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=80',
   'https://images.unsplash.com/photo-1519046904884-53103b34b206?w=1200&q=80',
@@ -1076,10 +1077,18 @@ function LiveAvailabilitySection({ slug, units, lang, opType, currency, opCurren
   const [loading, setLoading] = useState(false);
   const [checked, setChecked] = useState(false);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = hojeCaboVerde();
 
   async function checkAvailability() {
     if (!date || units.length === 0) return;
+    /* o campo de data deixa escrever um dia passado: nunca ha vagas no passado */
+    if (date < today) {
+      const map = {};
+      units.forEach(u => { map[u.id] = { id: u.id, disponivel: false, ok: true }; });
+      setAvail(map);
+      setChecked(true);
+      return;
+    }
     setLoading(true);
     setChecked(false);
     const results = await Promise.all(
@@ -1618,6 +1627,8 @@ export default function PublicBooking() {
   const [mobileMenu, setMobileMenu]   = useState(false);
   const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
   const [contactSent, setContactSent] = useState(false);
+  const [contactError, setContactError] = useState('');
+  const [contactSending, setContactSending] = useState(false);
   const [viewerCount]           = useState(() => 8 + Math.floor(Math.abs(slug.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % 40));
   const [faqOpen, setFaqOpen]   = useState(null);
   const [copied, setCopied]     = useState(false);
@@ -1683,15 +1694,27 @@ export default function PublicBooking() {
     else scrollTo('servicos');
   }
 
+  /* So mostra "Mensagem enviada" quando o servidor a aceitou; senao explica e mantem o texto escrito */
   async function sendContact(e) {
     e.preventDefault();
+    setContactError('');
+    setContactSending(true);
     try {
-      await fetch(`${API}/public/${slug}/contact`, {
+      const r = await fetch(`${API}/public/${slug}/contact`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(contactForm),
       });
-    } catch { /* silent */ }
-    setContactSent(true);
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error((lang === 'en' ? j.message_en : j.error) || '');
+      }
+      setContactSent(true);
+    } catch (err) {
+      const motivo = err?.message || (lang === 'en' ? 'The message could not be sent.' : 'Não foi possível enviar a mensagem.');
+      setContactError(`${motivo} ${lang === 'en' ? 'Please try again or contact the operator directly.' : 'Tente de novo ou contacte o operador directamente.'}`);
+    } finally {
+      setContactSending(false);
+    }
   }
 
   useEffect(() => {
@@ -2520,11 +2543,14 @@ export default function PublicBooking() {
                     <label className="text-xs font-body font-semibold text-n-600 mb-1 block">
                       {lang === 'en' ? 'Message' : 'Mensagem'} *
                     </label>
-                    <textarea required rows={4} value={contactForm.message} onChange={e => setContactForm(f => ({ ...f, message: e.target.value }))}
+                    <textarea required rows={4} maxLength={5000} value={contactForm.message} onChange={e => setContactForm(f => ({ ...f, message: e.target.value }))}
                       className="w-full border border-n-300 rounded-xl px-4 py-3 font-body text-sm resize-none focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 bg-white" />
                   </div>
-                  <button type="submit"
-                    className="w-full bg-brand-700 text-white font-body font-semibold py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-brand-500 transition-colors">
+                  {contactError && (
+                    <p role="alert" className="text-xs font-body font-semibold text-red-700 bg-red-50 rounded-lg px-3 py-2">{contactError}</p>
+                  )}
+                  <button type="submit" disabled={contactSending}
+                    className="w-full bg-brand-700 text-white font-body font-semibold py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-brand-500 transition-colors disabled:opacity-60">
                     <Send size={14} strokeWidth={1.75} />
                     {lang === 'en' ? 'Send message' : 'Enviar mensagem'}
                   </button>

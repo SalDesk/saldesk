@@ -6,8 +6,8 @@ import { useT } from '../../i18n';
 import { formatarNumero, useLingua } from '../../utils/formatoLingua';
 import { rotuloMes } from '../../utils/rotuloMes';
 import DicaGrafico from './DicaGrafico';
+import { EUR_CVE } from '../../utils/cambio';
 
-const EUR_CVE = 110;
 
 /* Mes abreviado pela lingua do painel (em pt: Jan, Fev, Mar...) */
 function formatPeriodo(p, granularidade, t) {

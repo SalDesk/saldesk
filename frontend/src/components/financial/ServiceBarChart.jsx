@@ -5,8 +5,8 @@ import {
 import { useT } from '../../i18n';
 import { formatarNumero, useLingua } from '../../utils/formatoLingua';
 import DicaGrafico from './DicaGrafico';
+import { EUR_CVE } from '../../utils/cambio';
 
-const EUR_CVE = 110;
 
 function CustomTooltip({ active, payload, currency }) {
   const t = useT();

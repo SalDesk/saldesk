@@ -139,4 +139,16 @@ describe('SISP na pagina publica', () => {
     expect(r.status).toBe('confirmed');
     expect(res.destino).toContain('/book/success');
   });
+
+  it('falha do nosso lado ao tratar a resposta do banco: a pagina nao diz "sem cobranca"', async () => {
+    validarResposta.mockImplementation(() => { throw new Error('assinatura ilegivel'); });
+    const res = await chamar(ctrl.sispCallback, { query: { res: 'r-eur' }, body: {} });
+    expect(res.destino).toContain('/book/cancel?res=r-eur&erro=processamento');
+    validarResposta.mockReset();
+  });
+
+  it('reserva desconhecida na resposta do banco tambem leva a erro de processamento', async () => {
+    const res = await chamar(ctrl.sispCallback, { query: { res: 'nao-existe' }, body: {} });
+    expect(res.destino).toContain('/book/cancel?erro=processamento');
+  });
 });

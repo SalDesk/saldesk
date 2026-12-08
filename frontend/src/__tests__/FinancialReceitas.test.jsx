@@ -150,7 +150,7 @@ describe('Visão Geral: KPIs e gráficos da página', () => {
     expect(screen.getAllByText(cve(1000)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(cve(200)).length).toBeGreaterThan(0); /* transacao t1 */
     const barras = dadosDoGrafico('bar');
-    expect(barras.map(b => b.receita)).toEqual([66000, 44000]);
+    expect(barras.map(b => b.receita)).toEqual([66159, 44106]); /* 600 e 400 EUR a 110,265 */
   });
 });
 
@@ -311,7 +311,7 @@ describe('Gráficos de receitas', () => {
   it('receita_por_periodo_converte_etiquetas_e_valores', () => {
     render(<RevenueChart data={[{ periodo: '2026-11-03', receita: 10, num_reservas: 2 }]} granularidade="day" currency="CVE" />);
     const d = dadosDoGrafico('area');
-    expect(d).toEqual([{ label: '3 Nov', receita: 1100, reservas: 2 }]);
+    expect(d).toEqual([{ label: '3 Nov', receita: 1103, reservas: 2 }]); /* 10 EUR a 110,265 */
     cleanup();
     render(<RevenueChart data={[{ periodo: '2026-11', receita: 10 }]} granularidade="month" currency="EUR" />);
     expect(dadosDoGrafico('area')[0].label).toBe('Nov 2026');

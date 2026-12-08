@@ -40,6 +40,7 @@ import FactosActividade from '../components/servico/FactosActividade';
 import MenuSeccoes from '../components/servico/MenuSeccoes';
 import { useCotacaoEstadia, totalDaCotacao, valorAntesDoDesconto } from '../components/servico/cotacaoEstadia';
 import AvisoCotacaoEstadia from '../components/servico/AvisoCotacaoEstadia';
+import { EUR_CVE } from '../utils/cambio';
 import AvisoReservasFechadas from '../components/servico/AvisoReservasFechadas';
 import SeccoesActividade from '../components/servico/SeccoesActividade';
 import ReservaActividade, { textoDaLinha } from '../components/servico/ReservaActividade';
@@ -87,9 +88,7 @@ function markReviewVoted(id) {
 }
 
 const API     = import.meta.env.VITE_API_URL || 'http://localhost:3001/api/v1';
-/* Cambio fixo confirmado no backend (sispService.js's CVE_PER_EUR) --
-   precisao alinhada com o real (110.265, nao 110). */
-const EUR_CVE = 110.265;
+/* Cambio fixo confirmado no backend (sispService.js's CVE_PER_EUR): utils/cambio.js */
 
 const FALLBACK_IMGS = [
   'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=80',
@@ -636,11 +635,17 @@ function linhasDescontoEstadia(cotacao, op, lang) {
 }
 
 /* ── HotelModal ───────────────────────────────────── */
+/* Lotacao de um quarto para o modal de reserva; sem capacidade definida, 15 (10 adultos + 5 criancas) */
+function lotacaoQuarto(unit) { const c=Number(unit?.capacity); return c>0?c:15; }
+
 function HotelModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
-  const [step,ss]=useState(1); const [ci,sci]=useState(''); const [co,sco]=useState(''); const [adults,sa]=useState(2); const [kids,sk]=useState(0);
+  const [step,ss]=useState(1); const [ci,sci]=useState(''); const [co,sco]=useState(''); const [adults,sa]=useState(()=>Math.min(2,lotacaoQuarto(unit))); const [kids,sk]=useState(0);
   const [info,si]=useState(()=>({name:traveler?.name||'',email:traveler?.email||'',phone:traveler?.phone||'',country:traveler?.country||'',notes:''})); const [pay,sp]=useState('cash'); const [sub,ssub]=useState(false); const [resId,sr]=useState(null); const [resOk,sro]=useState(false); const [pendingRes,spr]=useState(null); const [err,se]=useState(''); const [avail,sav]=useState(null); const [chk,sc]=useState(false); const [policyOk,setPolicyOk]=useState(false);
   const [voucherCode,svc]=useState(null);
   const nights=nts(ci,co);
+  /* Lotacao do quarto (capacity): adultos + criancas nunca passam dela (o servidor recusa acima disso) */
+  const maxAdultos=Math.min(10,lotacaoQuarto(unit)); const maxCriancas=Math.max(0,Math.min(5,lotacaoQuarto(unit)-adults));
+  useEffect(()=>{ if(kids>maxCriancas) sk(maxCriancas); },[maxCriancas]);
   /* Total do servidor (regras de preco e codigo de desconto), o mesmo que a reserva cobra */
   const cot=useCotacaoEstadia({api:API,slug,unitId:unit.id,checkIn:ci,checkOut:co,voucher:voucherCode});
   const totalCot=totalDaCotacao(cot.cotacao); const antesDesconto=valorAntesDoDesconto(cot.cotacao);
@@ -678,7 +683,7 @@ function HotelModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
         {nights>0&&<div className="flex justify-between items-center bg-brand-50 border border-brand-100 rounded-xl px-4 py-2.5"><span className="text-sm font-body font-semibold text-brand-700">{nights} {lang==='en'?(nights===1?'night':'nights'):(nights===1?'noite':'noites')}</span>{total&&<span className="font-display font-bold text-brand-700 text-sm">{total}</span>}</div>}
         <AvisoCotacaoEstadia cot={cot} lang={lang}/>
         {(chk||avail)&&<div className={`rounded-xl px-4 py-3 flex items-center gap-2 text-sm font-body font-semibold ${chk?'bg-n-50 text-n-400':avail?.disponivel?'bg-green-50 text-green-700':'bg-red-50 text-red-700'}`}>{chk?<><div className="w-3.5 h-3.5 rounded-full border-2 border-brand-300 border-t-brand-700 animate-spin flex-shrink-0"/>{lang==='en'?'Checking...':'A verificar...'}</>:<>{avail?.disponivel?(lang==='en'?'Available':'Disponível'):(lang==='en'?'Not available':'Indisponível')}</>}</div>}
-        <div className="grid grid-cols-2 gap-4"><Cnt label={lang==='en'?'Adults (1-10)':'Adultos (1-10)'} val={adults} set={sa} min={1} max={10}/><Cnt label={lang==='en'?'Children (0-5)':'Crianças (0-5)'} val={kids} set={sk} min={0} max={5}/></div>
+        <div className="grid grid-cols-2 gap-4"><Cnt label={lang==='en'?`Adults (1-${maxAdultos})`:`Adultos (1-${maxAdultos})`} val={adults} set={sa} min={1} max={maxAdultos}/><Cnt label={lang==='en'?`Children (0-${maxCriancas})`:`Crianças (0-${maxCriancas})`} val={kids} set={sk} min={0} max={maxCriancas}/></div>
       </div>
       :step===2?<div className="p-5"><p className={SH}>{lang==='en'?'Guest details':'Dados do hóspede'}</p><GF d={info} set={si} lang={lang} emailLocked={!!traveler}><div><label className={LB}>{lang==='en'?'Special requests':'Pedidos especiais'}</label><textarea className={IN+' resize-none'} rows={3} value={info.notes} onChange={e=>si(i=>({...i,notes:e.target.value}))} placeholder={lang==='en'?'Early check-in, quiet room...':'Early check-in, quarto silencioso...'}/></div></GF></div>
       :<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Review & payment':'Resumo e pagamento'}</p><ST lines={sumL}/>
@@ -856,7 +861,7 @@ function RentACarModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
   const total=totalCot>0?fmtPrice(totalCot,null,op.currency||'EUR','EUR',lang):null;
   const cotPronta=!cot.aCarregar&&!cot.falhou&&!!cot.cotacao&&!cot.cotacao.error;
   const locs=buildLocs(lang, op.islands?.airport_code); const extList=CAR_EXTRAS.filter(e=>ext[e.k]);
-  function buildPayload(){ const notes=[`${lang==='en'?'Pickup':'Levantamento'}: ${pu.loc} ${pu.date} ${pu.time}`,`${lang==='en'?'Return':'Devolução'}: ${re.loc||pu.loc} ${re.date} ${re.time}`,extList.length?`Extras: ${extList.map(e=>lang==='en'?e.en:e.pt).join(', ')}`:'',driverIncluded&&chauffeurRate>0?(lang==='en'?'Chauffeur included':'Motorista incluído'):'' ].filter(Boolean).join('. '); return {unit_id:unit.id,customer_name:drv.name,customer_email:drv.email,customer_phone:drv.phone||null,customer_country:drv.country||null,check_in:pu.date,check_out:re.date,guests:1,notes,driver_included:driverIncluded&&chauffeurRate>0,voucher_code:voucherCode||undefined,ref_code:refCode||undefined,payment_method:pay}; }
+  function buildPayload(){ const notes=[`${lang==='en'?'Pickup':'Levantamento'}: ${pu.loc} ${pu.date} ${pu.time}`,`${lang==='en'?'Return':'Devolução'}: ${re.loc||pu.loc} ${re.date} ${re.time}`,extList.length?`Extras: ${extList.map(e=>lang==='en'?e.en:e.pt).join(', ')}`:'',driverIncluded&&chauffeurRate>0?(lang==='en'?'Chauffeur included':'Motorista incluído'):'',drv.license?`${lang==='en'?'Driving licence':'Carta de condução'}: ${drv.license.trim()}${drv.licCountry?` (${drv.licCountry.trim()})`:''}`:'',drv.age?`${lang==='en'?'Driver age':'Idade do condutor'}: ${drv.age}`:'' ].filter(Boolean).join('. '); return {unit_id:unit.id,customer_name:drv.name,customer_email:drv.email,customer_phone:drv.phone||null,customer_country:drv.country||null,check_in:pu.date,check_out:re.date,guests:1,notes,driver_included:driverIncluded&&chauffeurRate>0,voucher_code:voucherCode||undefined,ref_code:refCode||undefined,payment_method:pay}; }
   const postGen=useRef(0);
   useEffect(()=>{ if(step<3){ postGen.current++; if(pendingRes) spr(null); ssub(false); } },[step]);
   /* Voucher mudado ja com a reserva PayPal publicada (ou a caminho): essa reserva tem o total antigo.

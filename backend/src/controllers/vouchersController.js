@@ -1,4 +1,5 @@
 const { supabaseAdmin } = require('../config/supabase');
+const { hojeCaboVerde } = require('../helpers/pedidoAvaliacao');
 
 function getOperatorId(req) {
   return req.operator?.id || req.staff?.operator_id;
@@ -104,7 +105,8 @@ async function validarVoucher(operatorId, code, unitId, amount) {
 
   if (!voucher) return { valid: false, error: 'Codigo invalido' };
   if (!voucher.active) return { valid: false, error: 'Codigo inactivo' };
-  if (voucher.expires_at && new Date(voucher.expires_at) < new Date()) return { valid: false, error: 'Codigo expirado' };
+  /* expires_at e uma data (ultimo dia valido): vale ate ao fim desse dia em Cabo Verde */
+  if (voucher.expires_at && String(voucher.expires_at).slice(0, 10) < hojeCaboVerde()) return { valid: false, error: 'Codigo expirado' };
   if (voucher.max_uses > 0 && voucher.uses_count >= voucher.max_uses) return { valid: false, error: 'Codigo esgotado' };
   if (voucher.min_amount > 0 && amount < voucher.min_amount) return { valid: false, error: `Minimo de reserva: ${voucher.min_amount}` };
   if (voucher.unit_ids?.length > 0 && unitId && !voucher.unit_ids.includes(unitId)) return { valid: false, error: 'Codigo nao aplicavel a este servico' };

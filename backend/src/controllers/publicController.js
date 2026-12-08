@@ -2,7 +2,7 @@ const { supabaseAdmin } = require('../config/supabase');
 const { estadoInicialReserva } = require('../helpers/politicaOperador');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { frontendBase } = require('../utils/urls');
-const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes } = require('../helpers/bookingHelpers');
+const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes, perdeuOLugar } = require('../helpers/bookingHelpers');
 const { obterOuCriarCliente, procurarClientePorEmail } = require('../helpers/customerHelper');
 const chatSessao = require('../helpers/chatPublicoSessao');
 const { enviarEmail } = require('../helpers/emailHelper');
@@ -20,7 +20,8 @@ const { notifyOperator } = require('../services/pushService');
 const { emitToOperator } = require('../services/socketService');
 const { validarConfig, deveResponder, textoDaResposta, JANELA_SILENCIO_HORAS } = require('../helpers/chatAutoReply');
 const { filtroOrIlike } = require('../helpers/pesquisaTexto');
-const { validarDatasEstadia, precoEstadia } = require('../helpers/reservaEstadia');
+const { validarDatasEstadia, precoEstadia, dataValida } = require('../helpers/reservaEstadia');
+const { hojeCaboVerde } = require('../helpers/pedidoAvaliacao');
 const {
   CAMPOS_PLANO, reservasAbertas, RESPOSTA_RESERVAS_FECHADAS, semCamposPlano, emailValido, pessoasValidas,
 } = require('../helpers/reservaPublica');
@@ -96,10 +97,22 @@ async function verificarDisponibilidadePublica(req, res, next) {
       return res.status(400).json({ error: 'Checkout deve ser posterior ao check-in', code: 'INVALID_DATES' });
     }
 
+    /* So unidades do operador do :slug */
+    const { data: operator } = await supabaseAdmin
+      .from('operators')
+      .select('id, operator_type')
+      .eq('slug', req.params.slug)
+      .eq('onboarding_complete', true)
+      .maybeSingle();
+    if (!operator) {
+      return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
+    }
+
     const { data: unit } = await supabaseAdmin
       .from('units')
       .select('*, pricing_rules(*)')
       .eq('id', unitId)
+      .eq('operator_id', operator.id)
       .eq('status', 'active')
       .single();
 
@@ -108,7 +121,20 @@ async function verificarDisponibilidadePublica(req, res, next) {
     }
 
     const co = effectiveCheckOut || effectiveCheckIn;
-    const disponivel = await verificarDisponibilidade(supabaseAdmin, unitId, effectiveCheckIn, co);
+    /* Actividades: a mesma regra do calendario da pagina (diasLivresDoMes) -- com horarios ha
+       vagas enquanto algum horario tiver lugar; sem horarios, uma reserva por dia. Dias passados
+       nunca estao livres. Os outros tipos mantem a regra das datas (e contam os retidos da GYG). */
+    let disponivel;
+    if (operator.operator_type === 'activity') {
+      if (!dataValida(effectiveCheckIn)) {
+        return res.status(400).json({ error: 'Data inválida', code: 'INVALID_DATES' });
+      }
+      const mes = await diasLivresDoMes(supabaseAdmin, unit, parseUnitMeta(unit), { month: effectiveCheckIn.slice(0, 7), agora: new Date() });
+      disponivel = !!mes.days[effectiveCheckIn];
+    } else {
+      disponivel = effectiveCheckIn >= hojeCaboVerde()
+        && await verificarDisponibilidade(supabaseAdmin, unitId, effectiveCheckIn, co, null, { comHolds: true });
+    }
 
     /* Mesma convencao das restantes correcoes ao motor de precos: calcularPreco
        e por noite/dia (hotel, rent-a-car), reservas de um so dia (tours/
@@ -241,6 +267,15 @@ async function verificarDisponibilidadeRestaurantePublica(req, res, next) {
     if (operator.operator_type !== 'restaurant') {
       return res.status(400).json({ error: 'Operador não é um restaurante', code: 'INVALID_OPERATOR_TYPE' });
     }
+    if (!dataValida(date)) {
+      return res.status(400).json({ error: 'Data inválida', message_en: 'Invalid date', code: 'INVALID_DATES' });
+    }
+    if (date < hojeCaboVerde()) {
+      return res.status(400).json({ error: 'A data escolhida já passou.', message_en: 'The selected date is in the past.', code: 'DATE_IN_PAST' });
+    }
+    if (slotJaComecou(date, time)) {
+      return res.status(400).json({ error: 'Esta hora já passou. Escolha outra hora.', message_en: 'This time has already passed. Please choose another time.', code: 'TIME_IN_PAST' });
+    }
 
     const tables = await listarMesasDisponiveis(supabaseAdmin, operator.id, {
       date, startTime: time, partySize: Number(party_size), zone: zone || null,
@@ -372,6 +407,18 @@ async function criarReserva(req, res, next) {
     if (isEstadia) {
       const errDatas = validarDatasEstadia(check_in, check_out, { rentacar: isRentacar });
       if (errDatas) return res.status(400).json({ error: errDatas.message_pt, message_en: errDatas.message_en, code: errDatas.code });
+    } else {
+      /* Actividades, restaurantes e outros: um dia valido, a partir de hoje (hora de Cabo Verde);
+         a mesa de hoje so numa hora que ainda nao passou */
+      if (!dataValida(check_in)) {
+        return res.status(400).json({ error: 'Data inválida', message_en: 'Invalid date', code: 'INVALID_DATES' });
+      }
+      if (check_in < hojeCaboVerde()) {
+        return res.status(400).json({ error: 'A data escolhida já passou.', message_en: 'The selected date is in the past.', code: 'DATE_IN_PAST' });
+      }
+      if (isRestaurant && slotJaComecou(check_in, reservation_time)) {
+        return res.status(400).json({ error: 'Esta hora já passou. Escolha outra hora.', message_en: 'This time has already passed. Please choose another time.', code: 'TIME_IN_PAST' });
+      }
     }
     if (effectiveCheckOut < check_in) {
       return res.status(400).json({ error: 'Checkout deve ser posterior ao check-in', code: 'INVALID_DATES' });
@@ -380,6 +427,7 @@ async function criarReserva(req, res, next) {
     let unit;
     let preOrderValidado = null;
     let activitySlotTime = null;
+    let capacidadeSlot = 0;
     let isGroupBooking = false;
     let precoAct = null;
     let metaActividade = {};
@@ -469,6 +517,15 @@ async function criarReserva(req, res, next) {
       if (!unitRow) {
         return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
       }
+      /* Hotel: o quarto tem lotacao (capacity); mais hospedes do que isso e recusado */
+      const lotacaoQuarto = Number(unitRow.capacity) || 0;
+      if (operator.operator_type === 'hotel' && lotacaoQuarto > 0 && partyEfectivo > lotacaoQuarto) {
+        return res.status(400).json({
+          error: `Este quarto aceita no máximo ${lotacaoQuarto} ${lotacaoQuarto === 1 ? 'hóspede' : 'hóspedes'}.`,
+          message_en: `This room takes at most ${lotacaoQuarto} ${lotacaoQuarto === 1 ? 'guest' : 'guests'}.`,
+          code: 'CAPACITY_EXCEEDED',
+        });
+      }
       unit = unitRow;
 
       /* Slots de hora com capacidade propria (TourForm's TimeSlotsEditor) --
@@ -516,6 +573,7 @@ async function criarReserva(req, res, next) {
           return res.status(400).json({ error: 'Horário inválido para esta actividade', code: 'INVALID_TIME_SLOT' });
         }
         activitySlotTime = slotEscolhido.time;
+        capacidadeSlot = Number(slotEscolhido.capacity) || 0;
         if (slotJaComecou(check_in, slotEscolhido.time)) {
           return res.status(409).json({ error: 'Este horário já começou', code: 'UNAVAILABLE' });
         }
@@ -526,7 +584,7 @@ async function criarReserva(req, res, next) {
       } else {
         await procurarDuplicados(null);
         verificarLugar = async () => (
-          await verificarDisponibilidade(supabaseAdmin, unit_id, check_in, effectiveCheckOut, naoContam())
+          await verificarDisponibilidade(supabaseAdmin, unit_id, check_in, effectiveCheckOut, naoContam(), { comHolds: true })
             ? null : { error: 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
       }
       const semLugar = await verificarLugar();
@@ -728,6 +786,17 @@ async function criarReserva(req, res, next) {
       throw error;
     }
 
+    /* Actividades (lugares partilhados, sem restricao na BD): duas reservas ao mesmo tempo podem
+       passar a verificacao de vagas. Ja gravada, esta confirma que ficou com o lugar; se outra
+       gravada antes o ocupou, e desfeita (ainda sem avisos, uso de voucher nem pagamento). */
+    if (!isRestaurant && !isEstadia
+      && await perdeuOLugar(supabaseAdmin, data, { slotTime: activitySlotTime, capacidade: capacidadeSlot })) {
+      await supabaseAdmin.from('reservations').delete().eq('id', data.id);
+      return res.status(409).json(activitySlotTime
+        ? { error: 'Sem vagas neste horário', message_en: 'No places left at this time', code: 'UNAVAILABLE' }
+        : { error: 'Unidade indisponível nas datas seleccionadas', message_en: 'Not available on the selected dates', code: 'UNAVAILABLE' });
+    }
+
     if (voucherId && !adiar) {
       registarUsoVoucher(voucherId).catch(err => console.error('[Voucher] Erro ao registar uso:', err.message));
     }
@@ -782,7 +851,7 @@ async function criarReserva(req, res, next) {
     dispararSyncImediato(operator.id);
 
     if (!adiar) {
-      await avisarNovaReserva({ reserva: data, operator, unitName: unit.name, totalOperador: total });
+      await avisarNovaReserva({ reserva: data, operator, unitName: unit.name });
     }
 
     return res.status(201).json({
@@ -1128,8 +1197,14 @@ async function slugReviews(req, res, next) {
 async function slugContact(req, res, next) {
   try {
     const { name, email, phone, message } = req.body;
-    if (!email || !message) {
-      return res.status(400).json({ error: 'Email e mensagem são obrigatórios', code: 'MISSING_FIELDS' });
+    if (!email || !message || typeof message !== 'string' || !message.trim()) {
+      return res.status(400).json({ error: 'Email e mensagem são obrigatórios', message_en: 'Email and message are required', code: 'MISSING_FIELDS' });
+    }
+    if (!emailValido(email)) {
+      return res.status(400).json({ error: 'Email inválido', message_en: 'Invalid email', code: 'INVALID_EMAIL' });
+    }
+    if (message.length > 5000 || (name && String(name).length > 120) || (phone && String(phone).length > 40)) {
+      return res.status(400).json({ error: 'Mensagem demasiado longa', message_en: 'Message too long', code: 'MESSAGE_TOO_LONG' });
     }
 
     const { data: operator } = await supabaseAdmin
@@ -1151,8 +1226,10 @@ async function slugContact(req, res, next) {
        nada. Envia agora um email real, mesmo helper ja usado para as
        notificacoes de reserva. */
     if (operator.email) {
+      /* Responder ao email chega ao visitante. Se o envio falhar, fica registado e e reenviado. */
       enviarEmail({
         to: operator.email,
+        replyTo: email.trim(),
         subject: `Nova mensagem de ${name || email} — via a sua página SalDesk`,
         text: `Nome: ${name || 'Não indicado'}\nEmail: ${email}\nTelefone: ${phone || 'Não indicado'}\n\nMensagem:\n${message}`,
       }).catch((err) => console.error('[Contacto] Erro ao enviar email ao operador:', err.message));
