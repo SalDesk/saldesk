@@ -7,6 +7,7 @@ const {
   getSlotAvailability,
   getAvailabilityMonth,
   cotarActividade,
+  cotarEstadia,
   verificarDisponibilidadeRestaurantePublica,
   criarReserva,
   discover,
@@ -78,6 +79,7 @@ router.get('/:slug/units/:unitId/reviews', getUnitReviews);
 router.get('/:slug/units/:unitId/slot-availability', getSlotAvailability);
 router.get('/:slug/units/:unitId/availability-month', getAvailabilityMonth);
 router.get('/:slug/units/:unitId/quote', cotarActividade);
+router.get('/:slug/units/:unitId/quote-stay', cotarEstadia);
 router.post('/:slug/units/:unitId/reviews/:reviewId/helpful', publicLimiter, marcarReviewUtil);
 router.post('/:slug/units/:unitId/call-waiter', publicLimiter, callWaiter);
 router.post('/:slug/units/:unitId/orders', publicLimiter, createOrder);

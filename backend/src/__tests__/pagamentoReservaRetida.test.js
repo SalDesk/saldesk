@@ -731,3 +731,21 @@ describe('SISP', () => {
     expect(enviarEmail).not.toHaveBeenCalledWith(expect.objectContaining({ to: 'ana@x.cv' }));
   });
 });
+
+/* Pagina publica, grave 2 (2026-12-08): subscricao inactiva fecha os pagamentos online novos */
+describe('subscricao do operador inactiva', () => {
+  test('create-intent recusado com 403 BOOKINGS_CLOSED e nenhuma ordem PayPal', async () => {
+    mockBD.operators[0].plan_status = 'suspended';
+    const res = await chamar(ctrl.publicCreatePaypalIntent, { body: { reservation_id: 'r1' } });
+    expect(createOrder).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(403);
+    expect(res.corpo.code).toBe('BOOKINGS_CLOSED');
+  });
+
+  test('SISP recusado com trial expirado e nenhum pedido ao banco', async () => {
+    Object.assign(mockBD.operators[0], { plan_status: 'trial', trial_ends_at: '2020-01-01T00:00:00Z', plan_paid_until: null });
+    const res = await chamar(ctrl.publicInitSisp, { body: { reservation_id: 'r1' } });
+    expect(construirPedidoPagamento).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(403);
+  });
+});

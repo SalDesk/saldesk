@@ -10,6 +10,7 @@ const { gerarReciboBuffer } = require('../helpers/receiptPdf');
 const { enviarEmail } = require('../helpers/emailHelper');
 const { prepararPagamento, registarPagoSemLugar, registarPagamentoDuplicado } = require('../helpers/lugarRetido');
 const { concluirReservaPaga } = require('../helpers/avisosReserva');
+const { CAMPOS_PLANO, reservasAbertas, RESPOSTA_RESERVAS_FECHADAS } = require('../helpers/reservaPublica');
 
 /* Reserva paga com tudo o que o recibo e os avisos adiados precisam. */
 const COLUNAS_RESERVA_PAGA = '*, units(name), operators(id, name, slug, address, email, phone, currency, language, logo_url, push_subscription)';
@@ -124,7 +125,7 @@ function valorEmCve(total, moeda) {
 async function lerReservaParaPagamento(reservationId) {
   const { data } = await supabaseAdmin
     .from('reservations')
-    .select('id, operator_id, total_price, operators(currency)')
+    .select(`id, operator_id, total_price, operators(currency, ${CAMPOS_PLANO})`)
     .eq('id', reservationId)
     .maybeSingle();
   return data || null;
@@ -190,6 +191,8 @@ async function publicCreatePaypalIntent(req, res, next) {
     if (!preparado.ok && preparado.code === 'HOLD_EXPIRED') return responderLugarPerdido(res);
     const reserva = preparado.ok ? await lerReservaParaPagamento(reservation_id) : null;
     if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
+    /* Subscricao do operador inactiva: sem pagamentos online novos (o operador nao veria a reserva) */
+    if (!reservasAbertas(reserva.operators)) return res.status(403).json(RESPOSTA_RESERVAS_FECHADAS);
     const eur = valorEmEur(reserva.total_price, reserva.operators?.currency);
     if (!(eur > 0)) return res.status(400).json({ error: 'Esta reserva não tem valor a pagar', code: 'NOTHING_TO_PAY' });
     const amount = eur.toFixed(2);
@@ -501,6 +504,8 @@ async function publicInitSisp(req, res, next) {
     if (!preparado.ok && preparado.code === 'HOLD_EXPIRED') return responderLugarPerdido(res);
     const reserva = preparado.ok ? await lerReservaParaPagamento(reservation_id) : null;
     if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
+    /* Subscricao do operador inactiva: sem pagamentos online novos (o operador nao veria a reserva) */
+    if (!reservasAbertas(reserva.operators)) return res.status(403).json(RESPOSTA_RESERVAS_FECHADAS);
     const cve = valorEmCve(reserva.total_price, reserva.operators?.currency);
     if (!(cve > 0)) return res.status(400).json({ error: 'Esta reserva não tem valor a pagar', code: 'NOTHING_TO_PAY' });
 

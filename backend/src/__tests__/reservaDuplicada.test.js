@@ -468,6 +468,8 @@ describe('criarReserva: duplicados', () => {
   });
 
   it('rent-a-car: pedir motorista depois de reservar sem motorista cria outra reserva', async () => {
+    /* estadias recusam datas passadas: o relogio fica antes de 2026-12-01 */
+    jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] });
     estado.operador = { ...estado.operador, operator_type: 'rentacar' };
     calcularPreco.mockReturnValue({ total: 100, dias: 2 });
     parseUnitMeta.mockImplementation(() => ({ chauffeur_daily_rate: 50 }));
@@ -479,6 +481,7 @@ describe('criarReserva: duplicados', () => {
     expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-03', []);
     const insert = reservasOps().find((o) => o.tipo === 'insert');
     expect(insert.payload).toMatchObject({ driver_included: true, total_price: 200 });
+    jest.useRealTimers();
   });
 
   it('mesa com pre-pedido nunca se devolve como repetida', async () => {
