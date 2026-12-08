@@ -669,6 +669,71 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     expect(corpoDe('/public/demo/reservations')).toMatchObject({ voucher_code: 'VERAO', payment_method: 'paypal' });
   });
 
+  /* Hotel: abre o modal, escolhe 27 a 29 e espera a disponibilidade */
+  async function abrirHotelComDatas(cotacao) {
+    redeDaReserva({ op: operador({ operator_type: 'hotel' }), cotacao });
+    const base = global.fetch;
+    global.fetch = vi.fn((u, o) => {
+      if (String(u).includes('/public/demo/availability?')) return resposta({ data: { disponivel: true } });
+      return base(u, o);
+    });
+    montar();
+    await screen.findByText('Passeio de buggy', { selector: 'h1' });
+    fireEvent.click(screen.getAllByRole('button', { name: /Reservar Agora/ })[0]);
+    expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
+    const [entrada, saida] = modal().querySelectorAll('input[type="date"]');
+    fireEvent.change(entrada, { target: { value: '2026-11-27' } });
+    fireEvent.change(saida, { target: { value: '2026-11-29' } });
+    expect(await within(modal()).findByText('Disponível', {}, { timeout: 3000 })).toBeInTheDocument();
+  }
+
+  it('hotel: o total do resumo vem da cotacao do servidor (regras de preco e desconto), nao de noites x preco base', async () => {
+    /* preco base 45 x 2 noites daria 90; o servidor cobra 260 com as regras de preco */
+    await abrirHotelComDatas(() => ({ lines: [{ type: 'nights', description: 'Noites', quantity: 2, total: 260 }], total: 260, before: null, dias: 2, error: null }));
+    const pedido = String(pedidos('/quote-stay').pop()[0]);
+    expect(pedido).toContain('/public/demo/units/u1/quote-stay?');
+    expect(pedido).toContain('check_in=2026-11-27');
+    expect(pedido).toContain('check_out=2026-11-29');
+    const continuar = screen.getByRole('button', { name: /Continuar/ });
+    await waitFor(() => expect(continuar).toBeEnabled());
+    fireEvent.click(continuar);
+    await preencherDadosESeguir();
+    const resumo = modal();
+    expect(within(resumo).getByText(/260/)).toBeInTheDocument();
+    expect(within(resumo).queryByText(/€\s?90[.,]00/)).toBeNull();
+  });
+
+  it('hotel: estadia recusada pelo servidor mostra o motivo e nao deixa continuar', async () => {
+    await abrirHotelComDatas(() => ({
+      lines: [], total: 0, before: null, dias: 0,
+      error: { code: 'STAY_TOO_LONG', message_pt: 'Uma reserva online tem no máximo 30 noites. Para mais tempo, contacte o operador.', message_en: 'x' },
+    }));
+    expect(await within(modal()).findByText(/no máximo 30 noites/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continuar/ })).toBeDisabled();
+  });
+
+  it('reservas fechadas (subscricao inactiva): a actividade mostra o aviso com o contacto e nao tem botao de reservar', async () => {
+    redeDaReserva({ op: operador({ booking_open: false, email: 'geral@salaventura.cv', phone: '+238 999 0000' }) });
+    montar();
+    await screen.findByText('Passeio de buggy', { selector: 'h1' });
+    const avisos = await screen.findAllByTestId('reservas-fechadas');
+    expect(avisos.length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Reservas online temporariamente indisponíveis.').length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'geral@salaventura.cv' })).toHaveAttribute('href', 'mailto:geral@salaventura.cv');
+    const coluna = screen.queryByTestId('coluna-reserva');
+    if (coluna) expect(within(coluna).queryByRole('button', { name: /^Reservar/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reservar Agora/ })).toBeNull();
+  });
+
+  it('reservas fechadas (subscricao inactiva): o hotel nao abre o modal de reserva', async () => {
+    redeDaReserva({ op: operador({ operator_type: 'hotel', booking_open: false }) });
+    montar();
+    await screen.findByText('Passeio de buggy', { selector: 'h1' });
+    expect((await screen.findAllByTestId('reservas-fechadas')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /Reservar Agora/ })).toBeNull();
+    expect(screen.queryByText(/Passo \d de 3/)).toBeNull();
+  });
+
   it('coluna_fixa_sem_barra_de_scroll_propria', async () => {
     /* Ecra lg com 760 px: a coluna (1000 px) rola com a pagina e fica presa com topo negativo */
     const matchMediaAntes = window.matchMedia;

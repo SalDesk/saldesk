@@ -13,6 +13,7 @@ import QRCode from 'qrcode';
 import { useIsWidget, useWidgetResize } from '../utils/widgetMode';
 import { useBrandColor } from '../utils/brandPalette';
 import { textoBeneficioCancelamento } from '../utils/politicaCancelamento';
+import AvisoReservasFechadas from '../components/servico/AvisoReservasFechadas';
 import {
   parseMenuMeta, MENU_CATEGORY_LABELS, MENU_ALLERGEN_LABELS, MENU_DIET_LABELS, ZONE_LABELS,
   fmtMoney, MenuCartPicker, RestaurantReservationSection,
@@ -296,9 +297,11 @@ function WidgetCompacto({ op, units, slug, lang, currency, setCur, toggleLang, i
       </header>
 
       <div className="px-4 sm:px-6 pb-6">
-        {isRestaurant ? (
+        {isRestaurant ? (op.booking_open === false ? (
+          <AvisoReservasFechadas op={op} lang={lang} />
+        ) : (
           <RestaurantReservationSection slug={slug} lang={lang} units={units} opCurrency={op.currency} currency={currency} />
-        ) : units.length > 0 ? (
+        )) : units.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {units.map(unit => (
               <ServiceCard key={unit.id} unit={unit} slug={slug} currency={currency} lang={lang} opCurrency={op.currency} isFirst={false} />
@@ -1999,7 +2002,7 @@ export default function PublicBooking() {
               {lang === 'en' ? ' services available' : ' serviços disponíveis'}
             </span>
           )}
-          {isVerified && (
+          {isVerified && op.booking_open !== false && (
             <>
               <span className="opacity-60">·</span>
               <span className="flex items-center gap-1">
@@ -2010,6 +2013,12 @@ export default function PublicBooking() {
           )}
         </p>
       </div>
+      {/* Subscricao do operador inactiva: a pagina fica visivel, as reservas online fecham */}
+      {op.booking_open === false && (
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 mt-4">
+          <AvisoReservasFechadas op={op} lang={lang} />
+        </div>
+      )}
 
       {/* ── Trust Bar ── */}
       <div className="border-b border-n-100 bg-white">
@@ -2085,15 +2094,21 @@ export default function PublicBooking() {
         <div style={{ order: sectionOrder('services') }}>
           {tableMode ? (
             <>
-              <RestaurantOrderSection slug={slug} table={table} units={units} lang={lang} opCurrency={op.currency} currency={currency} />
+              {op.booking_open === false
+                ? <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6"><AvisoReservasFechadas op={op} lang={lang} /></div>
+                : <RestaurantOrderSection slug={slug} table={table} units={units} lang={lang} opCurrency={op.currency} currency={currency} />}
               <CallWaiterSection slug={slug} table={table} lang={lang} />
             </>
           ) : (
             <>
               <RestaurantMenuSection units={units} lang={lang} opCurrency={op.currency} currency={currency} slug={slug} />
-              <RestaurantReservationSection
-                slug={slug} lang={lang} units={units} opCurrency={op.currency} currency={currency}
-              />
+              {op.booking_open === false ? (
+                <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6"><AvisoReservasFechadas op={op} lang={lang} /></div>
+              ) : (
+                <RestaurantReservationSection
+                  slug={slug} lang={lang} units={units} opCurrency={op.currency} currency={currency}
+                />
+              )}
             </>
           )}
         </div>

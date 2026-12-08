@@ -38,6 +38,9 @@ import GaleriaActividade, { Lightbox } from '../components/servico/GaleriaActivi
 import CabecalhoActividade from '../components/servico/CabecalhoActividade';
 import FactosActividade from '../components/servico/FactosActividade';
 import MenuSeccoes from '../components/servico/MenuSeccoes';
+import { useCotacaoEstadia, totalDaCotacao, valorAntesDoDesconto } from '../components/servico/cotacaoEstadia';
+import AvisoCotacaoEstadia from '../components/servico/AvisoCotacaoEstadia';
+import AvisoReservasFechadas from '../components/servico/AvisoReservasFechadas';
 import SeccoesActividade from '../components/servico/SeccoesActividade';
 import ReservaActividade, { textoDaLinha } from '../components/servico/ReservaActividade';
 import BarraReservaMovel, { irParaReserva } from '../components/servico/BarraReservaMovel';
@@ -417,10 +420,10 @@ function MS({ icon, title, step, lang, onClose, children, onPrev, onNext, nextLa
   );
 }
 
-async function postReservation(slug, payload) {
+async function postReservation(slug, payload, lingua) {
   const r = await fetch(`${API}/public/${slug}/reservations`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error||'Erro ao submeter reserva');
+  if (!r.ok) throw new Error((lingua==='en'&&j.message_en)||j.error||(lingua==='en'?'Could not submit the booking':'Erro ao submeter reserva'));
   return j.data || { id: 'ok' };
 }
 
@@ -623,12 +626,26 @@ function PayPalButton({ slug, reservationId, amount, lang, onSuccess, onError })
   return <div ref={containerRef} />;
 }
 
+/* Linha do desconto (codigo) no resumo de uma estadia, tal como a cotacao do servidor a devolve */
+function linhasDescontoEstadia(cotacao, op, lang) {
+  if (!cotacao || cotacao.error) return [];
+  return (cotacao.lines||[]).filter(l=>l.type==='discount').map(l=>({
+    label: lang==='en'?'Discount':'Desconto',
+    value: `- ${fmtPrice(Math.abs(Number(l.total)||0),null,op.currency||'EUR','EUR',lang)}`,
+  }));
+}
+
 /* ── HotelModal ───────────────────────────────────── */
 function HotelModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
   const [step,ss]=useState(1); const [ci,sci]=useState(''); const [co,sco]=useState(''); const [adults,sa]=useState(2); const [kids,sk]=useState(0);
   const [info,si]=useState(()=>({name:traveler?.name||'',email:traveler?.email||'',phone:traveler?.phone||'',country:traveler?.country||'',notes:''})); const [pay,sp]=useState('cash'); const [sub,ssub]=useState(false); const [resId,sr]=useState(null); const [resOk,sro]=useState(false); const [pendingRes,spr]=useState(null); const [err,se]=useState(''); const [avail,sav]=useState(null); const [chk,sc]=useState(false); const [policyOk,setPolicyOk]=useState(false);
   const [voucherCode,svc]=useState(null);
-  const nights=nts(ci,co); const rawTotal=nights*(unit.base_price||0); const total=nights>0&&unit.base_price?fmtPrice(rawTotal,null,op.currency||'EUR','EUR',lang):null;
+  const nights=nts(ci,co);
+  /* Total do servidor (regras de preco e codigo de desconto), o mesmo que a reserva cobra */
+  const cot=useCotacaoEstadia({api:API,slug,unitId:unit.id,checkIn:ci,checkOut:co,voucher:voucherCode});
+  const totalCot=totalDaCotacao(cot.cotacao); const antesDesconto=valorAntesDoDesconto(cot.cotacao);
+  const total=totalCot>0?fmtPrice(totalCot,null,op.currency||'EUR','EUR',lang):null;
+  const cotPronta=!cot.aCarregar&&!cot.falhou&&!!cot.cotacao&&!cot.cotacao.error;
   useEffect(()=>{ if (!ci||!co||co<=ci){sav(null);return;} const t=setTimeout(async()=>{ sc(true); try{sav((await(await fetch(`${API}/public/${slug}/availability?unitId=${unit.id}&checkIn=${ci}&checkOut=${co}`)).json()).data);}catch{sav(null);}finally{sc(false);} },700); return()=>clearTimeout(t); },[ci,co]);
   function buildPayload(){ const notes=[`${textoAdultos(adults,lang)}, ${textoCriancas(kids,lang)}`,info.notes].filter(Boolean).join('. '); return {unit_id:unit.id,customer_name:info.name,customer_email:info.email,customer_phone:info.phone||null,customer_country:info.country||null,check_in:ci,check_out:co,guests:adults+kids,notes,voucher_code:voucherCode||undefined,ref_code:refCode||undefined,payment_method:pay}; }
   const postGen=useRef(0);
@@ -637,37 +654,39 @@ function HotelModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
      Larga-se como ao voltar atras e publica-se de novo com o voucher (o servidor substitui o lugar retido). */
   const voucherEnviado=buildPayload().voucher_code; const [repost,srp]=useState(0);
   useEffect(()=>{ if(pendingRes||(pay==='paypal'&&sub)){ postGen.current++; spr(null); ssub(false); srp(n=>n+1); } },[voucherEnviado]);
-  useEffect(()=>{ if(step===3&&pay==='paypal'&&!pendingRes&&!sub){ const g=postGen.current; ssub(true); postReservation(slug,buildPayload()).then(r=>{ if(g===postGen.current) spr(r); }).catch(e=>{ if(g===postGen.current) se(e.message); }).finally(()=>{ if(g===postGen.current) ssub(false); }); } },[step,pay,repost]);
+  useEffect(()=>{ if(step===3&&pay==='paypal'&&!pendingRes&&!sub){ const g=postGen.current; ssub(true); postReservation(slug,buildPayload(),lang).then(r=>{ if(g===postGen.current) spr(r); }).catch(e=>{ if(g===postGen.current) se(e.message); }).finally(()=>{ if(g===postGen.current) ssub(false); }); } },[step,pay,repost]);
   function valid(){ if(step===1){if(!ci||!co){se(lang==='en'?'Select both dates':'Seleccione ambas as datas');return false;} if(co<=ci){se(lang==='en'?'Check-out must be after check-in':'Check-out deve ser posterior ao check-in');return false;} if(!avail?.disponivel){se(lang==='en'?'Room unavailable for these dates':'Quarto indisponível nestas datas');return false;}} if(step===2&&(!info.name||!info.email)){se(lang==='en'?'Name and email required':'Nome e email obrigatórios');return false;} se('');return true; }
   async function submit(){
     ssub(true);se('');
     try{
-      const newRes = await postReservation(slug,buildPayload());
-      if (pay==='sisp' && nights>0 && unit.base_price) {
-        await iniciarPagamentoSisp(slug, newRes.id, toCVE(newRes.total_price ?? rawTotal, op.currency), lang);
+      const newRes = await postReservation(slug,buildPayload(),lang);
+      if (pay==='sisp' && Number(newRes.total_price) > 0) {
+        await iniciarPagamentoSisp(slug, newRes.id, toCVE(newRes.total_price, op.currency), lang);
         return;
       }
       sro(newRes.status==='confirmed'); sr(newRes.id);
     }catch(e){se(e.message);}finally{ssub(false);}
   }
   function next(){ if(!valid())return; step<3?ss(s=>s+1):submit(); }
-  const sumL=[{label:lang==='en'?'Room':'Quarto',value:unit.name},{label:'Check-in',value:ci},{label:'Check-out',value:co},{label:lang==='en'?'Nights':'Noites',value:`${nights}`},{label:lang==='en'?'Guests':'Hóspedes',value:`${textoAdultos(adults,lang)}${kids>0?` + ${textoCriancas(kids,lang)}`:''}`},...(total?[{label:'Total',value:fmtTotalBoth(rawTotal,op.currency,lang),hi:true}]:[])];
+  const sumL=[{label:lang==='en'?'Room':'Quarto',value:unit.name},{label:'Check-in',value:ci},{label:'Check-out',value:co},{label:lang==='en'?'Nights':'Noites',value:`${nights}`},{label:lang==='en'?'Guests':'Hóspedes',value:`${textoAdultos(adults,lang)}${kids>0?` + ${textoCriancas(kids,lang)}`:''}`},...linhasDescontoEstadia(cot.cotacao,op,lang),...(total?[{label:'Total',value:fmtTotalBoth(totalCot,op.currency,lang,true),hi:true}]:[])];
   const icon=<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M2 22V10a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12"/><path d="M2 22h20"/><path d="M7 22v-4h10v4"/><rect x="7" y="10" width="4" height="4" rx="1"/><rect x="13" y="10" width="4" height="4" rx="1"/></svg>;
   return (
-    <MS icon={icon} title={lang==='en'?'Book room':'Reservar quarto'} step={step} lang={lang} onClose={onClose} onPrev={()=>ss(s=>s-1)} onNext={next} nextLabel={step<3?(lang==='en'?'Continue':'Continuar'):(lang==='en'?'Confirm booking':'Confirmar reserva')} nextDis={(step===1&&(!avail?.disponivel||chk))||(step===3&&!policyOk)} sub={sub} err={err} ok={!!resId} hideNext={step===3&&pay==='paypal'}>
+    <MS icon={icon} title={lang==='en'?'Book room':'Reservar quarto'} step={step} lang={lang} onClose={onClose} onPrev={()=>ss(s=>s-1)} onNext={next} nextLabel={step<3?(lang==='en'?'Continue':'Continuar'):(lang==='en'?'Confirm booking':'Confirmar reserva')} nextDis={(step===1&&(!avail?.disponivel||chk||!cotPronta))||(step===3&&(!policyOk||!cotPronta))} sub={sub} err={err} ok={!!resId} hideNext={step===3&&pay==='paypal'}>
       {resId?<div className="p-5"><BS resId={resId} lang={lang} type="hotel" confirmed={resOk} onClose={onClose}/></div>
       :step===1?<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Select dates & guests':'Seleccione datas e hóspedes'}</p>
         <div className="grid grid-cols-2 gap-3"><div><label className={LB}>Check-in *</label><input type="date" className={IN} min={TODAY()} value={ci} onChange={e=>sci(e.target.value)}/></div><div><label className={LB}>Check-out *</label><input type="date" className={IN} min={ci||TODAY()} value={co} onChange={e=>sco(e.target.value)}/></div></div>
         {nights>0&&<div className="flex justify-between items-center bg-brand-50 border border-brand-100 rounded-xl px-4 py-2.5"><span className="text-sm font-body font-semibold text-brand-700">{nights} {lang==='en'?(nights===1?'night':'nights'):(nights===1?'noite':'noites')}</span>{total&&<span className="font-display font-bold text-brand-700 text-sm">{total}</span>}</div>}
+        <AvisoCotacaoEstadia cot={cot} lang={lang}/>
         {(chk||avail)&&<div className={`rounded-xl px-4 py-3 flex items-center gap-2 text-sm font-body font-semibold ${chk?'bg-n-50 text-n-400':avail?.disponivel?'bg-green-50 text-green-700':'bg-red-50 text-red-700'}`}>{chk?<><div className="w-3.5 h-3.5 rounded-full border-2 border-brand-300 border-t-brand-700 animate-spin flex-shrink-0"/>{lang==='en'?'Checking...':'A verificar...'}</>:<>{avail?.disponivel?(lang==='en'?'Available':'Disponível'):(lang==='en'?'Not available':'Indisponível')}</>}</div>}
         <div className="grid grid-cols-2 gap-4"><Cnt label={lang==='en'?'Adults (1-10)':'Adultos (1-10)'} val={adults} set={sa} min={1} max={10}/><Cnt label={lang==='en'?'Children (0-5)':'Crianças (0-5)'} val={kids} set={sk} min={0} max={5}/></div>
       </div>
       :step===2?<div className="p-5"><p className={SH}>{lang==='en'?'Guest details':'Dados do hóspede'}</p><GF d={info} set={si} lang={lang} emailLocked={!!traveler}><div><label className={LB}>{lang==='en'?'Special requests':'Pedidos especiais'}</label><textarea className={IN+' resize-none'} rows={3} value={info.notes} onChange={e=>si(i=>({...i,notes:e.target.value}))} placeholder={lang==='en'?'Early check-in, quiet room...':'Early check-in, quarto silencioso...'}/></div></GF></div>
       :<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Review & payment':'Resumo e pagamento'}</p><ST lines={sumL}/>
-        {rawTotal>0&&<VoucherField slug={slug} unitId={unit.id} amount={rawTotal} lang={lang} onApplied={(c)=>svc(c)}/>}
+        {antesDesconto>0&&<VoucherField slug={slug} unitId={unit.id} amount={antesDesconto} lang={lang} onApplied={(c)=>svc(c)}/>}
+        <AvisoCotacaoEstadia cot={cot} lang={lang}/>
         <p className="text-xs font-body font-semibold text-n-700">{lang==='en'?'Payment method':'Método de pagamento'}</p><PO lang={lang} v={pay} set={sp}/>
         <CancelPolicyCheck op={op} lang={lang} checked={policyOk} onChange={setPolicyOk}/>
-        {pay==='paypal'&&(policyOk?<PayPalButton slug={slug} reservationId={pendingRes?.id} amount={toEUR(pendingRes?.total_price ?? rawTotal,op.currency)} lang={lang} onSuccess={()=>{ sro(true); sr(pendingRes?.id); }} onError={se}/>:<p className="text-xs font-body text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{lang==='en'?'Accept the cancellation policy above to pay.':'Aceite a política de cancelamento acima para pagar.'}</p>)}
+        {pay==='paypal'&&(policyOk?<PayPalButton slug={slug} reservationId={pendingRes?.id} amount={toEUR(pendingRes?.total_price ?? totalCot ?? 0,op.currency)} lang={lang} onSuccess={()=>{ sro(true); sr(pendingRes?.id); }} onError={se}/>:<p className="text-xs font-body text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{lang==='en'?'Accept the cancellation policy above to pay.':'Aceite a política de cancelamento acima para pagar.'}</p>)}
       </div>}
     </MS>
   );
@@ -732,12 +751,12 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
      Larga-se como ao voltar atras e publica-se de novo com o voucher (o servidor substitui o lugar retido). */
   const voucherEnviado=buildPayload().voucher_code; const [repost,srp]=useState(0);
   useEffect(()=>{ if(pendingRes||(pay==='paypal'&&sub)){ postGen.current++; spr(null); ssub(false); srp(n=>n+1); } },[voucherEnviado]);
-  useEffect(()=>{ if(step===3&&pay==='paypal'&&!pendingRes&&!sub){ const g=postGen.current; ssub(true); postReservation(slug,buildPayload()).then(r=>{ if(g===postGen.current) spr(r); }).catch(e=>{ if(g===postGen.current) se(e.message); }).finally(()=>{ if(g===postGen.current) ssub(false); }); } },[step,pay,repost]);
+  useEffect(()=>{ if(step===3&&pay==='paypal'&&!pendingRes&&!sub){ const g=postGen.current; ssub(true); postReservation(slug,buildPayload(),lang).then(r=>{ if(g===postGen.current) spr(r); }).catch(e=>{ if(g===postGen.current) se(e.message); }).finally(()=>{ if(g===postGen.current) ssub(false); }); } },[step,pay,repost]);
   function valid(){ if(step===1){if(!date){se(lang==='en'?'Select a date':'Seleccione uma data');return false;} if(hasSlots&&!time){se(lang==='en'?'Select a time slot':'Seleccione um horário');return false;} if(adults<1){se(lang==='en'?'At least 1 adult required':'Mínimo 1 adulto');return false;}} if(step===2&&(!info.name||!info.email)){se(lang==='en'?'Name and email required':'Nome e email obrigatórios');return false;} if(step===2&&info.arrival&&info.departure&&info.departure<info.arrival){se(lang==='en'?'Departure date must be after arrival':'A data de partida deve ser depois da chegada');return false;} se('');return true; }
   async function submit(){
     ssub(true);se('');
     try{
-      const newRes = await postReservation(slug,buildPayload());
+      const newRes = await postReservation(slug,buildPayload(),lang);
       /* Com seleccao, o valor a pagar e o total da reserva gravada no servidor (o mesmo calculo do /quote) */
       if (col ? (pay==='sisp' && Number(newRes.total_price)>0) : (pay==='sisp' && rawTotal>0)) {
         await iniciarPagamentoSisp(slug, newRes.id, toCVE(col ? Number(newRes.total_price) : (newRes.total_price ?? rawTotal), op.currency), lang);
@@ -829,8 +848,13 @@ function RentACarModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
      toggle). chauffeur_daily_rate vem da propria viatura, nunca inventado. */
   const isExecutivo=unit.unit_type==='Executivo';
   const chauffeurRate=isExecutivo?Number(getUnitMeta(unit).chauffeur_daily_rate||0):0;
-  const days=dys(pu.date,re.date); const chauffeurTotal=driverIncluded&&chauffeurRate>0?days*chauffeurRate:0;
-  const rawTotal=days*(unit.base_price||0)+chauffeurTotal; const total=days>0&&unit.base_price?fmtPrice(rawTotal,null,op.currency||'EUR','EUR',lang):null;
+  const days=dys(pu.date,re.date);
+  /* Total do servidor (regras de preco, motorista e codigo de desconto), o mesmo que a reserva cobra */
+  const cot=useCotacaoEstadia({api:API,slug,unitId:unit.id,checkIn:pu.date,checkOut:re.date,driver:driverIncluded&&chauffeurRate>0,voucher:voucherCode});
+  const totalCot=totalDaCotacao(cot.cotacao); const antesDesconto=valorAntesDoDesconto(cot.cotacao);
+  const chauffeurTotal=Number((cot.cotacao?.lines||[]).find(l=>l.type==='chauffeur')?.total)||0;
+  const total=totalCot>0?fmtPrice(totalCot,null,op.currency||'EUR','EUR',lang):null;
+  const cotPronta=!cot.aCarregar&&!cot.falhou&&!!cot.cotacao&&!cot.cotacao.error;
   const locs=buildLocs(lang, op.islands?.airport_code); const extList=CAR_EXTRAS.filter(e=>ext[e.k]);
   function buildPayload(){ const notes=[`${lang==='en'?'Pickup':'Levantamento'}: ${pu.loc} ${pu.date} ${pu.time}`,`${lang==='en'?'Return':'Devolução'}: ${re.loc||pu.loc} ${re.date} ${re.time}`,extList.length?`Extras: ${extList.map(e=>lang==='en'?e.en:e.pt).join(', ')}`:'',driverIncluded&&chauffeurRate>0?(lang==='en'?'Chauffeur included':'Motorista incluído'):'' ].filter(Boolean).join('. '); return {unit_id:unit.id,customer_name:drv.name,customer_email:drv.email,customer_phone:drv.phone||null,customer_country:drv.country||null,check_in:pu.date,check_out:re.date,guests:1,notes,driver_included:driverIncluded&&chauffeurRate>0,voucher_code:voucherCode||undefined,ref_code:refCode||undefined,payment_method:pay}; }
   const postGen=useRef(0);
@@ -839,28 +863,29 @@ function RentACarModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
      Larga-se como ao voltar atras e publica-se de novo com o voucher (o servidor substitui o lugar retido). */
   const voucherEnviado=buildPayload().voucher_code; const [repost,srp]=useState(0);
   useEffect(()=>{ if(pendingRes||(pay==='paypal'&&sub)){ postGen.current++; spr(null); ssub(false); srp(n=>n+1); } },[voucherEnviado]);
-  useEffect(()=>{ if(step===3&&pay==='paypal'&&!pendingRes&&!sub){ const g=postGen.current; ssub(true); postReservation(slug,buildPayload()).then(r=>{ if(g===postGen.current) spr(r); }).catch(e=>{ if(g===postGen.current) se(e.message); }).finally(()=>{ if(g===postGen.current) ssub(false); }); } },[step,pay,repost]);
+  useEffect(()=>{ if(step===3&&pay==='paypal'&&!pendingRes&&!sub){ const g=postGen.current; ssub(true); postReservation(slug,buildPayload(),lang).then(r=>{ if(g===postGen.current) spr(r); }).catch(e=>{ if(g===postGen.current) se(e.message); }).finally(()=>{ if(g===postGen.current) ssub(false); }); } },[step,pay,repost]);
   function valid(){ if(step===1){if(!pu.date||!re.date){se(lang==='en'?'Select pickup and return dates':'Seleccione datas');return false;} if(re.date<=pu.date){se(lang==='en'?'Return after pickup':'Devolução após levantamento');return false;} if(!pu.loc){se(lang==='en'?'Select pickup location':'Seleccione o local');return false;}} if(step===2&&(!drv.name||!drv.email)){se(lang==='en'?'Name and email required':'Nome e email obrigatórios');return false;} if(step===2&&!drv.license){se(lang==='en'?'Driving licence required':'Carta de condução obrigatória');return false;} se('');return true; }
   async function submit(){
     ssub(true);se('');
     try{
-      const newRes = await postReservation(slug,buildPayload());
-      if (pay==='sisp' && days>0 && unit.base_price) {
-        await iniciarPagamentoSisp(slug, newRes.id, toCVE(newRes.total_price ?? rawTotal, op.currency), lang);
+      const newRes = await postReservation(slug,buildPayload(),lang);
+      if (pay==='sisp' && Number(newRes.total_price) > 0) {
+        await iniciarPagamentoSisp(slug, newRes.id, toCVE(newRes.total_price, op.currency), lang);
         return;
       }
       sro(newRes.status==='confirmed'); sr(newRes.id);
     }catch(e){se(e.message);}finally{ssub(false);}
   }
   function next(){ if(!valid())return; step<3?ss(s=>s+1):submit(); }
-  const sumL=[{label:lang==='en'?'Vehicle':'Viatura',value:unit.name},{label:lang==='en'?'Pickup':'Levantamento',value:`${pu.date} ${pu.time} · ${pu.loc}`},{label:lang==='en'?'Return':'Devolução',value:`${re.date} ${re.time} · ${re.loc||pu.loc}`},{label:lang==='en'?'Duration':'Duração',value:`${days} ${lang==='en'?(days===1?'day':'days'):(days===1?'dia':'dias')}`},...(extList.length?[{label:'Extras',value:extList.map(e=>lang==='en'?e.en:e.pt).join(' · ')}]:[]),...(driverIncluded&&chauffeurTotal>0?[{label:lang==='en'?'Chauffeur':'Motorista',value:fmtPrice(chauffeurTotal,null,op.currency||'EUR','EUR',lang)}]:[]),...(isExecutivo?[{label:lang==='en'?'Deductible':'Franquia',value:lang==='en'?'Waived':'Sem franquia'}]:[]),...(total?[{label:'Total',value:fmtTotalBoth(rawTotal,op.currency,lang),hi:true}]:[])];
+  const sumL=[{label:lang==='en'?'Vehicle':'Viatura',value:unit.name},{label:lang==='en'?'Pickup':'Levantamento',value:`${pu.date} ${pu.time} · ${pu.loc}`},{label:lang==='en'?'Return':'Devolução',value:`${re.date} ${re.time} · ${re.loc||pu.loc}`},{label:lang==='en'?'Duration':'Duração',value:`${days} ${lang==='en'?(days===1?'day':'days'):(days===1?'dia':'dias')}`},...(extList.length?[{label:'Extras',value:extList.map(e=>lang==='en'?e.en:e.pt).join(' · ')}]:[]),...(driverIncluded&&chauffeurTotal>0?[{label:lang==='en'?'Chauffeur':'Motorista',value:fmtPrice(chauffeurTotal,null,op.currency||'EUR','EUR',lang)}]:[]),...(isExecutivo?[{label:lang==='en'?'Deductible':'Franquia',value:lang==='en'?'Waived':'Sem franquia'}]:[]),...linhasDescontoEstadia(cot.cotacao,op,lang),...(total?[{label:'Total',value:fmtTotalBoth(totalCot,op.currency,lang,true),hi:true}]:[])];
   return (
-    <MS icon={<Car size={18} strokeWidth={1.75}/>} title={lang==='en'?'Book vehicle':'Reservar viatura'} step={step} lang={lang} onClose={onClose} onPrev={()=>ss(s=>s-1)} onNext={next} nextLabel={step<3?(lang==='en'?'Continue':'Continuar'):(lang==='en'?'Confirm booking':'Confirmar reserva')} nextDis={(step===1&&(!pu.date||!re.date||!pu.loc))||(step===3&&!policyOk)} sub={sub} err={err} ok={!!resId} hideNext={step===3&&pay==='paypal'}>
+    <MS icon={<Car size={18} strokeWidth={1.75}/>} title={lang==='en'?'Book vehicle':'Reservar viatura'} step={step} lang={lang} onClose={onClose} onPrev={()=>ss(s=>s-1)} onNext={next} nextLabel={step<3?(lang==='en'?'Continue':'Continuar'):(lang==='en'?'Confirm booking':'Confirmar reserva')} nextDis={(step===1&&(!pu.date||!re.date||!pu.loc||!cotPronta))||(step===3&&(!policyOk||!cotPronta))} sub={sub} err={err} ok={!!resId} hideNext={step===3&&pay==='paypal'}>
       {resId?<div className="p-5"><BS resId={resId} lang={lang} type="rentacar" confirmed={resOk} onClose={onClose}/></div>
       :step===1?<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Pickup & return':'Levantamento e devolução'}</p>
         <div><p className="text-xs font-body font-bold text-brand-700 uppercase tracking-widest mb-2">{lang==='en'?'Pickup':'Levantamento'}</p><div className="grid grid-cols-2 gap-3 mb-2"><div><label className={LB}>{lang==='en'?'Date':'Data'} *</label><input type="date" className={IN} min={TODAY()} value={pu.date} onChange={e=>spu(p=>({...p,date:e.target.value}))}/></div><div><label className={LB}>{lang==='en'?'Time':'Hora'}</label><input type="time" className={IN} value={pu.time} onChange={e=>spu(p=>({...p,time:e.target.value}))}/></div></div><select className={SEL} value={pu.loc} onChange={e=>spu(p=>({...p,loc:e.target.value}))}><option value="">{lang==='en'?'-- Select location --':'-- Seleccionar local --'}</option>{locs.map(l=><option key={l} value={l}>{l}</option>)}</select></div>
         <div><p className="text-xs font-body font-bold text-brand-700 uppercase tracking-widest mb-2">{lang==='en'?'Return':'Devolução'}</p><div className="grid grid-cols-2 gap-3 mb-2"><div><label className={LB}>{lang==='en'?'Date':'Data'} *</label><input type="date" className={IN} min={pu.date||TODAY()} value={re.date} onChange={e=>sre(p=>({...p,date:e.target.value}))}/></div><div><label className={LB}>{lang==='en'?'Time':'Hora'}</label><input type="time" className={IN} value={re.time} onChange={e=>sre(p=>({...p,time:e.target.value}))}/></div></div><select className={SEL} value={re.loc} onChange={e=>sre(p=>({...p,loc:e.target.value}))}><option value="">{lang==='en'?'Same as pickup':'Mesmo local'}</option>{locs.map(l=><option key={l} value={l}>{l}</option>)}</select></div>
         {days>0&&<div className="flex justify-between items-center bg-brand-50 border border-brand-100 rounded-xl px-4 py-2.5"><span className="text-sm font-body font-semibold text-brand-700">{days} {lang==='en'?(days===1?'day':'days'):(days===1?'dia':'dias')}</span>{total&&<span className="font-display font-bold text-brand-700 text-sm">{total}</span>}</div>}
+        <AvisoCotacaoEstadia cot={cot} lang={lang}/>
       </div>
       :step===2?<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Driver details':'Dados do condutor'}</p><GF d={drv} set={sd} lang={lang} emailLocked={!!traveler}><div className="grid grid-cols-2 gap-3"><div><label className={LB}>{lang==='en'?'Licence no.':'Nº carta'} *</label><input className={IN} value={drv.license} onChange={e=>sd(d=>({...d,license:e.target.value}))} required placeholder="PT-123456"/></div><div><label className={LB}>{lang==='en'?'Issuing country':'País emissor'}</label><input className={IN} value={drv.licCountry} onChange={e=>sd(d=>({...d,licCountry:e.target.value}))} placeholder="Portugal"/></div></div><div><label className={LB}>{lang==='en'?'Driver age':'Idade do condutor'}</label><input className={IN} type="number" min={18} max={99} value={drv.age} onChange={e=>sd(d=>({...d,age:e.target.value}))} placeholder="28"/></div></GF>
         <div><p className="text-xs font-body font-bold text-n-700 mb-3">{lang==='en'?'Extras (optional)':'Extras (opcional)'}</p><div className="grid grid-cols-2 gap-2.5">{CAR_EXTRAS.map(e=><button key={e.k} type="button" onClick={()=>sex(x=>({...x,[e.k]:!x[e.k]}))} className={`p-3 rounded-xl border-2 text-left transition-all ${ext[e.k]?'border-brand-700 bg-brand-50':'border-n-200 hover:border-n-300'}`}><div className="flex items-center gap-2"><div className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-all ${ext[e.k]?'border-brand-700 bg-brand-700':'border-n-300'}`}>{ext[e.k]&&<Check size={10} strokeWidth={3} className="text-white"/>}</div><span className={`text-xs font-body font-semibold ${ext[e.k]?'text-brand-700':'text-n-700'}`}>{lang==='en'?e.en:e.pt}</span></div></button>)}</div></div>
@@ -880,10 +905,11 @@ function RentACarModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
         )}
       </div>
       :<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Review & payment':'Resumo e pagamento'}</p><ST lines={sumL}/>
-        {rawTotal>0&&<VoucherField slug={slug} unitId={unit.id} amount={rawTotal} lang={lang} onApplied={(c)=>svc(c)}/>}
+        {antesDesconto>0&&<VoucherField slug={slug} unitId={unit.id} amount={antesDesconto} lang={lang} onApplied={(c)=>svc(c)}/>}
+        <AvisoCotacaoEstadia cot={cot} lang={lang}/>
         <p className="text-xs font-body font-semibold text-n-700">{lang==='en'?'Payment method':'Método de pagamento'}</p><PO lang={lang} v={pay} set={sp}/>
         <CancelPolicyCheck op={op} lang={lang} checked={policyOk} onChange={setPolicyOk}/>
-        {pay==='paypal'&&(policyOk?<PayPalButton slug={slug} reservationId={pendingRes?.id} amount={toEUR(pendingRes?.total_price ?? rawTotal,op.currency)} lang={lang} onSuccess={()=>{ sro(true); sr(pendingRes?.id); }} onError={se}/>:<p className="text-xs font-body text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{lang==='en'?'Accept the cancellation policy above to pay.':'Aceite a política de cancelamento acima para pagar.'}</p>)}
+        {pay==='paypal'&&(policyOk?<PayPalButton slug={slug} reservationId={pendingRes?.id} amount={toEUR(pendingRes?.total_price ?? totalCot ?? 0,op.currency)} lang={lang} onSuccess={()=>{ sro(true); sr(pendingRes?.id); }} onError={se}/>:<p className="text-xs font-body text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{lang==='en'?'Accept the cancellation policy above to pay.':'Aceite a política de cancelamento acima para pagar.'}</p>)}
       </div>}
     </MS>
   );
@@ -1264,6 +1290,8 @@ function ServiceDetailPagina() {
   const isHotel      = op.operator_type === 'hotel';
   const isRentaCar   = op.operator_type === 'rentacar';
   const isRestaurant = op.operator_type === 'restaurant';
+  /* Subscricao do operador inactiva: a pagina fica visivel, as reservas online fecham */
+  const reservasFechadas = op.booking_open === false;
 
   /* Para um prato/menu de degustação, "reservar" nao abre um modal generico
      -- desloca ate ao widget de reserva completo (mesa+pre-pedido) embutido
@@ -1271,6 +1299,10 @@ function ServiceDetailPagina() {
      Numa actividade leva a coluna de reserva (#reserva), como a barra do telemovel:
      o modal so abre a partir do "Reservar" da coluna, ja com a seleccao. */
   function handleReservarClick() {
+    if (reservasFechadas && !isActivity && !isRestaurant) {
+      document.querySelector('[data-testid="reservas-fechadas"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (isRestaurant) {
       document.getElementById('servicos')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (isActivity) {
@@ -1599,7 +1631,8 @@ function ServiceDetailPagina() {
                   e' desktop-only (lg:) e a barra fixa mobile fica ancorada ao fundo
                   do iframe redimensionado (ate 1600px, ver useWidgetResize), nao ao
                   ecra visivel — sem isto o botao de reserva fica inalcancavel. */}
-              {isWidget && (
+              {isWidget && reservasFechadas && <div className="mt-5"><AvisoReservasFechadas op={op} lang={lang}/></div>}
+              {isWidget && !reservasFechadas && (
                 <button onClick={handleReservarClick}
                   className="w-full mt-5 bg-brand-700 text-white font-body font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 hover:bg-brand-500 transition-colors text-sm shadow-sm">
                   <Calendar size={16} strokeWidth={1.75}/>
@@ -1893,11 +1926,13 @@ function ServiceDetailPagina() {
 
                 {/* CTA buttons */}
                 <div className="px-5 py-5 space-y-3">
+                  {reservasFechadas ? <AvisoReservasFechadas op={op} lang={lang}/> : (
                   <button onClick={handleReservarClick}
                     className="w-full bg-brand-700 text-white font-body font-bold py-4 rounded-xl flex items-center justify-center gap-2 hover:bg-brand-500 transition-colors text-base shadow-sm hover:shadow-md">
                     <Calendar size={18} strokeWidth={1.75}/>
                     {lang==='en'?'Book Now':'Reservar Agora'}
                   </button>
+                  )}
                   <p className="text-center text-xs font-body text-n-400">
                     {lang==='en'?'No charge now — confirm details first':'Sem cobrança agora — confirme os detalhes'}
                   </p>
@@ -1977,6 +2012,7 @@ function ServiceDetailPagina() {
               <aside id="reserva" tabIndex={-1} aria-label={lang==='en'?'Booking':'Reserva'} data-testid="coluna-reserva"
                 className={isWidget ? 'min-w-0 focus:outline-none' : 'lg:col-start-2 lg:row-start-1 min-w-0 focus:outline-none'}>
                 <div ref={colunaColante.ref} style={colunaColante.style} className="lg:sticky lg:top-20 rounded-2xl">
+                  {reservasFechadas ? <AvisoReservasFechadas op={op} lang={lang}/> : (
                   <ReservaActividade api={API} slug={slug} unit={unit} meta={unitMeta} lang={lang}
                     formatarPreco={formatarPrecoReserva} desde={desdeReserva} temPrivado={temPrecoPrivado(unitMeta)}
                     onReservar={reservarSeleccao}>
@@ -1993,6 +2029,7 @@ function ServiceDetailPagina() {
                     </a>
                   )}
                   </ReservaActividade>
+                  )}
                 </div>
               </aside>
               <div className={isWidget ? 'min-w-0' : 'lg:col-start-1 lg:row-start-1 min-w-0'}>
@@ -2007,7 +2044,10 @@ function ServiceDetailPagina() {
       {/* ── Reserva (prato/menu de degustação) — o widget completo (escolha de
           mesa + pré-pedido) fica embutido nesta própria página, com este item
           já pré-adicionado ao carrinho. ── */}
-      {isRestaurant && opUnits.length > 0 && (
+      {isRestaurant && opUnits.length > 0 && reservasFechadas && (
+        <div id="servicos" className="max-w-6xl mx-auto px-4 sm:px-6 pb-12"><AvisoReservasFechadas op={op} lang={lang}/></div>
+      )}
+      {isRestaurant && opUnits.length > 0 && !reservasFechadas && (
         <RestaurantReservationSection
           slug={slug} lang={lang} units={opUnits} opCurrency={op.currency} currency={currency}
           preselectedDishId={unit.id}
@@ -2057,11 +2097,13 @@ function ServiceDetailPagina() {
             <p className="font-display font-bold text-brand-700 text-base leading-tight">{displayPrice}</p>
           </div>
         )}
+        {reservasFechadas ? <div className="flex-1"><AvisoReservasFechadas op={op} lang={lang} compacto/></div> : (
         <button onClick={handleReservarClick}
           className="flex-1 bg-brand-700 text-white font-body font-semibold py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-brand-500 transition-colors text-sm">
           <Calendar size={16} strokeWidth={1.75}/>
           {lang==='en'?'Book Now':'Reservar Agora'}
         </button>
+        )}
         {whatsappUrl && (
           <a href={whatsappUrl} target="_blank" rel="noopener noreferrer"
             className="bg-[#25D366] text-white font-body font-semibold py-3 px-4 rounded-xl flex items-center justify-center">
@@ -2072,7 +2114,7 @@ function ServiceDetailPagina() {
       )}
 
       {/* ── Booking Modal ── */}
-      {bookOpen && (
+      {bookOpen && !reservasFechadas && (
         <BookingModal unit={unit} op={op} slug={slug} lang={lang} onClose={fecharReserva} refCode={refCode} traveler={traveler}
           seleccao={seleccao}/>
       )}

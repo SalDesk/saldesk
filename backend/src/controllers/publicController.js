@@ -20,12 +20,16 @@ const { notifyOperator } = require('../services/pushService');
 const { emitToOperator } = require('../services/socketService');
 const { validarConfig, deveResponder, textoDaResposta, JANELA_SILENCIO_HORAS } = require('../helpers/chatAutoReply');
 const { filtroOrIlike } = require('../helpers/pesquisaTexto');
+const { validarDatasEstadia, precoEstadia } = require('../helpers/reservaEstadia');
+const {
+  CAMPOS_PLANO, reservasAbertas, RESPOSTA_RESERVAS_FECHADAS, semCamposPlano, emailValido, pessoasValidas,
+} = require('../helpers/reservaPublica');
 
 async function getOperador(req, res, next) {
   try {
     const { data: operator, error } = await supabaseAdmin
       .from('operators')
-      .select('id, name, slug, operator_type, email, phone, whatsapp, address, logo_url, cover_images, business_name, tagline, description, onboarding_complete, currency, page_config, island_id, islands(name, slug, airport_code), cancellation_policy_pt, cancellation_policy_en, brand_color, free_cancellation_hours, auto_confirm_bookings')
+      .select(`id, name, slug, operator_type, email, phone, whatsapp, address, logo_url, cover_images, business_name, tagline, description, onboarding_complete, currency, page_config, island_id, islands(name, slug, airport_code), cancellation_policy_pt, cancellation_policy_en, brand_color, free_cancellation_hours, auto_confirm_bookings, ${CAMPOS_PLANO}`)
       .eq('slug', req.params.slug)
       .eq('onboarding_complete', true)
       .single();
@@ -49,8 +53,9 @@ async function getOperador(req, res, next) {
       .eq('status', 'active')
       .order('name');
 
+    /* A pagina fica visivel com a subscricao inactiva; so as reservas fecham */
     return res.json({
-      data: { operator, units: units || [] },
+      data: { operator: { ...semCamposPlano(operator), booking_open: reservasAbertas(operator) }, units: units || [] },
       message: 'Operador encontrado'
     });
   } catch (err) {
@@ -299,7 +304,7 @@ async function criarReserva(req, res, next) {
 
     const { data: operator } = await supabaseAdmin
       .from('operators')
-      .select('id, name, slug, email, phone, currency, language, operator_type, auto_confirm_bookings')
+      .select(`id, name, slug, email, phone, currency, language, operator_type, auto_confirm_bookings, ${CAMPOS_PLANO}`)
       .eq('slug', req.params.slug)
       .eq('onboarding_complete', true)
       .single();
@@ -307,6 +312,8 @@ async function criarReserva(req, res, next) {
     if (!operator) {
       return res.status(404).json({ error: 'Operador não encontrado', code: 'NOT_FOUND' });
     }
+    /* Subscricao suspensa, cancelada ou trial expirado: o operador nao veria a reserva no painel */
+    if (!reservasAbertas(operator)) return res.status(403).json(RESPOSTA_RESERVAS_FECHADAS);
 
     const isRestaurant = operator.operator_type === 'restaurant';
     const isRentacar   = operator.operator_type === 'rentacar';
@@ -317,6 +324,14 @@ async function criarReserva(req, res, next) {
        adultos + criancas (manda sobre party_size/guests); sem divisao, todas
        as pessoas contam como adultos. Outros tipos: party_size || guests || 1. */
     let partyEfectivo = party_size || guests || 1;
+    if (!isActivity) {
+      /* O primeiro valor enviado (party_size, senao guests) tem de ser 1 a 100; sem nenhum, 1 */
+      const pedido = [party_size, guests].find((v) => v !== undefined && v !== null && v !== '');
+      partyEfectivo = pedido === undefined ? 1 : pessoasValidas(pedido);
+      if (partyEfectivo === null) {
+        return res.status(400).json({ error: 'Número de pessoas inválido', message_en: 'Invalid number of guests', code: 'INVALID_GUESTS' });
+      }
+    }
     let splitAdultos = null;
     let splitCriancas = 0;
     if (isActivity) {
@@ -346,8 +361,17 @@ async function criarReserva(req, res, next) {
        colapsar silenciosamente para check_in (reserva de 1 noite/dia sem o
        cliente ter pedido isso). Activity/restaurant continuam a aceitar so
        check_in (reserva de um so dia, por desenho). */
+    if (!emailValido(customer_email)) {
+      return res.status(400).json({ error: 'Email inválido', message_en: 'Invalid email', code: 'INVALID_EMAIL' });
+    }
     if (['hotel', 'rentacar'].includes(operator.operator_type) && !check_out) {
       return res.status(400).json({ error: 'Data de check-out é obrigatória', code: 'MISSING_FIELDS' });
+    }
+    /* Estadias: no maximo 30 noites/dias, a partir de hoje e ate 18 meses a frente */
+    const isEstadia = ['hotel', 'rentacar'].includes(operator.operator_type);
+    if (isEstadia) {
+      const errDatas = validarDatasEstadia(check_in, check_out, { rentacar: isRentacar });
+      if (errDatas) return res.status(400).json({ error: errDatas.message_pt, message_en: errDatas.message_en, code: errDatas.code });
     }
     if (effectiveCheckOut < check_in) {
       return res.status(400).json({ error: 'Checkout deve ser posterior ao check-in', code: 'INVALID_DATES' });
@@ -517,6 +541,7 @@ async function criarReserva(req, res, next) {
     const numPessoas = partyEfectivo;
     let dias = 0;
     let total;
+    let chauffeurPrice = 0;
     if (isRestaurant) {
       total = preOrderValidado?.totalPrice || 0;
     } else if (precoAct) {
@@ -527,25 +552,20 @@ async function criarReserva(req, res, next) {
       // 327) esta dentro do bloco else acima, fora de scope aqui -- reparte
       // o mesmo parseUnitMeta(unit), tal como o codigo original ja fazia.
       total = calcularPrecoPrivado(parseUnitMeta(unit), numPessoas);
+    } else if (isEstadia) {
+      /* Hotel e rent-a-car: o mesmo calculo da cotacao mostrada na pagina (quote-stay), com as
+         regras de preco e, no rent-a-car "Executivo", o motorista (chauffeur_daily_rate da
+         propria viatura; sem esse campo, driver_included e ignorado). */
+      const estadia = precoEstadia(unit, check_in, effectiveCheckOut, { rentacar: isRentacar, driverIncluded: !!driver_included });
+      total = estadia.total;
+      dias = estadia.dias;
+      chauffeurPrice = estadia.chauffeurPrice;
     } else if (effectiveCheckOut === check_in) {
       total = Math.round(Number(unit.base_price || 0) * numPessoas * 100) / 100;
     } else {
       const calc = calcularPreco(unit, check_in, effectiveCheckOut);
       total = calc.total;
       dias = calc.dias;
-    }
-
-    /* Motorista incluido -- extra real de rent-a-car "Executivo" (ao
-       contrario dos extras cosmeticos de CAR_EXTRAS, que so caem em notes).
-       chauffeur_daily_rate vem da propria viatura (meta), nunca inventado;
-       sem esse campo preenchido, driver_included e ignorado. */
-    let chauffeurPrice = 0;
-    if (isRentacar && driver_included && dias > 0) {
-      const vehicleMeta = parseUnitMeta(unit);
-      if (vehicleMeta.chauffeur_daily_rate) {
-        chauffeurPrice = Math.round(Number(vehicleMeta.chauffeur_daily_rate) * dias * 100) / 100;
-        total = Math.round((total + chauffeurPrice) * 100) / 100;
-      }
     }
 
     /* Oferta automatica (so actividades, pela data do servico) ou voucher, o que der mais
@@ -1472,6 +1492,56 @@ async function cotarActividade(req, res, next) {
   } catch (err) { next(err); }
 }
 
+/* ─── Cotacao de estadia (hotel e rent-a-car), mesmo calculo que criarReserva ───
+   GET /:slug/units/:unitId/quote-stay?check_in=&check_out=&driver=1&voucher=
+   A pagina mostra este total (regras de preco, motorista e codigo de desconto) em vez de
+   calcular noites x preco base, para o turista ver o que vai pagar. */
+async function cotarEstadia(req, res, next) {
+  try {
+    const { slug, unitId } = req.params;
+    const texto = (v) => (typeof v === 'string' ? v.trim() : '');
+    const checkIn = texto(req.query.check_in);
+    const checkOut = texto(req.query.check_out);
+    const voucherCode = texto(req.query.voucher);
+    const driverIncluded = req.query.driver === '1' || req.query.driver === 'true';
+
+    const { data: operator } = await supabaseAdmin
+      .from('operators')
+      .select('id, operator_type')
+      .eq('slug', slug)
+      .eq('onboarding_complete', true)
+      .single();
+    if (!operator || !['hotel', 'rentacar'].includes(operator.operator_type)) {
+      return res.status(404).json({ error: 'Serviço não encontrado', code: 'NOT_FOUND' });
+    }
+    const rentacar = operator.operator_type === 'rentacar';
+
+    const { data: unit } = await supabaseAdmin
+      .from('units')
+      .select('*, pricing_rules(*)')
+      .eq('id', unitId)
+      .eq('operator_id', operator.id)
+      .eq('status', 'active')
+      .single();
+    if (!unit) return res.status(404).json({ error: 'Serviço não encontrado', code: 'NOT_FOUND' });
+
+    const errDatas = validarDatasEstadia(checkIn, checkOut, { rentacar });
+    if (errDatas) {
+      return res.json({ data: { lines: [], total: 0, before: null, dias: 0, error: errDatas, voucher_error: null } });
+    }
+
+    const estadia = precoEstadia(unit, checkIn, checkOut, { rentacar, driverIncluded });
+    const desconto = await escolherDesconto({
+      operatorId: operator.id, unitId: unit.id, meta: {}, total: estadia.total, date: checkIn, voucherCode,
+    });
+    const lines = desconto.line ? [...estadia.lines, desconto.line] : estadia.lines;
+    return res.json({ data: {
+      lines, total: desconto.total, before: desconto.before, dias: estadia.dias,
+      error: desconto.error || null, voucher_error: desconto.voucherError || null,
+    } });
+  } catch (err) { next(err); }
+}
+
 /* ─── Unidade específica por slug + unitId ─── */
 async function getUnit(req, res, next) {
   try {
@@ -1479,7 +1549,7 @@ async function getUnit(req, res, next) {
 
     const { data: operator } = await supabaseAdmin
       .from('operators')
-      .select('id, name, slug, operator_type, email, phone, whatsapp, address, logo_url, cover_images, business_name, tagline, currency, description, page_config, brand_color, island_id, islands(name, slug, airport_code), cancellation_policy_pt, cancellation_policy_en, free_cancellation_hours, auto_confirm_bookings, custom_faqs')
+      .select(`id, name, slug, operator_type, email, phone, whatsapp, address, logo_url, cover_images, business_name, tagline, currency, description, page_config, brand_color, island_id, islands(name, slug, airport_code), cancellation_policy_pt, cancellation_policy_en, free_cancellation_hours, auto_confirm_bookings, custom_faqs, ${CAMPOS_PLANO}`)
       .eq('slug', slug)
       .eq('onboarding_complete', true)
       .single();
@@ -1531,7 +1601,7 @@ async function getUnit(req, res, next) {
       .in('status', ['confirmed', 'checked_in', 'checked_out']);
 
     return res.json({
-      data: { operator, unit, related: related || [], recent_bookings: recentBookings || 0 },
+      data: { operator: { ...semCamposPlano(operator), booking_open: reservasAbertas(operator) }, unit, related: related || [], recent_bookings: recentBookings || 0 },
       message: 'Serviço encontrado',
     });
   } catch (err) { next(err); }
@@ -1608,11 +1678,12 @@ async function createOrder(req, res, next) {
 
     const { data: operator } = await supabaseAdmin
       .from('operators')
-      .select('id, name, operator_type, onboarding_complete, push_subscription')
+      .select(`id, name, operator_type, onboarding_complete, push_subscription, ${CAMPOS_PLANO}`)
       .eq('slug', slug)
       .eq('onboarding_complete', true)
       .single();
     if (!operator) return res.status(404).json({ error: 'Operador não encontrado', code: 'NOT_FOUND' });
+    if (!reservasAbertas(operator)) return res.status(403).json(RESPOSTA_RESERVAS_FECHADAS);
     if (operator.operator_type !== 'restaurant') {
       return res.status(400).json({ error: 'Operador não é um restaurante', code: 'INVALID_OPERATOR_TYPE' });
     }
@@ -2094,6 +2165,7 @@ async function listLandmarks(req, res, next) {
 }
 
 module.exports = {
+  cotarEstadia,
   getOperador,
   listIslands,
   listLandmarks,
