@@ -56,7 +56,7 @@ async function lugarAindaLivre(supabase, reserva, agora = new Date()) {
   }
 
   // Alojamento / actividade sem horarios
-  return verificarDisponibilidade(supabase, reserva.unit_id, reserva.check_in, reserva.check_out, reserva.id);
+  return verificarDisponibilidade(supabase, reserva.unit_id, reserva.check_in, reserva.check_out, reserva.id, { comHolds: true });
 }
 
 // Cancela de uma vez todas as reservas com cartao cujo prazo venceu sem pagamento e avisa o operador.

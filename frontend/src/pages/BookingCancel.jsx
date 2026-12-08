@@ -14,10 +14,22 @@ export default function BookingCancel() {
           <XCircle size={32} strokeWidth={2} className="text-red-600" />
         </div>
         <h1 className="font-display font-bold text-xl text-n-900 mb-3">
-          {lang === 'en' ? 'Payment not completed' : 'Pagamento não concluído'}
+          {erro === 'valor'
+            ? (lang === 'en' ? 'Payment incomplete' : 'Pagamento incompleto')
+            : erro === 'processamento'
+            ? (lang === 'en' ? 'Payment status unknown' : 'Estado do pagamento por confirmar')
+            : (lang === 'en' ? 'Payment not completed' : 'Pagamento não concluído')}
         </h1>
         <p className="text-sm font-body text-n-500 leading-relaxed mb-2">
-          {erro === 'lugar'
+          {erro === 'valor'
+            ? (lang === 'en'
+                ? 'We received a payment lower than the booking total, which means the booking is not confirmed yet. The operator will contact you to settle the difference or refund you.'
+                : 'Recebemos um pagamento inferior ao total da reserva, por isso a reserva ainda não está confirmada. O operador vai contactá-lo para acertar a diferença ou devolver o valor.')
+            : erro === 'processamento'
+            ? (lang === 'en'
+                ? 'We could not confirm your payment. If your card was charged, do not pay again: the operator will check the payment and contact you.'
+                : 'Não conseguimos confirmar o seu pagamento. Se o cartão foi debitado, não pague de novo: o operador vai verificar o pagamento e contactá-lo.')
+            : erro === 'lugar'
             ? (lang === 'en'
                 ? 'Your payment was received, but the place had already been taken. The operator will contact you about a refund or a new date.'
                 : 'O pagamento foi recebido, mas o lugar já tinha sido ocupado. O operador vai contactá-lo para o reembolso ou uma nova data.')

@@ -1,6 +1,7 @@
 /* A mesma reserva enviada duas vezes (duplo clique, voltar atras, rede lenta) devolve a primeira;
    um lugar retido antigo do mesmo cliente e substituido em vez de ficar a ocupar vagas. */
 jest.mock('../helpers/bookingHelpers', () => ({
+  perdeuOLugar: jest.fn(() => Promise.resolve(false)),
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),
   verificarDisponibilidadeMesa: jest.fn(() => Promise.resolve(true)),
   verificarDisponibilidadeSlot: jest.fn(() => Promise.resolve(true)),
@@ -72,6 +73,14 @@ const {
 const { enviarEmail } = require('../helpers/emailHelper');
 const { validarVoucher } = require('../controllers/vouchersController');
 const { calcularPreco } = require('../helpers/bookingHelpers');
+
+/* Estes testes usam datas fixas (2026-12-01...): o "hoje" fica antes delas, porque a reserva publica
+   recusa datas passadas */
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] });
+});
+afterEach(() => { jest.useRealTimers(); });
+
 
 const AGORA = new Date('2026-11-21T10:00:00Z');
 const FUTURO = '2026-11-21T10:20:00.000Z';
@@ -282,7 +291,7 @@ describe('criarReserva: duplicados', () => {
     estado.recentes = [antiga];
     const res = await reservar({ payment_method: 'paypal', guests: 3 });
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', ['antiga']);
+    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', ['antiga'], { comHolds: true });
     const ops = reservasOps().filter((o) => o.tipo !== 'select');
     expect(ops.map((o) => o.tipo)).toEqual(['update', 'insert']);
     expect(ops[0].payload).toMatchObject({ status: 'cancelled', cancel_reason: 'replaced' });
@@ -298,7 +307,7 @@ describe('criarReserva: duplicados', () => {
     estado.recentes = [casal1];
     const res = await reservar({ payment_method: 'paypal', customer_name: 'Rui Lopes' });
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', []);
+    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', [], { comHolds: true });
     const ops = reservasOps().filter((o) => o.tipo !== 'select');
     expect(ops.map((o) => o.tipo)).toEqual(['insert']);
   });
@@ -308,7 +317,7 @@ describe('criarReserva: duplicados', () => {
     estado.recentes = [antiga];
     const res = await reservar({ payment_method: 'paypal', guests: 3, customer_name: '  ANA ' });
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', ['antiga']);
+    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', ['antiga'], { comHolds: true });
     const ops = reservasOps().filter((o) => o.tipo !== 'select');
     expect(ops.map((o) => o.tipo)).toEqual(['update', 'insert']);
     expect(ops[0].payload.cancel_reason).toBe('replaced');
@@ -317,7 +326,7 @@ describe('criarReserva: duplicados', () => {
   it('sem reservas recentes: cria como sempre e nao exclui nada', async () => {
     const res = await reservar({});
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', []);
+    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', [], { comHolds: true });
     expect(reservasOps().filter((o) => o.tipo === 'update')).toHaveLength(0);
   });
 
@@ -376,7 +385,7 @@ describe('criarReserva: duplicados', () => {
     })];
     const res = await reservar({ option_id: 'o2' });
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', []);
+    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', [], { comHolds: true });
     const insert = reservasOps().find((o) => o.tipo === 'insert');
     expect(insert.payload.notes).toBe('Opção: Quad 2h');
     expect(insert.payload.total_price).toBe(80);
@@ -394,7 +403,7 @@ describe('criarReserva: duplicados', () => {
     expect(res.status).toHaveBeenCalledWith(201);
     // Nao e a mesma reserva: a primeira conta nas vagas.
     expect(verificarDisponibilidade).toHaveBeenCalledTimes(1);
-    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', []);
+    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-01', [], { comHolds: true });
     const insert = reservasOps().find((o) => o.tipo === 'insert');
     expect(insert.payload.customer_name).toBe('Rui Lopes');
   });
@@ -414,8 +423,8 @@ describe('criarReserva: duplicados', () => {
     const res = await reservar({ voucher_code: 'MENOS20' });
     expect(res.status).toHaveBeenCalledWith(201);
     expect(verificarDisponibilidade).toHaveBeenCalledTimes(2);
-    expect(verificarDisponibilidade).toHaveBeenNthCalledWith(1, expect.anything(), 'u1', '2026-12-01', '2026-12-01', ['antiga']);
-    expect(verificarDisponibilidade).toHaveBeenNthCalledWith(2, expect.anything(), 'u1', '2026-12-01', '2026-12-01', []);
+    expect(verificarDisponibilidade).toHaveBeenNthCalledWith(1, expect.anything(), 'u1', '2026-12-01', '2026-12-01', ['antiga'], { comHolds: true });
+    expect(verificarDisponibilidade).toHaveBeenNthCalledWith(2, expect.anything(), 'u1', '2026-12-01', '2026-12-01', [], { comHolds: true });
     const insert = reservasOps().find((o) => o.tipo === 'insert');
     expect(insert.payload.total_price).toBe(60);
   });
@@ -478,7 +487,7 @@ describe('criarReserva: duplicados', () => {
     })];
     const res = await reservar({ check_out: '2026-12-03', guests: 1, driver_included: true });
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-03', []);
+    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-12-01', '2026-12-03', [], { comHolds: true });
     const insert = reservasOps().find((o) => o.tipo === 'insert');
     expect(insert.payload).toMatchObject({ driver_included: true, total_price: 200 });
     jest.useRealTimers();

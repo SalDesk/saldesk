@@ -734,6 +734,55 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     expect(screen.queryByText(/Passo \d de 3/)).toBeNull();
   });
 
+  it('rent-a-car: a carta de conducao, o pais emissor e a idade chegam ao operador nas notas da reserva', async () => {
+    redeDaReserva({ op: operador({ operator_type: 'rentacar' }), unit: { ...UNIDADE, name: 'Suzuki Jimny', unit_type: 'SUV' } });
+    montar();
+    await screen.findByText('Suzuki Jimny', { selector: 'h1' });
+    fireEvent.click(screen.getAllByRole('button', { name: /Reservar Agora/ })[0]);
+    expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
+    const [levantamento, devolucao] = modal().querySelectorAll('input[type="date"]');
+    fireEvent.change(levantamento, { target: { value: '2026-11-27' } });
+    fireEvent.change(devolucao, { target: { value: '2026-11-29' } });
+    const local = modal().querySelector('select');
+    fireEvent.change(local, { target: { value: local.querySelectorAll('option')[1].value } });
+    const continuar = screen.getByRole('button', { name: /Continuar/ });
+    await waitFor(() => expect(continuar).toBeEnabled());
+    fireEvent.click(continuar);
+    fireEvent.change(await screen.findByPlaceholderText('João Silva'), { target: { value: 'Ana Lima' } });
+    fireEvent.change(screen.getByPlaceholderText('joao@email.com'), { target: { value: 'ana@exemplo.cv' } });
+    fireEvent.change(screen.getByPlaceholderText('PT-123456'), { target: { value: ' AB-998877 ' } });
+    fireEvent.change(screen.getAllByPlaceholderText('Portugal')[1], { target: { value: 'Cabo Verde' } });
+    fireEvent.change(screen.getByPlaceholderText('28'), { target: { value: '34' } });
+    fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
+    expect(await screen.findByText('Passo 3 de 3')).toBeInTheDocument();
+    aceitarPolitica();
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar reserva/ }));
+    await waitFor(() => expect(pedidos('/public/demo/reservations')).toHaveLength(1));
+    const { notes } = corpoDe('/public/demo/reservations');
+    expect(notes).toContain('Carta de condução: AB-998877 (Cabo Verde)');
+    expect(notes).toContain('Idade do condutor: 34');
+  });
+
+  it('hotel: os hospedes nao passam da lotacao do quarto', async () => {
+    redeDaReserva({ op: operador({ operator_type: 'hotel' }), unit: { ...UNIDADE, capacity: 2 } });
+    montar();
+    await screen.findByText('Passeio de buggy', { selector: 'h1' });
+    fireEvent.click(screen.getAllByRole('button', { name: /Reservar Agora/ })[0]);
+    expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
+    expect(within(modal()).getByText('Adultos (1-2)')).toBeInTheDocument();
+    expect(within(modal()).getByText('Crianças (0-0)')).toBeInTheDocument();
+  });
+
+  it('hotel sem lotacao definida mantem 10 adultos e 5 criancas', async () => {
+    redeDaReserva({ op: operador({ operator_type: 'hotel' }), unit: { ...UNIDADE, capacity: null } });
+    montar();
+    await screen.findByText('Passeio de buggy', { selector: 'h1' });
+    fireEvent.click(screen.getAllByRole('button', { name: /Reservar Agora/ })[0]);
+    expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
+    expect(within(modal()).getByText('Adultos (1-10)')).toBeInTheDocument();
+    expect(within(modal()).getByText('Crianças (0-5)')).toBeInTheDocument();
+  });
+
   it('coluna_fixa_sem_barra_de_scroll_propria', async () => {
     /* Ecra lg com 760 px: a coluna (1000 px) rola com a pagina e fica presa com topo negativo */
     const matchMediaAntes = window.matchMedia;

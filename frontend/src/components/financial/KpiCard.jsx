@@ -1,6 +1,6 @@
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { formatarNumero, useLingua } from '../../utils/formatoLingua';
-const EUR_CVE = 110;
+import { EUR_CVE } from '../../utils/cambio';
 function fmtMoney(value, currency) {
   const n = Number(value || 0);
   if (currency === 'CVE') return `${formatarNumero(Math.round(n * EUR_CVE))} CVE`;

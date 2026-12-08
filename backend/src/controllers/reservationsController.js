@@ -178,7 +178,7 @@ async function criar(req, res, next) {
       activitySlotTime = slotEscolhido.time;
       disponivel = await verificarDisponibilidadeSlot(supabaseAdmin, unit_id, check_in, slotEscolhido.time, Number(guests || 1), Number(slotEscolhido.capacity) || 0, null, isGroupBooking);
     } else {
-      disponivel = await verificarDisponibilidade(supabaseAdmin, unit_id, check_in, check_out);
+      disponivel = await verificarDisponibilidade(supabaseAdmin, unit_id, check_in, check_out, null, { comHolds: true });
     }
     if (!disponivel) {
       return res.status(409).json({ error: isRestaurant ? 'Mesa indisponível nesse horário' : activitySlots.length ? 'Sem vagas neste horário' : 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
@@ -468,7 +468,7 @@ async function actualizar(req, res, next) {
         return res.status(400).json({ error: 'Checkout não pode ser anterior ao check-in', code: 'INVALID_DATES' });
       }
 
-      const disponivel = await verificarDisponibilidade(supabaseAdmin, actual.unit_id, newCheckIn, newCheckOut, req.params.id);
+      const disponivel = await verificarDisponibilidade(supabaseAdmin, actual.unit_id, newCheckIn, newCheckOut, req.params.id, { comHolds: true });
       if (!disponivel) {
         return res.status(409).json({ error: 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
       }

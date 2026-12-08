@@ -10,6 +10,14 @@ jest.mock('../helpers/bookingHelpers', () => ({
 }));
 
 const bh = require('../helpers/bookingHelpers');
+
+/* Estes testes usam datas fixas (2026-12-01...): o "hoje" fica antes delas, porque a reserva publica
+   recusa datas passadas */
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] });
+});
+afterEach(() => { jest.useRealTimers(); });
+
 const {
   MINUTOS_RETENCAO, eMetodoCartao, fimDaRetencao, lugarAindaLivre, expirarReservasNaoPagas,
 } = require('../helpers/lugarRetido');
@@ -132,6 +140,6 @@ describe('lugarAindaLivre', () => {
     const { sb } = mockSupabase({ unit: { id: 'u1' } });
     bh.parseUnitMeta.mockReturnValue({});
     expect(await lugarAindaLivre(sb, base, agora)).toBe(true);
-    expect(bh.verificarDisponibilidade).toHaveBeenCalledWith(sb, 'u1', '2026-12-05', '2026-12-05', 'r1');
+    expect(bh.verificarDisponibilidade).toHaveBeenCalledWith(sb, 'u1', '2026-12-05', '2026-12-05', 'r1', { comHolds: true });
   });
 });

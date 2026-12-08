@@ -2,11 +2,12 @@ import { RefreshCw } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { formatarData, formatarNumero } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
+import { EUR_CVE } from '../../utils/cambio';
 
 /* ── constants ── */
-/* Taxa fixa do escudo (a mesma dos pagamentos e recibos no servidor). O Financeiro conta em euros:
-   o botao CVE so muda a forma de mostrar. */
-export const EUR_CVE = 110.265;
+/* Taxa fixa do escudo (a mesma dos pagamentos e recibos no servidor, utils/cambio.js). O Financeiro
+   conta em euros: o botao CVE so muda a forma de mostrar. */
+export { EUR_CVE };
 
 /* Despesas e receitas manuais guardam a moeda em que foram lancadas: converter para euros antes de
    somar ou mostrar (e o botao CVE volta a mostrar o valor original). */
