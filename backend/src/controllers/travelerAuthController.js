@@ -385,7 +385,8 @@ async function forgotPassword(req, res, next) {
           name: link.user?.user_metadata?.name,
           link: link.properties.action_link,
         });
-        await enviarEmail({ to: email, subject, html, text });
+        /* segredos: o link de recuperacao nao vai na copia para contacto@ */
+        await enviarEmail({ to: email, subject, html, text, segredos: [link.properties.action_link] });
       }
     } catch (err) {
       console.error('[Viajante ForgotPassword] Erro ao gerar/enviar link:', err.message);

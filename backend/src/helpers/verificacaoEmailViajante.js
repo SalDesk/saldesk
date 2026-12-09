@@ -47,7 +47,7 @@ async function enviarPedidoVerificacao(supabase, user, { nome, idioma } = {}) {
   if (error) throw error;
   const link = `${frontendBase()}/viajante/confirmar-email?u=${encodeURIComponent(user.id)}&t=${codigo}`;
   const { subject, html, text } = travelerVerifyEmail({ name: nome, link, lang: idioma === 'en' ? 'en' : 'pt' });
-  await enviarEmail({ to: user.email, subject, html, text });
+  await enviarEmail({ to: user.email, subject, html, text, segredos: [link, codigo] });
 }
 
 /* 'ok' (confirmado agora ou ja estava) | 'expirado' | 'invalido' */

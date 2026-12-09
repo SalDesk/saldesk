@@ -1362,7 +1362,7 @@ async function enviarCodigoChat(operator, customer, lang) {
     : [`O seu código é ${codigo}.`, 'Escreva-o no chat da página para continuar a conversa. É válido durante 10 minutos.', 'Se não pediu este código, pode ignorar este email.'];
   const html = `<p>${escaparHtml(linhas[0]).replace(codigo, `<strong style="font-size:20px;letter-spacing:2px">${codigo}</strong>`)}</p><p>${escaparHtml(linhas[1])}</p><p style="color:#6B7280">${escaparHtml(linhas[2])}</p>`;
   try {
-    await enviarEmail({ to: customer.email, subject, text: linhas.join('\n\n'), html, fromName: nome, kind: 'chat_codigo' });
+    await enviarEmail({ to: customer.email, subject, text: linhas.join('\n\n'), html, fromName: nome, kind: 'chat_codigo', segredos: [String(codigo)] });
   } catch (err) {
     console.error('[chat] codigo nao enviado:', err.message);
   }

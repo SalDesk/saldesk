@@ -486,7 +486,7 @@ async function sendOperatorFirstAccess(req, res, next) {
     const { subject, html, text } = operatorFirstAccessEmail({
       name: operator.name, operatorName: operator.name, link: link.properties.action_link,
     });
-    await enviarEmail({ to: operator.email, subject, html, text });
+    await enviarEmail({ to: operator.email, subject, html, text, segredos: [link.properties.action_link] });
 
     const log   = Array.isArray(operator.notes_log) ? operator.notes_log : [];
     const entry = { text: 'Email de primeiro acesso ao painel enviado', at: new Date().toISOString(), type: 'first_access' };
@@ -685,7 +685,7 @@ async function convertLead(req, res, next) {
       });
       if (!linkErr && link?.properties?.action_link) {
         const { subject, html, text } = operatorFirstAccessEmail({ name: operator.name, operatorName: operator.name, link: link.properties.action_link });
-        await enviarEmail({ to: lead.email, subject, html, text });
+        await enviarEmail({ to: lead.email, subject, html, text, segredos: [link.properties.action_link] });
       }
     } catch { /* nao bloquear a conversao se o email de acesso falhar */ }
 

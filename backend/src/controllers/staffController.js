@@ -197,7 +197,7 @@ async function createAccount(req, res, next) {
       operatorName: req.operator.business_name || req.operator.name,
       link: link?.properties?.action_link,
     });
-    await enviarEmail({ to: staff.email, subject, html, text });
+    await enviarEmail({ to: staff.email, subject, html, text, segredos: [link?.properties?.action_link] });
 
     return res.status(201).json({ data: { user_id: created.user.id }, message: 'Conta criada e email enviado' });
   } catch (err) { next(err); }
