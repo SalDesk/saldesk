@@ -54,13 +54,13 @@ async function escolherDesconto({ operatorId, unitId, meta, total, date, voucher
     if (resultado && resultado.valid) return { ...comOferta, voucherIgnored: true };
     return {
       ...comOferta,
-      voucherError: { code: 'INVALID_VOUCHER', message_pt: (resultado && resultado.error) || 'Código inválido', message_en: 'Invalid code' },
+      voucherError: { code: 'INVALID_VOUCHER', message_pt: (resultado && resultado.error) || 'Código inválido', message_en: (resultado && resultado.error_en) || 'Invalid code' },
     };
   }
 
   return {
     ...semDesconto,
-    error: { code: 'INVALID_VOUCHER', message_pt: (resultado && resultado.error) || 'Código inválido', message_en: 'Invalid code' },
+    error: { code: 'INVALID_VOUCHER', message_pt: (resultado && resultado.error) || 'Código inválido', message_en: (resultado && resultado.error_en) || 'Invalid code' },
   };
 }
 

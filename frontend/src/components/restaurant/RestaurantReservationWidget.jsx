@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Check, X, ArrowRight } from 'lucide-react';
 import { EUR_CVE } from '../../utils/cambio';
 import { hojeCaboVerde } from '../../utils/hojeCaboVerde';
+import { erroDoServidor } from '../../utils/mensagemErro';
 
 /* Extraído de PublicBooking.jsx para ser reutilizado também pela ficha
    própria de um prato/menu de degustação (ServiceDetail.jsx) -- mesmo
@@ -289,7 +290,7 @@ export function RestaurantReservationSection({ slug, lang, units, opCurrency, cu
       if (!r.ok) {
         /* Recusa do servidor (data ou hora ja passada...): mostra o motivo, nunca "sem mesas" */
         setTables(null);
-        setError((lang === 'en' ? j.message_en : j.error) || (lang === 'en' ? 'Could not check availability. Try again.' : 'Não foi possível verificar disponibilidade. Tente novamente.'));
+        setError(erroDoServidor(j, lang, lang === 'en' ? 'Could not check availability. Try again.' : 'Não foi possível verificar disponibilidade. Tente novamente.'));
         return;
       }
       setTables(j.data?.tables || []);
@@ -335,7 +336,7 @@ export function RestaurantReservationSection({ slug, lang, units, opCurrency, cu
         }),
       });
       const j = await r.json();
-      if (!r.ok) throw new Error((lang === 'en' ? j.message_en : j.error) || j.error || (lang === 'en' ? 'Could not submit reservation' : 'Erro ao submeter reserva'));
+      if (!r.ok) throw new Error(erroDoServidor(j, lang, lang === 'en' ? 'Could not submit reservation' : 'Erro ao submeter reserva'));
       if (cartEntries.length && j.pre_order?.created === false) setPreOrderFailed(true);
       setResStatus(j.data?.status || null);
       setResId(j.data?.id || 'ok');

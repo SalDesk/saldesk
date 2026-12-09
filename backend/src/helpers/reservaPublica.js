@@ -36,6 +36,25 @@ function pessoasValidas(valor) {
   return n;
 }
 
+/* Selo "Mais Popular" da pagina publica, com dados reais: o servico activo com mais reservas
+   (linhas { unit_id }), desde que tenha pelo menos MIN_RESERVAS_POPULAR e fique sozinho a frente.
+   Com um so servico, poucas reservas ou empate no primeiro lugar: null (sem selo). */
+const MIN_RESERVAS_POPULAR = 3;
+
+function servicoMaisReservado(linhas, unitIdsActivos) {
+  const activos = new Set(unitIdsActivos || []);
+  if (activos.size < 2) return null;
+  const contagem = {};
+  (linhas || []).forEach((l) => {
+    if (l && activos.has(l.unit_id)) contagem[l.unit_id] = (contagem[l.unit_id] || 0) + 1;
+  });
+  const ordenados = Object.entries(contagem).sort((a, b) => b[1] - a[1]);
+  if (!ordenados.length || ordenados[0][1] < MIN_RESERVAS_POPULAR) return null;
+  if (ordenados[1] && ordenados[1][1] === ordenados[0][1]) return null;
+  return ordenados[0][0];
+}
+
 module.exports = {
   CAMPOS_PLANO, reservasAbertas, RESPOSTA_RESERVAS_FECHADAS, semCamposPlano, emailValido, pessoasValidas, MAX_PESSOAS,
+  servicoMaisReservado,
 };

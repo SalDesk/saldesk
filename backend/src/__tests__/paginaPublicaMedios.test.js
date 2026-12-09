@@ -238,6 +238,6 @@ describe('codigo de desconto no ultimo dia', () => {
     estado.voucher = voucher(hojeCaboVerde());
     expect(await validarVoucher('op1', 'verao', 'u1', 100)).toMatchObject({ valid: true, discount: 10 });
     estado.voucher = voucher(dia(-1));
-    expect(await validarVoucher('op1', 'verao', 'u1', 100)).toMatchObject({ valid: false, error: 'Codigo expirado' });
+    expect(await validarVoucher('op1', 'verao', 'u1', 100)).toMatchObject({ valid: false, error: 'Código expirado' });
   });
 });

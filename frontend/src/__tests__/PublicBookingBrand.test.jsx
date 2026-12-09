@@ -81,17 +81,18 @@ describe('PublicBooking: promessas de cancelamento e confirmacao', () => {
     localStorage.setItem('sd-lang', 'pt');
     simularRede(operador({ free_cancellation_hours: 0, auto_confirm_bookings: false }));
     montar();
-    expect(await screen.findByText('Sem cartão de crédito')).toBeInTheDocument();
+    expect(await screen.findByText('Confirmação Rápida')).toBeInTheDocument();
     expect(screen.queryByText(/Cancelamento gratuito|Cancelamento grátis/)).toBeNull();
     expect(screen.queryByText('Confirmação Imediata')).toBeNull();
-    expect(screen.getByText('Confirmação Rápida')).toBeInTheDocument();
+    /* "Sem cartão de crédito" era uma frase da venda do SalDesk aos operadores, nao do operador ao turista */
+    expect(screen.queryByText(/Sem cartão de crédito/)).toBeNull();
   });
 
   it('com_prazo_e_auto_confirmacao_mostra_as_duas_promessas', async () => {
     localStorage.setItem('sd-lang', 'pt');
     simularRede(operador({ free_cancellation_hours: 48, auto_confirm_bookings: true }));
     montar();
-    expect(await screen.findByText('Cancelamento grátis até 48 h antes · Sem cartão de crédito')).toBeInTheDocument();
+    expect(await screen.findByText('Cancelamento grátis até 48 h antes')).toBeInTheDocument();
     expect(screen.getByText('Confirmação Imediata')).toBeInTheDocument();
   });
 });

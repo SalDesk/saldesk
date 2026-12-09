@@ -41,6 +41,7 @@ import MenuSeccoes from '../components/servico/MenuSeccoes';
 import { useCotacaoEstadia, totalDaCotacao, valorAntesDoDesconto } from '../components/servico/cotacaoEstadia';
 import AvisoCotacaoEstadia from '../components/servico/AvisoCotacaoEstadia';
 import { EUR_CVE } from '../utils/cambio';
+import { erroDoServidor } from '../utils/mensagemErro';
 import AvisoReservasFechadas from '../components/servico/AvisoReservasFechadas';
 import SeccoesActividade from '../components/servico/SeccoesActividade';
 import ReservaActividade, { textoDaLinha } from '../components/servico/ReservaActividade';
@@ -422,7 +423,7 @@ function MS({ icon, title, step, lang, onClose, children, onPrev, onNext, nextLa
 async function postReservation(slug, payload, lingua) {
   const r = await fetch(`${API}/public/${slug}/reservations`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
   const j = await r.json();
-  if (!r.ok) throw new Error((lingua==='en'&&j.message_en)||j.error||(lingua==='en'?'Could not submit the booking':'Erro ao submeter reserva'));
+  if (!r.ok) throw new Error(erroDoServidor(j,lingua,lingua==='en'?'Could not submit the booking':'Erro ao submeter reserva'));
   return j.data || { id: 'ok' };
 }
 
@@ -439,13 +440,13 @@ async function getSlotAvailability(slug, unitId, date) {
 
 /* Verifica um codigo de voucher e devolve o desconto (sem o aplicar ainda —
    isso so acontece quando a reserva e criada com voucher_code). */
-async function validarVoucherCode(slug, code, unitId, amount) {
+async function validarVoucherCode(slug, code, unitId, amount, lang) {
   const r = await fetch(`${API}/public/${slug}/vouchers/validate`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code, unit_id: unitId, amount }),
   });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error || 'Erro ao validar código');
+  if (!r.ok) throw new Error(erroDoServidor(j, lang, lang === 'en' ? 'Could not check the code' : 'Erro ao validar código'));
   return j.data;
 }
 
@@ -459,12 +460,12 @@ function VoucherField({ slug, unitId, amount, lang, onApplied }) {
     if (!code.trim()) return;
     setChecking(true); setResult(null);
     try {
-      const r = await validarVoucherCode(slug, code.trim(), unitId, amount);
+      const r = await validarVoucherCode(slug, code.trim(), unitId, amount, lang);
       if (r.valid) {
         setResult({ ok: true, discount: r.discount });
         onApplied(code.trim(), r.discount);
       } else {
-        setResult({ ok: false, error: r.error || (lang === 'en' ? 'Invalid code' : 'Código inválido') });
+        setResult({ ok: false, error: (lang === 'en' ? r.error_en : r.error) || (lang === 'en' ? 'Invalid code' : 'Código inválido') });
         onApplied(null, 0);
       }
     } catch (e) {
