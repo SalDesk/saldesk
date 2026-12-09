@@ -24,7 +24,38 @@ const { validarDatasEstadia, precoEstadia, dataValida } = require('../helpers/re
 const { hojeCaboVerde } = require('../helpers/pedidoAvaliacao');
 const {
   CAMPOS_PLANO, reservasAbertas, RESPOSTA_RESERVAS_FECHADAS, semCamposPlano, emailValido, pessoasValidas,
+  servicoMaisReservado,
 } = require('../helpers/reservaPublica');
+
+/* Numeros reais para a pagina publica: visitas de hoje (page_views desde a meia-noite de Cabo
+   Verde, UTC-1) e servico mais reservado nos ultimos 90 dias (sem canceladas nem pendentes).
+   Substituem o contador e o "Mais Popular" que eram inventados no ecra. Nunca impedem a pagina
+   de abrir: um numero que falhe fica de fora. */
+async function numerosDaPagina(operatorId, unitIds) {
+  const stats = {};
+  try {
+    const { count, error } = await supabaseAdmin
+      .from('page_views')
+      .select('id', { count: 'exact', head: true })
+      .eq('operator_id', operatorId)
+      .gte('created_at', `${hojeCaboVerde()}T00:00:00-01:00`);
+    if (!error && Number.isFinite(count)) stats.views_today = count;
+  } catch { /* sem contador */ }
+  try {
+    const desde = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    const { data, error } = await supabaseAdmin
+      .from('reservations')
+      .select('unit_id')
+      .eq('operator_id', operatorId)
+      .gte('created_at', desde)
+      .not('status', 'in', '(cancelled,pending)');
+    if (!error) {
+      const popular = servicoMaisReservado(data || [], unitIds);
+      if (popular) stats.popular_unit_id = popular;
+    }
+  } catch { /* sem selo */ }
+  return stats;
+}
 
 async function getOperador(req, res, next) {
   try {
@@ -49,14 +80,16 @@ async function getOperador(req, res, next) {
 
     const { data: units } = await supabaseAdmin
       .from('units')
-      .select('id, name, description, unit_type, base_price, capacity, images, created_at, pricing_rules(*)')
+      .select('id, name, description, unit_type, base_price, price_unit, duration_minutes, capacity, images, created_at, pricing_rules(*)')
       .eq('operator_id', operator.id)
       .eq('status', 'active')
       .order('name');
 
+    const stats = await numerosDaPagina(operator.id, Array.isArray(units) ? units.map((u) => u.id) : []);
+
     /* A pagina fica visivel com a subscricao inactiva; so as reservas fecham */
     return res.json({
-      data: { operator: { ...semCamposPlano(operator), booking_open: reservasAbertas(operator) }, units: units || [] },
+      data: { operator: { ...semCamposPlano(operator), booking_open: reservasAbertas(operator) }, units: units || [], stats },
       message: 'Operador encontrado'
     });
   } catch (err) {
@@ -641,7 +674,7 @@ async function criarReserva(req, res, next) {
       return responderRepetida(repetidaSemCartao);
     }
     if (desconto.error) {
-      return res.status(400).json({ error: desconto.error.message_pt, code: 'INVALID_VOUCHER' });
+      return res.status(400).json({ error: desconto.error.message_pt, message_en: desconto.error.message_en, code: 'INVALID_VOUCHER' });
     }
     const finalTotal = desconto.total;
     const voucherId = desconto.voucherId;
@@ -1658,7 +1691,7 @@ async function getUnit(req, res, next) {
 
     let relatedQuery = supabaseAdmin
       .from('units')
-      .select('id, name, description, unit_type, base_price, capacity, images')
+      .select('id, name, description, unit_type, base_price, price_unit, duration_minutes, capacity, images')
       .eq('operator_id', operator.id)
       .eq('status', 'active')
       .neq('id', unitId)

@@ -16,6 +16,8 @@ import { textoBeneficioCancelamento } from '../utils/politicaCancelamento';
 import AvisoReservasFechadas from '../components/servico/AvisoReservasFechadas';
 import { EUR_CVE } from '../utils/cambio';
 import { hojeCaboVerde } from '../utils/hojeCaboVerde';
+import { textoDuracao } from '../utils/paginaActividade';
+import { erroDoServidor } from '../utils/mensagemErro';
 import {
   parseMenuMeta, MENU_CATEGORY_LABELS, MENU_ALLERGEN_LABELS, MENU_DIET_LABELS, ZONE_LABELS,
   fmtMoney, MenuCartPicker, RestaurantReservationSection,
@@ -27,7 +29,15 @@ const FALLBACK_IMGS = [
   'https://images.unsplash.com/photo-1519046904884-53103b34b206?w=1200&q=80',
   'https://images.unsplash.com/photo-1506929562872-bb421503ef21?w=1200&q=80',
 ];
-const TYPE_LABELS = { hotel: 'Hotel', activity: 'Actividade', rentacar: 'Rent-a-Car', restaurant: 'Restaurante' };
+const TYPE_LABELS = {
+  hotel:      { pt: 'Hotel',       en: 'Hotel' },
+  activity:   { pt: 'Actividade',  en: 'Activity' },
+  rentacar:   { pt: 'Rent-a-Car',  en: 'Car rental' },
+  restaurant: { pt: 'Restaurante', en: 'Restaurant' },
+};
+const tipoOperador = (tipo, lang) => TYPE_LABELS[tipo]?.[lang === 'en' ? 'en' : 'pt'] || null;
+/* Visitas reais de hoje (page_views): abaixo disto a faixa nao mostra contador */
+const MIN_VISITAS_HOJE = 5;
 const PRICE_RANGES = [
   { id: 'low',  max: 30,  pt: 'Até €30',   en: 'Up to €30' },
   { id: 'mid',  min: 30, max: 80, pt: '€30 – €80', en: '€30 – €80' },
@@ -168,10 +178,52 @@ function HeroCarousel({ images }) {
 }
 
 /* ── ServiceCard ─────────────────────────────────── */
-function fmtDuration(minutes) {
-  if (minutes < 60) return `${minutes}min`;
-  const h = minutes / 60;
-  return `${h % 1 === 0 ? h : h.toFixed(1)}h`;
+/* Metadados JSON guardados em unit.description (tour/quarto/viatura/mesa); {} quando e texto simples */
+function metaDaUnidade(unit) {
+  const raw = unit?.description;
+  if (typeof raw !== 'string' || !raw.startsWith('{')) return {};
+  try {
+    const d = JSON.parse(raw);
+    return typeof d === 'object' && d !== null ? d : {};
+  } catch { return {}; }
+}
+
+/* Duracao legivel: duration_minutes da unidade, senao meta.duration (horas, gravado pelo TourForm).
+   Menos de 1 hora em minutos ("45 min"); o resto em horas ("2 h", "1,5 h"). null sem duracao. */
+function duracaoDaUnidade(unit, lang) {
+  const min = Number(unit?.duration_minutes);
+  const horasMeta = Number(metaDaUnidade(unit).duration);
+  const minutos = min > 0 ? min : (horasMeta > 0 ? horasMeta * 60 : 0);
+  if (!minutos) return null;
+  if (minutos < 60) return `${Math.round(minutos)} min`;
+  return textoDuracao(Math.round((minutos / 60) * 10) / 10, lang);
+}
+
+/* "1 avaliação" / "3 avaliações" */
+function rotuloAvaliacoes(n, lang) {
+  if (lang === 'en') return `${n} ${n === 1 ? 'review' : 'reviews'}`;
+  return `${n} ${n === 1 ? 'avaliação' : 'avaliações'}`;
+}
+
+/* Data de uma avaliacao por extenso ("30 de novembro de 2026" / "30 November 2026") */
+function dataAvaliacao(iso, lang) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(lang === 'en' ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Atlantic/Cape_Verde' });
+}
+
+/* Linguas dos servicos (meta.languages), sem repetir, pela ordem em que aparecem ("PT · FR") */
+function linguasDosServicos(units) {
+  const vistas = [];
+  (units || []).forEach((u) => {
+    const ls = metaDaUnidade(u).languages;
+    (Array.isArray(ls) ? ls : []).forEach((c) => {
+      const codigo = String(c || '').trim().toUpperCase();
+      if (codigo && !vistas.includes(codigo)) vistas.push(codigo);
+    });
+  });
+  return vistas;
 }
 
 /* unit.description guarda metadados JSON (tour/quarto/viatura/mesa) — extrair o texto legível */
@@ -189,13 +241,14 @@ function getUnitDescription(unit, lang) {
   return raw;
 }
 
-function ServiceCard({ unit, slug, currency, lang, opCurrency, isFirst }) {
+function ServiceCard({ unit, slug, currency, lang, opCurrency, isPopular }) {
   const navigate = useNavigate();
   const price = fmtPrice(unit.base_price, unit.price_unit, opCurrency, currency, lang);
   const description = getUnitDescription(unit, lang);
   const isNew = unit.created_at
     ? (Date.now() - new Date(unit.created_at).getTime()) < 30 * 24 * 60 * 60 * 1000
     : false;
+  const duracao = duracaoDaUnidade(unit, lang);
   const goDetails = () => navigate(`/book/${slug}/servico/${unit.id}`);
   return (
     <div onClick={goDetails}
@@ -208,9 +261,9 @@ function ServiceCard({ unit, slug, currency, lang, opCurrency, isFirst }) {
             <Calendar size={32} strokeWidth={1.25} className="text-brand-300" />
           </div>
         )}
-        {(isFirst || isNew) && (
+        {(isPopular || isNew) && (
           <div className="absolute top-3 left-3 flex flex-col gap-1.5">
-            {isFirst && (
+            {isPopular && (
               <span className="flex items-center gap-1 bg-sand-500 text-white text-xs font-body font-bold px-2.5 py-1 rounded-full shadow-sm">
                 <Star size={11} strokeWidth={2} className="fill-white" />
                 {lang === 'en' ? 'Most Popular' : 'Mais Popular'}
@@ -237,7 +290,7 @@ function ServiceCard({ unit, slug, currency, lang, opCurrency, isFirst }) {
         {description && (
           <p className="text-xs font-body text-n-500 line-clamp-2 mb-3 leading-relaxed">{description}</p>
         )}
-        {(unit.capacity || unit.duration_minutes) && (
+        {(unit.capacity || duracao) && (
           <div className="flex items-center gap-3 text-xs text-n-400 mb-3">
             {unit.capacity && (
               <div className="flex items-center gap-1">
@@ -245,10 +298,10 @@ function ServiceCard({ unit, slug, currency, lang, opCurrency, isFirst }) {
                 <span>{lang === 'en' ? 'Up to' : 'Até'} {unit.capacity} {lang === 'en' ? 'people' : 'pessoas'}</span>
               </div>
             )}
-            {unit.duration_minutes && (
+            {duracao && (
               <div className="flex items-center gap-1">
                 <Clock size={12} strokeWidth={1.75} />
-                <span>{fmtDuration(unit.duration_minutes)}</span>
+                <span>{duracao}</span>
               </div>
             )}
           </div>
@@ -305,7 +358,7 @@ function WidgetCompacto({ op, units, slug, lang, currency, setCur, toggleLang, i
         )) : units.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {units.map(unit => (
-              <ServiceCard key={unit.id} unit={unit} slug={slug} currency={currency} lang={lang} opCurrency={op.currency} isFirst={false} />
+              <ServiceCard key={unit.id} unit={unit} slug={slug} currency={currency} lang={lang} opCurrency={op.currency} isPopular={false} />
             ))}
           </div>
         ) : (
@@ -836,6 +889,7 @@ function InstagramSection({ op, lang }) {
 /* ── ExperienceTimelineSection ───────────────────── */
 function ExperienceTimelineSection({ op, units, lang }) {
   const unit = units?.[0];
+  const duracaoTimeline = duracaoDaUnidade(unit, lang);
   let meta = {};
   if (unit?.description) {
     try {
@@ -866,7 +920,7 @@ function ExperienceTimelineSection({ op, units, lang }) {
     return [
       { pt: 'Reserva confirmada', en: 'Booking confirmed', descPt: 'Confirmação imediata após a reserva.', descEn: 'Instant confirmation after booking.' },
       { pt: 'Ponto de encontro', en: 'Meeting point', descPt: meta.meeting_point ? `Encontro em ${meta.meeting_point}${meta.start_time ? ` às ${meta.start_time}` : ''}.` : 'Encontro no local e hora combinados.', descEn: meta.meeting_point ? `Meet at ${meta.meeting_point}${meta.start_time ? ` at ${meta.start_time}` : ''}.` : 'Meet at the agreed location and time.' },
-      { pt: 'A experiência', en: 'The experience', descPt: meta.duration ? `Aproximadamente ${meta.duration}.` : 'Uma experiência inesquecível.', descEn: meta.duration ? `Approximately ${meta.duration}.` : 'An unforgettable experience.' },
+      { pt: 'A experiência', en: 'The experience', descPt: duracaoTimeline ? `Aproximadamente ${duracaoTimeline}.` : 'Uma experiência inesquecível.', descEn: duracaoTimeline ? `Approximately ${duracaoTimeline}.` : 'An unforgettable experience.' },
       { pt: 'Regresso', en: 'Return', descPt: 'Regresso ao ponto de partida.', descEn: 'Return to the starting point.' },
     ];
   }
@@ -916,7 +970,7 @@ function TourComparisonSection({ units, lang, opCurrency }) {
 
   const rows = [
     { key: 'price',      label: { pt: 'Preço',       en: 'Price' },       get: u => fmtPrice(u) },
-    { key: 'duration',   label: { pt: 'Duração',     en: 'Duration' },    get: u => parseMeta(u).duration || '—' },
+    { key: 'duration',   label: { pt: 'Duração',     en: 'Duration' },    get: u => duracaoDaUnidade(u, lang) || '—' },
     { key: 'difficulty', label: { pt: 'Dificuldade', en: 'Difficulty' },  get: u => parseMeta(u).difficulty || '—' },
     { key: 'languages',  label: { pt: 'Idiomas',     en: 'Languages' },   get: u => (parseMeta(u).languages || []).join(', ') || '—' },
     { key: 'type',       label: { pt: 'Tipo',        en: 'Type' },        get: u => {
@@ -964,7 +1018,7 @@ function TourComparisonSection({ units, lang, opCurrency }) {
 }
 
 /* ── FeaturedSection ─────────────────────────────── */
-function FeaturedSection({ units, slug, currency, lang, opType, opCurrency }) {
+function FeaturedSection({ units, slug, currency, lang, opType, opCurrency, popularUnitId }) {
   const navigate = useNavigate();
 
   const featured = units.filter(u => u.featured).length > 0
@@ -1006,6 +1060,7 @@ function FeaturedSection({ units, slug, currency, lang, opType, opCurrency }) {
         {featured.map((unit, i) => {
           const price = fmtPrice(unit.base_price, unit.price_unit, opCurrency, currency, lang);
           const desc  = getUnitDescription(unit, lang);
+          const duracao = duracaoDaUnidade(unit, lang);
           return (
             <div
               key={unit.id}
@@ -1022,7 +1077,7 @@ function FeaturedSection({ units, slug, currency, lang, opType, opCurrency }) {
                   </div>
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-                {i === 0 && (
+                {!!popularUnitId && unit.id === popularUnitId && (
                   <span className="absolute top-3 left-3 flex items-center gap-1 bg-sand-500 text-white text-xs font-body font-bold px-2.5 py-1 rounded-full shadow-sm">
                     <Star size={10} strokeWidth={2} className="fill-white" />
                     {lang === 'en' ? 'Most Popular' : 'Mais Popular'}
@@ -1049,10 +1104,10 @@ function FeaturedSection({ units, slug, currency, lang, opType, opCurrency }) {
                       {lang === 'en' ? `Up to ${unit.capacity}` : `Até ${unit.capacity}`}
                     </span>
                   )}
-                  {unit.duration_minutes && (
+                  {duracao && (
                     <span className="flex items-center gap-1">
                       <Clock size={11} strokeWidth={1.75} />
-                      {fmtDuration(unit.duration_minutes)}
+                      {duracao}
                     </span>
                   )}
                 </div>
@@ -1390,7 +1445,7 @@ function RestaurantOrderSection({ slug, table, units, lang, opCurrency, currency
         }),
       });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error || (lang === 'en' ? 'Could not submit order' : 'Erro ao enviar pedido'));
+      if (!r.ok) throw new Error(erroDoServidor(j, lang, lang === 'en' ? 'Could not submit order' : 'Erro ao enviar pedido'));
       setState('success');
     } catch (err) {
       setError(err.message);
@@ -1595,7 +1650,7 @@ function SpecialOfferSection({ lang, goBook, horasCancelamento }) {
               {lang === 'en' ? 'Book now — best price' : 'Reservar agora — melhor preço'}
             </button>
             <p className="text-xs font-body text-white/40 text-center">
-              {[textoBeneficioCancelamento(horasCancelamento, lang), lang === 'en' ? 'No card required' : 'Sem cartão de crédito'].filter(Boolean).join(' · ')}
+              {textoBeneficioCancelamento(horasCancelamento, lang)}
             </p>
           </div>
         </div>
@@ -1629,7 +1684,8 @@ export default function PublicBooking() {
   const [contactSent, setContactSent] = useState(false);
   const [contactError, setContactError] = useState('');
   const [contactSending, setContactSending] = useState(false);
-  const [viewerCount]           = useState(() => 8 + Math.floor(Math.abs(slug.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % 40));
+  /* Numeros reais do servidor: visitas de hoje (page_views) e servico mais reservado (90 dias) */
+  const [stats, setStats]       = useState({});
   const [faqOpen, setFaqOpen]   = useState(null);
   const [copied, setCopied]     = useState(false);
   const [qrUrl, setQrUrl]       = useState('');
@@ -1649,6 +1705,7 @@ export default function PublicBooking() {
       if (opData.data?.operator) {
         setOp(opData.data.operator);
         setUnits(opData.data.units || []);
+        setStats(opData.data.stats || {});
         setReviews(revData.data || []);
         injectSeo(opData.data.operator, slug);
       } else {
@@ -1777,6 +1834,9 @@ export default function PublicBooking() {
 
   const isTopRated    = avgRating >= 4.5 && reviews.length >= 3;
   const isVerified    = !!op.onboarding_complete;
+  const visitasHoje     = Number(stats.views_today) || 0;
+  const popularUnitId   = stats.popular_unit_id || null;
+  const linguasOperador = linguasDosServicos(units);
 
   /* ── Filtros de serviços ── */
   const unitCategories = [...new Set(units.map(u => u.unit_type).filter(Boolean))];
@@ -1946,7 +2006,7 @@ export default function PublicBooking() {
                   </span>
                 )}
                 <span className="bg-white/15 backdrop-blur-sm border border-white/25 text-white text-xs font-body font-bold px-3 py-1 rounded-full">
-                  {TYPE_LABELS[op.operator_type] || op.operator_type}
+                  {tipoOperador(op.operator_type, lang) || op.operator_type}
                 </span>
                 {units.length > 0 && (
                   <span className="flex items-center gap-1 bg-white/15 backdrop-blur-sm border border-white/25 text-white text-xs font-body font-bold px-3 py-1 rounded-full">
@@ -1980,7 +2040,7 @@ export default function PublicBooking() {
                   <div className="flex items-center gap-1.5">
                     <StarRating rating={avgRating} size={14} />
                     <span className="text-white/85 text-sm font-body font-semibold">
-                      {avgRating.toFixed(1)} ({reviews.length} {lang === 'en' ? 'reviews' : 'avaliações'})
+                      {avgRating.toFixed(1)} ({rotuloAvaliacoes(reviews.length, lang)})
                     </span>
                   </div>
                 )}
@@ -2012,28 +2072,28 @@ export default function PublicBooking() {
       {/* ── Urgency strip ── */}
       <div className="bg-brand-700 text-white text-center py-2.5 px-4">
         <p className="text-xs font-body font-semibold flex items-center justify-center gap-3 flex-wrap">
-          <span>
-            <span className="text-sand-400 font-bold">{viewerCount}</span>
-            {lang === 'en' ? ' people viewed this page today' : ' pessoas viram esta página hoje'}
-          </span>
-          {units.length > 0 && (
-            <span className="opacity-60">·</span>
-          )}
-          {units.length > 0 && (
-            <span>
-              <span className="text-sand-400 font-bold">{units.length}</span>
-              {lang === 'en' ? ' services available' : ' serviços disponíveis'}
-            </span>
-          )}
-          {isVerified && op.booking_open !== false && (
-            <>
-              <span className="opacity-60">·</span>
-              <span className="flex items-center gap-1">
+          {[
+            visitasHoje >= MIN_VISITAS_HOJE && (
+              <span key="visitas">
+                <span className="text-sand-400 font-bold">{visitasHoje}</span>
+                {lang === 'en' ? ' page visits today' : ' visitas a esta página hoje'}
+              </span>
+            ),
+            units.length > 0 && (
+              <span key="servicos">
+                <span className="text-sand-400 font-bold">{units.length}</span>
+                {lang === 'en'
+                  ? (units.length === 1 ? ' service available' : ' services available')
+                  : (units.length === 1 ? ' serviço disponível' : ' serviços disponíveis')}
+              </span>
+            ),
+            isVerified && op.booking_open !== false && (
+              <span key="abertas" className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse inline-block" />
                 {lang === 'en' ? 'Booking open' : 'Reservas abertas'}
               </span>
-            </>
-          )}
+            ),
+          ].filter(Boolean).flatMap((item, i) => (i === 0 ? [item] : [<span key={`sep${i}`} className="opacity-60">·</span>, item]))}
         </p>
       </div>
       {/* Subscricao do operador inactiva: a pagina fica visivel, as reservas online fecham */}
@@ -2059,7 +2119,7 @@ export default function PublicBooking() {
               </p>
               <p className="text-xs font-body text-n-500 mt-0.5">
                 {avgRating > 0
-                  ? `${reviews.length} ${lang === 'en' ? 'reviews' : 'avaliações'}`
+                  ? rotuloAvaliacoes(reviews.length, lang)
                   : (lang === 'en' ? 'on SalDesk' : 'na SalDesk')}
               </p>
             </div>
@@ -2107,7 +2167,7 @@ export default function PublicBooking() {
       <div style={{ order: sectionOrder('featured') }}>
       <FeaturedSection
         units={units} slug={slug} currency={currency} lang={lang}
-        opType={op.operator_type} opCurrency={op.currency}
+        opType={op.operator_type} opCurrency={op.currency} popularUnitId={popularUnitId}
       />
       </div>
       )}
@@ -2208,7 +2268,7 @@ export default function PublicBooking() {
             {filteredUnits.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                 {filteredUnits.map(unit => (
-                  <ServiceCard key={unit.id} unit={unit} slug={slug} currency={currency} lang={lang} opCurrency={op.currency} isFirst={unit.id === units[0]?.id} />
+                  <ServiceCard key={unit.id} unit={unit} slug={slug} currency={currency} lang={lang} opCurrency={op.currency} isPopular={!!popularUnitId && unit.id === popularUnitId} />
                 ))}
               </div>
             ) : (
@@ -2241,10 +2301,10 @@ export default function PublicBooking() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
                   { icon: <MapPin size={18} strokeWidth={1.75} />, label: lang === 'en' ? 'Location' : 'Localização', value: op.address?.split(',')[0] || 'Ilha do Sal' },
-                  { icon: <Globe size={18} strokeWidth={1.75} />, label: lang === 'en' ? 'Languages' : 'Idiomas', value: 'PT · EN' },
-                  { icon: <Award size={18} strokeWidth={1.75} />, label: lang === 'en' ? 'Type' : 'Tipo', value: TYPE_LABELS[op.operator_type] || 'Serviços' },
+                  linguasOperador.length > 0 && { icon: <Globe size={18} strokeWidth={1.75} />, label: lang === 'en' ? 'Languages' : 'Idiomas', value: linguasOperador.join(' · ') },
+                  { icon: <Award size={18} strokeWidth={1.75} />, label: lang === 'en' ? 'Type' : 'Tipo', value: tipoOperador(op.operator_type, lang) || (lang === 'en' ? 'Services' : 'Serviços') },
                   { icon: <Star size={18} strokeWidth={1.75} />, label: lang === 'en' ? 'Rating' : 'Avaliação', value: avgRating > 0 ? `${avgRating.toFixed(1)}/5` : (lang === 'en' ? 'New' : 'Novo') },
-                ].map((item, i) => (
+                ].filter(Boolean).map((item, i) => (
                   <div key={i} className="bg-white border border-n-200 rounded-xl p-3 text-center">
                     <div className="w-8 h-8 rounded-full bg-brand-50 flex items-center justify-center mx-auto mb-2 text-brand-700">
                       {item.icon}
@@ -2333,7 +2393,7 @@ export default function PublicBooking() {
                 <div className="text-center mb-5">
                   <p className="font-display font-extrabold text-5xl text-n-900">{avgRating.toFixed(1)}</p>
                   <StarRating rating={avgRating} size={18} />
-                  <p className="text-sm font-body text-n-400 mt-1">{reviews.length} {lang === 'en' ? 'reviews' : 'avaliações'}</p>
+                  <p className="text-sm font-body text-n-400 mt-1">{rotuloAvaliacoes(reviews.length, lang)}</p>
                 </div>
                 <div className="space-y-2">
                   {ratingBreakdown.map(({ r, count, pct }) => (
@@ -2370,14 +2430,14 @@ export default function PublicBooking() {
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <p className="font-body font-semibold text-n-900 text-sm">{r.author_name || 'Cliente'}</p>
+                            <p className="font-body font-semibold text-n-900 text-sm">{r.author_name || (lang === 'en' ? 'Guest' : 'Cliente')}</p>
                             <span className="flex items-center gap-0.5 bg-brand-50 text-brand-700 text-[10px] font-body font-bold px-1.5 py-0.5 rounded-full">
                               <Check size={9} strokeWidth={2.5} />
                               {lang === 'en' ? 'Verified' : 'Verificado'}
                             </span>
                           </div>
                           <p className="text-xs font-body text-n-400">
-                            {r.created_at?.split('T')[0]}
+                            {dataAvaliacao(r.created_at, lang)}
                             {r.unit_name && ` · ${r.unit_name}`}
                           </p>
                         </div>

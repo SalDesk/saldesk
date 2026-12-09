@@ -103,13 +103,15 @@ async function validarVoucher(operatorId, code, unitId, amount) {
     .eq('code', String(code).trim().toUpperCase())
     .maybeSingle();
 
-  if (!voucher) return { valid: false, error: 'Codigo invalido' };
-  if (!voucher.active) return { valid: false, error: 'Codigo inactivo' };
+  /* error: portugues (pagina e painel); error_en: a mesma mensagem para a pagina em ingles */
+  const recusa = (error, error_en) => ({ valid: false, error, error_en });
+  if (!voucher) return recusa('Código inválido', 'Invalid code');
+  if (!voucher.active) return recusa('Código inactivo', 'This code is no longer active');
   /* expires_at e uma data (ultimo dia valido): vale ate ao fim desse dia em Cabo Verde */
-  if (voucher.expires_at && String(voucher.expires_at).slice(0, 10) < hojeCaboVerde()) return { valid: false, error: 'Codigo expirado' };
-  if (voucher.max_uses > 0 && voucher.uses_count >= voucher.max_uses) return { valid: false, error: 'Codigo esgotado' };
-  if (voucher.min_amount > 0 && amount < voucher.min_amount) return { valid: false, error: `Minimo de reserva: ${voucher.min_amount}` };
-  if (voucher.unit_ids?.length > 0 && unitId && !voucher.unit_ids.includes(unitId)) return { valid: false, error: 'Codigo nao aplicavel a este servico' };
+  if (voucher.expires_at && String(voucher.expires_at).slice(0, 10) < hojeCaboVerde()) return recusa('Código expirado', 'This code has expired');
+  if (voucher.max_uses > 0 && voucher.uses_count >= voucher.max_uses) return recusa('Código esgotado', 'This code has been fully used');
+  if (voucher.min_amount > 0 && amount < voucher.min_amount) return recusa(`Valor mínimo da reserva: ${voucher.min_amount}`, `Minimum booking amount: ${voucher.min_amount}`);
+  if (voucher.unit_ids?.length > 0 && unitId && !voucher.unit_ids.includes(unitId)) return recusa('Código não aplicável a este serviço', 'This code does not apply to this service');
 
   const discount = voucher.type === 'percent' ? amount * (voucher.value / 100) : Math.min(voucher.value, amount);
   return { valid: true, voucherId: voucher.id, discount: Math.round(discount * 100) / 100 };

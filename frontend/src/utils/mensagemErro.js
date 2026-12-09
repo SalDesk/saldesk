@@ -1,4 +1,5 @@
 import { linguaActual } from './formatoLingua';
+import { getT } from '../i18n';
 
 /* Mensagem de um erro do servidor na lingua do painel.
    - pt: sempre o texto do proprio servidor (com o detalhe que ele trouxer);
@@ -25,4 +26,20 @@ export function mensagemErro(err, t, fallback, lang = linguaActual()) {
     if (typeof traducao === 'string' && traducao.trim() && traducao !== chave) return traducao;
   }
   return texto || semNada();
+}
+
+/* Erro de uma rota publica (fetch, corpo { error, message_en, code }) na lingua do turista.
+   pt: o texto do servidor; en: message_en, senao errors.code.<CODE> do en.json; nunca o portugues
+   numa pagina em ingles. Sem nada aproveitavel: o texto de recurso do chamador. */
+export function erroDoServidor(corpo, lang, recurso) {
+  const c = corpo && typeof corpo === 'object' ? corpo : {};
+  const limpo = (v) => (typeof v === 'string' && v.trim() ? v : '');
+  if (lang === 'pt') return limpo(c.error) || recurso;
+  if (lang === 'en' && limpo(c.message_en)) return c.message_en;
+  if (limpo(c.code)) {
+    const chave = `errors.code.${c.code}`;
+    const traducao = getT(lang)(chave);
+    if (limpo(traducao) && traducao !== chave) return traducao;
+  }
+  return recurso;
 }

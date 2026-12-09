@@ -458,7 +458,7 @@ describe('criarReserva: duplicados', () => {
     estado.recentes = [linha({ id: 'antiga', status: 'confirmed', start_time: null, total_price: 80, voucher_id: null })];
     let res = await reservar({ voucher_code: 'MENOS20' });
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Codigo esgotado', code: 'INVALID_VOUCHER' });
+    expect(res.json).toHaveBeenCalledWith({ error: 'Codigo esgotado', message_en: 'Invalid code', code: 'INVALID_VOUCHER' });
 
     estado.recentes = [];
     res = await reservar({ voucher_code: 'MENOS20' });
