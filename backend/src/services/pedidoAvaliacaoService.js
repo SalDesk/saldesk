@@ -46,6 +46,8 @@ async function enviarPedido(reserva, { operadorId }) {
       to: reserva.customer_email,
       subject: preencherModelo(campo(`subject_${lang}`), dados),
       text: preencherModelo(campo(`body_${lang}`), dados),
+      /* o link pessoal nao vai na copia para contacto@ (quem a lesse podia avaliar pelo cliente) */
+      segredos: [link, token],
     });
   } catch {
     /* a fila de reenvio do enviarEmail trata a falha */

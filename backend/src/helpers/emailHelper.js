@@ -12,7 +12,7 @@ sgMail.setApiKey(process.env.SENDGRID_API_KEY);
    para o formato que o SendGrid exige fica so aqui, num sitio unico. */
 /* fromName/replyTo: emails escritos por um operador ao seu cliente saem do endereco da SalDesk com o nome do
    operador, e as respostas do cliente vao para o email do operador. */
-function montarMensagem({ to, subject, html, text, attachments, fromName, replyTo }) {
+function montarMensagem({ to, subject, html, text, attachments, fromName, replyTo, semCopia }) {
   const finalHtml = html || `<p style="font-family:Arial,sans-serif;line-height:1.6">${(text || '').replace(/\n/g, '<br>')}</p>`;
   const finalText = text || (html ? html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '');
 
@@ -30,9 +30,10 @@ function montarMensagem({ to, subject, html, text, attachments, fromName, replyT
   const toList = Array.isArray(to) ? to : [to];
   const jaIncluido = toList.some((t) => t?.toLowerCase() === bccEmail?.toLowerCase());
 
+  /* semCopia: email com link ou codigo pessoal -- sai sem BCC (ver copiaSemSegredos) */
   return {
     to,
-    ...(jaIncluido ? {} : { bcc: bccEmail }),
+    ...(jaIncluido || semCopia ? {} : { bcc: bccEmail }),
     from: { email: process.env.SENDGRID_FROM_EMAIL, name: fromName || 'SalDesk' },
     ...(replyTo ? { replyTo } : {}),
     subject,
@@ -84,15 +85,61 @@ function registarFalha(args, kind, err) {
   });
 }
 
-/* kind: 'transactional' (por omissao) ou 'alert' (alertas do proprio sistema: reenviam-se, mas nunca geram outro alerta). */
-async function enviarEmail({ to, subject, html, text, attachments, fromName, replyTo, kind = 'transactional' }) {
-  const args = { to, subject, html, text, attachments, fromName, replyTo };
+const RETIRADO = '[retirado da cópia]';
+const escaparHtmlBasico = (s) => s.replace(/&/g, '&amp;');
+
+/* Copia para a caixa de registo (BCC_EMAIL) de um email com links ou codigos pessoais (pedido de
+   avaliacao, recuperacao de password, convite, primeiro acesso, confirmacao de email, codigo do chat).
+   Com o BCC normal, quem lesse essa caixa podia usar o link e agir em nome do cliente. A copia diz
+   para quem foi e leva o resto do texto, com cada segredo trocado por RETIRADO (tambem na forma com
+   &amp; do html). Se algum segredo sobrar, ou o destinatario ja for a propria caixa, nao ha copia. */
+function copiaSemSegredos({ to, subject, html, text, segredos }) {
+  const bccEmail = process.env.BCC_EMAIL || process.env.SENDGRID_FROM_EMAIL;
+  if (!bccEmail) return null;
+  const toList = (Array.isArray(to) ? to : [to]).filter(Boolean);
+  if (toList.some((t) => String(t).toLowerCase() === bccEmail.toLowerCase())) return null;
+
+  const lista = [...new Set(segredos)].sort((a, b) => b.length - a.length);
+  const limpar = (conteudo) => {
+    if (!conteudo) return conteudo;
+    let r = String(conteudo);
+    lista.forEach((s) => {
+      r = r.split(s).join(RETIRADO);
+      const emHtml = escaparHtmlBasico(s);
+      if (emHtml !== s) r = r.split(emHtml).join(RETIRADO);
+    });
+    return r;
+  };
+  const destinatario = toList.join(', ');
+  const textoLimpo = `Cópia para registo do email enviado a ${destinatario}. Links e códigos pessoais retirados.
+
+${limpar(text || '')}`;
+  const htmlLimpo = html
+    ? `<p style="font-family:Arial,sans-serif;color:#6B7280;font-size:13px">Cópia para registo do email enviado a ${escaparHtmlBasico(destinatario).replace(/</g, '&lt;')}. Links e códigos pessoais retirados.</p>${limpar(html)}`
+    : undefined;
+  if (lista.some((s) => textoLimpo.includes(s) || (htmlLimpo && htmlLimpo.includes(s)))) return null;
+  return montarMensagem({ to: bccEmail, subject: `[Cópia] ${subject || ''}`.trim(), text: textoLimpo, html: htmlLimpo, semCopia: true });
+}
+
+/* kind: 'transactional' (por omissao) ou 'alert' (alertas do proprio sistema: reenviam-se, mas nunca geram outro alerta).
+   segredos: links ou codigos pessoais que o email leva -- o email sai sem BCC e a caixa de registo recebe
+   uma copia sem eles (copiaSemSegredos). */
+async function enviarEmail({ to, subject, html, text, attachments, fromName, replyTo, kind = 'transactional', segredos }) {
+  const lista = (Array.isArray(segredos) ? segredos : []).map((s) => String(s || '')).filter((s) => s.length >= 4);
+  const args = { to, subject, html, text, attachments, fromName, replyTo, ...(lista.length ? { semCopia: true } : {}) };
   try {
     await sgMail.send(montarMensagem(args));
   } catch (err) {
     enriquecerErro(err);
     registarFalha(args, kind, err);
     throw err;
+  }
+  if (!lista.length) return;
+  try {
+    const copia = copiaSemSegredos({ to, subject, html, text, segredos: lista });
+    if (copia) await sgMail.send(copia);
+  } catch (err) {
+    console.error('[Email] Copia sem segredos nao enviada:', enriquecerErro(err).message);
   }
 }
 
