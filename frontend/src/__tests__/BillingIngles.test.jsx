@@ -31,8 +31,8 @@ describe('Pagamento concluido', () => {
   it('em pt le como antes', async () => {
     montarSucesso('pt', '/billing/success?gateway=sisp');
     expect(await screen.findByText('Pagamento confirmado!')).toBeInTheDocument();
-    expect(screen.getByText('A tua subscrição SalDesk está agora activa.')).toBeInTheDocument();
-    expect(screen.getByText('Voltar a Facturação')).toBeInTheDocument();
+    expect(screen.getByText('A sua subscrição SalDesk está agora activa.')).toBeInTheDocument();
+    expect(screen.getByText('Voltar à Facturação')).toBeInTheDocument();
   });
 
   it('em ingles, alemao e neerlandes nao deixa portugues', async () => {
@@ -76,8 +76,8 @@ describe('Pagamento nao concluido', () => {
   it('em pt le como antes', () => {
     montarCancel('pt');
     expect(screen.getByText('Pagamento não concluído')).toBeInTheDocument();
-    expect(screen.getByText('Cancelaste o pagamento. Não houve qualquer cobrança e o teu plano não foi alterado.')).toBeInTheDocument();
-    expect(screen.getByText('Voltar a Facturação')).toBeInTheDocument();
+    expect(screen.getByText('Cancelou o pagamento. Não houve qualquer cobrança e o seu plano não foi alterado.')).toBeInTheDocument();
+    expect(screen.getByText('Voltar à Facturação')).toBeInTheDocument();
   });
 
   it('em ingles, alemao e neerlandes nao deixa portugues', () => {
@@ -91,5 +91,21 @@ describe('Pagamento nao concluido', () => {
     montarCancel('nl');
     expect(screen.getByText('Betaling niet voltooid')).toBeInTheDocument();
     expect(chavesCruas(['billingResult'])).toEqual([]);
+  });
+});
+
+describe('Pagamento nao concluido com erro (bloco 3)', () => {
+  it('com ?erro nao diz "nada foi cobrado" (pode ter havido cobranca) e indica o suporte', () => {
+    useUiStore.setState({ lang: 'pt' });
+    render(<MemoryRouter future={FUTURE} initialEntries={['/definicoes/facturacao/cancelado?erro=interno']}><BillingCancel /></MemoryRouter>);
+    expect(screen.getByText('O pagamento não foi concluído')).toBeInTheDocument();
+    expect(screen.getByText(/suporte@saldesk\.cv/)).toBeInTheDocument();
+    expect(screen.queryByText(/Não houve qualquer cobrança/)).not.toBeInTheDocument();
+  });
+  it('em ingles tambem', () => {
+    useUiStore.setState({ lang: 'en' });
+    render(<MemoryRouter future={FUTURE} initialEntries={['/x?erro=declined']}><BillingCancel /></MemoryRouter>);
+    expect(screen.getByText('The payment was not completed')).toBeInTheDocument();
+    expect(portuguesNoEcra()).toEqual([]);
   });
 });

@@ -202,6 +202,7 @@ function DropZone({ onFiles, accepting }) {
  *   maxImages   number       — max images allowed (default 10)
  *   label       string       — section label
  *   hint        string       — hint text below label
+ *   onUploadingChange fn     — opcional: true enquanto houver imagens a carregar (para o formulario nao gravar a meio)
  */
 export default function ImageUploader({
   value = [],
@@ -209,6 +210,7 @@ export default function ImageUploader({
   maxImages = MAX_DEFAULT,
   label,
   hint,
+  onUploadingChange,
 }) {
   const t = useT();
   const [photos, setPhotos] = useState(() =>
@@ -225,6 +227,9 @@ export default function ImageUploader({
       value.map(url => ({ id: uid(), url, uploading: false, progress: 100, error: '' })),
     );
   }, []); /* only on mount — internal state owns it after that */
+
+  const aCarregar = photos.some(p => p.uploading);
+  useEffect(() => { onUploadingChange?.(aCarregar); }, [aCarregar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Derive external value from photos that have a final URL */
   function notifyChange(nextPhotos) {

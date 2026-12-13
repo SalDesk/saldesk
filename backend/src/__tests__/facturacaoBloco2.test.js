@@ -12,6 +12,7 @@ jest.mock('../helpers/pricing', () => ({ loadPriceMap: jest.fn(() => Promise.res
 jest.mock('../services/platformPaypalService', () => ({
   createProduct: jest.fn(),
   createPlan: jest.fn(),
+  getPlan: jest.fn(),
   createSubscription: jest.fn(),
   getSubscription: jest.fn(),
   cancelSubscription: jest.fn(() => Promise.resolve()),
@@ -44,7 +45,11 @@ jest.mock('../config/supabase', () => {
     b.limit = jest.fn(() => b);
     b.insert = jest.fn((v) => { modo = 'insert'; valores = v; return b; });
     b.update = jest.fn((v) => { modo = 'update'; valores = v; devolver = false; return b; });
-    b.upsert = jest.fn(() => { modo = 'noop'; return b; });
+    /* upsert com onConflict 'plan' (so usado em platform_paypal_plans) */
+    b.upsert = jest.fn((v) => {
+      mockBd[tabela] = mockBd[tabela].filter((l) => l.plan !== v.plan).concat([{ ...v }]);
+      modo = 'noop'; return b;
+    });
     function executar() {
       if (modo === 'insert') {
         const novas = (Array.isArray(valores) ? valores : [valores]).map((v) => ({ id: `p${++mockSeq}`, created_at: new Date().toISOString(), ...v }));
@@ -265,5 +270,101 @@ describe('PayPal: ordem ao mudar de plano', () => {
     expect(idNoMomento).toBe('SUB-NEW');
     await webhook({ event_type: 'BILLING.SUBSCRIPTION.CANCELLED', resource: { id: 'SUB-OLD' } });
     expect(operador().plan_status).toBe('active');
+  });
+});
+
+describe('bloco 3: facturacao', () => {
+  it('cancelar retira o identificador da assinatura (senao, depois de pagar por SISP, o ecra dizia "renova automaticamente")', async () => {
+    Object.assign(operador(), { plan: 'pro', plan_status: 'active', plan_paid_until: emDias(20), paypal_subscription_id: 'SUB-1' });
+    await chamar(billing.cancelMySubscription, { operator: { id: 'op1' } });
+    expect(operador().paypal_subscription_id).toBeNull();
+    expect(operador().plan_status).toBe('cancelled');
+  });
+
+  it('pagar por SISP depois de cancelar o PayPal limpa o identificador antigo', async () => {
+    Object.assign(operador(), { plan: 'pro', plan_status: 'cancelled', plan_paid_until: emDias(2), paypal_subscription_id: 'SUB-VELHA' });
+    mockBd.platform_payments.push({ id: 'ps', operator_id: 'op1', plan: 'pro', amount_eur: 69, gateway: 'sisp', gateway_order_id: 'R1', status: 'pending' });
+    await chamar(billing.sispCallback, { body: { merchantRespMerchantRef: 'R1' } });
+    expect(operador().paypal_subscription_id).toBeNull();
+  });
+
+  it('pagar por SISP com a assinatura PayPal suspensa (nao cancelada) mantem o identificador', async () => {
+    /* a assinatura continua viva na PayPal: sem o id, os webhooks (nova cobranca, falha, cancelamento)
+       deixavam de encontrar o operador e o ecra deixava de mostrar o botao para a cancelar */
+    Object.assign(operador(), { plan: 'pro', plan_status: 'suspended', plan_paid_until: emDias(-2), paypal_subscription_id: 'SUB-VIVA' });
+    mockBd.platform_payments.push({ id: 'ps', operator_id: 'op1', plan: 'pro', amount_eur: 69, gateway: 'sisp', gateway_order_id: 'R1', status: 'pending' });
+    await chamar(billing.sispCallback, { body: { merchantRespMerchantRef: 'R1' } });
+    expect(operador().plan_status).toBe('active');
+    expect(operador().paypal_subscription_id).toBe('SUB-VIVA');
+  });
+
+  it('callback SISP repetido de um pagamento ja confirmado vai para a pagina de sucesso', async () => {
+    mockBd.platform_payments.push({ id: 'ps', operator_id: 'op1', plan: 'pro', amount_eur: 69, gateway: 'sisp', gateway_order_id: 'R1', status: 'completed' });
+    const { res } = await chamar(billing.sispCallback, { body: { merchantRespMerchantRef: 'R1' } });
+    expect(res.redirect.mock.calls[0][0]).toMatch(/\/sucesso\?gateway=sisp$/);
+  });
+
+  it('erro interno no callback vai para cancelado com erro (a pagina nao diz "nada foi cobrado")', async () => {
+    const { res } = await chamar(billing.sispCallback, { body: null });
+    expect(res.redirect.mock.calls[0][0]).toMatch(/\/cancelado\?erro=/);
+  });
+
+  it('referencia desconhecida vai para cancelado com erro', async () => {
+    const { res } = await chamar(billing.sispCallback, { body: { merchantRespMerchantRef: 'NAO-EXISTE' } });
+    expect(res.redirect.mock.calls[0][0]).toMatch(/\/cancelado\?erro=/);
+  });
+
+  /* A tabela so aceita 'starter', 'pro' e 'business' na chave (CHECK na BD) e nao tem coluna de preco:
+     o preco com que o plano foi criado pergunta-se a PayPal. */
+  const precoPaypal = (v) => ({ billing_cycles: [{ tenure_type: 'REGULAR', pricing_scheme: { fixed_price: { value: v, currency_code: 'EUR' } } }] });
+  const PLANOS_VALIDOS = ['starter', 'pro', 'business'];
+
+  it('plano PayPal com preco antigo: cria um plano novo e substitui a linha (antes cobrava o preco antigo)', async () => {
+    mockBd.platform_paypal_plans = [{ plan: 'pro', paypal_product_id: 'PROD-1', paypal_plan_id: 'PLAN-VELHO' }];
+    paypal.getPlan.mockResolvedValue(precoPaypal('79.00'));
+    paypal.createPlan.mockResolvedValue({ id: 'PLAN-69' });
+    paypal.createSubscription.mockResolvedValue({ id: 'SUB-X', links: [{ rel: 'approve', href: 'https://paypal/approve' }] });
+    await chamar(billing.createSubscriptionCheckout, { operator: { id: 'op1' }, body: { plan: 'pro' } });
+    expect(paypal.getPlan).toHaveBeenCalledWith('PLAN-VELHO');
+    expect(paypal.createPlan).toHaveBeenCalledWith('PROD-1', 'pro', 69);
+    expect(paypal.createSubscription.mock.calls[0][0]).toBe('PLAN-69');
+    expect(mockBd.platform_paypal_plans).toEqual([{ plan: 'pro', paypal_product_id: 'PROD-1', paypal_plan_id: 'PLAN-69' }]);
+  });
+
+  it('com plano ja criado para o preco actual, reutiliza-o', async () => {
+    mockBd.platform_paypal_plans = [{ plan: 'pro', paypal_product_id: 'PROD-1', paypal_plan_id: 'PLAN-69' }];
+    paypal.getPlan.mockResolvedValue(precoPaypal('69.00'));
+    paypal.createSubscription.mockResolvedValue({ id: 'SUB-X', links: [{ rel: 'approve', href: 'https://paypal/approve' }] });
+    await chamar(billing.createSubscriptionCheckout, { operator: { id: 'op1' }, body: { plan: 'pro' } });
+    expect(paypal.createPlan).not.toHaveBeenCalled();
+    expect(paypal.createSubscription.mock.calls[0][0]).toBe('PLAN-69');
+  });
+
+  it('plano guardado que ja nao existe na PayPal (404): cria um novo em vez de falhar o checkout', async () => {
+    mockBd.platform_paypal_plans = [{ plan: 'pro', paypal_product_id: 'PROD-1', paypal_plan_id: 'PLAN-APAGADO' }];
+    paypal.getPlan.mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404, data: { name: 'RESOURCE_NOT_FOUND' } } }));
+    paypal.createPlan.mockResolvedValue({ id: 'PLAN-NOVO' });
+    paypal.createSubscription.mockResolvedValue({ id: 'SUB-X', links: [{ rel: 'approve', href: 'https://paypal/approve' }] });
+    const { erro } = await chamar(billing.createSubscriptionCheckout, { operator: { id: 'op1' }, body: { plan: 'pro' } });
+    expect(erro).toBeUndefined();
+    expect(paypal.createSubscription.mock.calls[0][0]).toBe('PLAN-NOVO');
+  });
+
+  it('PayPal em baixo ao ler o plano: erro de gateway (nao cria planos as cegas)', async () => {
+    mockBd.platform_paypal_plans = [{ plan: 'pro', paypal_product_id: 'PROD-1', paypal_plan_id: 'PLAN-69' }];
+    paypal.getPlan.mockRejectedValue(Object.assign(new Error('500'), { response: { status: 500 } }));
+    const { erro } = await chamar(billing.createSubscriptionCheckout, { operator: { id: 'op1' }, body: { plan: 'pro' } });
+    expect(erro.code).toBe('PAYPAL_GATEWAY_ERROR');
+    expect(paypal.createPlan).not.toHaveBeenCalled();
+  });
+
+  it('sem plano guardado cria um e grava-o so com o nome do plano (a BD recusa outra chave)', async () => {
+    mockBd.platform_paypal_plans = [{ plan: 'starter', paypal_product_id: 'PROD-1', paypal_plan_id: 'PLAN-S' }];
+    paypal.createPlan.mockResolvedValue({ id: 'PLAN-B' });
+    paypal.createSubscription.mockResolvedValue({ id: 'SUB-X', links: [{ rel: 'approve', href: 'https://paypal/approve' }] });
+    await chamar(billing.createSubscriptionCheckout, { operator: { id: 'op1' }, body: { plan: 'business' } });
+    expect(paypal.createPlan).toHaveBeenCalledWith('PROD-1', 'business', 79);
+    expect(mockBd.platform_paypal_plans.every((l) => PLANOS_VALIDOS.includes(l.plan))).toBe(true);
+    expect(mockBd.platform_paypal_plans.find((l) => l.plan === 'business').paypal_plan_id).toBe('PLAN-B');
   });
 });

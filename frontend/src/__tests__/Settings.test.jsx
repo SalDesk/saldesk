@@ -33,7 +33,7 @@ const OPERADOR = {
   ],
   logo_url: null,
 };
-const PAGAMENTOS = { has_paypal: true, has_paypal_webhook: false, has_sisp: false, paypal_client_id: 'x', paypal_webhook_id: null, sisp_merchant_id: null };
+const PAGAMENTOS = { has_paypal: true, has_paypal_webhook: false, has_sisp: false, paypal_client_id: '************ab12', paypal_webhook_id: null, sisp_merchant_id: null };
 const HISTORICO = [
   { id: 'h1', plan: 'pro', created_at: '2026-10-01T10:00:00Z', amount_eur: 69, status: 'completed' },
   { id: 'h2', plan: 'business', created_at: '2026-09-01T10:00:00Z', amount_eur: '79', status: 'failed' },
@@ -143,22 +143,23 @@ describe('Definições: Conta', () => {
     expect(campo('Morada')).toHaveValue('Rua 1');
     expect(campo('Idioma', 'select')).toHaveValue('en');
     expect(campo('Moeda', 'select')).toHaveValue('EUR');
-    expect(campo('Fuso horário', 'select')).toHaveValue('Europe/Lisbon');
     cleanup();
     montar('/definicoes', { id: 'o', name: 'X', email: 'e@x.test' });
     expect(campo('Idioma', 'select')).toHaveValue('pt');
     expect(campo('Moeda', 'select')).toHaveValue('CVE');
-    expect(campo('Fuso horário', 'select')).toHaveValue('Atlantic/Cape_Verde');
     expect(campo('Telefone')).toHaveValue('');
   });
 
-  it('as_opcoes_de_idioma_moeda_e_fuso_horario', () => {
+  it('as_opcoes_de_idioma_e_moeda', () => {
     montar();
-    expect([...campo('Idioma', 'select').options].map(o => o.textContent)).toEqual(['PT', 'EN', 'DE', 'NL', 'FR', 'ES']);
+    expect([...campo('Idioma', 'select').options].map(o => o.textContent)).toEqual(['Português', 'English']);
     expect([...campo('Moeda', 'select').options].map(o => o.textContent)).toEqual(['CVE', 'EUR']);
-    expect([...campo('Fuso horário', 'select').options].map(o => o.textContent)).toEqual([
-      'Atlantic/Cape Verde', 'Europe/Lisbon', 'Europe/London', 'America/New York', 'America/Sao_Paulo'.replace('_', ' '),
-    ]);
+  });
+
+  it('um_idioma_antigo_fora_da_lista_continua_a_aparecer_e_nao_e_trocado', () => {
+    montar('/definicoes', { ...OPERADOR, language: 'de' });
+    expect([...campo('Idioma', 'select').options].map(o => o.value)).toEqual(['pt', 'en', 'de']);
+    expect(campo('Idioma', 'select')).toHaveValue('de');
   });
 
   it('guardar_envia_so_os_campos_alterados_e_setOperator_e_mostra_Guardado_com_sucesso', async () => {
@@ -270,7 +271,7 @@ describe('Definições: Perfil Público', () => {
     expect(uploadImage).not.toHaveBeenCalled();
     uploadImage.mockRejectedValueOnce(new Error('x'));
     fireEvent.change(entrada(), { target: { files: [arquivo('l.png', 'a')] } });
-    expect(await screen.findByText('Erro ao carregar logo. Tenta novamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Erro ao carregar o logótipo. Tente novamente.')).toBeInTheDocument();
     expect(screen.queryByAltText('Logo')).not.toBeInTheDocument();
   });
 
@@ -348,14 +349,14 @@ describe('Definições: Perfil Público', () => {
     const cartaoChat = cartao('Chat do site: resposta automática');
     const ligar = within(cartaoChat).getByRole('checkbox', { name: 'Responder automaticamente fora do horário' });
     expect(ligar).not.toBeChecked();
-    expect(within(cartaoChat).queryByLabelText('Abre as')).toBeNull();
+    expect(within(cartaoChat).queryByLabelText('Abre às')).toBeNull();
     fireEvent.click(ligar);
     expect(ligar).toBeChecked();
     /* por omissao: dias uteis, 09:00 a 18:00 */
     ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'].forEach(d => expect(within(cartaoChat).getByRole('checkbox', { name: d })).toBeChecked());
-    ['Sab', 'Dom'].forEach(d => expect(within(cartaoChat).getByRole('checkbox', { name: d })).not.toBeChecked());
-    expect(within(cartaoChat).getByLabelText('Abre as')).toHaveValue('09:00');
-    expect(within(cartaoChat).getByLabelText('Fecha as')).toHaveValue('18:00');
+    ['Sáb', 'Dom'].forEach(d => expect(within(cartaoChat).getByRole('checkbox', { name: d })).not.toBeChecked());
+    expect(within(cartaoChat).getByLabelText('Abre às')).toHaveValue('09:00');
+    expect(within(cartaoChat).getByLabelText('Fecha às')).toHaveValue('18:00');
     expect(within(cartaoChat).getByLabelText('Mensagem em Português')).toHaveValue('');
     expect(within(cartaoChat).getByLabelText('Mensagem em Inglês')).toHaveValue('');
     /* o texto por omissao aparece como sugestao */
@@ -366,10 +367,10 @@ describe('Definições: Perfil Público', () => {
     await abrirPerfil();
     const cartaoChat = cartao('Chat do site: resposta automática');
     fireEvent.click(within(cartaoChat).getByRole('checkbox', { name: 'Responder automaticamente fora do horário' }));
-    fireEvent.click(within(cartaoChat).getByRole('checkbox', { name: 'Sab' }));
+    fireEvent.click(within(cartaoChat).getByRole('checkbox', { name: 'Sáb' }));
     fireEvent.click(within(cartaoChat).getByRole('checkbox', { name: 'Qua' }));
-    fireEvent.change(within(cartaoChat).getByLabelText('Abre as'), { target: { value: '08:30' } });
-    fireEvent.change(within(cartaoChat).getByLabelText('Fecha as'), { target: { value: '17:00' } });
+    fireEvent.change(within(cartaoChat).getByLabelText('Abre às'), { target: { value: '08:30' } });
+    fireEvent.change(within(cartaoChat).getByLabelText('Fecha às'), { target: { value: '17:00' } });
     fireEvent.change(within(cartaoChat).getByLabelText('Mensagem em Português'), { target: { value: 'Voltamos segunda.' } });
     fireEvent.change(within(cartaoChat).getByLabelText('Mensagem em Inglês'), { target: { value: 'Back Monday.' } });
     fireEvent.click(botao('Guardar perfil'));
@@ -385,9 +386,9 @@ describe('Definições: Perfil Público', () => {
     const ligar = within(cartaoChat).getByRole('checkbox', { name: 'Responder automaticamente fora do horário' });
     expect(ligar).toBeChecked();
     expect(within(cartaoChat).getByRole('checkbox', { name: 'Dom' })).toBeChecked();
-    expect(within(cartaoChat).getByRole('checkbox', { name: 'Sab' })).toBeChecked();
+    expect(within(cartaoChat).getByRole('checkbox', { name: 'Sáb' })).toBeChecked();
     expect(within(cartaoChat).getByRole('checkbox', { name: 'Seg' })).not.toBeChecked();
-    expect(within(cartaoChat).getByLabelText('Abre as')).toHaveValue('10:00');
+    expect(within(cartaoChat).getByLabelText('Abre às')).toHaveValue('10:00');
     expect(within(cartaoChat).getByLabelText('Mensagem em Português')).toHaveValue('PT guardado');
     fireEvent.click(ligar);
     fireEvent.click(botao('Guardar perfil'));
@@ -401,8 +402,8 @@ describe('Definições: Perfil Público', () => {
     await abrirPerfil();
     const cartaoChat = cartao('Chat do site: resposta automática');
     fireEvent.click(within(cartaoChat).getByRole('checkbox', { name: 'Responder automaticamente fora do horário' }));
-    fireEvent.change(within(cartaoChat).getByLabelText('Abre as'), { target: { value: '22:00' } });
-    fireEvent.change(within(cartaoChat).getByLabelText('Fecha as'), { target: { value: '06:00' } });
+    fireEvent.change(within(cartaoChat).getByLabelText('Abre às'), { target: { value: '22:00' } });
+    fireEvent.change(within(cartaoChat).getByLabelText('Fecha às'), { target: { value: '06:00' } });
     expect(within(cartaoChat).queryByRole('alert')).toBeNull();
     expect(within(cartaoChat).getByText(/atravessa a meia-noite/)).toBeInTheDocument();
     fireEvent.click(botao('Guardar perfil'));
@@ -414,11 +415,11 @@ describe('Definições: Perfil Público', () => {
     await abrirPerfil();
     const cartaoChat = cartao('Chat do site: resposta automática');
     fireEvent.click(within(cartaoChat).getByRole('checkbox', { name: 'Responder automaticamente fora do horário' }));
-    fireEvent.change(within(cartaoChat).getByLabelText('Fecha as'), { target: { value: '09:00' } });
+    fireEvent.change(within(cartaoChat).getByLabelText('Fecha às'), { target: { value: '09:00' } });
     expect(within(cartaoChat).getByRole('alert')).toHaveTextContent('A hora de fecho tem de ser diferente da hora de abertura.');
     fireEvent.click(botao('Guardar perfil'));
     expect(updateOperator).not.toHaveBeenCalled();
-    fireEvent.change(within(cartaoChat).getByLabelText('Fecha as'), { target: { value: '18:00' } });
+    fireEvent.change(within(cartaoChat).getByLabelText('Fecha às'), { target: { value: '18:00' } });
     expect(within(cartaoChat).queryByRole('alert')).toBeNull();
   });
 
@@ -427,7 +428,7 @@ describe('Definições: Perfil Público', () => {
     const cartaoChat = cartao('Chat do site: resposta automática');
     fireEvent.click(within(cartaoChat).getByRole('checkbox', { name: 'Responder automaticamente fora do horário' }));
     ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'].forEach(d => fireEvent.click(within(cartaoChat).getByRole('checkbox', { name: d })));
-    expect(within(cartaoChat).getByRole('alert')).toHaveTextContent('Escolhe pelo menos um dia de atendimento.');
+    expect(within(cartaoChat).getByRole('alert')).toHaveTextContent('Escolha pelo menos um dia de atendimento.');
     fireEvent.click(botao('Guardar perfil'));
     expect(updateOperator).not.toHaveBeenCalled();
   });
@@ -634,11 +635,11 @@ describe('Definições: Pagamentos', () => {
     expect(estadoCartao('PayPal')).toBe('Configurado');
     expect(estadoCartao('Webhook PayPal')).toBe('Não configurado');
     expect(estadoCartao('SISP Vinti4')).toBe('Não configurado');
-    expect(screen.getByPlaceholderText('••••••••••••')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('************ab12')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Ex: 8PT597110X687430LKGECATA')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Ex: 90051')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('EeFfGg...')).toBeInTheDocument();
-    expect(campo('Client ID')).toHaveAttribute('type', 'password');
+    expect(screen.getByPlaceholderText('Guardado. Deixe vazio para manter.')).toBeInTheDocument();
+    expect(campo('Client ID')).toHaveAttribute('type', 'text');
   });
 
   it('sem_resposta_do_servidor_nao_mostra_os_estados', async () => {
@@ -753,7 +754,7 @@ describe('Definições: Facturação', () => {
     escolher('Business');
     fireEvent.click(modalPagamento().getByRole('checkbox'));
     fireEvent.click(modalPagamento().getByRole('button', { name: /^PayPal/ }));
-    expect(await screen.findByText('Não foi possível iniciar a subscrição. Tenta novamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Não foi possível iniciar a subscrição. Tente novamente.')).toBeInTheDocument();
     expect(screen.queryByText('Como quer pagar?')).not.toBeInTheDocument();
   });
 
@@ -780,17 +781,17 @@ describe('Definições: Facturação', () => {
     escolher('Business');
     fireEvent.click(modalPagamento().getByRole('checkbox'));
     fireEvent.click(modalPagamento().getByRole('button', { name: /^SISP Vinti4/ }));
-    expect(await screen.findByText('Não foi possível iniciar o pagamento SISP. Tenta novamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Não foi possível iniciar o pagamento SISP. Tente novamente.')).toBeInTheDocument();
   });
 
   it('cancelar_subscricao_abre_o_modal_chama_cancelSubscription_e_recarrega_o_operador', async () => {
     cancelSubscription.mockResolvedValue({});
     await abrirFacturacao();
     fireEvent.click(within(cartao('Subscrição actual')).getByRole('button', { name: 'Cancelar subscrição' }));
-    expect(screen.getByText(/Tens a certeza que queres cancelar a subscrição/)).toBeInTheDocument();
+    expect(screen.getByText(/Tem a certeza que quer cancelar a subscrição/)).toBeInTheDocument();
     fireEvent.click(botao('Confirmar cancelamento'));
     await waitFor(() => expect(cancelSubscription).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByText(/Tens a certeza que queres cancelar/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/Tem a certeza que quer cancelar/)).not.toBeInTheDocument());
     expect(api.get).toHaveBeenCalledWith('/auth/me');
     expect(within(cartao('Subscrição actual')).getByText('Cancelado')).toBeInTheDocument();
   });
@@ -800,9 +801,9 @@ describe('Definições: Facturação', () => {
     await abrirFacturacao();
     fireEvent.click(within(cartao('Subscrição actual')).getByRole('button', { name: 'Cancelar subscrição' }));
     fireEvent.click(botao('Confirmar cancelamento'));
-    expect(await screen.findByText('Não foi possível cancelar a subscrição. Tenta novamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Não foi possível cancelar a subscrição. Tente novamente.')).toBeInTheDocument();
     fireEvent.click(botao('Voltar'));
-    expect(screen.queryByText(/Tens a certeza que queres cancelar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tem a certeza que quer cancelar/)).not.toBeInTheDocument();
   });
 
   it('historico_com_estados_Pago_Falhou_Pendente_e_o_vazio', async () => {
@@ -860,7 +861,7 @@ describe('Definições: Facturação, bloco 2 (verificação de 2026-12-09)', ()
   it('periodo pago acabado: diz que terminou e pede para escolher um plano', async () => {
     const fim = dia(-10);
     await abrirFacturacao({ ...OPERADOR, paypal_subscription_id: null, plan_paid_until: fim });
-    expect(within(cartao('Subscrição actual')).getByText(`O período pago terminou a ${dataPt(fim)}. Escolhe um plano para continuar.`)).toBeInTheDocument();
+    expect(within(cartao('Subscrição actual')).getByText(`O período pago terminou a ${dataPt(fim)}. Escolha um plano para continuar.`)).toBeInTheDocument();
     expect(within(plano('Pro')).getByRole('button', { name: 'Renovar' })).not.toBeDisabled();
   });
 
@@ -872,6 +873,89 @@ describe('Definições: Facturação, bloco 2 (verificação de 2026-12-09)', ()
     expect(plano('Business')).toHaveTextContent('€79/mês');
     escolher('Starter');
     expect(norm(modalPagamento().getByText(/Plano/).parentElement.textContent)).toContain('Plano Starter — €31/mês');
+  });
+});
+
+describe('Definições: bloco 3 (verificação de 2026-12-09)', () => {
+  it('Conta: idioma so PT ou EN, sem fuso horario (nada o usava), com a explicacao', async () => {
+    montar();
+    await abrir('Conta', 'Dados da empresa');
+    const idioma = screen.getByLabelText('Idioma');
+    expect([...idioma.options].map(o => o.value)).toEqual(['pt', 'en']);
+    expect([...idioma.options].map(o => o.textContent)).toEqual(['Português', 'English']);
+    expect(screen.queryByLabelText('Fuso horário')).not.toBeInTheDocument();
+    expect(screen.getByText(/A língua do painel muda-se no seletor de idioma/)).toBeInTheDocument();
+  });
+
+  it('Pagamentos: os identificadores ficam visiveis e os segredos dizem que ja estao guardados', async () => {
+    montar();
+    await abrir('Pagamentos', 'Webhook PayPal');
+    expect(campo('Client ID')).toHaveAttribute('type', 'text');
+    expect(campo('POS ID')).toHaveAttribute('type', 'text');
+    expect(campo('Client Secret')).toHaveAttribute('type', 'password');
+    expect(campo('Client Secret')).toHaveAttribute('placeholder', 'Guardado. Deixe vazio para manter.');
+  });
+
+  it('Pagamentos: retirar o PayPal pede confirmacao, envia remove_paypal e recarrega o estado', async () => {
+    montar();
+    await abrir('Pagamentos', 'Webhook PayPal');
+    expect(screen.queryByRole('button', { name: 'Retirar SISP Vinti4' })).not.toBeInTheDocument();
+    fireEvent.click(botao('Retirar PayPal'));
+    expect(screen.getByText('Os clientes deixam de poder pagar com PayPal na página pública, e pagamentos já iniciados por clientes podem ficar por confirmar. Retirar as credenciais?')).toBeInTheDocument();
+    respostas['/marketing/payment-settings'] = { data: { data: { ...PAGAMENTOS, has_paypal: false, paypal_client_id: null } } };
+    fireEvent.click(botao('Retirar'));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/marketing/payment-settings', { remove_paypal: true }));
+    await waitFor(() => expect(estadoCartao('PayPal')).toBe('Não configurado'));
+    expect(screen.queryByRole('button', { name: 'Retirar PayPal' })).not.toBeInTheDocument();
+  });
+
+  it('Pagamentos: Voltar nao retira nada', async () => {
+    montar();
+    await abrir('Pagamentos', 'Webhook PayPal');
+    fireEvent.click(botao('Retirar PayPal'));
+    fireEvent.click(botao('Voltar'));
+    expect(api.put).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Retirar as credenciais\?/)).not.toBeInTheDocument();
+  });
+
+  it('Perfil publico: o QR abre numa pagina nova (antes saia do formulario e perdia o que nao estava guardado)', async () => {
+    await abrirPerfil();
+    const link = screen.getByRole('link', { name: /Descarregar PNG/ });
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
+  it('Perfil publico: retirar o logotipo grava logo_url null', async () => {
+    await abrirPerfil({ ...OPERADOR, logo_url: 'https://cdn.test/logo.png' });
+    fireEvent.click(botao('Retirar logótipo'));
+    expect(screen.queryByRole('button', { name: 'Retirar logótipo' })).not.toBeInTheDocument();
+    fireEvent.click(botao('Guardar perfil'));
+    await waitFor(() => expect(updateOperator).toHaveBeenCalled());
+    expect(ultimoPut()).toEqual({ logo_url: null });
+  });
+
+  it('Perfil publico: com uma imagem a carregar nao deixa guardar', async () => {
+    let terminar;
+    uploadImage.mockImplementation(() => new Promise((ok) => { terminar = () => ok({ url: 'https://cdn.test/l.png' }); }));
+    await abrirPerfil();
+    fireEvent.change(screen.getByLabelText('Ficheiro do logo'), { target: { files: [arquivo('l.png', 'x')] } });
+    expect(await screen.findByText('A carregar imagens… espere que terminem para guardar.')).toBeInTheDocument();
+    expect(botao('Guardar perfil')).toBeDisabled();
+    await act(async () => { terminar(); });
+    await waitFor(() => expect(botao('Guardar perfil')).not.toBeDisabled());
+  });
+
+  it('Perfil publico: o texto gerado da politica mostra-se em PT e EN (o que cada cliente ve)', async () => {
+    await abrirPerfil({ ...OPERADOR, cancellation_policy_pt: '', cancellation_policy_en: '', free_cancellation_hours: 48 });
+    expect(screen.getByText('Texto que os clientes vão ver:')).toBeInTheDocument();
+    expect(screen.getByText(/^PT:/).parentElement).toHaveTextContent('48 horas');
+    expect(screen.getByText(/^EN:/).parentElement).toHaveTextContent('48 hours');
+  });
+
+  it('Facturacao: planos por ordem de preco (Starter, Pro, Business)', async () => {
+    await abrirFacturacao();
+    const nomes = [...document.querySelectorAll('article p.font-display.font-bold:first-child')].map(e => e.textContent);
+    expect(nomes).toEqual(['Starter', 'Pro', 'Business']);
   });
 });
 
@@ -989,7 +1073,7 @@ describe('Definições: design system (estrutura, Conta e Segurança)', () => {
 
   it('os_campos_de_Conta_tem_nome_acessivel_e_o_erro_usa_tokens', async () => {
     montar();
-    ['Nome da empresa', 'Email', 'Telefone', 'WhatsApp', 'Morada', 'Idioma', 'Moeda', 'Fuso horário'].forEach(e => expect(screen.getByLabelText(e)).toBeInTheDocument());
+    ['Nome da empresa', 'Email', 'Telefone', 'WhatsApp', 'Morada', 'Idioma', 'Moeda'].forEach(e => expect(screen.getByLabelText(e)).toBeInTheDocument());
     updateOperator.mockRejectedValueOnce({ response: { data: { error: 'Email inválido' } } });
     fireEvent.change(campo('Telefone'), { target: { value: 'mau' } });
     fireEvent.click(botao('Guardar alterações'));
@@ -1084,7 +1168,7 @@ describe('Definições: design system (Pagamentos e Facturação)', () => {
     expect(estados[0].className).toContain('var(--success-light)');
     expect(estados[1].className).toContain('bg-mare-head');
     ['Client ID', 'Client Secret', 'Webhook ID', 'POS ID', 'POS Auth Code'].forEach(e => expect(screen.getByLabelText(e)).toBeInTheDocument());
-    expect(screen.getByLabelText('Client ID')).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('Client ID')).toHaveAttribute('type', 'text');
   });
 
   it('o_estado_da_subscricao_e_Badge_com_a_variante_certa', async () => {
@@ -1110,7 +1194,7 @@ describe('Definições: design system (Pagamentos e Facturação)', () => {
     escolher('Starter');
     fireEvent.click(modalPagamento().getByRole('checkbox'));
     fireEvent.click(modalPagamento().getByRole('button', { name: /^PayPal/ }));
-    const erro = await screen.findByText('Não foi possível iniciar a subscrição. Tenta novamente.');
+    const erro = await screen.findByText('Não foi possível iniciar a subscrição. Tente novamente.');
     expect(erro.className).toContain('var(--error-light)');
     expect(erro.className).toContain('var(--error)');
   });
@@ -1132,7 +1216,7 @@ describe('Definições: design system (Pagamentos e Facturação)', () => {
     html += classes(r.container);
     fireEvent.click(modalPagamento().getByRole('checkbox'));
     fireEvent.click(modalPagamento().getByRole('button', { name: /^PayPal/ }));
-    await screen.findByText('Não foi possível iniciar a subscrição. Tenta novamente.');
+    await screen.findByText('Não foi possível iniciar a subscrição. Tente novamente.');
     html += classes(r.container);
     semCoresForaDosTokens(html);
   });
@@ -1168,7 +1252,7 @@ describe('Definições: estilo Maré (cabeçalho, Conta, Segurança e Pagamentos
     const g2 = screen.getByLabelText('Telefone').closest('div.grid');
     expect(fichas(g2)).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-2']));
     const g3 = screen.getByLabelText('Idioma').closest('div.grid');
-    expect(fichas(g3)).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-3']));
+    expect(fichas(g3)).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-2']));
     expect(fichas(botao('Rever tour'))).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-0']));
   });
 
@@ -1326,7 +1410,7 @@ describe('Definições: estilo Maré (Facturação e Perfil Público)', () => {
     const ligar = chat.getAllByRole('checkbox')[0];
     expect(fichas(ligar)).toContain('focus-visible:ring-sand-500');
     fireEvent.click(ligar);
-    expect(chat.getByLabelText('Abre as').getAttribute('type')).toBe('time');
+    expect(chat.getByLabelText('Abre às').getAttribute('type')).toBe('time');
     expect(chat.getByLabelText('Seg')).toHaveAttribute('type', 'checkbox');
     expect(fichas(chat.getByLabelText('Seg').closest('label'))).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-0']));
   });

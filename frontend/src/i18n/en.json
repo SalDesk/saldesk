@@ -835,6 +835,8 @@
       "INVALID_METHOD": "Invalid payment method. Use cash or bank transfer.",
       "AMOUNT_TOO_HIGH": "The amount is more than what is still due.",
       "CURRENCY_LOCKED": "The currency cannot be changed after you create services or bookings, because prices are not converted. Please contact support.",
+      "INVALID_LANGUAGE": "Invalid language (PT or EN).",
+      "INVALID_NAME": "The name cannot be empty.",
       "INVALID_CURRENCY": "Invalid currency. Use EUR or CVE.",
       "PLAN_REQUIRED": "This feature is not included in your plan.",
       "BOOKINGS_CLOSED": "Online bookings for this operator are temporarily unavailable. Please contact the operator.",
@@ -997,6 +999,7 @@
       "companyName": "Company name",
       "email": "Email",
       "emailHint": "This is the email you sign in with and where you get notifications. To change it, contact support.",
+      "languageHint": "Language of the emails sent to customers for bookings created in the dashboard. The dashboard language is changed in the language selector.",
       "phone": "Phone",
       "address": "Address",
       "addressPlaceholder": "Street, town",
@@ -1116,6 +1119,8 @@
       "referralBefore": "Share this link with another tour operator. When they become a paying customer, you both get ",
       "referralBold": "1 month free",
       "referralAfter": " — applied automatically, with no need to ask.",
+      "removeLogo": "Remove logo",
+      "uploadingImages": "Uploading images… wait for them to finish before saving.",
       "save": "Save profile"
     },
     "pagamentos": {
@@ -1131,6 +1136,13 @@
       "sisp1": "Credentials provided by SISP after a formal contract. Start the process at ",
       "sisp2": " (2-6 weeks).",
       "saveError": "Could not save the credentials",
+      "savedKeep": "Saved. Leave empty to keep it.",
+      "removePaypal": "Remove PayPal",
+      "removeSisp": "Remove SISP Vinti4",
+      "removeConfirm": "Customers will no longer be able to pay with {{nome}} on your public page, and payments customers have already started may not be confirmed. Remove the credentials?",
+      "removeYes": "Remove",
+      "removeNo": "Back",
+      "removeError": "Could not remove the credentials.",
       "save": "Save credentials"
     },
     "facturacao": {
@@ -1253,11 +1265,11 @@
   "messaging": {
     "triggers": {
       "bookingConfirmedTitle": "Booking confirmation",
-      "bookingConfirmedWhen": "Sent for confirmed bookings.",
+      "bookingConfirmedWhen": "To send for confirmed bookings.",
       "reminderTitle": "Day-before reminder",
-      "reminderWhen": "Sent the day before, for confirmed bookings.",
+      "reminderWhen": "To send the day before, for confirmed bookings.",
       "reviewTitle": "Review request",
-      "reviewWhen": "Sent after check-out. Must include {link_avaliacao}."
+      "reviewWhen": "To send after check-out. Must include {link_avaliacao}."
     },
     "triggerShort": {
       "booking_confirmed": "Confirmation",
@@ -3020,6 +3032,7 @@
     }
   },
   "profile": {
+    "saveError": "Could not save the profile.",
     "title": "Operator Profile",
     "subtitle": "Public information about your business",
     "logo": "Logo",
@@ -3053,6 +3066,8 @@
     "backToBilling": "Back to Billing",
     "errorTitle": "Could not confirm payment",
     "errorBody": "If the payment was completed, it will be applied shortly. Otherwise, try again.",
+    "failTitle": "The payment was not completed",
+    "failBody": "Your plan was not changed. If the amount was charged, write to suporte@saldesk.cv with the date and amount and we will sort it out.",
     "cancelTitle": "Payment not completed",
     "cancelBody": "You cancelled the payment. No charge was made and your plan was not changed."
   },

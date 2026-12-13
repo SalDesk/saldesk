@@ -8,6 +8,13 @@ import PageHeader from '../components/layout/PageHeader';
 import Input, { Textarea, Select } from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import ImageUploader from '../components/shared/ImageUploader';
+import { mensagemErro } from '../utils/mensagemErro';
+
+/* As mesmas opcoes das Definicoes > Conta (verificacao de 2026-12-09): o servidor so aceita PT/EN e CVE/EUR,
+   e o fuso horario nao era usado. Um valor antigo fora da lista continua a aparecer para nao ser trocado sem querer. */
+const LANGS = ['pt', 'en'];
+const CURRENCIES = ['CVE', 'EUR'];
+const comAtual = (lista, v) => (lista.includes(v) ? lista : [...lista, v]);
 
 /* Estilo Mare da pagina: cartao, titulo de cartao e anel de foco da marca */
 const CARTAO = 'bg-white rounded-[18px] border border-mare-card p-[22px] min-w-0';
@@ -27,10 +34,10 @@ export default function Profile() {
     description:   operator?.description || '',
     language:      operator?.language || 'pt',
     currency:      operator?.currency || 'EUR',
-    timezone:      operator?.timezone || 'Atlantic/Cape_Verde',
   });
   const [saving,      setSaving]      = useState(false);
   const [saved,       setSaved]       = useState(false);
+  const [erro,        setErro]        = useState('');
   const [uploading,   setUploading]   = useState(false);
   const [logoUrl,     setLogoUrl]     = useState(operator?.logo_url || null);
   const [logoError,   setLogoError]   = useState('');
@@ -63,15 +70,21 @@ export default function Profile() {
 
   async function handleSave(e) {
     e.preventDefault();
+    setErro('');
     setSaving(true);
     try {
-      const { data } = await api.put('/onboarding/operator', {
-        ...form,
-        cover_images: coverImages,
-      });
+      /* idioma e moeda so vao quando mudam: um valor antigo fora da lista (ex.: DE, USD) era recusado
+         pelo servidor e impedia gravar o resto do perfil */
+      const corpo = { ...form, cover_images: coverImages };
+      if (form.language === (operator?.language || 'pt')) delete corpo.language;
+      if (form.currency === (operator?.currency || 'EUR')) delete corpo.currency;
+      const { data } = await api.put('/onboarding/operator', corpo);
       setOperator(data.data);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      /* antes a falha nao aparecia em lado nenhum */
+      setErro(mensagemErro(err, t, t('profile.saveError')));
     } finally {
       setSaving(false);
     }
@@ -172,19 +185,17 @@ export default function Profile() {
 
           <section className={CARTAO}>
             <h2 className={`${TITULO} mb-4`}>{t('profile.settings')}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Select label={t('profile.language')} value={form.language} onChange={set('language')}>
-                {['pt', 'en', 'de', 'nl'].map((l) => <option key={l} value={l}>{t(`accountOptions.language.${l}`)}</option>)}
+                {comAtual(LANGS, form.language).map((l) => <option key={l} value={l}>{LANGS.includes(l) ? t(`accountOptions.language.${l}`) : l.toUpperCase()}</option>)}
               </Select>
               <Select label={t('profile.currency')} value={form.currency} onChange={set('currency')}>
-                {['EUR', 'CVE', 'USD'].map((c) => <option key={c} value={c}>{t(`accountOptions.currency.${c}`)}</option>)}
-              </Select>
-              <Select label={t('profile.timezone')} value={form.timezone} onChange={set('timezone')}>
-                {['Atlantic/Cape_Verde', 'Europe/Lisbon', 'Europe/London'].map((z) => <option key={z} value={z}>{t(`accountOptions.timezone.${z}`)}</option>)}
+                {comAtual(CURRENCIES, form.currency).map((c) => <option key={c} value={c}>{CURRENCIES.includes(c) ? t(`accountOptions.currency.${c}`) : c}</option>)}
               </Select>
             </div>
           </section>
 
+          {erro && <p role="alert" className="text-sm font-body px-3 py-2 rounded-md bg-[var(--error-light)] text-[var(--error)]">{erro}</p>}
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" loading={saving} icon={saved ? Check : Save}>
               {saved ? t('profile.saved') : t('profile.save')}

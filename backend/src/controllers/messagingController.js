@@ -94,8 +94,8 @@ async function guardarTemplate(req, res, next) {
   } catch (err) { next(err); }
 }
 
-/* Dados de exemplo da pre-visualizacao. Sem ponto de encontro (a plataforma ainda nao o guarda),
-   para o operador ver exactamente o que o cliente recebe: essa linha desaparece. */
+/* Dados de exemplo da pre-visualizacao. O ponto de encontro vem da ficha de cada actividade;
+   no exemplo usa-se um texto ilustrativo. */
 function dadosDeExemplo(operatorName, locale) {
   return {
     customer_name: 'Maria Silva',
@@ -103,7 +103,7 @@ function dadosDeExemplo(operatorName, locale) {
     check_in: '2026-12-15',
     start_time: '17:30:00',
     guide_name: 'João',
-    meeting_point: '',
+    meeting_point: locale === 'en' ? 'Santa Maria pier' : 'Pontão de Santa Maria',
     operator_name: operatorName || 'a sua empresa',
     review_link: 'https://app.saldesk.cv/review/exemplo',
   };

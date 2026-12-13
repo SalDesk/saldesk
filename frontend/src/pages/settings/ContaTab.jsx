@@ -14,10 +14,11 @@ import { mensagemErro } from '../../utils/mensagemErro';
 /* ─────────────────────────────────────────────────────────
    TAB 1 — CONTA
 ───────────────────────────────────────────────────────── */
-const TIMEZONES = ['Atlantic/Cape_Verde', 'Europe/Lisbon', 'Europe/London', 'America/New_York', 'America/Sao_Paulo'];
 /* So CVE e EUR: os pagamentos so sabem estas duas (verificacao de 2026-12-09) */
 const CURRENCIES = ['CVE', 'EUR'];
-const LANGS      = ['pt', 'en', 'de', 'nl', 'fr', 'es'];
+/* So PT e EN: e a lingua dos emails aos clientes nas reservas criadas no painel, e o servidor so tem textos nestas duas
+   (verificacao de 2026-12-09). O fuso horario saiu: nada no servidor o usava. */
+const LANGS      = ['pt', 'en'];
 
 export default function ContaTab({ operator, onSaved }) {
   const t = useT();
@@ -31,7 +32,6 @@ export default function ContaTab({ operator, onSaved }) {
     address:   operator?.address   || '',
     language:  operator?.language  || 'pt',
     currency:  operator?.currency  || 'CVE',
-    timezone:  operator?.timezone  || 'Atlantic/Cape_Verde',
   });
   const [saving, setSaving] = useState(false);
   const [saved,  setSaved]  = useState(false);
@@ -74,19 +74,19 @@ export default function ContaTab({ operator, onSaved }) {
 
       <section className={CARTAO}>
         <h2 className={`${TITULO} mb-4`}>{t('settings.conta.preferences')}</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Select label={t('settings.conta.language')} aria-label={t('settings.conta.language')} value={form.language} onChange={set('language')}>
-            {LANGS.map(l => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+            {(LANGS.includes(form.language) ? LANGS : [...LANGS, form.language]).map(l => (
+              <option key={l} value={l}>{LANGS.includes(l) ? t(`accountOptions.language.${l}`) : l.toUpperCase()}</option>
+            ))}
           </Select>
           <Select label={t('settings.conta.currency')} aria-label={t('settings.conta.currency')} value={form.currency} onChange={set('currency')}>
             {(CURRENCIES.includes(form.currency) ? CURRENCIES : [...CURRENCIES, form.currency]).map(c => <option key={c} value={c}>{c}</option>)}
           </Select>
-          <Select label={t('settings.conta.timezone')} aria-label={t('settings.conta.timezone')} value={form.timezone} onChange={set('timezone')}>
-            {TIMEZONES.map(tz => <option key={tz} value={tz}>{tz.replace('_', ' ')}</option>)}
-          </Select>
         </div>
         {/* os precos nao sao convertidos: o servidor recusa a mudanca depois de haver servicos ou reservas */}
-        <p className="text-xs font-body text-n-500 mt-2">{t('settings.conta.currencyHint')}</p>
+        <p className="text-xs font-body text-n-500 mt-2">{t('settings.conta.languageHint')}</p>
+        <p className="text-xs font-body text-n-500 mt-1">{t('settings.conta.currencyHint')}</p>
       </section>
 
       {error && <p className="text-sm font-body px-3 py-2 rounded-md bg-[var(--error-light)] text-[var(--error)]">{error}</p>}

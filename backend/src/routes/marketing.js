@@ -49,12 +49,16 @@ router.get('/qrcode', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+/* O nome do operador entra num atributo e num comentario do codigo que ele cola no site */
+const escaparHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 /* Widget embebivel */
 router.get('/widget-code', (req, res) => {
   const base = frontendBase();
   const slug = req.operator.slug;
   const iframeId = `saldesk-widget-${slug}`;
-  const html = `<!-- SalDesk Widget — ${req.operator.name} -->
+  const nome = escaparHtml(req.operator.name);
+  const html = `<!-- SalDesk Widget — ${nome.replace(/-{2,}/g, '-')} -->
 <iframe
   id="${iframeId}"
   src="${base}/book/${slug}?widget=1"
@@ -62,7 +66,7 @@ router.get('/widget-code', (req, res) => {
   height="500"
   frameborder="0"
   style="border:none;border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,0.1)"
-  title="Reservar em ${req.operator.name}"
+  title="Reservar em ${nome}"
 ></iframe>
 <script>
 (function () {
@@ -81,8 +85,11 @@ router.get('/widget-code', (req, res) => {
 /* Guardar credenciais de pagamento por operador */
 router.put('/payment-settings', async (req, res, next) => {
   try {
-    const { paypal_client_id, paypal_client_secret, paypal_webhook_id, sisp_merchant_id, sisp_api_key } = req.body;
+    const { paypal_client_id, paypal_client_secret, paypal_webhook_id, sisp_merchant_id, sisp_api_key, remove_paypal, remove_sisp } = req.body;
     const updates = { updated_at: new Date().toISOString() };
+    /* Retirar um metodo: apaga todas as partes (um campo vazio continua a querer dizer "manter") */
+    if (remove_paypal === true) Object.assign(updates, { paypal_client_id_enc: null, paypal_client_secret_enc: null, paypal_webhook_id_enc: null });
+    if (remove_sisp === true)   Object.assign(updates, { sisp_merchant_id_enc: null, sisp_api_key_enc: null });
     /* valores colados com espacos ou mudancas de linha a volta fariam falhar o pagamento */
     const limpo = (v) => (typeof v === 'string' ? v.trim() : '');
     if (limpo(paypal_client_id))     updates.paypal_client_id_enc     = encrypt(limpo(paypal_client_id));

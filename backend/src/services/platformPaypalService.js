@@ -67,6 +67,16 @@ async function createPlan(productId, plan, priceEur) {
   return data;
 }
 
+/* Detalhes de um plano (para saber o preco com que foi criado) */
+async function getPlan(planId) {
+  const token = await getAccessToken();
+  const { data } = await axios.get(
+    `${BASE}/v1/billing/plans/${encodeURIComponent(planId)}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  return data;
+}
+
 async function createSubscription(planId, returnUrl, cancelUrl) {
   const token = await getAccessToken();
   const { data } = await axios.post(
@@ -131,6 +141,6 @@ async function verifyWebhookSignature(headers, body) {
 }
 
 module.exports = {
-  createProduct, createPlan, createSubscription, getSubscription, cancelSubscription,
+  createProduct, createPlan, getPlan, createSubscription, getSubscription, cancelSubscription,
   verifyWebhookSignature,
 };

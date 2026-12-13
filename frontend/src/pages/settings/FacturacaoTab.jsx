@@ -154,7 +154,8 @@ export default function FacturacaoTab() {
       {error && <p className="text-sm font-body text-[var(--error)] bg-[var(--error-light)] border border-n-200 rounded px-3 py-2">{error}</p>}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {['starter', 'business', 'pro'].map((plan) => {
+        {/* por ordem de preco (antes Business aparecia antes de Pro) */}
+        {['starter', 'pro', 'business'].sort((x, y) => precos[x] - precos[y]).map((plan) => {
           const isCurrent = operator?.plan === plan && operator?.plan_status === 'active';
           /* Com a PayPal o plano actual renova sozinho; pago por SISP renova-se aqui, a mao */
           const bloqueado = isCurrent && hasActiveSubscription;

@@ -62,7 +62,7 @@ describe('Editor de mensagens: cartoes', () => {
     await montar();
     expect(screen.getByText('Como as mensagens são enviadas')).toBeInTheDocument();
     ['Confirmação da reserva', 'Lembrete da véspera', 'Pedido de avaliação'].forEach(x => expect(screen.getByText(x, { selector: 'h2' })).toBeInTheDocument());
-    expect(screen.getByText('Enviada para reservas confirmadas.')).toBeInTheDocument();
+    expect(screen.getByText('Para enviar a reservas confirmadas.')).toBeInTheDocument();
     expect(texto('Confirmação da reserva')).toHaveValue('Ola {nome_cliente} confirmado');
     expect(texto('Lembrete da véspera')).toHaveValue('Lembrete personalizado {data}');
     expect(screen.getByText(/Estes são os textos que o SalDesk prepara/)).toBeInTheDocument();
@@ -369,5 +369,22 @@ describe('Editor de mensagens: estilo Maré', () => {
     expect(fichas(contador)).toEqual(expect.arrayContaining(['font-mono', 'tabular-nums']));
     const apoio = screen.getAllByText('O que o cliente recebe (exemplo)')[0];
     expect(fichas(apoio)).not.toContain('text-n-400');
+  });
+});
+
+describe('Editor de mensagens: bloco 3', () => {
+  it('guardar texto com espaco no fim nao fica em "Alteracoes por guardar" (o servidor apara o texto)', async () => {
+    saveMessageTemplate.mockResolvedValue({ body: 'Novo texto {nome_cliente}', custom: true });
+    await montar();
+    mudar('Confirmação da reserva', 'Novo texto {nome_cliente}   \n');
+    fireEvent.click(cartao('Confirmação da reserva').getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(saveMessageTemplate).toHaveBeenCalled());
+    await waitFor(() => expect(texto('Confirmação da reserva')).toHaveValue('Novo texto {nome_cliente}'));
+    expect(cartao('Confirmação da reserva').queryByText('Alterações por guardar')).not.toBeInTheDocument();
+  });
+  it('os textos de "quando" dizem que e para enviar (o envio e feito pelo operador)', async () => {
+    await montar();
+    expect(screen.getByText('Para enviar a reservas confirmadas.')).toBeInTheDocument();
+    expect(screen.getByText('Para enviar na véspera, a reservas confirmadas.')).toBeInTheDocument();
   });
 });
