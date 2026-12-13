@@ -10,6 +10,28 @@ const { gerarReciboFacturacaoBuffer } = require('../helpers/receiptPdf');
 const { frontendBase } = require('../utils/urls');
 
 const PLANS = ['starter', 'business', 'pro'];
+const DIA_MS = 86400000;
+/* Um aviso da PayPal sem pagamento pendente e a 1a cobranca (ja confirmada pelo browser) se o
+   1o pagamento desta assinatura foi ha menos disto; as renovacoes sao mensais. */
+const JANELA_PRIMEIRA_COBRANCA_DIAS = 20;
+
+/* Passa um pagamento de 'pending' a 'completed' uma vez so: a confirmacao do browser e o aviso
+   da PayPal podem chegar ao mesmo tempo, e so quem fizer a passagem activa (sem isto, dois
+   recibos e dois emails). */
+async function marcarPago(paymentId, nowIso) {
+  const { data } = await supabaseAdmin.from('platform_payments')
+    .update({ status: 'completed', completed_at: nowIso })
+    .eq('id', paymentId).eq('status', 'pending')
+    .select('id');
+  return Array.isArray(data) ? data.length > 0 : !!data;
+}
+
+/* Pagar antes do fim do periodo soma os dias ao que ainda falta, em vez de os perder. */
+function somarDias(paidUntilActual, dias) {
+  const agora = Date.now();
+  const actual = paidUntilActual ? new Date(paidUntilActual).getTime() : 0;
+  return new Date(Math.max(agora, actual) + dias * DIA_MS).toISOString();
+}
 
 /* Recibo real anexado ao email de confirmacao -- ate agora so havia texto
    simples, sem referencia unica nem dados completos (exigido pelo
@@ -155,24 +177,43 @@ async function confirmSubscription(req, res, next) {
    gateway_order_id e marca 'completed', por isso nunca duplica. */
 async function activarSubscricaoConfirmada(payment, subscriptionId, nextBillingTime) {
   const nowIso = new Date().toISOString();
-  const paidUntil = nextBillingTime || new Date(Date.now() + 30 * 86400000).toISOString();
+  const paidUntil = nextBillingTime || new Date(Date.now() + 30 * DIA_MS).toISOString();
 
-  await supabaseAdmin.from('platform_payments')
-    .update({ status: 'completed', completed_at: nowIso })
-    .eq('id', payment.id);
+  if (!(await marcarPago(payment.id, nowIso))) return; // ja activada pelo outro caminho
 
   const { data: current } = await supabaseAdmin
-    .from('operators').select('name, email, phone, address, notes_log').eq('id', payment.operator_id).single();
+    .from('operators').select('name, email, phone, address, notes_log, paypal_subscription_id').eq('id', payment.operator_id).single();
   const log = Array.isArray(current?.notes_log) ? current.notes_log : [];
+  const notas = [...log, { text: `Subscricao PayPal activada — plano "${payment.plan}", €${payment.amount_eur}`, at: nowIso, type: 'payment' }];
 
+  /* Primeiro a conta passa para a assinatura nova: o aviso "cancelada" da antiga, que a PayPal
+     manda a seguir, ja nao encontra o operador (senao marcava-o cancelado e mandava o email). */
   await supabaseAdmin.from('operators').update({
     plan: payment.plan,
     plan_status: 'active',
     paypal_subscription_id: subscriptionId,
     plan_paid_until: paidUntil,
-    notes_log: [...log, { text: `Subscricao PayPal activada — plano "${payment.plan}", €${payment.amount_eur}`, at: nowIso, type: 'payment' }],
+    notes_log: notas,
     updated_at: nowIso,
   }).eq('id', payment.operator_id);
+
+  /* Mudanca de plano: a assinatura antiga continuava a cobrar na PayPal (e as suas cobrancas ja
+     nao encontravam o operador). Cancela-a; se a PayPal falhar, a nova fica activa na mesma e
+     fica nota para o fundador cancelar a antiga a mao. */
+  const antiga = current?.paypal_subscription_id;
+  if (antiga && antiga !== subscriptionId) {
+    let nota;
+    try {
+      await cancelSubscription(antiga, 'Substituida por uma nova subscricao SalDesk (mudanca de plano)');
+      nota = `Subscricao PayPal anterior (${antiga}) cancelada`;
+    } catch (err) {
+      console.error('[Billing] Falha ao cancelar a subscricao PayPal anterior:', err.response?.data || err.message);
+      nota = `ATENCAO: cancelar na PayPal a subscricao anterior ${antiga} (o cancelamento automatico falhou)`;
+    }
+    await supabaseAdmin.from('operators').update({
+      notes_log: [...notas, { text: nota, at: nowIso, type: 'payment' }],
+    }).eq('id', payment.operator_id);
+  }
 
   if (current?.email) {
     const attachments = await gerarAnexoRecibo({ ...payment, completed_at: nowIso }, current);
@@ -239,13 +280,13 @@ async function aplicarRecompensaReferencia(operatorId) {
 /* Renovacoes (2a cobranca em diante) -- ja nao ha pending platform_payments
    para estas, o operator ja tem paypal_subscription_id desde a primeira
    activacao. Cria uma linha nova por cada cobranca recorrente. */
-async function registarRenovacao(operatorId, plan, amountEur, nextBillingTime) {
+async function registarRenovacao(operatorId, plan, amountEur, nextBillingTime, referencia) {
   const nowIso = new Date().toISOString();
-  const paidUntil = nextBillingTime || new Date(Date.now() + 30 * 86400000).toISOString();
+  const paidUntil = nextBillingTime || new Date(Date.now() + 30 * DIA_MS).toISOString();
 
   const { data: pagamento } = await supabaseAdmin.from('platform_payments').insert({
     operator_id: operatorId, plan, amount_eur: amountEur,
-    gateway: 'paypal', status: 'completed', completed_at: nowIso,
+    gateway: 'paypal', gateway_order_id: referencia, status: 'completed', completed_at: nowIso,
   }).select().single();
 
   await supabaseAdmin.from('operators').update({
@@ -308,6 +349,26 @@ async function actualizarEstadoPorSubscricao(subscriptionId, novoEstado, motivo)
   }
 }
 
+/* Cada cobranca da PayPal so conta uma vez. As renovacoes guardam "<assinatura>:<venda>" em
+   gateway_order_id (o mesmo aviso repetido nao duplica). A 1a cobranca ja foi registada pela
+   confirmacao do browser (linha com gateway_order_id = assinatura): o aviso dela, que chega
+   depois, nao e uma renovacao. */
+async function jaRegistado(subscriptionId, saleId) {
+  if (saleId) {
+    const { data: repetido } = await supabaseAdmin.from('platform_payments')
+      .select('id').eq('gateway_order_id', `${subscriptionId}:${saleId}`).maybeSingle();
+    if (repetido) return true;
+  }
+  const { data: primeiro } = await supabaseAdmin.from('platform_payments')
+    .select('id, completed_at').eq('gateway_order_id', subscriptionId).eq('status', 'completed').maybeSingle();
+  if (!primeiro?.completed_at) return false;
+  const recente = new Date(primeiro.completed_at).getTime() > Date.now() - JANELA_PRIMEIRA_COBRANCA_DIAS * DIA_MS;
+  if (!recente) return false;
+  const { count } = await supabaseAdmin.from('platform_payments')
+    .select('id', { count: 'exact', head: true }).like('gateway_order_id', `${subscriptionId}:%`);
+  return !count;
+}
+
 async function webhookPaypal(req, res, next) {
   res.status(200).json({ received: true });
   try {
@@ -338,7 +399,8 @@ async function webhookPaypal(req, res, next) {
       const { data: op } = await supabaseAdmin
         .from('operators').select('id, plan').eq('paypal_subscription_id', subscriptionId).maybeSingle();
       if (!op) return;
-      await registarRenovacao(op.id, op.plan, amount, null);
+      if (await jaRegistado(subscriptionId, event.resource?.id)) return;
+      await registarRenovacao(op.id, op.plan, amount, null, `${subscriptionId}:${event.resource?.id}`);
       return;
     }
 
@@ -394,6 +456,14 @@ async function createSispCheckout(req, res, next) {
       return res.status(400).json({ error: 'Plano invalido', code: 'INVALID_PLAN' });
     }
 
+    /* Com a assinatura PayPal activa, pagar tambem por SISP cobrava o mesmo mes duas vezes. */
+    if (req.operator?.paypal_subscription_id && req.operator?.plan_status === 'active') {
+      return res.status(409).json({
+        error: 'Já tem uma subscrição PayPal activa, que renova sozinha. Para pagar por SISP, cancele-a primeiro.',
+        code: 'PAYPAL_SUBSCRIPTION_ACTIVE',
+      });
+    }
+
     const posID = process.env.PLATFORM_SISP_POS_ID;
     const posAutCode = process.env.PLATFORM_SISP_POS_AUTH_CODE;
     if (!posID || !posAutCode) {
@@ -444,15 +514,13 @@ async function createSispCheckout(req, res, next) {
    activa e o operador simplesmente pagar mais um mes via SISP. */
 async function activarPagamentoSisp(payment, transactionID) {
   const nowIso = new Date().toISOString();
-  const paidUntil = new Date(Date.now() + 30 * 86400000).toISOString();
 
-  await supabaseAdmin.from('platform_payments')
-    .update({ status: 'completed', completed_at: nowIso })
-    .eq('id', payment.id);
+  if (!(await marcarPago(payment.id, nowIso))) return;
 
   const { data: current } = await supabaseAdmin
-    .from('operators').select('name, email, phone, address, notes_log').eq('id', payment.operator_id).single();
+    .from('operators').select('name, email, phone, address, notes_log, plan_paid_until').eq('id', payment.operator_id).single();
   const log = Array.isArray(current?.notes_log) ? current.notes_log : [];
+  const paidUntil = somarDias(current?.plan_paid_until, 30);
 
   await supabaseAdmin.from('operators').update({
     plan: payment.plan,

@@ -29,8 +29,10 @@ const FOCO = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring
 export default function FacturacaoTab() {
   const t = useT();
   const { operator, setOperator } = useAuthStore();
-  const { isInTrial, isTrialExpired, trialDaysLeft } = usePlan();
+  const { isInTrial, isTrialExpired, trialDaysLeft, isPaidPeriodOver } = usePlan();
   const [history, setHistory] = useState([]);
+  /* Precos do CMS (os mesmos que o servidor cobra, helpers/pricing.js); os fixos so se falhar */
+  const [precos, setPrecos] = useState(PLAN_PRICES);
   const [subscribingPlan, setSubscribingPlan] = useState(null);
   const [cancelling, setCancelling] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -39,6 +41,19 @@ export default function FacturacaoTab() {
   const [error, setError] = useState('');
 
   useEffect(() => { getBillingHistory().then(setHistory); }, []);
+
+  useEffect(() => {
+    let activo = true;
+    api.get('/public/cms').then(({ data }) => {
+      const mapa = { ...PLAN_PRICES };
+      (data?.data?.pricing || []).forEach((p) => {
+        const valor = Number(p.price_eur);
+        if (p.plan in mapa && valor > 0) mapa[p.plan] = valor;
+      });
+      if (activo) setPrecos(mapa);
+    }).catch(() => { /* fica com os precos fixos */ });
+    return () => { activo = false; };
+  }, []);
 
   async function handleSubscribe(plan) {
     setError('');
@@ -74,9 +89,12 @@ export default function FacturacaoTab() {
       document.body.appendChild(form);
       form.submit();
     } catch (err) {
-      setError(err?.response?.data?.code === 'SISP_NOT_CONFIGURED'
+      const code = err?.response?.data?.code;
+      setError(code === 'SISP_NOT_CONFIGURED'
         ? t('settings.facturacao.errSispNotConfigured')
-        : t('settings.facturacao.errSisp'));
+        : code === 'PAYPAL_SUBSCRIPTION_ACTIVE'
+          ? t('errors.code.PAYPAL_SUBSCRIPTION_ACTIVE')
+          : t('settings.facturacao.errSisp'));
       setSubscribingPlan(null);
     }
   }
@@ -97,6 +115,8 @@ export default function FacturacaoTab() {
 
   const paidUntil = operator?.plan_paid_until ? new Date(operator.plan_paid_until) : null;
   const hasActiveSubscription = operator?.plan_status === 'active' && !!operator?.paypal_subscription_id;
+  const periodoAcabou = isPaidPeriodOver();
+  const cancelada = operator?.plan_status === 'cancelled';
 
   return (
     <div className="space-y-5 max-w-2xl">
@@ -110,7 +130,13 @@ export default function FacturacaoTab() {
             {hasActiveSubscription && paidUntil && (
               <p className="text-xs font-body text-n-500 mt-1">{t('settings.facturacao.renewsOn', { date: formatarData(paidUntil) })}</p>
             )}
-            {!hasActiveSubscription && paidUntil && (
+            {periodoAcabou && (
+              <p className="text-xs font-body text-[var(--error)] mt-1">{t('settings.facturacao.periodEnded', { date: formatarData(paidUntil) })}</p>
+            )}
+            {!periodoAcabou && cancelada && paidUntil && (
+              <p className="text-xs font-body text-n-500 mt-1">{t('settings.facturacao.cancelledUntil', { date: formatarData(paidUntil) })}</p>
+            )}
+            {!periodoAcabou && !cancelada && !hasActiveSubscription && paidUntil && (
               <p className="text-xs font-body text-n-500 mt-1">{t('settings.facturacao.paidUntil', { date: formatarData(paidUntil) })}</p>
             )}
           </div>
@@ -130,21 +156,23 @@ export default function FacturacaoTab() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {['starter', 'business', 'pro'].map((plan) => {
           const isCurrent = operator?.plan === plan && operator?.plan_status === 'active';
+          /* Com a PayPal o plano actual renova sozinho; pago por SISP renova-se aqui, a mao */
+          const bloqueado = isCurrent && hasActiveSubscription;
           return (
             <article key={plan} className={`${CARTAO}${isCurrent ? ' ring-2 ring-ocean-700' : ''}`}>
               <div className="space-y-2">
                 <p className="font-display font-bold text-ocean-900">{PLAN_LABEL[plan]}</p>
-                <p className="font-display font-bold text-2xl text-ocean-700"><span className={NUM}>€{PLAN_PRICES[plan]}</span><span className="text-xs font-body font-normal text-n-600">{t('settings.facturacao.perMonth')}</span></p>
+                <p className="font-display font-bold text-2xl text-ocean-700"><span className={NUM}>€{precos[plan]}</span><span className="text-xs font-body font-normal text-n-600">{t('settings.facturacao.perMonth')}</span></p>
                 <Button
-                  variant={isCurrent ? 'secondary' : 'primary'}
+                  variant={bloqueado ? 'secondary' : 'primary'}
                   size="sm"
                   className="w-full min-h-11 md:min-h-0"
                   loading={subscribingPlan === plan}
-                  disabled={isCurrent}
+                  disabled={bloqueado}
                   icon={Wallet}
                   onClick={() => { setBillingPolicyOk(false); setPaymentMethodPlan(plan); }}
                 >
-                  {isCurrent ? t('settings.facturacao.currentPlan') : t('settings.facturacao.subscribe')}
+                  {bloqueado ? t('settings.facturacao.currentPlan') : isCurrent ? t('settings.facturacao.renew') : t('settings.facturacao.subscribe')}
                 </Button>
               </div>
             </article>
@@ -176,9 +204,12 @@ export default function FacturacaoTab() {
       <Modal open={!!paymentMethodPlan} onClose={() => setPaymentMethodPlan(null)} title={t('settings.facturacao.howToPay')}>
         <div className="space-y-4">
           <p className="text-sm font-body text-n-600">
-            {t('settings.facturacao.plan')} <strong>{PLAN_LABEL[paymentMethodPlan] || paymentMethodPlan}</strong> — €{PLAN_PRICES[paymentMethodPlan]}{t('settings.facturacao.perMonth')}
-            <span className="text-n-600"> (≈ {formatarNumero(Math.round((PLAN_PRICES[paymentMethodPlan] || 0) * CVE_PER_EUR))} CVE)</span>.
+            {t('settings.facturacao.plan')} <strong>{PLAN_LABEL[paymentMethodPlan] || paymentMethodPlan}</strong> — €{precos[paymentMethodPlan]}{t('settings.facturacao.perMonth')}
+            <span className="text-n-600"> (≈ {formatarNumero(Math.round((precos[paymentMethodPlan] || 0) * CVE_PER_EUR))} CVE)</span>.
           </p>
+          {hasActiveSubscription && (
+            <p className="text-xs font-body text-n-600">{t('settings.facturacao.replacesSubscription')}</p>
+          )}
           <button
             type="button"
             onClick={() => handleSubscribe(paymentMethodPlan)}
@@ -197,14 +228,14 @@ export default function FacturacaoTab() {
             type="button"
             onClick={() => handleSisp(paymentMethodPlan)}
             className="w-full flex items-center gap-3 p-4 rounded-xl border border-n-200 hover:border-ocean-700 hover:bg-ocean-50 transition text-left disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-n-200 disabled:hover:bg-transparent"
-            disabled={!billingPolicyOk}
+            disabled={!billingPolicyOk || hasActiveSubscription}
           >
             <div className="w-10 h-10 rounded-full bg-ocean-50 flex items-center justify-center shrink-0">
               <Landmark size={18} strokeWidth={2} className="text-ocean-700" />
             </div>
             <div>
               <p className="font-display font-semibold text-sm text-n-900">SISP Vinti4</p>
-              <p className="text-xs font-body text-n-500">{t('settings.facturacao.sispManual')}</p>
+              <p className="text-xs font-body text-n-500">{t(hasActiveSubscription ? 'settings.facturacao.sispBlockedByPaypal' : 'settings.facturacao.sispManual')}</p>
             </div>
           </button>
           <label className="flex items-start gap-2 text-xs font-body text-n-700 cursor-pointer border-t border-n-100 pt-3">

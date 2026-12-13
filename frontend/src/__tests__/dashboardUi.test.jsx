@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AttentionPanel from '../components/dashboard/AttentionPanel';
 import DashboardHeader from '../components/dashboard/DashboardHeader';
@@ -221,6 +221,30 @@ describe('TrialStrip', () => {
     useAuthStore.setState({ operator: { plan_status: 'active', trial_ends_at: null } });
     const { container } = renderRouted(<TrialStrip />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('periodo pago acabado (SISP nao renovado) mostra o aviso e leva a facturacao', () => {
+    useAuthStore.setState({ operator: { plan_status: 'active', trial_ends_at: null, plan_paid_until: inDays(-10) } });
+    renderRouted(<TrialStrip />);
+    expect(screen.getByText('O período pago terminou')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ver planos/ }));
+    expect(navigateMock).toHaveBeenCalledWith('/definicoes?tab=facturacao');
+  });
+
+  it('cancelada depois do fim do periodo pago mostra o mesmo aviso', () => {
+    useAuthStore.setState({ operator: { plan_status: 'cancelled', trial_ends_at: null, plan_paid_until: inDays(-1) } });
+    renderRouted(<TrialStrip />);
+    expect(screen.getByText('O período pago terminou')).toBeInTheDocument();
+  });
+
+  it('cancelada com periodo pago por acabar e activa dentro da folga nao mostram nada', () => {
+    useAuthStore.setState({ operator: { plan_status: 'cancelled', trial_ends_at: null, plan_paid_until: inDays(5) } });
+    const { container } = renderRouted(<TrialStrip />);
+    expect(container).toBeEmptyDOMElement();
+    cleanup();
+    useAuthStore.setState({ operator: { plan_status: 'active', trial_ends_at: null, plan_paid_until: inDays(-1) } });
+    const r = renderRouted(<TrialStrip />);
+    expect(r.container).toBeEmptyDOMElement();
   });
 });
 

@@ -215,6 +215,11 @@ describe('getSlotAvailability', () => {
   });
 
   it('slug_certo_200_com_horarios', async () => {
+    /* o dia pedido (10) tem de ser futuro: relogio fixo no dia 9, so a data (nao os temporizadores) */
+    jest.useFakeTimers({
+      now: new Date('2026-12-09T12:00:00Z'),
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'hrtime', 'performance'],
+    });
     estado.unidade = comHorarios('op1');
     const res = resposta();
     const next = jest.fn();
@@ -224,5 +229,6 @@ describe('getSlotAvailability', () => {
     const linhas = res.json.mock.calls[0][0].data;
     expect(linhas).toHaveLength(1);
     expect(linhas[0]).toMatchObject({ time: '09:00', remaining: 4 });
+    jest.useRealTimers();
   });
 });

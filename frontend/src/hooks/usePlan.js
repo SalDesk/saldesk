@@ -30,11 +30,16 @@ export const FEATURE_DESCRIPTION_KEYS = Object.fromEntries(
 
 export const PLAN_PRICES = { starter: 29, pro: 69, business: 79 };
 
+/* Dias de folga depois do fim do periodo pago de uma conta activa -- igual ao servidor
+   (backend/src/helpers/planoActivo.js), que e quem bloqueia de facto. */
+export const PAID_GRACE_DAYS = 3;
+
 export default function usePlan() {
   const { operator } = useAuthStore();
   const plan        = operator?.plan        || 'starter';
   const planStatus  = operator?.plan_status  || null;
   const trialEndsAt = operator?.trial_ends_at || null;
+  const paidUntil   = operator?.plan_paid_until || null;
 
   function getPlanLevel() {
     return PLAN_LEVEL[plan] || 1;
@@ -54,6 +59,15 @@ export default function usePlan() {
     return planStatus === 'trial' && !!trialEndsAt && new Date(trialEndsAt) <= new Date();
   }
 
+  /* Conta paga (ou cancelada) cujo periodo pago ja acabou: o servidor bloqueia-a. */
+  function isPaidPeriodOver() {
+    if (!paidUntil) return false;
+    const fim = new Date(paidUntil).getTime();
+    if (planStatus === 'cancelled') return fim <= Date.now();
+    if (planStatus === 'active') return fim + PAID_GRACE_DAYS * 86400000 <= Date.now();
+    return false;
+  }
+
   function trialDaysLeft() {
     if (!trialEndsAt) return 0;
     const diff = new Date(trialEndsAt) - new Date();
@@ -63,6 +77,6 @@ export default function usePlan() {
   return {
     plan, planStatus, trialEndsAt,
     getPlanLevel, canAccess,
-    isInTrial, isTrialExpired, trialDaysLeft,
+    isInTrial, isTrialExpired, trialDaysLeft, isPaidPeriodOver,
   };
 }
