@@ -7,9 +7,10 @@ import { useT } from '../../i18n';
 export default function TrialStrip() {
   const t = useT();
   const navigate = useNavigate();
-  const { isInTrial, isTrialExpired, trialDaysLeft } = usePlan();
+  const { isInTrial, isTrialExpired, trialDaysLeft, isPaidPeriodOver } = usePlan();
+  const periodoPagoAcabou = isPaidPeriodOver();
 
-  if (isTrialExpired()) {
+  if (isTrialExpired() || periodoPagoAcabou) {
     return (
       <div
         data-testid="trial-strip"
@@ -17,8 +18,8 @@ export default function TrialStrip() {
       >
         <AlertTriangle size={15} strokeWidth={1.75} className="text-red-600 shrink-0" aria-hidden="true" />
         <p className="flex-1 min-w-0 truncate text-[13px] font-body text-red-700">
-          <span className="font-semibold">{t('dashboard.trial.expiredTitle')}</span>
-          <span className="hidden md:inline"> {t('dashboard.trial.expiredBody')}</span>
+          <span className="font-semibold">{t(periodoPagoAcabou ? 'dashboard.trial.paidEndedTitle' : 'dashboard.trial.expiredTitle')}</span>
+          <span className="hidden md:inline"> {t(periodoPagoAcabou ? 'dashboard.trial.paidEndedBody' : 'dashboard.trial.expiredBody')}</span>
         </p>
         <button
           type="button"

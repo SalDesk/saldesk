@@ -724,7 +724,7 @@ describe('Definições: Facturação', () => {
   });
 
   it('escolher_um_plano_abre_o_modal_com_o_preco_em_euro_e_CVE_e_a_politica_desbloqueia_os_botoes', async () => {
-    await abrirFacturacao();
+    await abrirFacturacao({ ...OPERADOR, paypal_subscription_id: null }); // SISP so sem assinatura PayPal activa
     escolher('Business');
     const m = modalPagamento();
     expect(norm(m.getByText(/Plano/).parentElement.textContent)).toContain(`Plano Business — €79/mês`);
@@ -764,7 +764,7 @@ describe('Definições: Facturação', () => {
       submetidos.push({ action: this.action, method: this.method, campos: [...this.querySelectorAll('input')].map(i => [i.name, i.value, i.type]) });
     });
     createSispCheckout.mockResolvedValueOnce({ postUrl: 'https://sisp.test/pay', fields: { a: '1', b: '2' } });
-    await abrirFacturacao();
+    await abrirFacturacao({ ...OPERADOR, paypal_subscription_id: null }); // SISP so sem assinatura PayPal activa
     escolher('Starter');
     fireEvent.click(modalPagamento().getByRole('checkbox'));
     fireEvent.click(modalPagamento().getByRole('button', { name: /^SISP Vinti4/ }));
@@ -818,6 +818,60 @@ describe('Definições: Facturação', () => {
     getBillingHistory.mockResolvedValue([]);
     await abrirFacturacao();
     expect(screen.getByText('Sem pagamentos registados.')).toBeInTheDocument();
+  });
+});
+
+describe('Definições: Facturação, bloco 2 (verificação de 2026-12-09)', () => {
+  const SISP_ACTIVO = { ...OPERADOR, paypal_subscription_id: null, plan_paid_until: dia(6) };
+  const dataPt = (iso) => new Date(iso).toLocaleDateString('pt-PT');
+
+  it('pago por SISP: o plano actual pode ser renovado (antes ficava desactivado e nao havia como pagar o mes seguinte)', async () => {
+    await abrirFacturacao(SISP_ACTIVO);
+    const renovar = within(plano('Pro')).getByRole('button', { name: 'Renovar' });
+    expect(renovar).not.toBeDisabled();
+    fireEvent.click(renovar);
+    fireEvent.click(modalPagamento().getByRole('checkbox'));
+    expect(modalPagamento().getByRole('button', { name: /^SISP Vinti4/ })).not.toBeDisabled();
+  });
+
+  it('com assinatura PayPal activa, o SISP fica indisponivel e avisa que a assinatura actual e substituida', async () => {
+    await abrirFacturacao();
+    escolher('Business');
+    const m = modalPagamento();
+    fireEvent.click(m.getByRole('checkbox'));
+    expect(m.getByRole('button', { name: /^SISP Vinti4/ })).toBeDisabled();
+    expect(m.getByText('Indisponível enquanto a subscrição PayPal estiver activa.')).toBeInTheDocument();
+    expect(m.getByText('A subscrição PayPal actual é cancelada quando a nova for confirmada.')).toBeInTheDocument();
+    expect(m.getByRole('button', { name: /^PayPal/ })).not.toBeDisabled();
+  });
+
+  it('sem assinatura PayPal nao mostra o aviso de substituicao', async () => {
+    await abrirFacturacao(SISP_ACTIVO);
+    escolher('Business');
+    expect(modalPagamento().queryByText('A subscrição PayPal actual é cancelada quando a nova for confirmada.')).not.toBeInTheDocument();
+    expect(modalPagamento().queryByText('Indisponível enquanto a subscrição PayPal estiver activa.')).not.toBeInTheDocument();
+  });
+
+  it('cancelada: diz ate quando mantem o acesso', async () => {
+    await abrirFacturacao({ ...OPERADOR, plan_status: 'cancelled', paypal_subscription_id: null });
+    expect(within(cartao('Subscrição actual')).getByText(`Cancelada: mantém o acesso até ${dataPt(OPERADOR.plan_paid_until)}`)).toBeInTheDocument();
+  });
+
+  it('periodo pago acabado: diz que terminou e pede para escolher um plano', async () => {
+    const fim = dia(-10);
+    await abrirFacturacao({ ...OPERADOR, paypal_subscription_id: null, plan_paid_until: fim });
+    expect(within(cartao('Subscrição actual')).getByText(`O período pago terminou a ${dataPt(fim)}. Escolhe um plano para continuar.`)).toBeInTheDocument();
+    expect(within(plano('Pro')).getByRole('button', { name: 'Renovar' })).not.toBeDisabled();
+  });
+
+  it('precos vem dos Precos do CMS (os mesmos que o servidor cobra)', async () => {
+    respostas['/public/cms'] = { data: { data: { pricing: [{ plan: 'starter', price_eur: 31 }, { plan: 'pro', price_eur: '75' }] } } };
+    await abrirFacturacao();
+    await waitFor(() => expect(plano('Pro')).toHaveTextContent('€75/mês'));
+    expect(plano('Starter')).toHaveTextContent('€31/mês');
+    expect(plano('Business')).toHaveTextContent('€79/mês');
+    escolher('Starter');
+    expect(norm(modalPagamento().getByText(/Plano/).parentElement.textContent)).toContain('Plano Starter — €31/mês');
   });
 });
 

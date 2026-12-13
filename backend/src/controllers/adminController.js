@@ -348,7 +348,14 @@ async function updateOperator(req, res, next) {
     allowed.forEach(k => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
 
     const { data: current } = await supabaseAdmin
-      .from('operators').select('plan, plan_status, trial_ends_at, email, name, notes_log').eq('id', id).single();
+      .from('operators').select('plan, plan_status, trial_ends_at, plan_paid_until, email, name, notes_log').eq('id', id).single();
+
+    /* Activar a mao uma conta cujo periodo pago ja acabou: sem data de fim, senao a regra do
+       periodo pago (helpers/planoActivo.js) deixava-a bloqueada na mesma. */
+    if (updates.plan_status === 'active' && current?.plan_status !== 'active'
+        && current?.plan_paid_until && new Date(current.plan_paid_until) <= new Date()) {
+      updates.plan_paid_until = null;
+    }
 
     if (req.body.extend_trial_days) {
       const days = parseInt(req.body.extend_trial_days);
