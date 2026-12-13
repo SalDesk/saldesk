@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { CheckCircle2, XCircle, CreditCard } from 'lucide-react';
+import { CheckCircle2, XCircle, CreditCard, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -31,7 +31,49 @@ export default function PagamentosTab() {
   const [saving,  setSaving]        = useState(false);
   const [saved,   setSaved]         = useState(false);
   const [erro,    setErro]          = useState('');
+  /* 'paypal' | 'sisp' enquanto se pede confirmacao para retirar as credenciais */
+  const [aRetirar, setARetirar]     = useState(null);
+  const [retirando, setRetirando]   = useState(false);
   const set = f => e => setForm(p => ({ ...p, [f]: e.target.value }));
+  const temPaypal = !!(settings?.has_paypal || settings?.paypal_client_id || settings?.paypal_webhook_id);
+  const temSisp   = !!(settings?.has_sisp || settings?.sisp_merchant_id);
+
+  async function recarregar() {
+    const r = await api.get('/marketing/payment-settings');
+    setSettings(r.data?.data);
+  }
+
+  /* Antes nao havia forma de desligar um metodo: so com o suporte */
+  async function retirar() {
+    setErro(''); setRetirando(true);
+    try {
+      await api.put('/marketing/payment-settings', aRetirar === 'paypal' ? { remove_paypal: true } : { remove_sisp: true });
+      setARetirar(null);
+      await recarregar();
+    } catch (err) {
+      setErro(mensagemErro(err, t, t('settings.pagamentos.removeError')));
+    } finally { setRetirando(false); }
+  }
+
+  /* funcoes de desenho (nao componentes) para nao remontar a cada render */
+  function confirmarRetirar(metodo) {
+    return (
+      <div role="alertdialog" className={`${CAIXA} space-y-3`}>
+        <p className="text-[13px] font-body text-n-700">{t('settings.pagamentos.removeConfirm', { nome: metodo })}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="danger" size="sm" loading={retirando} onClick={retirar}>{t('settings.pagamentos.removeYes')}</Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setARetirar(null)}>{t('settings.pagamentos.removeNo')}</Button>
+        </div>
+      </div>
+    );
+  }
+
+  function botaoRetirar(qual, rotulo) {
+    return (
+      <Button type="button" variant="ghost" size="sm" icon={Trash2} className="min-h-11 md:min-h-0 text-[var(--error)]"
+        onClick={() => { setErro(''); setARetirar(qual); }}>{rotulo}</Button>
+    );
+  }
 
   useEffect(() => {
     api.get('/marketing/payment-settings').then(r => setSettings(r.data?.data)).catch(() => {});
@@ -47,8 +89,7 @@ export default function PagamentosTab() {
       if (form.sisp_merchant_id)     body.sisp_merchant_id     = form.sisp_merchant_id;
       if (form.sisp_api_key)         body.sisp_api_key         = form.sisp_api_key;
       await api.put('/marketing/payment-settings', body);
-      const r = await api.get('/marketing/payment-settings');
-      setSettings(r.data?.data);
+      await recarregar();
       setForm({ paypal_client_id: '', paypal_client_secret: '', paypal_webhook_id: '', sisp_merchant_id: '', sisp_api_key: '' });
       setSaved(true); setTimeout(() => setSaved(false), 3000);
     } catch (err) {
@@ -69,15 +110,19 @@ export default function PagamentosTab() {
 
       <form onSubmit={handleSave} className="space-y-4">
         <section className={CARTAO}>
-          <h2 className={`${TITULO} mb-4`}>PayPal</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 className={TITULO}>PayPal</h2>
+            {temPaypal && aRetirar !== 'paypal' && botaoRetirar('paypal', t('settings.pagamentos.removePaypal'))}
+          </div>
+          {aRetirar === 'paypal' && <div className="mb-3">{confirmarRetirar('PayPal')}</div>}
           <div className="space-y-3">
             <p className="text-[13px] font-body text-n-600">
               {t('settings.pagamentos.credsIn')}<strong>developer.paypal.com</strong> → My Apps &amp; Credentials
             </p>
-            <Input label="Client ID" aria-label="Client ID" type="password" value={form.paypal_client_id} onChange={set('paypal_client_id')}
-              placeholder={settings?.paypal_client_id ? '••••••••••••' : 'AaBbCc...'} />
+            <Input label="Client ID" aria-label="Client ID" type="text" autoComplete="off" value={form.paypal_client_id} onChange={set('paypal_client_id')}
+              placeholder={settings?.paypal_client_id || 'AaBbCc...'} />
             <Input label="Client Secret" aria-label="Client Secret" type="password" value={form.paypal_client_secret} onChange={set('paypal_client_secret')}
-              placeholder="EeFfGg..." />
+              placeholder={settings?.has_paypal ? t('settings.pagamentos.savedKeep') : 'EeFfGg...'} />
             <div className={CAIXA}>
               <p className="text-[13px] font-body text-n-600 mb-2 break-words">
                 {t('settings.pagamentos.webhook1')}<strong>developer.paypal.com → My Apps &amp; Credentials → Webhooks</strong>
@@ -86,21 +131,25 @@ export default function PagamentosTab() {
                 {t('settings.pagamentos.webhook4')}
               </p>
               <Input label="Webhook ID" aria-label="Webhook ID" type="password" value={form.paypal_webhook_id} onChange={set('paypal_webhook_id')}
-                placeholder={settings?.paypal_webhook_id ? '••••••••••••' : t('settings.pagamentos.example', { v: '8PT597110X687430LKGECATA' })} />
+                placeholder={settings?.paypal_webhook_id || t('settings.pagamentos.example', { v: '8PT597110X687430LKGECATA' })} />
             </div>
           </div>
         </section>
 
         <section className={CARTAO}>
-          <h2 className={`${TITULO} mb-4`}>SISP Vinti4</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 className={TITULO}>SISP Vinti4</h2>
+            {temSisp && aRetirar !== 'sisp' && botaoRetirar('sisp', t('settings.pagamentos.removeSisp'))}
+          </div>
+          {aRetirar === 'sisp' && <div className="mb-3">{confirmarRetirar('SISP Vinti4')}</div>}
           <div className="space-y-3">
             <p className="text-[13px] font-body text-n-600">
               {t('settings.pagamentos.sisp1')}<strong>sisp.cv</strong>{t('settings.pagamentos.sisp2')}
             </p>
-            <Input label="POS ID" aria-label="POS ID" type="password" value={form.sisp_merchant_id} onChange={set('sisp_merchant_id')}
-              placeholder={settings?.sisp_merchant_id ? '••••••••••••' : t('settings.pagamentos.example', { v: '90051' })} />
+            <Input label="POS ID" aria-label="POS ID" type="text" autoComplete="off" value={form.sisp_merchant_id} onChange={set('sisp_merchant_id')}
+              placeholder={settings?.sisp_merchant_id || t('settings.pagamentos.example', { v: '90051' })} />
             <Input label="POS Auth Code" aria-label="POS Auth Code" type="password" value={form.sisp_api_key} onChange={set('sisp_api_key')}
-              placeholder={t('settings.pagamentos.example', { v: '123456789A' })} />
+              placeholder={settings?.has_sisp ? t('settings.pagamentos.savedKeep') : t('settings.pagamentos.example', { v: '123456789A' })} />
           </div>
         </section>
 

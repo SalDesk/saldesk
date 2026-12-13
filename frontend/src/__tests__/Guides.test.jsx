@@ -1169,7 +1169,7 @@ describe('Guias', () => {
     it('cabeçalho com o guia e os sete dias da semana (dia do mês + abreviatura)', async () => {
       await renderComSemana();
       const cabecalhos = screen.getAllByRole('columnheader').map((c) => c.textContent);
-      expect(cabecalhos).toEqual(['Guia', '15Seg', '16Ter', '17Qua', '18Qui', '19Sex', '20Sab', '21Dom']);
+      expect(cabecalhos).toEqual(['Guia', '15Seg', '16Ter', '17Qua', '18Qui', '19Sex', '20Sáb', '21Dom']);
     });
 
     it('uma linha por guia não inactivo, com o primeiro nome e a função', async () => {
@@ -1279,12 +1279,12 @@ describe('Guias', () => {
       vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
       await renderPagina();
       fireEvent.click(separador('Disponibilidade'));
-      expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Guia', '15Seg', '16Ter', '17Qua', '18Qui', '19Sex', '20Sab', '21Dom']);
+      expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Guia', '15Seg', '16Ter', '17Qua', '18Qui', '19Sex', '20Sáb', '21Dom']);
       cleanup();
       vi.setSystemTime(new Date(2026, 5, 21, 12, 0, 0));
       await renderPagina();
       fireEvent.click(separador('Disponibilidade'));
-      expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Guia', '15Seg', '16Ter', '17Qua', '18Qui', '19Sex', '20Sab', '21Dom']);
+      expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Guia', '15Seg', '16Ter', '17Qua', '18Qui', '19Sex', '20Sáb', '21Dom']);
     });
   });
 });

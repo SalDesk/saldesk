@@ -313,13 +313,13 @@
     },
     "trial": {
       "expiredTitle": "Período de avaliação expirado",
-      "expiredBody": "O teu acesso está limitado. Subscreve um plano para continuar.",
+      "expiredBody": "O seu acesso está limitado. Subscreva um plano para continuar.",
       "paidEndedTitle": "O período pago terminou",
-      "paidEndedBody": "Renova o plano para voltar a usar a SalDesk.",
+      "paidEndedBody": "Renove o plano para voltar a usar a SalDesk.",
       "viewPlans": "Ver planos",
       "lastDay": "Último dia do período de avaliação",
       "daysLeft": "{{days}} dia(s) restante(s) no período de avaliação",
-      "upgradeBody": "Faz upgrade para continuar a usar todas as funcionalidades sem interrupções."
+      "upgradeBody": "Faça upgrade para continuar a usar todas as funcionalidades sem interrupções."
     },
     "map": {
       "available": "Disponível",
@@ -835,6 +835,8 @@
       "INVALID_METHOD": "Método de pagamento inválido. Use dinheiro ou transferência.",
       "AMOUNT_TOO_HIGH": "O valor é maior do que o que falta pagar.",
       "CURRENCY_LOCKED": "A moeda não pode ser mudada depois de criar serviços ou reservas, porque os preços não são convertidos. Fale com o suporte.",
+      "INVALID_LANGUAGE": "Idioma inválido (PT ou EN).",
+      "INVALID_NAME": "O nome não pode ficar vazio.",
       "INVALID_CURRENCY": "Moeda inválida. Use EUR ou CVE.",
       "PLAN_REQUIRED": "Esta funcionalidade não está incluída no seu plano.",
       "BOOKINGS_CLOSED": "As reservas online deste operador estão temporariamente indisponíveis. Contacte o operador.",
@@ -924,7 +926,7 @@
       "PAYPAL_CAPTURE_ID_MISSING": "ID de captura PayPal em falta.",
       "PAYPAL_GATEWAY_ERROR": "Erro no gateway de pagamento.",
       "PAYMENT_METHOD_UNAVAILABLE": "Este método de pagamento não está disponível. Escolha outro.",
-      "PAYPAL_SUBSCRIPTION_ACTIVE": "Já tens uma subscrição PayPal activa, que renova sozinha. Para pagar por SISP, cancela-a primeiro.",
+      "PAYPAL_SUBSCRIPTION_ACTIVE": "Já tem uma subscrição PayPal activa, que renova sozinha. Para pagar por SISP, cancele-a primeiro.",
       "PAYPAL_NOT_CONFIGURED": "PayPal indisponível.",
       "PLAN_INACTIVE": "Plano suspenso ou expirado.",
       "PRICE_NOT_FOUND": "Preço não configurado.",
@@ -997,6 +999,7 @@
       "companyName": "Nome da empresa",
       "email": "Email",
       "emailHint": "É o email de acesso à conta e onde recebe os avisos. Para o mudar, fale com o suporte.",
+      "languageHint": "Língua dos emails aos clientes nas reservas criadas no painel. A língua do painel muda-se no seletor de idioma.",
       "phone": "Telefone",
       "address": "Morada",
       "addressPlaceholder": "Rua, localidade",
@@ -1008,7 +1011,7 @@
       "save": "Guardar alterações",
       "help": "Ajuda",
       "tourTitle": "Tour de boas-vindas",
-      "tourHint": "Revê rapidamente onde encontrar cada secção principal.",
+      "tourHint": "Reveja rapidamente onde encontrar cada secção principal.",
       "tourButton": "Rever tour"
     },
     "perfil": {
@@ -1020,7 +1023,7 @@
         "wed": "Qua",
         "thu": "Qui",
         "fri": "Sex",
-        "sat": "Sab",
+        "sat": "Sáb",
         "sun": "Dom"
       },
       "colors": {
@@ -1038,8 +1041,8 @@
         "noFree": "Sem cancelamento grátis"
       },
       "saveError": "Erro ao guardar o perfil",
-      "logoUploadError": "Erro ao carregar logo. Tenta novamente.",
-      "chatErrorDays": "Escolhe pelo menos um dia de atendimento.",
+      "logoUploadError": "Erro ao carregar o logótipo. Tente novamente.",
+      "chatErrorDays": "Escolha pelo menos um dia de atendimento.",
       "chatErrorHours": "A hora de fecho tem de ser diferente da hora de abertura.",
       "colorErrorLight": "Esta cor é demasiado clara: o texto branco não se leria bem. Escolha uma cor mais escura.",
       "colorErrorFormat": "Use o formato #rrggbb (por exemplo #0d5470).",
@@ -1058,7 +1061,7 @@
       "cancelPolicyIntro": "Mostrada na página pública de reserva. O cliente tem de aceitar esta política antes de pagar.",
       "freeCancellation": "Cancelamento grátis",
       "freeCancellationHint": "Aparece nos cartões do catálogo. Se não escrever uma política abaixo, usamos um texto simples com este prazo.",
-      "generatedText": "Texto que os clientes vao ver:",
+      "generatedText": "Texto que os clientes vão ver:",
       "confirmSameDeadline": "Confirme que o texto abaixo diz o mesmo prazo.",
       "portuguese": "Português",
       "englishEn": "Inglês (EN)",
@@ -1080,14 +1083,14 @@
       "chatIntro": "Quando um visitante escreve no chat da sua página fora do horário de atendimento (hora de Cabo Verde), recebe esta mensagem uma vez. Não responde a quem o operador já respondeu nas últimas 12 horas.",
       "chatEnable": "Responder automaticamente fora do horário",
       "chatDays": "Dias de atendimento",
-      "opensAt": "Abre as",
-      "closesAt": "Fecha as",
+      "opensAt": "Abre às",
+      "closesAt": "Fecha às",
       "chatOvernight": "Este horário atravessa a meia-noite: o dia escolhido conta pelo início do turno (ex: o turno de segunda acaba na madrugada de terça).",
       "messagePtAria": "Mensagem em Português",
       "messageEnAria": "Mensagem em Inglês",
-      "chatBlankHint": "Se deixares uma mensagem em branco, usa-se o texto sugerido.",
+      "chatBlankHint": "Se deixar uma mensagem em branco, usa-se o texto sugerido.",
       "faqTitle": "FAQ personalizado",
-      "faqIntro": "Se adicionares perguntas aqui, substituem as FAQ genéricas na página pública.",
+      "faqIntro": "Se adicionar perguntas aqui, substituem as FAQ genéricas na página pública.",
       "question": "Pergunta {{n}}",
       "moveUp": "Mover pergunta {{n}} para cima",
       "moveDown": "Mover pergunta {{n}} para baixo",
@@ -1116,6 +1119,8 @@
       "referralBefore": "Partilhe este link com outro operador turístico. Quando ele se tornar cliente pagante, ganham os dois ",
       "referralBold": "1 mês grátis",
       "referralAfter": " — aplicado automaticamente, sem precisar de pedir nada.",
+      "removeLogo": "Retirar logótipo",
+      "uploadingImages": "A carregar imagens… espere que terminem para guardar.",
       "save": "Guardar perfil"
     },
     "pagamentos": {
@@ -1131,6 +1136,13 @@
       "sisp1": "Credenciais fornecidas pela SISP após contrato formal. Iniciar processo em ",
       "sisp2": " (2-6 semanas).",
       "saveError": "Erro ao guardar as credenciais",
+      "savedKeep": "Guardado. Deixe vazio para manter.",
+      "removePaypal": "Retirar PayPal",
+      "removeSisp": "Retirar SISP Vinti4",
+      "removeConfirm": "Os clientes deixam de poder pagar com {{nome}} na página pública, e pagamentos já iniciados por clientes podem ficar por confirmar. Retirar as credenciais?",
+      "removeYes": "Retirar",
+      "removeNo": "Voltar",
+      "removeError": "Não foi possível retirar as credenciais.",
       "save": "Guardar credenciais"
     },
     "facturacao": {
@@ -1140,16 +1152,16 @@
         "suspended": "Suspenso",
         "cancelled": "Cancelado"
       },
-      "errSubscribe": "Não foi possível iniciar a subscrição. Tenta novamente.",
+      "errSubscribe": "Não foi possível iniciar a subscrição. Tente novamente.",
       "errSispNotConfigured": "O pagamento por SISP ainda não está disponível para a subscrição SalDesk.",
-      "errSisp": "Não foi possível iniciar o pagamento SISP. Tenta novamente.",
-      "errCancel": "Não foi possível cancelar a subscrição. Tenta novamente.",
+      "errSisp": "Não foi possível iniciar o pagamento SISP. Tente novamente.",
+      "errCancel": "Não foi possível cancelar a subscrição. Tente novamente.",
       "currentSubscription": "Subscrição actual",
       "trialDaysLeft": "{{n}} dias restantes no período de avaliação",
       "trialEnded": "Período de avaliação terminado",
       "renewsOn": "Renova automaticamente a {{date}}",
       "cancelledUntil": "Cancelada: mantém o acesso até {{date}}",
-      "periodEnded": "O período pago terminou a {{date}}. Escolhe um plano para continuar.",
+      "periodEnded": "O período pago terminou a {{date}}. Escolha um plano para continuar.",
       "paidUntil": "Pago até {{date}}",
       "cancelSubscription": "Cancelar subscrição",
       "perMonth": "/mês",
@@ -1170,7 +1182,7 @@
       "acceptBefore": "Li e aceito a",
       "acceptLink": "política de cancelamento e reembolsos",
       "acceptAfter": "da subscrição SalDesk.",
-      "cancelConfirmText": "Tens a certeza que queres cancelar a subscrição? A cobrança automática mensal termina imediatamente e a conta fica suspensa assim que o período já pago acabar.",
+      "cancelConfirmText": "Tem a certeza que quer cancelar a subscrição? A cobrança automática mensal termina imediatamente e a conta fica suspensa assim que o período já pago acabar.",
       "back": "Voltar",
       "confirmCancel": "Confirmar cancelamento"
     },
@@ -1253,11 +1265,11 @@
   "messaging": {
     "triggers": {
       "bookingConfirmedTitle": "Confirmação da reserva",
-      "bookingConfirmedWhen": "Enviada para reservas confirmadas.",
+      "bookingConfirmedWhen": "Para enviar a reservas confirmadas.",
       "reminderTitle": "Lembrete da véspera",
-      "reminderWhen": "Enviada no dia anterior, para reservas confirmadas.",
+      "reminderWhen": "Para enviar na véspera, a reservas confirmadas.",
       "reviewTitle": "Pedido de avaliação",
-      "reviewWhen": "Enviado depois do check-out. Tem de incluir {link_avaliacao}."
+      "reviewWhen": "Para enviar depois do check-out. Tem de incluir {link_avaliacao}."
     },
     "triggerShort": {
       "booking_confirmed": "Confirmação",
@@ -1747,7 +1759,7 @@
       "wed": "Qua",
       "thu": "Qui",
       "fri": "Sex",
-      "sat": "Sab",
+      "sat": "Sáb",
       "sun": "Dom"
     },
     "months": {
@@ -2267,7 +2279,7 @@
       "wed": "Qua",
       "thu": "Qui",
       "fri": "Sex",
-      "sat": "Sab"
+      "sat": "Sáb"
     },
     "weekdaysInitial": {
       "sun": "D",
@@ -3020,6 +3032,7 @@
     }
   },
   "profile": {
+    "saveError": "Não foi possível guardar o perfil.",
     "title": "Perfil do Operador",
     "subtitle": "Informações públicas do seu negócio",
     "logo": "Logotipo",
@@ -3049,12 +3062,14 @@
   "billingResult": {
     "confirming": "A confirmar pagamento...",
     "confirmed": "Pagamento confirmado!",
-    "confirmedBody": "A tua subscrição SalDesk está agora activa.",
-    "backToBilling": "Voltar a Facturação",
+    "confirmedBody": "A sua subscrição SalDesk está agora activa.",
+    "backToBilling": "Voltar à Facturação",
     "errorTitle": "Não foi possível confirmar o pagamento",
-    "errorBody": "Se o pagamento foi concluído, será aplicado em breve. Caso contrário, tenta novamente.",
+    "errorBody": "Se o pagamento foi concluído, será aplicado em breve. Caso contrário, tente novamente.",
+    "failTitle": "O pagamento não foi concluído",
+    "failBody": "O plano não foi alterado. Se o valor foi debitado, escreva para suporte@saldesk.cv com a data e o valor, e resolvemos.",
     "cancelTitle": "Pagamento não concluído",
-    "cancelBody": "Cancelaste o pagamento. Não houve qualquer cobrança e o teu plano não foi alterado."
+    "cancelBody": "Cancelou o pagamento. Não houve qualquer cobrança e o seu plano não foi alterado."
   },
   "register": {
     "inviteTitle": "Acesso por convite",
@@ -4506,7 +4521,7 @@
       "wed": "Qua",
       "thu": "Qui",
       "fri": "Sex",
-      "sat": "Sab",
+      "sat": "Sáb",
       "sun": "Dom"
     },
     "namePt": "Nome PT",

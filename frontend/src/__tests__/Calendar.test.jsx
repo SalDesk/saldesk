@@ -24,7 +24,7 @@ vi.mock('../services/fleetService', () => ({ getFleetAvailability: vi.fn() }));
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const DIAS_ABR = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'];
+const DIAS_ABR = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 /* ---- Datas (calculadas a parte da pagina, sem as funcoes dela) ---- */
 
@@ -478,19 +478,19 @@ describe('Calendar', () => {
 
       /* terca 29/12 -> segunda 28/12 a domingo 3/1 */
       expect(getCalendar).toHaveBeenLastCalledWith('2026-12-28', '2027-01-03');
-      expect(dias()).toEqual(['28Seg', '29Ter', '30Qua', '31Qui', '1Sex', '2Sab', '3Dom']);
+      expect(dias()).toEqual(['28Seg', '29Ter', '30Qua', '31Qui', '1Sex', '2Sáb', '3Dom']);
       expect(screen.getByText('28 Dez - 3 Jan 2027')).toBeInTheDocument();
 
       const { anterior, seguinte } = botoesNav();
       await accaoQueRecarrega(() => fireEvent.click(seguinte));
       expect(getCalendar).toHaveBeenLastCalledWith('2027-01-04', '2027-01-10');
-      expect(dias()).toEqual(['4Seg', '5Ter', '6Qua', '7Qui', '8Sex', '9Sab', '10Dom']);
+      expect(dias()).toEqual(['4Seg', '5Ter', '6Qua', '7Qui', '8Sex', '9Sáb', '10Dom']);
       expect(screen.getByText('4 - 10 Jan 2027')).toBeInTheDocument();
 
       await accaoQueRecarrega(() => fireEvent.click(anterior));
       await accaoQueRecarrega(() => fireEvent.click(anterior));
       expect(getCalendar).toHaveBeenLastCalledWith('2026-12-21', '2026-12-27');
-      expect(dias()).toEqual(['21Seg', '22Ter', '23Qua', '24Qui', '25Sex', '26Sab', '27Dom']);
+      expect(dias()).toEqual(['21Seg', '22Ter', '23Qua', '24Qui', '25Sex', '26Sáb', '27Dom']);
       expect(screen.getByText('21 - 27 Dez 2026')).toBeInTheDocument();
     });
 
@@ -514,18 +514,18 @@ describe('Calendar', () => {
       await abreSemana();
 
       expect(getCalendar).toHaveBeenLastCalledWith('2026-02-23', '2026-03-01');
-      expect(dias()).toEqual(['23Seg', '24Ter', '25Qua', '26Qui', '27Sex', '28Sab', '1Dom']);
+      expect(dias()).toEqual(['23Seg', '24Ter', '25Qua', '26Qui', '27Sex', '28Sáb', '1Dom']);
       expect(screen.getByText('23 Fev - 1 Mar 2026')).toBeInTheDocument();
 
       const { anterior, seguinte } = botoesNav();
       await accaoQueRecarrega(() => fireEvent.click(seguinte));
       expect(getCalendar).toHaveBeenLastCalledWith('2026-03-02', '2026-03-08');
-      expect(dias()).toEqual(['2Seg', '3Ter', '4Qua', '5Qui', '6Sex', '7Sab', '8Dom']);
+      expect(dias()).toEqual(['2Seg', '3Ter', '4Qua', '5Qui', '6Sex', '7Sáb', '8Dom']);
 
       await accaoQueRecarrega(() => fireEvent.click(anterior));
       await accaoQueRecarrega(() => fireEvent.click(anterior));
       expect(getCalendar).toHaveBeenLastCalledWith('2026-02-16', '2026-02-22');
-      expect(dias()).toEqual(['16Seg', '17Ter', '18Qua', '19Qui', '20Sex', '21Sab', '22Dom']);
+      expect(dias()).toEqual(['16Seg', '17Ter', '18Qua', '19Qui', '20Sex', '21Sáb', '22Dom']);
       expect(screen.getByText('16 - 22 Fev 2026')).toBeInTheDocument();
     });
 
@@ -699,7 +699,7 @@ describe('Calendar', () => {
   });
 
   /* O calendario segue a lingua do painel: rotulos, meses, dias da semana, montantes e datas. Em pt tudo
-     le exactamente como antes (meses com maiuscula, "Marco", "Sab", montantes e datas gravados). */
+     le exactamente como antes (meses com maiuscula, "Marco", "Sáb", montantes e datas gravados). */
   describe('lingua do painel', () => {
     const DADOS = ['Quarto Azul', 'Quarto Verde', 'Alfa Silva', 'Beta Costa', 'Gama Dias', 'Guia Ana', 'Guia Rui', 'Rui Mar'];
     const PREFIXOS = ['calendar', 'reservations', 'common', 'nav', 'errors'];
@@ -830,7 +830,7 @@ describe('Calendar', () => {
 
       useUiStore.setState({ lang: 'pt' });
       await abreVista('Semana');
-      expect(dias()).toEqual(['23Seg', '24Ter', '25Qua', '26Qui', '27Sex', '28Sab', '29Dom']);
+      expect(dias()).toEqual(['23Seg', '24Ter', '25Qua', '26Qui', '27Sex', '28Sáb', '29Dom']);
       expect(screen.getByText('23 - 29 Nov 2026')).toBeInTheDocument();
       expect(screen.getByText('3/6 vagas')).toBeInTheDocument();
     });

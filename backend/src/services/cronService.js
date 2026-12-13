@@ -9,7 +9,7 @@ const { nomeDoGuia } = require('../messaging/context');
 const { expirarReservasNaoPagas } = require('../helpers/lugarRetido');
 
 // Variáveis das mensagens (modelos prontos e formulário manual): ver helpers/automationTemplate.js
-const { renderTemplate } = require('../helpers/automationTemplate');
+const { renderTemplate, pontoDeEncontro } = require('../helpers/automationTemplate');
 
 function addDias(dataStr, dias) {
   const d = new Date(dataStr + 'T00:00:00Z');
@@ -46,7 +46,7 @@ async function processarAutomacoes() {
 async function processarUmaAutomacao(auto, hoje) {
   let q = supabaseAdmin
     .from('reservations')
-    .select('id, customer_id, customer_name, customer_email, customer_phone, check_in, check_out, start_time, total_price, customers(language), units(name)')
+    .select('id, customer_id, customer_name, customer_email, customer_phone, check_in, check_out, start_time, total_price, customers(language), units(name, description)')
     .eq('operator_id', auto.operators.id)
     .neq('status', 'cancelled')
     // Reservas de parceiro: o cliente e o operador vendedor, nunca recebem automacoes
@@ -108,6 +108,7 @@ async function enviarMensagem(auto, reserva) {
     // a consulta das reservas nao traz o operador: vem da propria automacao
     operator_name: auto.operators?.name,
     guide_name: await nomeDoGuia(reserva.id),
+    meeting_point: pontoDeEncontro(reserva.units),
   };
   const mensagem = renderTemplate(idioma === 'en' ? auto.message_en : auto.message_pt, dados);
 

@@ -88,6 +88,8 @@ async function createOperator(req, res, next) {
 }
 
 const MOEDAS = ['CVE', 'EUR'];
+/* So pt e en tem efeito (emails e mensagens aos clientes so existem nestas duas) */
+const IDIOMAS = ['pt', 'en'];
 
 async function updateOperator(req, res, next) {
   try {
@@ -128,6 +130,13 @@ async function updateOperator(req, res, next) {
       return res.status(400).json({ error: 'auto_confirm_bookings tem de ser verdadeiro ou falso', code: 'INVALID_AUTO_CONFIRM' });
     }
 
+    if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
+      return res.status(400).json({ error: 'O nome não pode ficar vazio.', code: 'INVALID_NAME' });
+    }
+    if (language !== undefined && !IDIOMAS.includes(language)) {
+      return res.status(400).json({ error: 'Idioma inválido (pt ou en)', code: 'INVALID_LANGUAGE' });
+    }
+
     /* Moeda: so CVE ou EUR (os pagamentos so sabem estas). Os precos dos servicos e o total das
        reservas nao sao convertidos, por isso a moeda deixa de mudar depois de haver servicos ou
        reservas -- 15 000 CVE passariam a 15 000 EUR. A partir dai, so pelo suporte. */
@@ -149,7 +158,7 @@ async function updateOperator(req, res, next) {
     }
 
     const updates = { updated_at: new Date().toISOString() };
-    if (name !== undefined)              updates.name = name;
+    if (name !== undefined)              updates.name = name.trim();
     if (operator_type !== undefined && VALID_TYPES.includes(operator_type)) updates.operator_type = operator_type;
     if (phone !== undefined)             updates.phone = phone;
     if (whatsapp !== undefined)          updates.whatsapp = whatsapp;

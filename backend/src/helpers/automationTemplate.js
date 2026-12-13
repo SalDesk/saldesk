@@ -87,4 +87,15 @@ function usaVariavel(template, nome) {
   return false;
 }
 
-module.exports = { renderTemplate, formatarData, formatarHora, VARIAVEIS_CONHECIDAS, variaveisDesconhecidas, usaVariavel };
+/* Ponto de encontro escrito na ficha da actividade: fica no JSON de units.description (meeting_point).
+   units nao tem coluna metadata; uma descricao em texto livre nao tem ponto de encontro. */
+function pontoDeEncontro(unidade) {
+  const raw = unidade?.description;
+  if (typeof raw !== 'string' || !raw.startsWith('{')) return '';
+  let meta;
+  try { meta = JSON.parse(raw); } catch { return ''; }
+  const v = meta?.meeting_point;
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+module.exports = { pontoDeEncontro, renderTemplate, formatarData, formatarHora, VARIAVEIS_CONHECIDAS, variaveisDesconhecidas, usaVariavel };

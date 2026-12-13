@@ -64,7 +64,7 @@ describe('Planeador: calendário', () => {
     const { container } = planner([]);
     expect(screen.getByText('Planeador de Social Media')).toBeInTheDocument();
     expect(titulo()).toBe('Novembro 2026');
-    ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab', 'Dom'].forEach(d => expect(screen.getByText(d)).toBeInTheDocument());
+    ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].forEach(d => expect(screen.getByText(d)).toBeInTheDocument());
     expect(vazias(container)).toHaveLength(6);
     expect(dias(container)).toHaveLength(30);
     expect(dias(container)[14].className).toContain('bg-ocean-50');

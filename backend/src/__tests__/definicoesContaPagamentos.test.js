@@ -131,3 +131,58 @@ describe('GET /marketing/payment-settings', () => {
     expect(JSON.stringify(corpo)).not.toMatch(/segredo|"s"|"k"/);
   });
 });
+
+/* ───── bloco 3 (verificacao de 2026-12-09) ───── */
+
+describe('updateOperator: idioma e nome (bloco 3)', () => {
+  it.each(['de', 'fr', 'xx', ''])('recusa o idioma %p (so pt ou en tem efeito)', async (idioma) => {
+    const { status, corpo } = await guardar({ language: idioma });
+    expect(status).toBe(400);
+    expect(corpo.code).toBe('INVALID_LANGUAGE');
+    expect(estado.atualizacao).toBeNull();
+  });
+  it('aceita en', async () => {
+    const { status } = await guardar({ language: 'en' });
+    expect(status).toBe(200);
+    expect(estado.atualizacao.language).toBe('en');
+  });
+  it.each(['', '   '])('recusa nome vazio %p', async (nome) => {
+    const { status, corpo } = await guardar({ name: nome });
+    expect(status).toBe(400);
+    expect(corpo.code).toBe('INVALID_NAME');
+  });
+  it('grava o nome sem espacos a volta', async () => {
+    await guardar({ name: '  Sal Aventura  ' });
+    expect(estado.atualizacao.name).toBe('Sal Aventura');
+  });
+});
+
+describe('Pagamentos: retirar credenciais (bloco 3)', () => {
+  const put = (corpo) => chamar(rota('put', '/payment-settings'), { operator: OPERADOR, body: corpo });
+  it('retirar PayPal apaga as tres partes', async () => {
+    const { status } = await put({ remove_paypal: true });
+    expect(status).toBe(200);
+    expect(estado.atualizacao).toMatchObject({ paypal_client_id_enc: null, paypal_client_secret_enc: null, paypal_webhook_id_enc: null });
+    expect(estado.atualizacao).not.toHaveProperty('sisp_merchant_id_enc');
+  });
+  it('retirar SISP apaga as duas partes', async () => {
+    await put({ remove_sisp: true });
+    expect(estado.atualizacao).toMatchObject({ sisp_merchant_id_enc: null, sisp_api_key_enc: null });
+    expect(estado.atualizacao).not.toHaveProperty('paypal_client_id_enc');
+  });
+  it('campo vazio continua a querer dizer "manter"', async () => {
+    await put({ paypal_client_id: '' });
+    expect(estado.atualizacao).not.toHaveProperty('paypal_client_id_enc');
+  });
+});
+
+describe('widget: nome do operador escapado (bloco 3)', () => {
+  it('aspas e < > no nome nao partem o codigo colado', async () => {
+    const res = resposta();
+    rota('get', '/widget-code')({ operator: { ...OPERADOR, name: 'Hotel "Sol" <b> -- Mar' } }, res, jest.fn());
+    const html = res.json.mock.calls[0][0].data.html;
+    expect(html).toContain('title="Reservar em Hotel &quot;Sol&quot; &lt;b&gt;');
+    expect(html).not.toContain('"Sol"');
+    expect(html.split('-->')).toHaveLength(2); // so o fim do comentario
+  });
+});

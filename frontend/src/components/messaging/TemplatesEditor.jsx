@@ -73,7 +73,8 @@ function TemplateCard({ gatilho, dados, onGuardado }) {
 
   const servidor = dados[idioma];
   const texto = rascunhos[idioma];
-  const alterado = texto !== servidor.body;
+  /* o servidor guarda o texto aparado: comparar aparado para um espaco no fim nao deixar "por guardar" */
+  const alterado = texto.trim() !== servidor.body.trim();
   const igualAoPadrao = texto === servidor.default_body;
   const desconhecidas = previa.unknown;
 
@@ -117,6 +118,7 @@ function TemplateCard({ gatilho, dados, onGuardado }) {
     try {
       const r = await saveMessageTemplate(gatilho.id, idioma, texto);
       onGuardado(gatilho.id, idioma, { body: r.body, custom: r.custom });
+      setRascunhos((x) => ({ ...x, [idioma]: r.body }));
       toast.success(t('messaging.saved'));
     } catch (err) {
       setErro(mensagemErro(err, t, t('messaging.saveError')));

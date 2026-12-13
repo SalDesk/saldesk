@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Download, ExternalLink, Eye, ArrowUpRight, Upload, Camera, ChevronUp, ChevronDown, X, Plus,
+  Download, ExternalLink, Eye, ArrowUpRight, Upload, Camera, ChevronUp, ChevronDown, X, Plus, Trash2,
 } from 'lucide-react';
 import api from '../../services/api';
 import { updateOperator } from '../../services/authService';
@@ -83,6 +83,10 @@ export default function PerfilPublicoTab({ operator }) {
   /* Fotos de capa: os URLs guardados no operador (cover_images); o ImageUploader trata do upload, da ordem e da remocao. */
   const [covers, setCovers]         = useState(() => (Array.isArray(operator?.cover_images) ? operator.cover_images.filter(Boolean) : []));
   const [logoError, setLogoError]    = useState('');
+  /* imagens a carregar (logo ou capas): guardar a meio gravava sem elas */
+  const [logoACarregar, setLogoACarregar] = useState(false);
+  const [capasACarregar, setCapasACarregar] = useState(false);
+  const aCarregar = logoACarregar || capasACarregar;
   /* operators.description: a do registo, mostrada na pagina publica e na lista de operadores do catalogo */
   const [descricao, setDescricao]   = useState(operator?.description || '');
   const [cancelPolicyPt, setCancelPolicyPt] = useState(operator?.cancellation_policy_pt || '');
@@ -114,11 +118,16 @@ export default function PerfilPublicoTab({ operator }) {
     const erro = validateImageFile(file);
     if (erro) { setLogoError(erro); return; }
     setLogoError('');
+    setLogoACarregar(true);
     try {
       const result = await uploadImage(file, () => {});
       setLogoPreview(result.url);
     } catch {
       setLogoError(t('settings.perfil.logoUploadError'));
+    } finally {
+      setLogoACarregar(false);
+      /* permite escolher de novo o mesmo ficheiro */
+      if (e.target) e.target.value = '';
     }
   }
 
@@ -187,7 +196,7 @@ export default function PerfilPublicoTab({ operator }) {
 
   async function handleSave(e) {
     e.preventDefault();
-    if (erroChat || erroCor) return;
+    if (erroChat || erroCor || aCarregar) return;
     setErro('');
     setSaving(true);
     try {
@@ -221,6 +230,12 @@ export default function PerfilPublicoTab({ operator }) {
             <Button type="button" variant="secondary" icon={Upload} size="sm" className="min-h-11 md:min-h-0" onClick={() => logoRef.current?.click()}>
               {t('settings.perfil.chooseLogo')}
             </Button>
+            {logoPreview && (
+              <Button type="button" variant="ghost" icon={Trash2} size="sm" className="min-h-11 md:min-h-0 ml-1"
+                onClick={() => { setLogoPreview(null); setLogoError(''); }}>
+                {t('settings.perfil.removeLogo')}
+              </Button>
+            )}
             <input ref={logoRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label={t('settings.perfil.logoFile')} onChange={handleLogo} className="hidden" />
             {logoError
               ? <p className="text-xs font-body text-[var(--error)]">{logoError}</p>
@@ -235,6 +250,7 @@ export default function PerfilPublicoTab({ operator }) {
         <ImageUploader
           value={covers}
           onChange={setCovers}
+          onUploadingChange={setCapasACarregar}
           maxImages={5}
           label={t('settings.perfil.coversLabel')}
           hint={t('settings.perfil.coversHint')}
@@ -268,7 +284,9 @@ export default function PerfilPublicoTab({ operator }) {
           {horasCancel !== '' && !temPoliticaEscrita && (
             <div className={CAIXA}>
               <p className="text-xs font-body font-semibold text-n-600">{t('settings.perfil.generatedText')}</p>
-              <p className="text-sm font-body text-n-700 mt-0.5">{textoPoliticaGerada(Number(horasCancel), 'pt')}</p>
+              {/* cada cliente ve a da sua lingua: mostram-se as duas */}
+              <p className="text-sm font-body text-n-700 mt-0.5"><span className="font-semibold">PT:</span> {textoPoliticaGerada(Number(horasCancel), 'pt')}</p>
+              <p className="text-sm font-body text-n-700 mt-0.5"><span className="font-semibold">EN:</span> {textoPoliticaGerada(Number(horasCancel), 'en')}</p>
             </div>
           )}
           {horasCancel !== '' && temPoliticaEscrita && (
@@ -438,7 +456,7 @@ export default function PerfilPublicoTab({ operator }) {
                   onError={e => e.target.style.display = 'none'} />
                 <div className="space-y-2 min-w-0">
                   <p className="text-xs font-body text-n-600">{t('settings.perfil.qrHint')}</p>
-                  <Button as="a" href={qrcodeUrl} download="qrcode.png" variant="secondary" icon={Download} size="sm" className="min-h-11 md:min-h-0">{t('settings.perfil.downloadPng')}</Button>
+                  <Button as="a" href={qrcodeUrl} download="qrcode.png" target="_blank" rel="noopener noreferrer" variant="secondary" icon={Download} size="sm" className="min-h-11 md:min-h-0">{t('settings.perfil.downloadPng')}</Button>
                 </div>
               </div>
             </div>
@@ -480,7 +498,8 @@ export default function PerfilPublicoTab({ operator }) {
 
       {erro && <p role="alert" className="text-sm font-body px-3 py-2 rounded-md bg-[var(--error-light)] text-[var(--error)]">{erro}</p>}
       <div className="flex items-center gap-3">
-        <Button type="submit" loading={saving}>{t('settings.perfil.save')}</Button>
+        <Button type="submit" loading={saving} disabled={aCarregar}>{t('settings.perfil.save')}</Button>
+        {aCarregar && <p className="text-xs font-body text-n-600">{t('settings.perfil.uploadingImages')}</p>}
         <SaveBanner saved={saved} />
       </div>
     </form>

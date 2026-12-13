@@ -1,6 +1,6 @@
 const { supabaseAdmin } = require('../config/supabase');
 const {
-  createProduct, createPlan, createSubscription, getSubscription, cancelSubscription,
+  createProduct, createPlan, getPlan, createSubscription, getSubscription, cancelSubscription,
   verifyWebhookSignature,
 } = require('../services/platformPaypalService');
 const { construirPedidoPagamento, validarResposta, CVE_PER_EUR } = require('../services/sispService');
@@ -68,9 +68,21 @@ async function chamarGatewayPaypal(fn) {
    Cacheia em platform_paypal_plans, chave primaria em `plan` evita duplicar
    em corridas concorrentes (upsert e idempotente). */
 async function ensurePaypalPlan(plan, amount) {
+  /* A PayPal cobra o valor com que o plano foi criado: se o preco no CMS mudou, cria-se um plano novo
+     e substitui-se a linha (antes ficava o antigo e cobrava-se o preco velho). A tabela so aceita
+     'starter', 'pro' e 'business' na chave e nao guarda o preco, por isso pergunta-se a PayPal. */
   const { data: existing } = await supabaseAdmin
     .from('platform_paypal_plans').select('paypal_plan_id').eq('plan', plan).maybeSingle();
-  if (existing) return existing.paypal_plan_id;
+  if (existing) {
+    /* um plano apagado na PayPal (404) trata-se como preco diferente: cria-se outro */
+    const detalhe = await chamarGatewayPaypal(() => getPlan(existing.paypal_plan_id).catch((err) => {
+      if (err.response?.status === 404) return null;
+      throw err;
+    }));
+    const ciclo = (detalhe?.billing_cycles || []).find((c) => c.tenure_type === 'REGULAR');
+    const precoPaypal = Number(ciclo?.pricing_scheme?.fixed_price?.value);
+    if (Math.abs(precoPaypal - Number(amount)) < 0.005) return existing.paypal_plan_id;
+  }
 
   const { data: anyPlan } = await supabaseAdmin
     .from('platform_paypal_plans').select('paypal_product_id').limit(1).maybeSingle();
@@ -317,9 +329,12 @@ async function cancelMySubscription(req, res, next) {
 
     const nowIso = new Date().toISOString();
     const log = Array.isArray(operator.notes_log) ? operator.notes_log : [];
+    /* Sem o identificador: a assinatura ja nao renova, e um pagamento SISP depois nao pode
+       aparecer como "renova automaticamente" com um botao de cancelar que falha. */
     await supabaseAdmin.from('operators').update({
       plan_status: 'cancelled',
-      notes_log: [...log, { text: 'Subscricao PayPal cancelada pelo operador', at: nowIso, type: 'payment' }],
+      paypal_subscription_id: null,
+      notes_log: [...log, { text: `Subscricao PayPal ${operator.paypal_subscription_id} cancelada pelo operador`, at: nowIso, type: 'payment' }],
       updated_at: nowIso,
     }).eq('id', operator.id);
 
@@ -518,13 +533,17 @@ async function activarPagamentoSisp(payment, transactionID) {
   if (!(await marcarPago(payment.id, nowIso))) return;
 
   const { data: current } = await supabaseAdmin
-    .from('operators').select('name, email, phone, address, notes_log, plan_paid_until').eq('id', payment.operator_id).single();
+    .from('operators').select('name, email, phone, address, notes_log, plan_paid_until, plan_status, paypal_subscription_id').eq('id', payment.operator_id).single();
   const log = Array.isArray(current?.notes_log) ? current.notes_log : [];
   const paidUntil = somarDias(current?.plan_paid_until, 30);
+  /* So se limpa o id de uma assinatura ja cancelada. Suspensa ainda esta viva na PayPal: sem o id os
+     webhooks deixavam de encontrar o operador e o ecra deixava de oferecer o cancelamento. */
+  const limparAssinatura = current?.plan_status === 'cancelled' ? { paypal_subscription_id: null } : {};
 
   await supabaseAdmin.from('operators').update({
     plan: payment.plan,
     plan_status: 'active',
+    ...limparAssinatura,
     plan_paid_until: paidUntil,
     notes_log: [...log, { text: `Pagamento SISP confirmado — plano "${payment.plan}", €${payment.amount_eur} (ref. ${transactionID})`, at: nowIso, type: 'payment' }],
     updated_at: nowIso,
@@ -553,10 +572,12 @@ async function sispCallback(req, res, next) {
     const merchantRef = req.body.merchantRespMerchantRef;
     const { data: payment } = await supabaseAdmin
       .from('platform_payments').select('*')
-      .eq('gateway_order_id', merchantRef).eq('gateway', 'sisp').eq('status', 'pending')
+      .eq('gateway_order_id', merchantRef).eq('gateway', 'sisp')
       .maybeSingle();
 
-    if (!payment) return res.redirect(`${base}/definicoes/facturacao/cancelado`);
+    /* Callback repetido (recarregar a pagina) de um pagamento ja confirmado: continua pago */
+    if (payment?.status === 'completed') return res.redirect(`${base}/definicoes/facturacao/sucesso?gateway=sisp`);
+    if (!payment || payment.status !== 'pending') return res.redirect(`${base}/definicoes/facturacao/cancelado?erro=referencia`);
 
     const resultado = validarResposta(process.env.PLATFORM_SISP_POS_AUTH_CODE, req.body);
 
@@ -573,7 +594,8 @@ async function sispCallback(req, res, next) {
     return res.redirect(`${base}/definicoes/facturacao/cancelado?erro=${resultado.status}`);
   } catch (err) {
     console.error('[Billing SISP Callback] Erro:', err.message);
-    return res.redirect(`${base}/definicoes/facturacao/cancelado`);
+    /* Com ?erro a pagina nao diz "nada foi cobrado": pode ter havido cobranca */
+    return res.redirect(`${base}/definicoes/facturacao/cancelado?erro=interno`);
   }
 }
 
