@@ -6,6 +6,7 @@ const auth  = require('../middleware/auth');
 const reqOp = require('../middleware/requireOperator');
 const requirePlanActive = require('../middleware/requirePlanActive');
 const { frontendBase } = require('../utils/urls');
+const { metodosDisponiveis } = require('../helpers/metodosPagamento');
 
 router.use(auth);
 router.use(reqOp);
@@ -82,12 +83,15 @@ router.put('/payment-settings', async (req, res, next) => {
   try {
     const { paypal_client_id, paypal_client_secret, paypal_webhook_id, sisp_merchant_id, sisp_api_key } = req.body;
     const updates = { updated_at: new Date().toISOString() };
-    if (paypal_client_id)     updates.paypal_client_id_enc     = encrypt(paypal_client_id);
-    if (paypal_client_secret) updates.paypal_client_secret_enc = encrypt(paypal_client_secret);
-    if (paypal_webhook_id)    updates.paypal_webhook_id_enc    = encrypt(paypal_webhook_id);
-    if (sisp_merchant_id)     updates.sisp_merchant_id_enc     = encrypt(sisp_merchant_id);
-    if (sisp_api_key)         updates.sisp_api_key_enc         = encrypt(sisp_api_key);
-    await supabaseAdmin.from('operators').update(updates).eq('id', req.operator.id);
+    /* valores colados com espacos ou mudancas de linha a volta fariam falhar o pagamento */
+    const limpo = (v) => (typeof v === 'string' ? v.trim() : '');
+    if (limpo(paypal_client_id))     updates.paypal_client_id_enc     = encrypt(limpo(paypal_client_id));
+    if (limpo(paypal_client_secret)) updates.paypal_client_secret_enc = encrypt(limpo(paypal_client_secret));
+    if (limpo(paypal_webhook_id))    updates.paypal_webhook_id_enc    = encrypt(limpo(paypal_webhook_id));
+    if (limpo(sisp_merchant_id))     updates.sisp_merchant_id_enc     = encrypt(limpo(sisp_merchant_id));
+    if (limpo(sisp_api_key))         updates.sisp_api_key_enc         = encrypt(limpo(sisp_api_key));
+    const { error } = await supabaseAdmin.from('operators').update(updates).eq('id', req.operator.id);
+    if (error) throw error;
     return res.json({ data: null, message: 'Credenciais de pagamento guardadas' });
   } catch (err) { next(err); }
 });
@@ -97,18 +101,20 @@ router.get('/payment-settings', async (req, res, next) => {
   try {
     const { data } = await supabaseAdmin
       .from('operators')
-      .select('paypal_client_id_enc, paypal_webhook_id_enc, sisp_merchant_id_enc')
+      .select('paypal_client_id_enc, paypal_client_secret_enc, paypal_webhook_id_enc, sisp_merchant_id_enc, sisp_api_key_enc')
       .eq('id', req.operator.id)
       .single();
     const mask = (enc) => enc ? `${'*'.repeat(12)}${decrypt(enc).slice(-4)}` : null;
+    /* "configurado" so com as duas partes (sem o segredo o pagamento falha) */
+    const metodos = metodosDisponiveis(data);
     return res.json({
       data: {
         paypal_client_id:   mask(data?.paypal_client_id_enc),
         paypal_webhook_id:  mask(data?.paypal_webhook_id_enc),
         sisp_merchant_id:   mask(data?.sisp_merchant_id_enc),
-        has_paypal:         !!data?.paypal_client_id_enc,
+        has_paypal:         metodos.paypal,
         has_paypal_webhook: !!data?.paypal_webhook_id_enc,
-        has_sisp:           !!data?.sisp_merchant_id_enc,
+        has_sisp:           metodos.sisp,
       },
       message: 'Configuracoes de pagamento',
     });

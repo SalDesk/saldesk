@@ -33,7 +33,8 @@ const UNIDADE = {
 function operador(extra = {}) {
   return {
     id: 'op1', name: 'Sal Aventura', slug: 'demo', operator_type: 'activity', business_name: 'Sal Aventura', currency: 'EUR',
-    cover_images: [], page_config: {}, ...extra,
+    /* PayPal e Vinti4 configurados: so assim a pagina os oferece (o servidor manda payment_methods) */
+    cover_images: [], page_config: {}, payment_methods: { paypal: true, sisp: true }, ...extra,
   };
 }
 

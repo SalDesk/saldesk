@@ -817,3 +817,34 @@ describe('Pagina de actividade com a coluna de reserva', () => {
     expect(within(modal).getByText(/^€290 \(≈/)).toBeInTheDocument();
   });
 });
+
+/* Definicoes, bloco 1 (verificacao de 2026-12-09): a pagina so oferece PayPal e Vinti4 quando o
+   operador os configurou (operator.payment_methods vem do servidor) */
+describe('metodos de pagamento do operador', () => {
+  async function abrirPagamento(op) {
+    simularRede({ op });
+    montarPagina();
+    const coluna = await screen.findByTestId('coluna-reserva');
+    fireEvent.click(await esperarDiaLivre('2026-11-25'));
+    const reservar = within(coluna).getByRole('button', { name: /Reservar/ });
+    await waitFor(() => expect(reservar).toBeEnabled());
+    fireEvent.click(reservar);
+    fireEvent.change(await screen.findByPlaceholderText('João Silva'), { target: { value: 'Ana Lima' } });
+    fireEvent.change(screen.getByPlaceholderText('joao@email.com'), { target: { value: 'ana@exemplo.cv' } });
+    fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
+    return (await screen.findByText('Resumo e pagamento')).closest('.fixed');
+  }
+
+  it('sem_nada_configurado_so_pagar_no_local', async () => {
+    const modal = await abrirPagamento({ ...OPERADOR, payment_methods: { paypal: false, sisp: false } });
+    expect(within(modal).queryByText(/PayPal/)).toBeNull();
+    expect(within(modal).queryByText(/Vinti4/)).toBeNull();
+    expect(within(modal).getByText('Pagar presencialmente')).toBeInTheDocument();
+  });
+
+  it('so_paypal_configurado_mostra_paypal_e_nao_vinti4', async () => {
+    const modal = await abrirPagamento({ ...OPERADOR, payment_methods: { paypal: true, sisp: false } });
+    expect(within(modal).getByText(/PayPal/)).toBeInTheDocument();
+    expect(within(modal).queryByText(/Vinti4/)).toBeNull();
+  });
+});

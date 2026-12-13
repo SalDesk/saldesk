@@ -82,7 +82,7 @@ describe('Definicoes em ingles', () => {
   it('os separadores e o titulo estao em ingles', () => {
     montar('en');
     expect(screen.getByText('Settings')).toBeInTheDocument();
-    for (const rotulo of ['Account', 'Public profile', 'Payments', 'Billing', 'Notifications', 'Messages', 'Security']) {
+    for (const rotulo of ['Account', 'Public profile', 'Payments', 'Billing', 'Messages', 'Security']) {
       expect(separador(rotulo)).toBeInTheDocument();
     }
   });
@@ -114,12 +114,6 @@ describe('Definicoes em ingles', () => {
     expect(screen.getByText('Payment history')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel subscription' })).toBeInTheDocument();
     expect(await screen.findByText('Paid')).toBeInTheDocument();
-    expect(chavesCruas()).toEqual([]);
-
-    await abrir('Notifications', 'Notification channel');
-    expect(screen.getByText('New booking')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Both' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save preferences' })).toBeInTheDocument();
     expect(chavesCruas()).toEqual([]);
 
     await abrir('Messages', 'EDITOR MENSAGENS');

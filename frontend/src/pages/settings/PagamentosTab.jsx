@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { SaveBanner, CARTAO, CAIXA, TITULO } from './shared';
 import { useT } from '../../i18n';
+import { mensagemErro } from '../../utils/mensagemErro';
 
 /* ─────────────────────────────────────────────────────────
    TAB 3 — PAGAMENTOS
@@ -29,6 +30,7 @@ export default function PagamentosTab() {
   const [form, setForm]             = useState({ paypal_client_id: '', paypal_client_secret: '', paypal_webhook_id: '', sisp_merchant_id: '', sisp_api_key: '' });
   const [saving,  setSaving]        = useState(false);
   const [saved,   setSaved]         = useState(false);
+  const [erro,    setErro]          = useState('');
   const set = f => e => setForm(p => ({ ...p, [f]: e.target.value }));
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export default function PagamentosTab() {
   }, []);
 
   async function handleSave(e) {
-    e.preventDefault(); setSaving(true);
+    e.preventDefault(); setErro(''); setSaving(true);
     try {
       const body = {};
       if (form.paypal_client_id)     body.paypal_client_id     = form.paypal_client_id;
@@ -49,6 +51,9 @@ export default function PagamentosTab() {
       setSettings(r.data?.data);
       setForm({ paypal_client_id: '', paypal_client_secret: '', paypal_webhook_id: '', sisp_merchant_id: '', sisp_api_key: '' });
       setSaved(true); setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      /* antes nao havia catch: uma falha nao mostrava nada; o formulario fica preenchido para tentar de novo */
+      setErro(mensagemErro(err, t, t('settings.pagamentos.saveError')));
     } finally { setSaving(false); }
   }
 
@@ -99,6 +104,7 @@ export default function PagamentosTab() {
           </div>
         </section>
 
+        {erro && <p role="alert" className="text-sm font-body px-3 py-2 rounded-md bg-[var(--error-light)] text-[var(--error)]">{erro}</p>}
         <div className="flex items-center gap-3">
           <Button type="submit" loading={saving} icon={CreditCard}>{t('settings.pagamentos.save')}</Button>
           <SaveBanner saved={saved} />

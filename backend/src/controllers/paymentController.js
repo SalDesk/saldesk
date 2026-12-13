@@ -143,7 +143,7 @@ async function obterCredenciaisPaypal(operatorId) {
     .single();
 
   if (!operatorRow?.paypal_client_id_enc || !operatorRow?.paypal_client_secret_enc) {
-    const err = new Error('Credenciais PayPal nao configuradas para este operador');
+    const err = new Error('Credenciais PayPal não configuradas para este operador');
     err.status = 400; err.code = 'PAYPAL_NOT_CONFIGURED';
     throw err;
   }
@@ -453,7 +453,7 @@ async function prepararPagamentoSisp(operatorId, reservationId, amount) {
     .single();
 
   if (!operatorRow?.sisp_merchant_id_enc || !operatorRow?.sisp_api_key_enc) {
-    const err = new Error('Credenciais SISP nao configuradas para este operador');
+    const err = new Error('Credenciais SISP não configuradas para este operador');
     err.status = 400; err.code = 'SISP_NOT_CONFIGURED';
     throw err;
   }
