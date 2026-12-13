@@ -16,6 +16,7 @@ import { uploadImage, validateImageFile } from '../../services/uploadService';
 import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../../components/shared/IconBtn';
 import { CopyButton, SaveBanner, CARTAO, CAIXA, TITULO } from './shared';
 import { COR_ORIGINAL, corValida } from '../../utils/brandPalette';
+import { mensagemErro } from '../../utils/mensagemErro';
 import { useT } from '../../i18n';
 
 /* ─────────────────────────────────────────────────────────
@@ -77,6 +78,7 @@ export default function PerfilPublicoTab({ operator }) {
   const { setOperator } = useAuthStore();
   const [saving, setSaving]         = useState(false);
   const [saved, setSaved]           = useState(false);
+  const [erro, setErro]             = useState('');
   const [logoPreview, setLogoPreview] = useState(operator?.logo_url || null);
   /* Fotos de capa: os URLs guardados no operador (cover_images); o ImageUploader trata do upload, da ordem e da remocao. */
   const [covers, setCovers]         = useState(() => (Array.isArray(operator?.cover_images) ? operator.cover_images.filter(Boolean) : []));
@@ -186,6 +188,7 @@ export default function PerfilPublicoTab({ operator }) {
   async function handleSave(e) {
     e.preventDefault();
     if (erroChat || erroCor) return;
+    setErro('');
     setSaving(true);
     try {
       const payload = montarPayload();
@@ -196,7 +199,10 @@ export default function PerfilPublicoTab({ operator }) {
       }
       baseRef.current = payload;
       setSaved(true); setTimeout(() => setSaved(false), 3000);
-    } catch (err) { console.error(err); }
+    } catch (err) {
+      /* antes so ia para a consola: o operador nao via porque nao gravou */
+      setErro(mensagemErro(err, t, t('settings.perfil.saveError')));
+    }
     finally { setSaving(false); }
   }
 
@@ -472,6 +478,7 @@ export default function PerfilPublicoTab({ operator }) {
         </section>
       )}
 
+      {erro && <p role="alert" className="text-sm font-body px-3 py-2 rounded-md bg-[var(--error-light)] text-[var(--error)]">{erro}</p>}
       <div className="flex items-center gap-3">
         <Button type="submit" loading={saving}>{t('settings.perfil.save')}</Button>
         <SaveBanner saved={saved} />

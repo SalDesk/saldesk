@@ -9,13 +9,13 @@ import ContaTab from './settings/ContaTab';
 import PerfilPublicoTab from './settings/PerfilPublicoTab';
 import PagamentosTab from './settings/PagamentosTab';
 import FacturacaoTab from './settings/FacturacaoTab';
-import NotificacoesTab from './settings/NotificacoesTab';
 import SegurancaTab from './settings/SegurancaTab';
 
 /* ─────────────────────────────────────────────────────────
    MAIN
 ───────────────────────────────────────────────────────── */
-const TABS = ['conta', 'perfil', 'pagamentos', 'facturacao', 'notificacoes', 'mensagens', 'seguranca'];
+/* Sem 'notificacoes': as opcoes nunca foram gravadas nem usadas (verificacao de 2026-12-09) */
+const TABS = ['conta', 'perfil', 'pagamentos', 'facturacao', 'mensagens', 'seguranca'];
 
 export default function Settings() {
   const t = useT();
@@ -36,7 +36,6 @@ export default function Settings() {
       {tab === 'perfil'       && <PerfilPublicoTab operator={operator} />}
       {tab === 'pagamentos'   && <PagamentosTab />}
       {tab === 'facturacao'   && <FacturacaoTab />}
-      {tab === 'notificacoes' && <NotificacoesTab />}
       {tab === 'mensagens'    && <TemplatesEditor />}
       {tab === 'seguranca'    && <SegurancaTab />}
     </div>

@@ -310,14 +310,16 @@ function ST({ lines }) {
 }
 
 /* soNoLocal -- sem nada a cobrar (total 0), so o pagamento no local: PayPal e Vinti4 nunca
-   cobram 0. Por omissao ficam as tres opcoes de sempre. */
-function PO({ lang, v, set, soNoLocal = false }) {
+   cobram 0. metodos -- op.payment_methods do servidor: PayPal e Vinti4 so aparecem quando o
+   operador os configurou em Definicoes > Pagamentos (antes apareciam sempre e a reserva falhava
+   depois de prender o lugar). Pagar no local aparece sempre. */
+function PO({ lang, v, set, soNoLocal = false, metodos }) {
   const todas = [
     { k:'paypal', l:lang==='en'?'International card (PayPal)':'Cartão internacional (PayPal)', logos:[visaLogo, mastercardLogo, amexLogo] },
     { k:'sisp',   l:lang==='en'?'Cape Verdean card (Vinti4)':'Cartão cabo-verdiano (Vinti4)',  logos:[vinti4Logo, mastercardLogo] },
     { k:'cash',   l:lang==='en'?'Pay on arrival':'Pagar presencialmente', s:lang==='en'?'Cash or card on site':'Dinheiro ou cartão no local' },
   ];
-  const options = soNoLocal ? todas.filter(o=>o.k==='cash') : todas;
+  const options = todas.filter(o => o.k === 'cash' || (!soNoLocal && !!metodos?.[o.k]));
   return (
     <div className="space-y-2.5">
       {options.map(o=>(
@@ -690,7 +692,7 @@ function HotelModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
       :<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Review & payment':'Resumo e pagamento'}</p><ST lines={sumL}/>
         {antesDesconto>0&&<VoucherField slug={slug} unitId={unit.id} amount={antesDesconto} lang={lang} onApplied={(c)=>svc(c)}/>}
         <AvisoCotacaoEstadia cot={cot} lang={lang}/>
-        <p className="text-xs font-body font-semibold text-n-700">{lang==='en'?'Payment method':'Método de pagamento'}</p><PO lang={lang} v={pay} set={sp}/>
+        <p className="text-xs font-body font-semibold text-n-700">{lang==='en'?'Payment method':'Método de pagamento'}</p><PO lang={lang} v={pay} set={sp} metodos={op.payment_methods}/>
         <CancelPolicyCheck op={op} lang={lang} checked={policyOk} onChange={setPolicyOk}/>
         {pay==='paypal'&&(policyOk?<PayPalButton slug={slug} reservationId={pendingRes?.id} amount={toEUR(pendingRes?.total_price ?? totalCot ?? 0,op.currency)} lang={lang} onSuccess={()=>{ sro(true); sr(pendingRes?.id); }} onError={se}/>:<p className="text-xs font-body text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{lang==='en'?'Accept the cancellation policy above to pay.':'Aceite a política de cancelamento acima para pagar.'}</p>)}
       </div>}
@@ -834,7 +836,7 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
       </GF></div>
       :<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Review & payment':'Resumo e pagamento'}</p><ST lines={sumL}/>
         {!col&&rawTotal>0&&<VoucherField slug={slug} unitId={unit.id} amount={rawTotal} lang={lang} onApplied={(c)=>svc(c)}/>}
-        <p className="text-xs font-body font-semibold text-n-700">{lang==='en'?'Payment method':'Método de pagamento'}</p><PO lang={lang} v={pay} set={sp} soNoLocal={semCobranca}/>
+        <p className="text-xs font-body font-semibold text-n-700">{lang==='en'?'Payment method':'Método de pagamento'}</p><PO lang={lang} v={pay} set={sp} soNoLocal={semCobranca} metodos={op.payment_methods}/>
         <CancelPolicyCheck op={op} lang={lang} checked={policyOk} onChange={setPolicyOk}/>
         {pay==='paypal'&&!semCobranca&&(policyOk?<PayPalButton slug={slug} reservationId={pendingRes?.id} amount={col?toEUR(Number(pendingRes?.total_price)||0,op.currency):toEUR(pendingRes?.total_price ?? rawTotal,op.currency)} lang={lang} onSuccess={()=>{ sro(true); sr(pendingRes?.id); }} onError={se}/>:<p className="text-xs font-body text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{lang==='en'?'Accept the cancellation policy above to pay.':'Aceite a política de cancelamento acima para pagar.'}</p>)}
       </div>}
@@ -913,7 +915,7 @@ function RentACarModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
       :<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Review & payment':'Resumo e pagamento'}</p><ST lines={sumL}/>
         {antesDesconto>0&&<VoucherField slug={slug} unitId={unit.id} amount={antesDesconto} lang={lang} onApplied={(c)=>svc(c)}/>}
         <AvisoCotacaoEstadia cot={cot} lang={lang}/>
-        <p className="text-xs font-body font-semibold text-n-700">{lang==='en'?'Payment method':'Método de pagamento'}</p><PO lang={lang} v={pay} set={sp}/>
+        <p className="text-xs font-body font-semibold text-n-700">{lang==='en'?'Payment method':'Método de pagamento'}</p><PO lang={lang} v={pay} set={sp} metodos={op.payment_methods}/>
         <CancelPolicyCheck op={op} lang={lang} checked={policyOk} onChange={setPolicyOk}/>
         {pay==='paypal'&&(policyOk?<PayPalButton slug={slug} reservationId={pendingRes?.id} amount={toEUR(pendingRes?.total_price ?? totalCot ?? 0,op.currency)} lang={lang} onSuccess={()=>{ sro(true); sr(pendingRes?.id); }} onError={se}/>:<p className="text-xs font-body text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{lang==='en'?'Accept the cancellation policy above to pay.':'Aceite a política de cancelamento acima para pagar.'}</p>)}
       </div>}

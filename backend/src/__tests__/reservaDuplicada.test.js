@@ -249,7 +249,9 @@ describe('criarReserva: duplicados', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    estado.operador = { id: 'op1', name: 'Sal Aventura', slug: 'demo', email: 'op@exemplo.cv', currency: 'EUR', operator_type: 'activity', auto_confirm_bookings: true };
+    estado.operador = { id: 'op1', name: 'Sal Aventura', slug: 'demo', email: 'op@exemplo.cv', currency: 'EUR', operator_type: 'activity', auto_confirm_bookings: true,
+    /* PayPal e Vinti4 configurados: so assim a reserva publica aceita pagamento com cartao */
+    paypal_client_id_enc: 'iv:aa', paypal_client_secret_enc: 'iv:bb', sisp_merchant_id_enc: 'iv:cc', sisp_api_key_enc: 'iv:dd' };
     estado.recentes = [];
     estado.ops = [];
     estado.pratos = [];

@@ -26,6 +26,7 @@ const {
   CAMPOS_PLANO, reservasAbertas, RESPOSTA_RESERVAS_FECHADAS, semCamposPlano, emailValido, pessoasValidas,
   servicoMaisReservado,
 } = require('../helpers/reservaPublica');
+const { CAMPOS_CREDENCIAIS, separarCredenciais, metodosDisponiveis, metodoIndisponivel, RESPOSTA_METODO_INDISPONIVEL } = require('../helpers/metodosPagamento');
 
 /* Numeros reais para a pagina publica: visitas de hoje (page_views desde a meia-noite de Cabo
    Verde, UTC-1) e servico mais reservado nos ultimos 90 dias (sem canceladas nem pendentes).
@@ -57,11 +58,18 @@ async function numerosDaPagina(operatorId, unitIds) {
   return stats;
 }
 
+/* O operador como a pagina publica o ve: sem os campos da subscricao nem as credenciais de
+   pagamento; com booking_open e payment_methods (PayPal/Vinti4 so quando configurados) */
+function paraPaginaPublica(operator) {
+  const { operador, metodos } = separarCredenciais(semCamposPlano(operator));
+  return { ...operador, booking_open: reservasAbertas(operator), payment_methods: metodos };
+}
+
 async function getOperador(req, res, next) {
   try {
     const { data: operator, error } = await supabaseAdmin
       .from('operators')
-      .select(`id, name, slug, operator_type, email, phone, whatsapp, address, logo_url, cover_images, business_name, tagline, description, onboarding_complete, currency, page_config, island_id, islands(name, slug, airport_code), cancellation_policy_pt, cancellation_policy_en, brand_color, free_cancellation_hours, auto_confirm_bookings, ${CAMPOS_PLANO}`)
+      .select(`id, name, slug, operator_type, email, phone, whatsapp, address, logo_url, cover_images, business_name, tagline, description, onboarding_complete, currency, page_config, island_id, islands(name, slug, airport_code), cancellation_policy_pt, cancellation_policy_en, brand_color, free_cancellation_hours, auto_confirm_bookings, ${CAMPOS_PLANO}, ${CAMPOS_CREDENCIAIS}`)
       .eq('slug', req.params.slug)
       .eq('onboarding_complete', true)
       .single();
@@ -89,7 +97,7 @@ async function getOperador(req, res, next) {
 
     /* A pagina fica visivel com a subscricao inactiva; so as reservas fecham */
     return res.json({
-      data: { operator: { ...semCamposPlano(operator), booking_open: reservasAbertas(operator) }, units: units || [], stats },
+      data: { operator: paraPaginaPublica(operator), units: units || [], stats },
       message: 'Operador encontrado'
     });
   } catch (err) {
@@ -372,7 +380,7 @@ async function criarReserva(req, res, next) {
 
     const { data: operator } = await supabaseAdmin
       .from('operators')
-      .select(`id, name, slug, email, phone, currency, language, operator_type, auto_confirm_bookings, ${CAMPOS_PLANO}`)
+      .select(`id, name, slug, email, phone, currency, language, operator_type, auto_confirm_bookings, ${CAMPOS_PLANO}, ${CAMPOS_CREDENCIAIS}`)
       .eq('slug', req.params.slug)
       .eq('onboarding_complete', true)
       .single();
@@ -382,6 +390,10 @@ async function criarReserva(req, res, next) {
     }
     /* Subscricao suspensa, cancelada ou trial expirado: o operador nao veria a reserva no painel */
     if (!reservasAbertas(operator)) return res.status(403).json(RESPOSTA_RESERVAS_FECHADAS);
+    /* PayPal/Vinti4 que o operador nao configurou: recusa antes de criar a reserva e prender o lugar */
+    if (metodoIndisponivel(payment_method, metodosDisponiveis(operator))) {
+      return res.status(400).json(RESPOSTA_METODO_INDISPONIVEL);
+    }
 
     const isRestaurant = operator.operator_type === 'restaurant';
     const isRentacar   = operator.operator_type === 'rentacar';
@@ -1659,7 +1671,7 @@ async function getUnit(req, res, next) {
 
     const { data: operator } = await supabaseAdmin
       .from('operators')
-      .select(`id, name, slug, operator_type, email, phone, whatsapp, address, logo_url, cover_images, business_name, tagline, currency, description, page_config, brand_color, island_id, islands(name, slug, airport_code), cancellation_policy_pt, cancellation_policy_en, free_cancellation_hours, auto_confirm_bookings, custom_faqs, ${CAMPOS_PLANO}`)
+      .select(`id, name, slug, operator_type, email, phone, whatsapp, address, logo_url, cover_images, business_name, tagline, currency, description, page_config, brand_color, island_id, islands(name, slug, airport_code), cancellation_policy_pt, cancellation_policy_en, free_cancellation_hours, auto_confirm_bookings, custom_faqs, ${CAMPOS_PLANO}, ${CAMPOS_CREDENCIAIS}`)
       .eq('slug', slug)
       .eq('onboarding_complete', true)
       .single();
@@ -1711,7 +1723,7 @@ async function getUnit(req, res, next) {
       .in('status', ['confirmed', 'checked_in', 'checked_out']);
 
     return res.json({
-      data: { operator: { ...semCamposPlano(operator), booking_open: reservasAbertas(operator) }, unit, related: related || [], recent_bookings: recentBookings || 0 },
+      data: { operator: paraPaginaPublica(operator), unit, related: related || [], recent_bookings: recentBookings || 0 },
       message: 'Serviço encontrado',
     });
   } catch (err) { next(err); }

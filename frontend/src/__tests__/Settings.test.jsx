@@ -31,7 +31,7 @@ const OPERADOR = {
     { question_pt: 'P1', question_en: 'Q1', answer_pt: 'R1', answer_en: 'A1' },
     { question_pt: 'P2', question_en: '', answer_pt: '', answer_en: '' },
   ],
-  logo_url: null, notification_prefs: { new_booking: false }, notif_channel: 'push',
+  logo_url: null,
 };
 const PAGAMENTOS = { has_paypal: true, has_paypal_webhook: false, has_sisp: false, paypal_client_id: 'x', paypal_webhook_id: null, sisp_merchant_id: null };
 const HISTORICO = [
@@ -112,18 +112,18 @@ describe('Definições: estrutura', () => {
     expect(screen.getByText('Definições')).toBeInTheDocument();
     expect(screen.getByText('Dados da empresa')).toBeInTheDocument();
     cleanup();
-    montar('/definicoes?tab=notificacoes');
-    expect(screen.getByText('Canal de notificações')).toBeInTheDocument();
+    montar('/definicoes?tab=seguranca');
+    expect(screen.getAllByText('Alterar password').length).toBeGreaterThan(0);
     cleanup();
     montar('/definicoes?tab=nao-existe');
     expect(screen.getByText('Dados da empresa')).toBeInTheDocument();
   });
 
-  it('os_sete_separadores_trocam_o_conteudo', async () => {
+  it('os_seis_separadores_trocam_o_conteudo', async () => {
     montar();
     for (const [rotulo, ancora] of [
       ['Perfil Público', 'Logo'], ['Pagamentos', 'Guardar credenciais'], ['Facturação', 'Subscrição actual'],
-      ['Notificações', 'Canal de notificações'], ['Mensagens', 'EDITOR MENSAGENS'], ['Segurança', 'Alterar password'], ['Conta', 'Dados da empresa'],
+      ['Mensagens', 'EDITOR MENSAGENS'], ['Segurança', 'Alterar password'], ['Conta', 'Dados da empresa'],
     ]) {
       await abrir(rotulo, ancora);
     }
@@ -155,7 +155,7 @@ describe('Definições: Conta', () => {
   it('as_opcoes_de_idioma_moeda_e_fuso_horario', () => {
     montar();
     expect([...campo('Idioma', 'select').options].map(o => o.textContent)).toEqual(['PT', 'EN', 'DE', 'NL', 'FR', 'ES']);
-    expect([...campo('Moeda', 'select').options].map(o => o.textContent)).toEqual(['CVE', 'EUR', 'USD', 'GBP']);
+    expect([...campo('Moeda', 'select').options].map(o => o.textContent)).toEqual(['CVE', 'EUR']);
     expect([...campo('Fuso horário', 'select').options].map(o => o.textContent)).toEqual([
       'Atlantic/Cape Verde', 'Europe/Lisbon', 'Europe/London', 'America/New York', 'America/Sao_Paulo'.replace('_', ' '),
     ]);
@@ -164,10 +164,10 @@ describe('Definições: Conta', () => {
   it('guardar_envia_so_os_campos_alterados_e_setOperator_e_mostra_Guardado_com_sucesso', async () => {
     montar();
     fireEvent.change(campo('Nome da empresa'), { target: { value: 'Novo Nome' } });
-    fireEvent.change(campo('Moeda', 'select'), { target: { value: 'USD' } });
+    fireEvent.change(campo('Moeda', 'select'), { target: { value: 'CVE' } });
     fireEvent.click(botao('Guardar alterações'));
     await waitFor(() => expect(updateOperator).toHaveBeenCalledTimes(1));
-    expect(ultimoPut()).toEqual({ name: 'Novo Nome', currency: 'USD' });
+    expect(ultimoPut()).toEqual({ name: 'Novo Nome', currency: 'CVE' });
     expect(await screen.findByText('Guardado com sucesso')).toBeInTheDocument();
     expect(useAuthStore.getState().operator.name).toBe('Novo Nome');
   });
@@ -205,7 +205,7 @@ describe('Definições: Conta', () => {
   it('erro_do_servidor_ou_Erro ao guardar', async () => {
     updateOperator.mockRejectedValueOnce({ response: { data: { error: 'Email inválido' } } });
     montar();
-    fireEvent.change(campo('Email'), { target: { value: 'mau@x' } });
+    fireEvent.change(campo('Telefone'), { target: { value: 'mau' } });
     fireEvent.click(botao('Guardar alterações'));
     expect(await screen.findByText('Email inválido')).toBeInTheDocument();
     updateOperator.mockRejectedValueOnce(new Error('x'));
@@ -557,13 +557,12 @@ describe('Definições: Perfil Público', () => {
     });
   });
 
-  it('falha_ao_guardar_regista_console.error_e_nao_mostra_o_aviso', async () => {
+  it('falha_ao_guardar_mostra_o_erro_e_nao_mostra_o_aviso', async () => {
     updateOperator.mockRejectedValue(new Error('x'));
     await abrirPerfil();
     fireEvent.change(screen.getByLabelText('Descrição da empresa'), { target: { value: 'Nova desc' } });
     fireEvent.click(botao('Guardar perfil'));
-    await waitFor(() => expect(spyErr).toHaveBeenCalled());
-    spyErr.mockClear();
+    expect(await screen.findByText('Erro ao guardar o perfil')).toBeInTheDocument();
     expect(screen.queryByText('Guardado com sucesso')).not.toBeInTheDocument();
   });
 
@@ -822,98 +821,6 @@ describe('Definições: Facturação', () => {
   });
 });
 
-/* ───────────────────────── caracterizacao: Notificacoes ───────────────────────── */
-
-const canal = (rotulo) => screen.getByText(rotulo).closest('label,[role="radio"]');
-const canalMarcado = (rotulo) => { const e = canal(rotulo); const r = e.querySelector('input[type="radio"]'); return r ? r.checked : e.getAttribute('aria-checked') === 'true'; };
-const interruptor = (rotulo) => screen.getByText(rotulo).parentElement.parentElement.querySelector('button');
-const ligado = (rotulo) => interruptor(rotulo).className.includes('bg-ocean-700');
-
-describe('Definições: Notificações', () => {
-  it('valores_por_omissao_e_os_do_operador', async () => {
-    montar();
-    await abrir('Notificações', 'Canal de notificações');
-    expect(canalMarcado('Push (PWA)')).toBe(true);
-    expect(canalMarcado('Email')).toBe(false);
-    expect(ligado('Nova reserva')).toBe(false);
-    expect(ligado('Cancelamento')).toBe(true);
-    expect(ligado('Lembrete de check-in')).toBe(false);
-    cleanup();
-    montar('/definicoes?tab=notificacoes', { id: 'o', name: 'X', email: 'e@x.test' });
-    expect(canalMarcado('Ambos')).toBe(true);
-    expect(ligado('Nova reserva')).toBe(true);
-    expect(ligado('Lembrete de check-in')).toBe(false);
-  });
-
-  describe('canal_de_notificacoes_com_teclado (grupo de radio)', () => {
-    const radios = () => screen.getAllByRole('radio');           // Email, Push (PWA), Ambos
-    const marcado = () => radios().map(r => r.getAttribute('aria-checked') === 'true');
-    const tecla = (indice, key) => fireEvent.keyDown(radios()[indice], { key });
-
-    beforeEach(() => { montar('/definicoes?tab=notificacoes'); });
-
-    it('so_o_canal_marcado_entra_na_ordem_do_Tab', () => {
-      expect(radios().map(r => r.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
-    });
-
-    it('setas_direita_e_baixo_marcam_o_seguinte_e_passam_o_foco', () => {
-      tecla(1, 'ArrowRight');
-      expect(marcado()).toEqual([false, false, true]);
-      expect(document.activeElement).toBe(radios()[2]);
-      expect(radios().map(r => r.getAttribute('tabindex'))).toEqual(['-1', '-1', '0']);
-      tecla(2, 'ArrowDown');
-      expect(marcado()).toEqual([true, false, false]); // volta ao principio
-      expect(document.activeElement).toBe(radios()[0]);
-    });
-
-    it('setas_esquerda_e_cima_marcam_o_anterior_com_volta_ao_fim', () => {
-      tecla(1, 'ArrowLeft');
-      expect(marcado()).toEqual([true, false, false]);
-      tecla(0, 'ArrowUp');
-      expect(marcado()).toEqual([false, false, true]);
-      expect(document.activeElement).toBe(radios()[2]);
-    });
-
-    it('Home_e_End_vao_ao_primeiro_e_ao_ultimo', () => {
-      tecla(1, 'End');
-      expect(marcado()).toEqual([false, false, true]);
-      tecla(2, 'Home');
-      expect(marcado()).toEqual([true, false, false]);
-    });
-
-    it('outras_teclas_nao_mudam_nada_e_o_valor_escolhido_e_o_que_se_guarda', async () => {
-      tecla(1, 'a');
-      expect(marcado()).toEqual([false, true, false]);
-      tecla(1, 'ArrowLeft'); // email
-      fireEvent.click(botao('Guardar preferências'));
-      await waitFor(() => expect(updateOperator).toHaveBeenCalledWith(expect.objectContaining({ notif_channel: 'email' })));
-    });
-  });
-
-  it('guardar_chama_updateOperator_com_notification_prefs_e_notif_channel', async () => {
-    montar('/definicoes?tab=notificacoes');
-    fireEvent.click(canal('Email'));
-    expect(canalMarcado('Email')).toBe(true);
-    fireEvent.click(interruptor('Nova reserva'));
-    fireEvent.click(interruptor('Lembrete de check-in'));
-    fireEvent.click(botao('Guardar preferências'));
-    await waitFor(() => expect(updateOperator).toHaveBeenCalledWith({
-      notification_prefs: { new_booking: true, cancellation: true, payment_confirmed: true, review_received: true, new_message: true, checkin_reminder: true },
-      notif_channel: 'email',
-    }));
-    expect(await screen.findByText('Guardado com sucesso')).toBeInTheDocument();
-  });
-
-  it('falha_regista_console.error', async () => {
-    updateOperator.mockRejectedValue(new Error('x'));
-    montar('/definicoes?tab=notificacoes');
-    fireEvent.click(botao('Guardar preferências'));
-    await waitFor(() => expect(spyErr).toHaveBeenCalled());
-    spyErr.mockClear();
-    expect(screen.queryByText('Guardado com sucesso')).not.toBeInTheDocument();
-  });
-});
-
 /* ───────────────────────── caracterizacao: Seguranca ───────────────────────── */
 
 const pw = (rotulo) => campo(rotulo);
@@ -987,7 +894,7 @@ describe('Definições: Segurança', () => {
   });
 });
 
-/* ───────────────────────── design system: estrutura, Conta, Notificacoes e Seguranca ───────────────────────── */
+/* ───────────────────────── design system: estrutura, Conta e Seguranca ───────────────────────── */
 
 const HEX = /#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z])/;
 const NOMEADAS = /(?:^|[\s"'])(?:[a-z-]+:)?(?:text|bg|border|fill|ring)-(?:green|yellow|blue|red|amber)-\d/;
@@ -1000,13 +907,13 @@ const semCoresForaDosTokens = (html) => {
   expect(html).not.toMatch(/bg-error/);
 };
 
-describe('Definições: design system (estrutura, Conta, Notificações e Segurança)', () => {
-  it('os_sete_separadores_sao_Tabs_sem_icones_e_o_query_string_escolhe_o_inicial', async () => {
+describe('Definições: design system (estrutura, Conta e Segurança)', () => {
+  it('os_seis_separadores_sao_Tabs_sem_icones_e_o_query_string_escolhe_o_inicial', async () => {
     montar();
     expect(screen.getByRole('tablist')).toBeInTheDocument();
-    const nomes = ['Conta', 'Perfil Público', 'Pagamentos', 'Facturação', 'Notificações', 'Mensagens', 'Segurança'];
+    const nomes = ['Conta', 'Perfil Público', 'Pagamentos', 'Facturação', 'Mensagens', 'Segurança'];
     nomes.forEach(n => expect(screen.getByRole('tab', { name: n })).toBeInTheDocument());
-    expect(screen.getAllByRole('tab')).toHaveLength(7);
+    expect(screen.getAllByRole('tab')).toHaveLength(6);
     expect(screen.getByRole('tab', { name: 'Conta' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Conta' }).querySelector('svg')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Segurança' }));
@@ -1030,20 +937,11 @@ describe('Definições: design system (estrutura, Conta, Notificações e Segura
     montar();
     ['Nome da empresa', 'Email', 'Telefone', 'WhatsApp', 'Morada', 'Idioma', 'Moeda', 'Fuso horário'].forEach(e => expect(screen.getByLabelText(e)).toBeInTheDocument());
     updateOperator.mockRejectedValueOnce({ response: { data: { error: 'Email inválido' } } });
-    fireEvent.change(campo('Email'), { target: { value: 'mau@x' } });
+    fireEvent.change(campo('Telefone'), { target: { value: 'mau' } });
     fireEvent.click(botao('Guardar alterações'));
     const erro = await screen.findByText('Email inválido');
     expect(erro.className).toContain('var(--error-light)');
     expect(erro.className).toContain('var(--error)');
-  });
-
-  it('o_canal_de_notificacoes_e_um_radiogroup_com_aria_checked', () => {
-    montar('/definicoes?tab=notificacoes');
-    expect(screen.getByRole('radiogroup')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Push (PWA)', checked: true })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'Email' }));
-    expect(screen.getByRole('radio', { name: 'Email', checked: true })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Push (PWA)', checked: false })).toBeInTheDocument();
   });
 
   it('os_campos_de_password_tem_nome_e_os_botoes_de_mostrar_aria_pressed', () => {
@@ -1065,7 +963,7 @@ describe('Definições: design system (estrutura, Conta, Notificações e Segura
     expect(erro.className).toContain('var(--error-light)');
   });
 
-  it('sem_cores_nomeadas_text_error_bg_red_ou_hexadecimais_em_classes_em_Conta_Notificacoes_e_Seguranca', async () => {
+  it('sem_cores_nomeadas_text_error_bg_red_ou_hexadecimais_em_classes_em_Conta_e_Seguranca', async () => {
     const { container } = montar();
     let html = classes(container);
     updateOperator.mockRejectedValueOnce(new Error('x'));
@@ -1075,8 +973,6 @@ describe('Definições: design system (estrutura, Conta, Notificações e Segura
     html += classes(container);
     fireEvent.click(botao('Guardar alterações'));
     await screen.findByRole('status');
-    html += classes(container);
-    fireEvent.click(screen.getByRole('tab', { name: 'Notificações' }));
     html += classes(container);
     fireEvent.click(screen.getByRole('tab', { name: 'Segurança' }));
     fireEvent.change(pw('Confirmar nova password'), { target: { value: 'x' } });
@@ -1110,8 +1006,7 @@ describe('Definições: design system (Perfil Público)', () => {
     updateOperator.mockRejectedValueOnce(new Error('x'));
     fireEvent.change(screen.getByLabelText('Descrição da empresa'), { target: { value: 'Nova desc' } });
     fireEvent.click(botao('Guardar perfil'));
-    await waitFor(() => expect(spyErr).toHaveBeenCalled());
-    spyErr.mockClear();
+    await screen.findByText('Erro ao guardar o perfil');
     fireEvent.click(botao('Guardar perfil'));
     await screen.findByRole('status');
     /* as fotos sao do ImageUploader (partilhado, com o botao de remover em bg-error): so se verifica o resto do ecra */
@@ -1189,9 +1084,9 @@ describe('Definições: design system (Pagamentos e Facturação)', () => {
   });
 });
 
-/* ───────────────────────── estilo Mare: Conta, Notificacoes, Seguranca e Pagamentos ───────────────────────── */
+/* ───────────────────────── estilo Mare: Conta, Seguranca e Pagamentos ───────────────────────── */
 
-describe('Definições: estilo Maré (cabeçalho, Conta, Notificações, Segurança e Pagamentos)', () => {
+describe('Definições: estilo Maré (cabeçalho, Conta, Segurança e Pagamentos)', () => {
   const fichas = (el) => el.className.split(/\s+/);
   const secaoDe = (titulo) => screen.getByRole('heading', { level: 2, name: titulo }).closest('section');
   const ehCartao = (el) => {
@@ -1221,24 +1116,6 @@ describe('Definições: estilo Maré (cabeçalho, Conta, Notificações, Seguran
     const g3 = screen.getByLabelText('Idioma').closest('div.grid');
     expect(fichas(g3)).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-3']));
     expect(fichas(botao('Rever tour'))).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-0']));
-  });
-
-  it('Notificacoes_tem_dois_cartoes_Mare_h2_e_o_canal_escolhido_mantem_aria_checked', () => {
-    montar('/definicoes?tab=notificacoes');
-    ['Canal de notificações', 'Tipos de notificação'].forEach(t => ehCartao(secaoDe(t)));
-    const grupo = screen.getByRole('radiogroup');
-    expect(fichas(grupo)).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-3']));
-    const push = screen.getByRole('radio', { name: 'Push (PWA)' });
-    const email = screen.getByRole('radio', { name: 'Email' });
-    expect(push).toHaveAttribute('aria-checked', 'true');
-    expect(fichas(push)).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-0', 'rounded-[14px]', 'bg-ocean-700']));
-    expect(fichas(email)).toEqual(expect.arrayContaining(['border-mare-field']));
-    expect(fichas(email)).not.toContain('bg-ocean-700');
-    fireEvent.click(email);
-    expect(email).toHaveAttribute('aria-checked', 'true');
-    expect(fichas(email)).toContain('bg-ocean-700');
-    expect(fichas(email)).not.toContain('border-mare-field');
-    expect(push).toHaveAttribute('aria-checked', 'false');
   });
 
   it('Seguranca_e_um_cartao_Mare_com_h2_e_campos_de_44px_no_telemovel_ligados_as_etiquetas', () => {
@@ -1440,5 +1317,70 @@ describe('Definições: estilo Maré (Facturação e Perfil Público)', () => {
     await abrirPerfil();
     ['Escolher logo', 'Adicionar pergunta'].forEach(n => expect(fichas(botao(n))).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-0'])));
     ['Abrir editor', 'Pré-visualizar página pública'].forEach(n => expect(fichas(screen.getByRole('link', { name: n }))).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-0'])));
+  });
+});
+
+/* ───────────────────────── bloco 1 da verificacao de 2026-12-09 ───────────────────────── */
+
+describe('Definições: bloco 1 (verificação de 2026-12-09)', () => {
+  it('nao_ha_separador_Notificacoes_e_o_link_antigo_abre_a_Conta', () => {
+    montar();
+    expect(screen.queryAllByText('Notificações').filter(e => e.closest('button'))).toHaveLength(0);
+    cleanup();
+    montar('/definicoes?tab=notificacoes');
+    expect(screen.getByText('Dados da empresa')).toBeInTheDocument();
+  });
+
+  it('moeda_so_CVE_ou_EUR_com_o_aviso_de_que_so_muda_antes_de_haver_servicos', () => {
+    montar();
+    expect([...campo('Moeda', 'select').options].map(o => o.textContent)).toEqual(['CVE', 'EUR']);
+    expect(screen.getByText(/Só pode ser mudada antes de criar serviços ou reservas/)).toBeInTheDocument();
+  });
+
+  it('moeda_recusada_pelo_servidor_mostra_o_motivo', async () => {
+    updateOperator.mockRejectedValueOnce({ response: { status: 409, data: { error: 'A moeda não pode ser mudada depois de criar serviços ou reservas. Fale com o suporte.', code: 'CURRENCY_LOCKED' } } });
+    montar();
+    fireEvent.change(campo('Moeda', 'select'), { target: { value: 'CVE' } });
+    fireEvent.click(botao('Guardar alterações'));
+    expect(await screen.findByText(/A moeda não pode ser mudada/)).toBeInTheDocument();
+    expect(screen.queryByText('Guardado com sucesso')).not.toBeInTheDocument();
+  });
+
+  it('o_email_e_so_de_leitura_explica_como_mudar_e_nunca_vai_no_pedido', async () => {
+    montar();
+    expect(campo('Email')).toHaveAttribute('readonly');
+    expect(screen.getByText(/Para o mudar, fale com o suporte/)).toBeInTheDocument();
+    fireEvent.change(campo('Telefone'), { target: { value: '+238 999' } });
+    fireEvent.click(botao('Guardar alterações'));
+    await waitFor(() => expect(updateOperator).toHaveBeenCalledTimes(1));
+    expect(ultimoPut()).toEqual({ phone: '+238 999' });
+  });
+
+  it('perfil_publico_erro_ao_guardar_aparece_com_o_motivo_do_servidor', async () => {
+    updateOperator.mockRejectedValueOnce({ response: { data: { error: 'Horário inválido', code: 'INVALID_CHAT_AUTO_REPLY' } } });
+    await abrirPerfil();
+    fireEvent.change(screen.getByLabelText('Descrição da empresa'), { target: { value: 'Nova desc' } });
+    fireEvent.click(botao('Guardar perfil'));
+    expect(await screen.findByText('Horário inválido')).toBeInTheDocument();
+    expect(screen.queryByText('Guardado com sucesso')).not.toBeInTheDocument();
+  });
+
+  it('perfil_publico_falha_sem_resposta_mostra_erro_ao_guardar', async () => {
+    updateOperator.mockRejectedValueOnce(new Error('x'));
+    await abrirPerfil();
+    fireEvent.change(screen.getByLabelText('Descrição da empresa'), { target: { value: 'Nova desc' } });
+    fireEvent.click(botao('Guardar perfil'));
+    expect(await screen.findByText('Erro ao guardar o perfil')).toBeInTheDocument();
+  });
+
+  it('pagamentos_erro_ao_guardar_aparece_e_nao_diz_guardado', async () => {
+    api.put.mockRejectedValueOnce({ response: { data: { error: 'Falhou a gravação' } } });
+    montar();
+    await abrir('Pagamentos', 'Webhook PayPal');
+    fireEvent.change(campo('Client ID'), { target: { value: 'cid' } });
+    fireEvent.click(botao('Guardar credenciais'));
+    expect(await screen.findByText('Falhou a gravação')).toBeInTheDocument();
+    expect(screen.queryByText('Guardado com sucesso')).not.toBeInTheDocument();
+    expect(campo('Client ID')).toHaveValue('cid');
   });
 });

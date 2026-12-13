@@ -87,6 +87,8 @@ async function createOperator(req, res, next) {
   }
 }
 
+const MOEDAS = ['CVE', 'EUR'];
+
 async function updateOperator(req, res, next) {
   try {
     if (!req.operator) {
@@ -124,6 +126,26 @@ async function updateOperator(req, res, next) {
     }
     if (auto_confirm_bookings !== undefined && typeof auto_confirm_bookings !== 'boolean') {
       return res.status(400).json({ error: 'auto_confirm_bookings tem de ser verdadeiro ou falso', code: 'INVALID_AUTO_CONFIRM' });
+    }
+
+    /* Moeda: so CVE ou EUR (os pagamentos so sabem estas). Os precos dos servicos e o total das
+       reservas nao sao convertidos, por isso a moeda deixa de mudar depois de haver servicos ou
+       reservas -- 15 000 CVE passariam a 15 000 EUR. A partir dai, so pelo suporte. */
+    if (currency !== undefined) {
+      if (!MOEDAS.includes(currency)) {
+        return res.status(400).json({ error: 'Moeda inválida (CVE ou EUR)', code: 'INVALID_CURRENCY' });
+      }
+      if (currency !== req.operator.currency) {
+        const [servicos, reservas] = await Promise.all(['units', 'reservations'].map((tabela) => supabaseAdmin
+          .from(tabela).select('id', { count: 'exact', head: true }).eq('operator_id', req.operator.id)));
+        if (servicos.error || reservas.error) throw servicos.error || reservas.error;
+        if ((servicos.count || 0) > 0 || (reservas.count || 0) > 0) {
+          return res.status(409).json({
+            error: 'A moeda não pode ser mudada depois de criar serviços ou reservas, porque os preços não são convertidos. Fale com o suporte.',
+            code: 'CURRENCY_LOCKED',
+          });
+        }
+      }
     }
 
     const updates = { updated_at: new Date().toISOString() };

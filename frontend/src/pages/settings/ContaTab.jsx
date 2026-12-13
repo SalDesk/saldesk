@@ -15,7 +15,8 @@ import { mensagemErro } from '../../utils/mensagemErro';
    TAB 1 — CONTA
 ───────────────────────────────────────────────────────── */
 const TIMEZONES = ['Atlantic/Cape_Verde', 'Europe/Lisbon', 'Europe/London', 'America/New_York', 'America/Sao_Paulo'];
-const CURRENCIES = ['CVE', 'EUR', 'USD', 'GBP'];
+/* So CVE e EUR: os pagamentos so sabem estas duas (verificacao de 2026-12-09) */
+const CURRENCIES = ['CVE', 'EUR'];
 const LANGS      = ['pt', 'en', 'de', 'nl', 'fr', 'es'];
 
 export default function ContaTab({ operator, onSaved }) {
@@ -25,7 +26,6 @@ export default function ContaTab({ operator, onSaved }) {
   const navigate  = useNavigate();
   const [form, setForm] = useState({
     name:      operator?.name      || '',
-    email:     operator?.email     || '',
     phone:     operator?.phone     || '',
     whatsapp:  operator?.whatsapp  || '',
     address:   operator?.address   || '',
@@ -62,7 +62,8 @@ export default function ContaTab({ operator, onSaved }) {
         <h2 className={`${TITULO} mb-4`}>{t('settings.conta.companyData')}</h2>
         <div className="space-y-4">
           <Input label={t('settings.conta.companyName')} aria-label={t('settings.conta.companyName')} value={form.name} onChange={set('name')} required />
-          <Input label={t('settings.conta.email')} aria-label={t('settings.conta.email')} type="email" value={form.email} onChange={set('email')} required />
+          {/* O email e o de acesso a conta: o servidor nao o muda aqui, so pelo suporte */}
+          <Input label={t('settings.conta.email')} aria-label={t('settings.conta.email')} type="email" value={operator?.email || ''} readOnly hint={t('settings.conta.emailHint')} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input label={t('settings.conta.phone')} aria-label={t('settings.conta.phone')} type="tel" value={form.phone} onChange={set('phone')} placeholder="+238 900 0000" />
             <Input label="WhatsApp" aria-label="WhatsApp" type="tel" value={form.whatsapp} onChange={set('whatsapp')} placeholder="+238 900 0000" />
@@ -78,12 +79,14 @@ export default function ContaTab({ operator, onSaved }) {
             {LANGS.map(l => <option key={l} value={l}>{l.toUpperCase()}</option>)}
           </Select>
           <Select label={t('settings.conta.currency')} aria-label={t('settings.conta.currency')} value={form.currency} onChange={set('currency')}>
-            {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
+            {(CURRENCIES.includes(form.currency) ? CURRENCIES : [...CURRENCIES, form.currency]).map(c => <option key={c} value={c}>{c}</option>)}
           </Select>
           <Select label={t('settings.conta.timezone')} aria-label={t('settings.conta.timezone')} value={form.timezone} onChange={set('timezone')}>
             {TIMEZONES.map(tz => <option key={tz} value={tz}>{tz.replace('_', ' ')}</option>)}
           </Select>
         </div>
+        {/* os precos nao sao convertidos: o servidor recusa a mudanca depois de haver servicos ou reservas */}
+        <p className="text-xs font-body text-n-500 mt-2">{t('settings.conta.currencyHint')}</p>
       </section>
 
       {error && <p className="text-sm font-body px-3 py-2 rounded-md bg-[var(--error-light)] text-[var(--error)]">{error}</p>}
