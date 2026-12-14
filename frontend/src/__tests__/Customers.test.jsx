@@ -249,6 +249,18 @@ describe('Customers', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os clientes. Tente de novo.');
   });
 
+  it('importar CSV conta à parte os clientes que já existiam (actualizados)', async () => {
+    api.post.mockResolvedValue({ data: { data: { imported: 1, updated: 2, skipped: 0 } } });
+    await abre();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar CSV' }));
+    const dialogo = await screen.findByRole('dialog');
+    const ficheiro = new File(['first_name,last_name,email\nA,B,a@b.cv'], 'clientes.csv', { type: 'text/csv' });
+    fireEvent.change(dialogo.querySelector('input[type="file"]'), { target: { files: [ficheiro] } });
+    await within(dialogo).findByText('Pré-visualização (primeiras 2 linhas)');
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Importar' }));
+    expect(await screen.findByText('1 cliente(s) novo(s) e 2 actualizado(s).')).toBeInTheDocument();
+  });
+
   it('importar CSV envia o ficheiro e mostra o número de clientes importados', async () => {
     await abre();
     fireEvent.click(screen.getByRole('button', { name: 'Importar CSV' }));
@@ -312,8 +324,9 @@ describe('Customers', () => {
     );
     expect(await screen.findByText('1 cliente(s) registado(s)')).toBeInTheDocument();
     expect(metrica('Países')).toBe('0');
+    /* sem pais nao se sabe se e turista: fica fora do segmento */
     fireEvent.click(screen.getByRole('button', { name: 'Turistas' }));
-    expect(nomes()).toEqual(['Sem Dados']);
+    expect(screen.getByText('Sem resultados')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'VIP' }));
     expect(screen.getByText('Sem resultados')).toBeInTheDocument();
   });

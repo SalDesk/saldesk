@@ -94,14 +94,58 @@ describe('CustomerDetail', () => {
     expect(valorDe('Email')).toBe('ana@x.cv');
     expect(valorDe('Telefone')).toBe('+238 991 22 33');
     expect(valorDe('Idioma')).toBe('PT');
-    expect(valorDe('Aniversário')).toBe('17/05/1990');
+    /* WhatsApp e Aniversario nao existem na tabela de clientes: nao se mostram */
+    expect(screen.queryByText('Aniversário')).not.toBeInTheDocument();
+    expect(screen.getAllByText('WhatsApp').every(e => e.closest('button'))).toBe(true);
     cleanup();
     const { container } = await abre(SEM_DADOS);
     expect(valorDe('Telefone')).toBe('—');
-    expect(valorDe('WhatsApp')).toBe('—');
-    expect(valorDe('Aniversário')).toBe('—');
+    expect(valorDe('Preço acordado')).toBe('—');
     expect(container.querySelector('svg.lucide-crown')).toBeNull();
     expect(screen.getByText('Sem notas')).toBeInTheDocument();
+  });
+
+  /* Verificacao 2026-12-06: o detalhe so editava notas e etiquetas, o preco acordado nao era
+     editavel e as falhas (carregar, gravar) ficavam caladas */
+  it('editar contacto grava nome, telefone, pais e preco acordado', async () => {
+    await abre({ ...ANA, custom_price: 45 });
+    expect(valorDe('Preço acordado')).toBe('€45.00');
+    fireEvent.click(screen.getByRole('button', { name: 'Editar contacto' }));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Ana Maria Silva' } });
+    fireEvent.change(screen.getByLabelText('Telefone'), { target: { value: '+351 910' } });
+    fireEvent.change(screen.getByLabelText('País (código)'), { target: { value: 'pt' } });
+    fireEvent.change(screen.getByLabelText('Preço acordado (€)'), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contacto' }));
+    await waitFor(() => expect(updateCustomer).toHaveBeenCalledWith('c1', { name: 'Ana Maria Silva', phone: '+351 910', country_code: 'PT', custom_price: '50' }));
+    expect(await screen.findByRole('heading', { name: 'Ana Maria Silva' })).toBeInTheDocument();
+    expect(onUpdate).toHaveBeenCalled();
+  });
+
+  it('falha ao gravar o contacto mostra o motivo e mantem o formulario', async () => {
+    updateCustomer.mockRejectedValue({ response: { status: 400, data: { error: 'O país tem de ser um código de 2 letras (ex.: PT, CV).', code: 'INVALID_COUNTRY' } } });
+    await abre();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar contacto' }));
+    fireEvent.change(screen.getByLabelText('País (código)'), { target: { value: 'Portugal' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contacto' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('código de 2 letras');
+    expect(screen.getByLabelText('País (código)')).toHaveValue('PORTUGAL');
+  });
+
+  it('falha ao carregar o cliente mostra o erro e deixa tentar de novo', async () => {
+    getCustomer.mockReset()
+      .mockRejectedValueOnce({ response: { status: 500, data: { error: 'Erro interno' } } })
+      .mockResolvedValueOnce(ANA);
+    render(<CustomerDetail customerId="c1" onClose={onClose} onUpdate={onUpdate} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno');
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('heading', { name: 'Ana Silva' })).toBeInTheDocument();
+  });
+
+  it('falha ao gravar uma etiqueta mostra o motivo', async () => {
+    updateCustomer.mockRejectedValue({ response: { status: 500, data: { error: 'Sem ligação à base de dados' } } });
+    await abre();
+    fireEvent.click(screen.getByRole('button', { name: 'grupo' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sem ligação à base de dados');
   });
 
   it('alternar uma etiqueta chama updateCustomer com a lista nova e avisa onUpdate', async () => {
@@ -297,7 +341,6 @@ describe('CustomerDetail', () => {
     await abre();
     expect(screen.getByText('€620')).toHaveClass('font-mono', 'tabular-nums');
     expect(screen.getByText('3')).toHaveClass('font-mono', 'tabular-nums');
-    expect(screen.getByText('17/05/1990')).toHaveClass('font-mono');
     seccao('Histórico');
     for (const t of ['10/03/2026', '12/03/2026', '€55.00']) {
       expect(screen.getByText(t)).toHaveClass('font-mono', 'tabular-nums');
@@ -396,7 +439,7 @@ describe('CustomerDetail em ingles', () => {
     expect(screen.getByText('Contact')).toBeInTheDocument();
     expect(valorDe('Phone')).toBe('+238 991 22 33');
     expect(valorDe('Language')).toBe('PT');
-    expect(valorDe('Birthday')).toBe('17/05/1990');
+    expect(valorDe('Agreed price')).toBe('—');
     expect(screen.getByText('Internal notes')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('New tag + Enter')).toBeInTheDocument();
     ['VIP', 'group', 'corporate', 'loyal', 'new', 'returning'].forEach((etiqueta) => {
