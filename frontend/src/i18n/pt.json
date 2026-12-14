@@ -850,6 +850,7 @@
       "CURRENCY_LOCKED": "A moeda não pode ser mudada depois de criar serviços ou reservas, porque os preços não são convertidos. Fale com o suporte.",
       "INVALID_LANGUAGE": "Idioma inválido (PT ou EN).",
       "INVALID_NAME": "O nome não pode ficar vazio.",
+      "INVALID_ID": "Identificador inválido.",
       "INVALID_COUNTRY": "O país tem de ser um código de 2 letras (ex.: PT, CV).",
       "INVALID_DELTA": "Número de reservas inválido.",
       "INVALID_COMMISSION": "A comissão tem de estar entre 0 e 50 %.",
@@ -3605,6 +3606,7 @@
     "online": "Online",
     "groupSublabel": "Grupo · {{n}} membros",
     "customer": "Cliente",
+    "manager": "Gestor",
     "notif": {
       "group": "Nova mensagem num grupo",
       "guest": "Nova mensagem de um visitante",
@@ -3635,8 +3637,8 @@
     "title": "Mensagens SalDesk",
     "subtitle": "Conversa directa com a equipa SalDesk",
     "emptyTitle": "Sem mensagens ainda",
-    "emptyText": "Escreve aqui se precisares de contactar a equipa SalDesk",
-    "placeholder": "Escreve uma mensagem...",
+    "emptyText": "Escreva aqui se precisar de contactar a equipa SalDesk",
+    "placeholder": "Escreva uma mensagem...",
     "send": "Enviar"
   },
   "orders": {

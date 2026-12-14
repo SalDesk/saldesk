@@ -850,6 +850,7 @@
       "CURRENCY_LOCKED": "The currency cannot be changed after you create services or bookings, because prices are not converted. Please contact support.",
       "INVALID_LANGUAGE": "Invalid language (PT or EN).",
       "INVALID_NAME": "The name cannot be empty.",
+      "INVALID_ID": "Invalid identifier.",
       "INVALID_COUNTRY": "The country must be a 2-letter code (e.g. PT, CV).",
       "INVALID_DELTA": "Invalid number of bookings.",
       "INVALID_COMMISSION": "The commission must be between 0 and 50%.",
@@ -3605,6 +3606,7 @@
     "online": "Online",
     "groupSublabel": "Group · {{n}} members",
     "customer": "Customer",
+    "manager": "Manager",
     "notif": {
       "group": "New message in a group",
       "guest": "New message from a visitor",

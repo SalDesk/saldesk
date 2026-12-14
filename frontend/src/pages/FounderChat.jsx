@@ -8,6 +8,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { Textarea } from '../components/ui/Input';
 import { useT } from '../i18n';
 import { useLingua, localeDe } from '../utils/formatoLingua';
+import { mensagemErro } from '../utils/mensagemErro';
 
 function fmt(iso, lang) {
   if (!iso) return '';
@@ -25,15 +26,19 @@ export default function FounderChat() {
   const [loading,  setLoading]  = useState(true);
   const [text,     setText]     = useState('');
   const [sending,  setSending]  = useState(false);
+  const [erro,     setErro]     = useState('');
   const bottomRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
       const data = await getFounderConversation();
       setMessages(data || []);
-    } catch { /* silencioso */ }
+      setErro('');
+    } catch (err) {
+      setErro(mensagemErro(err, t, t('errors.generic')));
+    }
     finally { setLoading(false); }
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load(); }, [load]);
 
@@ -57,7 +62,10 @@ export default function FounderChat() {
       const msg = await sendFounderMessage(text.trim());
       setMessages(m => [...m, msg]);
       setText('');
-    } catch { /* silencioso */ }
+      setErro('');
+    } catch (err) {
+      setErro(mensagemErro(err, t, t('errors.generic')));
+    }
     finally { setSending(false); }
   }
 
@@ -96,6 +104,9 @@ export default function FounderChat() {
         </div>
 
         <div className="p-3 border-t border-mare-card">
+          {erro && (
+            <p role="alert" className="mb-2 rounded-[14px] px-3 py-2 text-sm font-body bg-[var(--error-light)] text-[var(--error)]">{erro}</p>
+          )}
           {/* caixa interior Mare da escrita */}
           <div data-mare-caixa className="flex items-end gap-2 bg-mare-head border border-mare-card rounded-[14px] p-2">
             <div className="flex-1">

@@ -660,10 +660,6 @@ export function ChatWidget({ slug, opName, lang }) {
               <MessageCircle size={16} strokeWidth={1.75} />
               <span className="font-body font-semibold text-sm truncate">{opName}</span>
             </div>
-            <div className="flex items-center gap-1.5 text-white/70 shrink-0">
-              <div className="w-2 h-2 rounded-full bg-green-400" />
-              <span className="text-xs font-body">Online</span>
-            </div>
           </div>
 
           {!hasSession && aVerificar ? (

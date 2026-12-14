@@ -11,6 +11,21 @@ function getSenderId(req) {
   return req.operator?.id || req.staff?.id;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function escaparHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+/* Nome e email do operador (o staff nao traz a linha do operador no pedido) */
+async function dadosOperador(req) {
+  if (req.operator) return { name: req.operator.name, email: req.operator.email };
+  const { data } = await supabaseAdmin.from('operators').select('name, email').eq('id', getOperatorId(req)).maybeSingle();
+  return data || {};
+}
+
 async function listar(req, res, next) {
   try {
     const { recipient_id, group_id, limit = 50, offset = 0 } = req.query;
@@ -23,6 +38,11 @@ async function listar(req, res, next) {
       .eq('operator_id', operatorId)
       .order('created_at', { ascending: false })
       .range(Number(offset), Number(offset) + Number(limit) - 1);
+
+    /* ids entram num filtro .or em texto: so ids validos */
+    if ((recipient_id && !UUID.test(String(recipient_id))) || (group_id && !UUID.test(String(group_id)))) {
+      return res.status(400).json({ error: 'Identificador inválido.', code: 'INVALID_ID' });
+    }
 
     if (group_id) {
       q = q.eq('group_id', group_id);
@@ -77,7 +97,21 @@ async function enviar(req, res, next) {
           if (effectiveChannel === 'whatsapp') {
             await enviarWhatsApp({ to: cliente.phone, body: content });
           } else {
-            await enviarEmail({ to: cliente.email, subject: `Nova mensagem de ${req.operator?.name || 'a equipa'}`, text: content });
+            /* Sai com o nome do operador e as respostas do cliente vao para o email do operador */
+            const op = await dadosOperador(req);
+            const nomeOperador = String(op.name || '').trim() || 'SalDesk';
+            const html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1A2332">'
+              + `<p style="margin:0 0 16px">${escaparHtml(content).replace(/\r?\n/g, '<br>')}</p>`
+              + `<p style="margin:24px 0 0;color:#6B7280;font-size:13px">${escaparHtml(nomeOperador)}</p>`
+              + '</div>';
+            await enviarEmail({
+              to: cliente.email,
+              subject: `Mensagem de ${nomeOperador}`,
+              text: `${content}\n\n${nomeOperador}`,
+              html,
+              fromName: nomeOperador,
+              replyTo: op.email || undefined,
+            });
           }
           deliveryStatus = 'sent';
         } catch (err) {

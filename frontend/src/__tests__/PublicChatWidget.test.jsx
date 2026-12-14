@@ -77,3 +77,14 @@ describe('ChatWidget: resposta automatica', () => {
     await waitFor(() => expect(textosDasMensagens()).toEqual(['Ola, ha vagas?', 'Estamos fora do horario.']));
   });
 });
+
+/* Verificacao 2026-12-06: o widget dizia sempre "Online", mesmo sem ninguem do outro lado */
+describe('cabecalho do chat', () => {
+  it('nao promete "Online"', () => {
+    simularRede();
+    render(<ChatWidget slug="demo" opName="Sal Aventura" lang="pt" />);
+    fireEvent.click(document.querySelector('button.rounded-full'));
+    expect(screen.getByText('Sal Aventura')).toBeInTheDocument();
+    expect(screen.queryByText('Online')).not.toBeInTheDocument();
+  });
+});

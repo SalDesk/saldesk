@@ -499,6 +499,33 @@ describe('Messages', () => {
     cleanup();
     expect(sock.disconnect).toHaveBeenCalled();
   });
+
+  /* Verificacao 2026-12-06: a bolha do cliente dizia "Guest" e as falhas ao enviar ficavam caladas */
+  it('a bolha do cliente mostra o nome do cliente; a do colaborador o nome dele', async () => {
+    await abre();
+    await abreConversa('Maria Cliente', [{ id: 'm1', sender_type: 'guest', sender_id: 'c1', content: 'Ola', created_at: AGORA, is_read: true }]);
+    expect(screen.getAllByText('Maria Cliente').some(e => e.tagName === 'P' && e.className.includes('mb-1'))).toBe(true);
+    expect(screen.queryByText(/^guest$/i)).not.toBeInTheDocument();
+    await abreConversa('Rui', [{ id: 'm2', sender_type: 'staff', sender_id: 's1', recipient_id: 'op1', content: 'Cheguei', created_at: AGORA, is_read: true }]);
+    expect(screen.getAllByText('Rui').some(e => e.tagName === 'P' && e.className.includes('mb-1'))).toBe(true);
+  });
+
+  it('falha ao enviar mostra o motivo e mantem o texto escrito', async () => {
+    sendMessage.mockReset().mockRejectedValue({ response: { status: 500, data: { error: 'Sem ligação ao servidor de mensagens' } } });
+    await abre();
+    await abreConversa('Rui');
+    fireEvent.change(caixa(), { target: { value: 'Mensagem importante' } });
+    fireEvent.submit(caixa().closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sem ligação ao servidor de mensagens');
+    expect(caixa()).toHaveValue('Mensagem importante');
+  });
+
+  it('falha ao abrir a conversa mostra o motivo', async () => {
+    await abre();
+    listMessages.mockRejectedValue({ response: { status: 400, data: { error: 'Identificador inválido.', code: 'INVALID_ID' } } });
+    fireEvent.click(contacto('Rui'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Identificador inválido.');
+  });
 });
 
 /* Painel em ingles: os rotulos mudam; o que se grava e o que chega ao outro lado nao */

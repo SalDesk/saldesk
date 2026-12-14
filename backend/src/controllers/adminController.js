@@ -1517,9 +1517,11 @@ async function getConversation(req, res, next) {
       .from('admin_messages')
       .select('*')
       .eq('operator_id', operatorId)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
       .limit(limit);
     if (error) throw error;
+    /* As mais recentes, mostradas por ordem cronologica (ascendente com limite cortava as novas) */
+    const mensagens = (data || []).slice().reverse();
 
     /* Marcar como lidas as mensagens do operador */
     await supabaseAdmin
@@ -1529,7 +1531,7 @@ async function getConversation(req, res, next) {
       .eq('sender_type', 'operator')
       .eq('is_read', false);
 
-    return res.json({ data: data || [] });
+    return res.json({ data: mensagens });
   } catch (err) { next(err); }
 }
 

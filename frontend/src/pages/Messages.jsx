@@ -20,6 +20,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { ehDoOperador } from '../utils/mensagens';
 import { useLingua, linguaActual, localeDe } from '../utils/formatoLingua';
 import { rotuloCargo } from './staff/shared';
+import { mensagemErro } from '../utils/mensagemErro';
 
 function formatTime(d, lang) {
   if (!d) return '';
@@ -167,6 +168,8 @@ export default function Messages() {
   const [text,            setText]             = useState('');
   const [attachment,      setAttachment]       = useState(null);
   const [sending,         setSending]          = useState(false);
+  const [erroConversa,    setErroConversa]     = useState('');
+  const [erroGrupo,       setErroGrupo]        = useState('');
   const [showChat,        setShowChat]         = useState(false);
   const [onlineUsers,     setOnlineUsers]      = useState(new Set());
   const [typingContacts,  setTypingContacts]   = useState(new Set());
@@ -292,6 +295,7 @@ export default function Messages() {
     setShowChat(true);
     setUnreadCounts(prev => ({ ...prev, [contact.id]: 0 }));
     setLoadingMsgs(true);
+    setErroConversa('');
     try {
       const params = contact.type === 'group'
         ? { group_id: contact.id }
@@ -301,6 +305,9 @@ export default function Messages() {
       setMessages(msgs);
       const unread = msgs.filter(m => !m.is_read && !ehDoOperador(m));
       unread.forEach(m => markRead(m.id).catch(() => {}));
+    } catch (err) {
+      setMessages([]);
+      setErroConversa(mensagemErro(err, t, t('errors.generic')));
     } finally {
       setLoadingMsgs(false);
     }
@@ -315,6 +322,7 @@ export default function Messages() {
     clearTimeout(typingTimerRef.current);
 
     setSending(true);
+    setErroConversa('');
     try {
       /* o marcador fica gravado na mensagem para quem a recebe: sempre em portugues */
       const marcador = getT('pt')('messagesPage.attachmentMarker', { name: attachment?.name });
@@ -338,19 +346,38 @@ export default function Messages() {
       }
       setText('');
       setAttachment(null);
+    } catch (err) {
+      /* o texto fica na caixa para tentar de novo */
+      setErroConversa(mensagemErro(err, t, t('errors.generic')));
     } finally {
       setSending(false);
     }
   }
 
+  /* Nome de quem escreveu (cliente, colaborador ou resposta automatica) */
+  function nomeRemetente(msg) {
+    if (msg.sender_name) return msg.sender_name;
+    if (msg.sender_type === 'guest') {
+      return customers.find(c => c.id === msg.sender_id)?.name
+        || (selectedContact?.type === 'guest' ? selectedContact.label || selectedContact.name : '')
+        || t('messagesPage.customer');
+    }
+    if (msg.sender_type === 'staff') return staff.find(s => s.id === msg.sender_id)?.name || '';
+    if (msg.sender_type === 'manager') return t('messagesPage.manager');
+    return '';
+  }
+
   async function handleCreateGroup(e) {
     e.preventDefault();
+    setErroGrupo('');
     try {
       const g = await createGroup(groupForm);
       if (g) setGroups(prev => [...prev, g]);
       setGroupModal(false);
       setGroupForm({ name: '', members: [] });
-    } catch {}
+    } catch (err) {
+      setErroGrupo(mensagemErro(err, t, t('errors.generic')));
+    }
   }
 
   function handleFileChange(e) {
@@ -537,7 +564,7 @@ export default function Messages() {
                     <div key={msg.id} className={`flex min-w-0 ${isMe ? 'justify-end' : 'justify-start'}`}>
                       <div className={`min-w-0 max-w-[72%] break-words px-3 py-2 rounded-md text-sm font-body ${isMe ? 'bg-ocean-700 text-white' : 'bg-mare-head border border-mare-card text-n-800'}`}>
                         {!isMe && (
-                          <p className="text-xs font-semibold mb-1 text-n-600 capitalize">{msg.sender_name || msg.sender_type}</p>
+                          nomeRemetente(msg) ? <p className="text-xs font-semibold mb-1 text-n-600">{nomeRemetente(msg)}</p> : null
                         )}
                         {msg.sender_type === 'system' && (
                           <p className="text-xs font-semibold mb-1 opacity-70">{t('messagesPage.autoReply')}</p>
@@ -576,6 +603,9 @@ export default function Messages() {
                       <IconBtn icon={X} label={t('messagesPage.removeAttachment')} onClick={() => setAttachment(null)} hover={DELETE_HOVER} />
                     </div>
                   </div>
+                )}
+                {erroConversa && (
+                  <p role="alert" className="mx-3 mt-2 rounded-[14px] px-3 py-2 text-sm font-body bg-[var(--error-light)] text-[var(--error)]">{erroConversa}</p>
                 )}
                 <form onSubmit={handleSend} className="m-3 px-3 py-2 flex items-center gap-2 bg-mare-head border border-mare-card rounded-[14px]">
                   {selectedContact.type !== 'guest' && (
@@ -642,6 +672,7 @@ export default function Messages() {
         }
       >
         <form id="group-form" onSubmit={handleCreateGroup} className="space-y-4">
+          {erroGrupo && <p role="alert" className="text-sm font-body text-[var(--error)]">{erroGrupo}</p>}
           <Input
             label={t('messagesPage.groupModal.name')}
             value={groupForm.name}
