@@ -850,6 +850,8 @@
       "CURRENCY_LOCKED": "The currency cannot be changed after you create services or bookings, because prices are not converted. Please contact support.",
       "INVALID_LANGUAGE": "Invalid language (PT or EN).",
       "INVALID_NAME": "The name cannot be empty.",
+      "INVALID_DELTA": "Invalid number of bookings.",
+      "INVALID_COMMISSION": "The commission must be between 0 and 50%.",
       "BLOCK_HAS_BOOKINGS": "There are bookings on these days. Blocking does not cancel them.",
       "CHECKIN_TOO_EARLY": "Check-in can only be done on the day of the booking.",
       "NO_CUSTOMER_EMAIL": "The booking has no customer email.",
@@ -4076,7 +4078,8 @@
       "received": "Booking received from partner",
       "count": "Number of bookings",
       "cancel": "Cancel",
-      "record": "Record"
+      "record": "Record",
+      "invalid": "Enter a whole number of bookings (1 or more)."
     },
     "tabs": {
       "partners": "Partners",

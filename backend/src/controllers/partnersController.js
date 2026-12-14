@@ -10,6 +10,22 @@ function notificarOperador(operatorId, notification_type, content, link) {
     .then(({ error }) => { if (error) console.error('[Parcerias] Erro ao notificar:', error.message); });
 }
 
+/* Comissao entre 0 e 50 % (o mesmo limite do formulario); valor medio >= 0 */
+const COMISSAO_MAX = 50;
+function erroValores(body) {
+  if (body.commission_pct !== undefined && body.commission_pct !== null && body.commission_pct !== '') {
+    const c = Number(body.commission_pct);
+    if (!Number.isFinite(c) || c < 0 || c > COMISSAO_MAX) {
+      return { error: `A comissão tem de estar entre 0 e ${COMISSAO_MAX} %.`, code: 'INVALID_COMMISSION' };
+    }
+  }
+  if (body.avg_booking_value !== undefined && body.avg_booking_value !== null && body.avg_booking_value !== '') {
+    const v = Number(body.avg_booking_value);
+    if (!Number.isFinite(v) || v < 0) return { error: 'Valor inválido.', code: 'INVALID_AMOUNT' };
+  }
+  return null;
+}
+
 function toRow(body) {
   const row = {};
   if (body.name !== undefined) row.name = body.name;
@@ -67,6 +83,8 @@ async function criar(req, res, next) {
   try {
     const { name } = req.body;
     if (!name) return res.status(400).json({ error: 'Nome e obrigatorio', code: 'MISSING_FIELDS' });
+    const invalido = erroValores(req.body);
+    if (invalido) return res.status(400).json(invalido);
 
     const { data, error } = await supabaseAdmin
       .from('partners').insert({ operator_id: getOperatorId(req), ...toRow(req.body) }).select().single();
@@ -77,6 +95,8 @@ async function criar(req, res, next) {
 
 async function actualizar(req, res, next) {
   try {
+    const invalido = erroValores(req.body);
+    if (invalido) return res.status(400).json(invalido);
     const { data, error } = await supabaseAdmin
       .from('partners')
       .update({ ...toRow(req.body), updated_at: new Date().toISOString() })
@@ -92,7 +112,7 @@ async function eliminar(req, res, next) {
   try {
     const operatorId = getOperatorId(req);
     const { data: linha } = await supabaseAdmin
-      .from('partners').select('status, partnership_group_id, partner_operator_id').eq('id', req.params.id).eq('operator_id', operatorId).maybeSingle();
+      .from('partners').select('status, partnership_group_id, partner_operator_id, requested_by_operator_id, name').eq('id', req.params.id).eq('operator_id', operatorId).maybeSingle();
     if (!linha) return res.status(404).json({ error: 'Parceiro nao encontrado', code: 'NOT_FOUND' });
 
     /* Um pedido pendente cancelado por qualquer um dos lados nao deve deixar
@@ -104,6 +124,16 @@ async function eliminar(req, res, next) {
       if (error) throw error;
       if (linha.status === 'accepted') {
         notificarOperador(linha.partner_operator_id, 'partnership_ended', `${req.operator.name} terminou a parceria`, '/parcerias');
+      } else {
+        /* Pedido cancelado: a notificacao "quer ser seu parceiro" deixa de fazer sentido */
+        const pediEu = linha.requested_by_operator_id === operatorId;
+        const destinatario = pediEu ? linha.partner_operator_id : operatorId;
+        const requerente = pediEu ? req.operator.name : linha.name;
+        const { error: errNotif } = await supabaseAdmin.from('notifications').delete()
+          .eq('operator_id', destinatario)
+          .eq('notification_type', 'partnership_request')
+          .eq('content', `${requerente} quer ser seu parceiro`);
+        if (errNotif) console.error('[Parcerias] Erro ao apagar notificacao:', errNotif.message);
       }
     } else {
       const { error } = await supabaseAdmin.from('partners').delete().eq('id', req.params.id).eq('operator_id', operatorId);
@@ -117,7 +147,11 @@ async function registarReserva(req, res, next) {
   try {
     const { direction, delta } = req.body;
     if (!['sent', 'received'].includes(direction)) return res.status(400).json({ error: 'Direccao invalida', code: 'INVALID_DIRECTION' });
-    const inc = Number(delta) || 1;
+    /* Inteiro de 1 a 1000 (sem delta conta 1); nunca negativo */
+    const inc = delta === undefined || delta === null || delta === '' ? 1 : Number(delta);
+    if (!Number.isInteger(inc) || inc < 1 || inc > 1000) {
+      return res.status(400).json({ error: 'Número de reservas inválido.', code: 'INVALID_DELTA' });
+    }
 
     const { data: parceiro } = await supabaseAdmin
       .from('partners').select('bookings_sent, bookings_received, partner_operator_id').eq('id', req.params.id).eq('operator_id', getOperatorId(req)).maybeSingle();
@@ -170,8 +204,10 @@ async function criarPedidoParceria(req, res, next) {
     if (!partner_operator_id) {
       return res.status(400).json({ error: 'partner_operator_id e obrigatorio', code: 'MISSING_FIELDS' });
     }
+    const invalido = erroValores(req.body);
+    if (invalido) return res.status(400).json(invalido);
     if (partner_operator_id === operatorId) {
-      return res.status(400).json({ error: 'Nao podes ser parceiro de ti proprio', code: 'INVALID_PARTNER' });
+      return res.status(400).json({ error: 'Não pode ser parceiro de si próprio', code: 'INVALID_PARTNER' });
     }
 
     const { data: alvo } = await supabaseAdmin
@@ -188,7 +224,7 @@ async function criarPedidoParceria(req, res, next) {
       .in('status', ['pending', 'accepted'])
       .or(`and(operator_id.eq.${operatorId},partner_operator_id.eq.${partner_operator_id}),and(operator_id.eq.${partner_operator_id},partner_operator_id.eq.${operatorId})`);
     if (existente?.length > 0) {
-      return res.status(409).json({ error: 'Ja existe uma parceria (pendente ou activa) com este operador', code: 'ALREADY_EXISTS' });
+      return res.status(409).json({ error: 'Já existe uma parceria (pendente ou activa) com este operador', code: 'ALREADY_EXISTS' });
     }
 
     const proprio = req.operator;
@@ -234,7 +270,7 @@ async function responderPedidoParceria(req, res, next) {
       return res.status(400).json({ error: 'Este pedido ja foi respondido', code: 'ALREADY_RESPONDED' });
     }
     if (linha.requested_by_operator_id === operatorId) {
-      return res.status(403).json({ error: 'Nao podes responder ao teu proprio pedido', code: 'FORBIDDEN' });
+      return res.status(403).json({ error: 'Não pode responder ao seu próprio pedido', code: 'FORBIDDEN' });
     }
 
     const { data, error } = await supabaseAdmin
@@ -247,8 +283,8 @@ async function responderPedidoParceria(req, res, next) {
     const proprio = req.operator;
     const tipo = status === 'accepted' ? 'partnership_accepted' : 'partnership_rejected';
     const texto = status === 'accepted'
-      ? `${proprio.name} aceitou o teu pedido de parceria`
-      : `${proprio.name} recusou o teu pedido de parceria`;
+      ? `${proprio.name} aceitou o seu pedido de parceria`
+      : `${proprio.name} recusou o seu pedido de parceria`;
     notificarOperador(linha.partner_operator_id, tipo, texto, '/parcerias');
 
     return res.json({ data: data.find(r => r.operator_id === operatorId), message: `Pedido ${status === 'accepted' ? 'aceite' : 'recusado'}` });

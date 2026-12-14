@@ -243,8 +243,8 @@ describe('Parcerias: dashboard', () => {
     /* enviadas 3 x 80 x 10% = 24 a receber; recebidas 2 x 80 x 10% = 16 a pagar */
     expect(screen.getByText('Comissões a pagar').nextSibling.textContent).toBe('€16');
     expect(screen.getByText('Comissões a receber').nextSibling.textContent).toBe('€24');
-    expect(screen.getByText('Comissões a receber').closest('section')).toHaveTextContent('Por reservas que enviaste aos parceiros com comissão.');
-    expect(screen.getByText('Comissões a pagar').closest('section')).toHaveTextContent('Por reservas que os parceiros te enviaram.');
+    expect(screen.getByText('Comissões a receber').closest('section')).toHaveTextContent('Por reservas que enviou aos parceiros com comissão.');
+    expect(screen.getByText('Comissões a pagar').closest('section')).toHaveTextContent('Por reservas que os parceiros lhe enviaram.');
   });
 
   it('sem_parceiros_de_comissao_nao_mostra_os_blocos_de_comissao', async () => {
@@ -616,7 +616,7 @@ describe('Parcerias: registar reservas', () => {
     expect(cartao('Hotel Morabeza')).toHaveTextContent('4enviadas');
   });
 
-  it('recebidas_muda_a_direccao_e_numero_invalido_vale_1', async () => {
+  it('recebidas_muda_a_direccao_e_numero_invalido_e_recusado', async () => {
     listPartners.mockResolvedValue(PARCEIROS_EXT); /* parceiro externo: tem os botoes manuais */
     registerPartnerBooking.mockResolvedValue({ ...P1X, bookings_received: 5 });
     await montar();
@@ -626,9 +626,21 @@ describe('Parcerias: registar reservas', () => {
     submeter('Registar');
     await waitFor(() => expect(registerPartnerBooking).toHaveBeenCalledWith('p1', 'received', 3));
     fireEvent.click(botoes('Hotel Morabeza')[0]);
-    fireEvent.change(campoDe('Número de reservas'), { target: { value: '0' } });
+    for (const invalido of ['0', '-2', '1.5']) {
+      fireEvent.change(campoDe('Número de reservas'), { target: { value: invalido } });
+      submeter('Registar');
+      expect(within(dialogo()).getByRole('alert')).toHaveTextContent('Indique um número inteiro de reservas (1 ou mais).');
+    }
+    expect(registerPartnerBooking).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha do servidor ao registar fica visivel no modal', async () => {
+    listPartners.mockResolvedValue(PARCEIROS_EXT);
+    registerPartnerBooking.mockRejectedValue({ response: { status: 400, data: { error: 'Número de reservas inválido.', code: 'INVALID_DELTA' } } });
+    await montar();
+    fireEvent.click(botoes('Hotel Morabeza')[0]);
     submeter('Registar');
-    await waitFor(() => expect(registerPartnerBooking).toHaveBeenLastCalledWith('p1', 'sent', 1));
+    expect(await within(dialogo()).findByRole('alert')).toHaveTextContent('Número de reservas inválido.');
   });
 
   it('cancelar_fecha_o_modal_de_reservas', async () => {
@@ -954,5 +966,42 @@ describe('Parcerias: estilo Mare', () => {
     eMare(pagar.closest('section'));
     expect(pagar.nextSibling.className).toContain('font-mono');
     eMare(screen.getByText('Comissões a receber').closest('section'));
+  });
+});
+
+/* Verificacao 2026-12-03: o link da notificacao (?tab=pedidos) era ignorado, a mensagem do pedido
+   nunca aparecia a quem o recebe e as falhas ao responder/apagar ficavam caladas */
+describe('Parcerias: pedidos e erros', () => {
+  afterEach(() => { window.history.replaceState({}, '', '/'); });
+
+  it('abrir /parcerias?tab=pedidos mostra logo o separador dos pedidos', async () => {
+    window.history.replaceState({}, '', '/parcerias?tab=pedidos');
+    render(<Partners />);
+    expect(await screen.findByText('Dive CV')).toBeInTheDocument();
+    expect(within(cartao('Dive CV')).getByRole('button', { name: 'Aceitar' })).toBeInTheDocument();
+  });
+
+  it('o pedido recebido mostra a mensagem de quem pede', async () => {
+    listPartners.mockResolvedValue([{ ...P6, message_pt: 'Levamos os vossos clientes ao mergulho' }]);
+    window.history.replaceState({}, '', '/parcerias?tab=pedidos');
+    render(<Partners />);
+    expect(await screen.findByText('Levamos os vossos clientes ao mergulho')).toBeInTheDocument();
+  });
+
+  it('falha ao aceitar mostra o motivo', async () => {
+    respondPartnership.mockRejectedValue({ response: { status: 400, data: { error: 'Este pedido ja foi respondido', code: 'ALREADY_RESPONDED' } } });
+    window.history.replaceState({}, '', '/parcerias?tab=pedidos');
+    render(<Partners />);
+    await screen.findByText('Dive CV');
+    fireEvent.click(within(cartao('Dive CV')).getByRole('button', { name: 'Aceitar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este pedido ja foi respondido');
+  });
+
+  it('falha ao apagar mostra o motivo e mantem o parceiro', async () => {
+    deletePartner.mockRejectedValue({ response: { status: 403, data: { error: 'Esta funcionalidade nao esta incluida no plano actual.', code: 'PLAN_REQUIRED' } } });
+    await montar();
+    fireEvent.click(within(cartao('Hotel Morabeza')).getByRole('button', { name: /Remover|Eliminar/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('plano actual');
+    expect(screen.getByText('Hotel Morabeza')).toBeInTheDocument();
   });
 });

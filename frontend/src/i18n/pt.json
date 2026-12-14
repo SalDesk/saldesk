@@ -104,7 +104,7 @@
       "fidelidade": "Fideliza os teus clientes com um programa de pontos, recompensas e benefícios exclusivos.",
       "grupos": "Gere grupos corporativos, eventos especiais e reservas em grupo com faturação centralizada.",
       "pacotes": "Cria pacotes sazonais e combina serviços para aumentar o valor médio por cliente.",
-      "parcerias": "Establece parcerias de cross-selling com outros operadores e partilha comissões automaticamente.",
+      "parcerias": "Estabeleça parcerias de cross-selling com outros operadores e partilhe comissões automaticamente.",
       "previsao": "Usa dados históricos e condições externas para prever a procura e optimizar a disponibilidade.",
       "financeiro-completo": "Controla despesas operacionais, salários e obrigações fiscais com relatórios e exportações completos.",
       "vendedor": "Activa o modo Vendedor de Praia — colaboradores vendem tours no campo com uma app simplificada."
@@ -850,6 +850,8 @@
       "CURRENCY_LOCKED": "A moeda não pode ser mudada depois de criar serviços ou reservas, porque os preços não são convertidos. Fale com o suporte.",
       "INVALID_LANGUAGE": "Idioma inválido (PT ou EN).",
       "INVALID_NAME": "O nome não pode ficar vazio.",
+      "INVALID_DELTA": "Número de reservas inválido.",
+      "INVALID_COMMISSION": "A comissão tem de estar entre 0 e 50 %.",
       "BLOCK_HAS_BOOKINGS": "Há reservas nestes dias. O bloqueio não as cancela.",
       "CHECKIN_TOO_EARLY": "O check-in só se faz no dia da reserva.",
       "NO_CUSTOMER_EMAIL": "A reserva não tem email do cliente.",
@@ -4076,7 +4078,8 @@
       "received": "Reserva recebida do parceiro",
       "count": "Número de reservas",
       "cancel": "Cancelar",
-      "record": "Registar"
+      "record": "Registar",
+      "invalid": "Indique um número inteiro de reservas (1 ou mais)."
     },
     "tabs": {
       "partners": "Parceiros",
@@ -4143,12 +4146,12 @@
       "toReceiveSaldesk": "A receber de parceiros SalDesk",
       "toPaySaldesk": "A pagar a parceiros SalDesk",
       "payable": "Comissões a pagar",
-      "payableHelp": "Por reservas que os parceiros te enviaram.",
+      "payableHelp": "Por reservas que os parceiros lhe enviaram.",
       "receivable": "Comissões a receber",
-      "receivableHelp": "Por reservas que enviaste aos parceiros com comissão.",
+      "receivableHelp": "Por reservas que enviou aos parceiros com comissão.",
       "needsAvg": "Requer preços médios configurados por parceiro.",
       "noteLabel": "Nota:",
-      "noteText": "Para activar as recomendações automáticas (email após tour confirmado, etc.), configura as automações correspondentes em"
+      "noteText": "Para activar as recomendações automáticas (email após tour confirmado, etc.), configure as automações correspondentes em"
     }
   },
   "affiliatesPage": {

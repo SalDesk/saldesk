@@ -7,10 +7,13 @@ const {
 const auth  = require('../middleware/auth');
 const reqOp = require('../middleware/requireOperator');
 const requirePlanActive = require('../middleware/requirePlanActive');
+const requirePlano = require('../middleware/requirePlano');
 
 router.use(auth);
 router.use(reqOp);
 router.use(requirePlanActive);
+/* Parcerias sao do plano Pro (o painel ja esconde a pagina no Starter) */
+router.use(requirePlano('pro'));
 
 // Antes de qualquer rota com :id, senao o Express interpreta "search-operators" como o parametro.
 router.get('/search-operators', pesquisarOperadores);
