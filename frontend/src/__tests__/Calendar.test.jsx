@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import Calendar from '../pages/Calendar';
 import useUiStore from '../store/uiStore';
-import { getCalendar, createBlockedDates, updateReservation } from '../services/calendarService';
+import { getCalendar, createBlockedDates, deleteBlockedDate, updateReservation } from '../services/calendarService';
 import { listStaff } from '../services/staffService';
 import { createReservation, changeStatus } from '../services/reservationsService';
 import { getFleetAvailability } from '../services/fleetService';
@@ -310,6 +310,56 @@ describe('Calendar', () => {
       carregaServicos({ dados: { units: UNIDADES, reservations: duas, blocked_dates: [] } });
       await abreSemana();
       expect(celulas('Quarto Azul')[3]).toBe('ActivaCancelada');
+    });
+
+    /* Verificacao 2026-12-04: bloquear dias com reservas nao avisava, e um dia bloqueado so se
+       desbloqueava na vista de dia (e nunca se tinha reservas) */
+    function celulaDe(nomeUnidade, indiceDia) {
+      const linha = [...document.querySelectorAll('tbody tr')].find(tr => tr.querySelector('td')?.firstElementChild?.textContent === nomeUnidade);
+      return linha.querySelectorAll('td')[indiceDia + 1];
+    }
+
+    it('bloquear dias com reservas avisa e "Bloquear mesmo assim" confirma', async () => {
+      createBlockedDates.mockReset()
+        .mockRejectedValueOnce({ response: { status: 409, data: { error: 'Há 1 reserva(s) nestes dias. O bloqueio não as cancela.', code: 'BLOCK_HAS_BOOKINGS', reservas: 1 } } })
+        .mockResolvedValueOnce({});
+      await abreSemana();
+      fireEvent.click(celulaDe('Quarto Azul', 0));
+      fireEvent.click(await screen.findByRole('button', { name: 'Bloquear datas' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Bloquear' }));
+      expect(await screen.findByText('Há 1 reserva(s) nestes dias. O bloqueio não as cancela.')).toBeInTheDocument();
+      await accaoQueRecarrega(() => fireEvent.click(screen.getByRole('button', { name: 'Bloquear mesmo assim' })));
+      expect(createBlockedDates).toHaveBeenLastCalledWith({ unit_id: 'u1', dates: [seg], reason: null, confirmar: true });
+    });
+
+    it('clicar num dia bloqueado deixa desbloquear', async () => {
+      deleteBlockedDate.mockReset().mockResolvedValue({});
+      carregaServicos({ dados: dadosDaSemana(seg, { blocked_dates: [{ id: 'b1', unit_id: 'u1', date: somaDias(seg, 5), reason: 'Manutenção' }] }) });
+      await abreSemana();
+      fireEvent.click(within(celulaDe('Quarto Azul', 5)).getByText('Bloq.'));
+      const dialogo = within(await screen.findByRole('dialog'));
+      expect(dialogo.getByText('Manutenção')).toBeInTheDocument();
+      await accaoQueRecarrega(() => fireEvent.click(dialogo.getByRole('button', { name: 'Desbloquear' })));
+      expect(deleteBlockedDate).toHaveBeenCalledWith('b1');
+    });
+
+    it('dia bloqueado com reservas mostra o cadeado e tambem se desbloqueia', async () => {
+      deleteBlockedDate.mockReset().mockResolvedValue({});
+      carregaServicos({ dados: dadosDaSemana(seg, { blocked_dates: [{ id: 'b2', unit_id: 'u1', date: somaDias(seg, 1) }] }) });
+      await abreSemana();
+      fireEvent.click(within(celulaDe('Quarto Azul', 1)).getByRole('button', { name: 'Dia bloqueado' }));
+      const dialogo = within(await screen.findByRole('dialog'));
+      await accaoQueRecarrega(() => fireEvent.click(dialogo.getByRole('button', { name: 'Desbloquear' })));
+      expect(deleteBlockedDate).toHaveBeenCalledWith('b2');
+    });
+
+    it('desbloquear que falha mostra o erro', async () => {
+      deleteBlockedDate.mockReset().mockRejectedValue({ response: { status: 404, data: { error: 'Bloqueio não encontrado', code: 'NOT_FOUND' } } });
+      carregaServicos({ dados: dadosDaSemana(seg, { blocked_dates: [{ id: 'b1', unit_id: 'u1', date: somaDias(seg, 5) }] }) });
+      await abreSemana();
+      fireEvent.click(within(celulaDe('Quarto Azul', 5)).getByText('Bloq.'));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desbloquear' }));
+      expect(await screen.findByText('Bloqueio não encontrado')).toBeInTheDocument();
     });
 
     it('as celulas bloqueadas mostram "Bloq."', async () => {

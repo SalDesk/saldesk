@@ -89,6 +89,13 @@ export default function Calendar() {
   const [blockEnd,     setBlockEnd]     = useState('');
   const [blockReason,  setBlockReason]  = useState('');
   const [blockLoading, setBlockLoading] = useState(false);
+  /* Bloquear dias com reservas: o servidor avisa (409) e o operador confirma */
+  const [blockAviso, setBlockAviso] = useState('');
+  const [blockErro, setBlockErro] = useState('');
+  /* Dia bloqueado aberto (para ver o motivo e desbloquear em qualquer vista) */
+  const [diaBloqueado, setDiaBloqueado] = useState(null);
+  const [desbloqueando, setDesbloqueando] = useState(false);
+  const [erroDesbloquear, setErroDesbloquear] = useState('');
 
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
@@ -174,6 +181,8 @@ export default function Calendar() {
   function abrirBloqueio({ date, unit }) {
     setEscolha(null);
     setBlockReason('');
+    setBlockAviso('');
+    setBlockErro('');
     setBlockEnd(date);
     setBlockModal({ date, unit });
   }
@@ -219,31 +228,70 @@ export default function Calendar() {
     }
   }
 
-  async function handleBlock() {
+  async function handleBlock(confirmar = false) {
     if (!blockModal) return;
     setBlockLoading(true);
+    setBlockErro('');
     try {
       const endDate = blockEnd && blockEnd >= blockModal.date ? blockEnd : blockModal.date;
       const dates = [];
       let cur = blockModal.date;
       while (cur <= endDate) { dates.push(cur); cur = addDays(cur, 1); }
-      await createBlockedDates({ unit_id: blockModal.unit.id, dates, reason: blockReason || null });
-      await carregar();
+      const pedido = { unit_id: blockModal.unit.id, dates, reason: blockReason || null };
+      if (confirmar === true) pedido.confirmar = true;
+      await createBlockedDates(pedido);
       setBlockModal(null);
+      setBlockAviso('');
+      await carregar();
     } catch (err) {
-      console.error(err);
+      const texto = mensagemErro(err, t, t('errors.generic'));
+      if (err?.response?.data?.code === 'BLOCK_HAS_BOOKINGS') setBlockAviso(texto);
+      else setBlockErro(texto);
     } finally {
       setBlockLoading(false);
     }
   }
 
+  function bloqueioDe(unitId, dia) {
+    return (dados.blocked_dates || []).find(x => x.unit_id === unitId && (x.date === dia || x.start_date === dia)) || null;
+  }
+
+  function abrirDiaBloqueado(unit, dia) {
+    const bloqueio = bloqueioDe(unit.id, dia);
+    if (!bloqueio) return;
+    setErroDesbloquear('');
+    setDiaBloqueado({ bloqueio, unit, dia });
+  }
+
   async function handleUnblock(id) {
+    setDesbloqueando(true);
+    setErroDesbloquear('');
     try {
       await deleteBlockedDate(id);
+      setDiaBloqueado(null);
       await carregar();
     } catch (err) {
-      console.error(err);
+      const texto = mensagemErro(err, t, t('errors.generic'));
+      if (diaBloqueado) setErroDesbloquear(texto);
+      else setErroArrastar(texto);
+    } finally {
+      setDesbloqueando(false);
     }
+  }
+
+  /* Cadeado num dia com reservas que tambem esta bloqueado */
+  function cadeado(unit, dia) {
+    return (
+      <button
+        type="button"
+        aria-label={t('calendar.blockedDay')}
+        title={t('calendar.blockedDay')}
+        onClick={e => { e.stopPropagation(); abrirDiaBloqueado(unit, dia); }}
+        className="inline-flex items-center justify-center rounded-xs px-1 text-n-500 hover:text-n-800"
+      >
+        <Lock size={10} strokeWidth={2} />
+      </button>
+    );
   }
 
   async function handleStatusChange(id, status) {
@@ -362,7 +410,11 @@ export default function Calendar() {
                     <td
                       key={d}
                       className={`border-r border-mare-card px-1.5 py-1.5 cursor-pointer ${isToday ? 'bg-sand-50' : ''}`}
-                      onClick={() => !lista.length && !isBlocked && handleDayClick(d, unit, null)}
+                      onClick={() => {
+                        if (lista.length) return;
+                        if (isBlocked) abrirDiaBloqueado(unit, d);
+                        else handleDayClick(d, unit, null);
+                      }}
                       onDragOver={e => e.preventDefault()}
                       onDrop={e => {
                         e.preventDefault();
@@ -375,6 +427,7 @@ export default function Calendar() {
                     >
                       {lista.length > 0 ? (
                         <div className="space-y-0.5">
+                          {isBlocked && <div className="flex justify-end">{cadeado(unit, d)}</div>}
                           {lista.map(res => (
                             <div
                               key={res.id}
@@ -468,6 +521,15 @@ export default function Calendar() {
 
               {lista.length > 0 ? (
                 <div className="space-y-2">
+                  {isBlocked && (
+                    <button
+                      type="button"
+                      onClick={() => abrirDiaBloqueado(unit, dayStr)}
+                      className="w-full flex items-center gap-1.5 bg-n-100 rounded-sm px-3 py-1.5 text-xs font-body text-n-500 hover:text-n-800"
+                    >
+                      <Lock size={12} strokeWidth={2} /> {t('calendar.blockedDay')}
+                    </button>
+                  )}
                   {lista.map(res => (
                     <button
                       key={res.id}
@@ -632,6 +694,7 @@ export default function Calendar() {
           blockedDates={dados.blocked_dates || []}
           filterUnit={filterUnit}
           onDayClick={handleDayClick}
+          onBlockedClick={abrirDiaBloqueado}
           onEventClick={res => setSelectedEvent(res)}
           onDrop={handleDrop}
           draggingId={draggingId}
@@ -682,7 +745,11 @@ export default function Calendar() {
         footer={
           <>
             <Button variant="secondary" onClick={() => setBlockModal(null)}>{t('common.cancel')}</Button>
-            <Button loading={blockLoading} onClick={handleBlock} icon={Lock}>{t('calendar.block')}</Button>
+            {blockAviso ? (
+              <Button loading={blockLoading} onClick={() => handleBlock(true)} icon={Lock}>{t('calendar.blockAnyway')}</Button>
+            ) : (
+              <Button loading={blockLoading} onClick={() => handleBlock(false)} icon={Lock}>{t('calendar.block')}</Button>
+            )}
           </>
         }
       >
@@ -704,7 +771,36 @@ export default function Calendar() {
             onChange={e => setBlockReason(e.target.value)}
             placeholder={t('calendar.reasonPlaceholder')}
           />
+          {(blockAviso || blockErro) && (
+            <p role="alert" className={`rounded-sm px-3 py-2 text-sm font-body ${blockAviso ? 'bg-[var(--warning-light)] text-[var(--warning)]' : 'bg-[var(--error-light)] text-[var(--error)]'}`}>
+              {blockAviso || blockErro}
+            </p>
+          )}
         </div>
+      </Modal>
+
+      {/* Dia bloqueado: motivo e desbloquear */}
+      <Modal
+        open={!!diaBloqueado}
+        onClose={() => setDiaBloqueado(null)}
+        title={t('calendar.blockedDay')}
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDiaBloqueado(null)}>{t('common.close')}</Button>
+            <Button variant="danger" loading={desbloqueando} onClick={() => handleUnblock(diaBloqueado.bloqueio.id)}>{t('calendar.unblock')}</Button>
+          </>
+        }
+      >
+        {diaBloqueado && (
+          <div className="space-y-2">
+            <p className="text-sm font-body font-semibold text-n-800">{diaBloqueado.unit.name} · {dataVista(diaBloqueado.dia, lang)}</p>
+            {diaBloqueado.bloqueio.reason && <p className="text-sm font-body text-n-600">{diaBloqueado.bloqueio.reason}</p>}
+            {erroDesbloquear && (
+              <p role="alert" className="rounded-sm px-3 py-2 text-sm font-body bg-[var(--error-light)] text-[var(--error)]">{erroDesbloquear}</p>
+            )}
+          </div>
+        )}
       </Modal>
 
       {/* Event detail modal */}

@@ -79,7 +79,7 @@ async function getCalendar(req, res, next) {
 
 async function criarBloqueio(req, res, next) {
   try {
-    const { unit_id, dates, reason } = req.body;
+    const { unit_id, dates, reason, confirmar } = req.body;
 
     if (!unit_id || !Array.isArray(dates) || dates.length === 0) {
       return res.status(400).json({ error: 'unit_id e dates[] são obrigatórios', code: 'MISSING_FIELDS' });
@@ -94,6 +94,32 @@ async function criarBloqueio(req, res, next) {
 
     if (!unit) {
       return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
+    }
+
+    /* Dias com reservas activas: avisa primeiro (o bloqueio nao cancela as reservas). Uma estadia
+       ocupa de check_in ate ao dia antes de check_out; um passeio (mesmo dia) ocupa o proprio dia. */
+    if (confirmar !== true) {
+      const ordenadas = [...dates].map(String).sort();
+      const primeiro = ordenadas[0];
+      const ultimo = ordenadas[ordenadas.length - 1];
+      const { data: reservas, error: errRes } = await supabaseAdmin
+        .from('reservations')
+        .select('id, check_in, check_out')
+        .eq('unit_id', unit_id)
+        .in('status', ['pending', 'confirmed', 'checked_in'])
+        .lte('check_in', ultimo)
+        .gte('check_out', primeiro);
+      if (errRes) throw errRes;
+      const dias = new Set(ordenadas);
+      const ocupa = (r, d) => (r.check_out > r.check_in ? d >= r.check_in && d < r.check_out : d === r.check_in);
+      const comReserva = (reservas || []).filter((r) => [...dias].some((d) => ocupa(r, d)));
+      if (comReserva.length > 0) {
+        return res.status(409).json({
+          error: `Há ${comReserva.length} reserva(s) nestes dias. O bloqueio não as cancela.`,
+          code: 'BLOCK_HAS_BOOKINGS',
+          reservas: comReserva.length,
+        });
+      }
     }
 
     const rows = dates.map((date) => ({ unit_id, date, reason: reason || null }));
