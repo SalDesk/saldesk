@@ -32,7 +32,7 @@ function getSellerName(reservation) {
 }
 
 export default function CalendarView({
-  year, month, units, reservations, blockedDates,
+  year, month, units, reservations, blockedDates, onBlockedClick,
   onDayClick, onEventClick,
   onDrop, draggingId,
   filterUnit,
@@ -150,12 +150,27 @@ export default function CalendarView({
                     <td
                       key={unit.id}
                       className="border-r border-mare-card px-1.5 py-1 cursor-pointer"
-                      onClick={() => !lista.length && !isBlocked && onDayClick?.(dateStr, unit, null)}
+                      onClick={() => {
+                        if (lista.length) return;
+                        if (isBlocked) onBlockedClick?.(unit, dateStr);
+                        else onDayClick?.(dateStr, unit, null);
+                      }}
                       onDragOver={handleDragOver}
                       onDrop={(e) => handleDrop(e, dateStr, unit)}
                     >
                       {lista.length > 0 ? (
                         <div className="space-y-0.5">
+                          {isBlocked && (
+                            <button
+                              type="button"
+                              aria-label={t('calendar.blockedDay')}
+                              title={t('calendar.blockedDay')}
+                              onClick={(e) => { e.stopPropagation(); onBlockedClick?.(unit, dateStr); }}
+                              className="block ml-auto text-[10px] leading-none px-1 text-n-500 hover:text-n-800"
+                            >
+                              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                            </button>
+                          )}
                           {lista.map((reservation) => (
                             <div
                               key={reservation.id}
