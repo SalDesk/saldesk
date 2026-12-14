@@ -11,6 +11,7 @@ const express  = require('express');
 const multer   = require('multer');
 const path     = require('path');
 const fs       = require('fs');
+const crypto   = require('crypto');
 const authMiddleware = require('../middleware/auth');
 
 const router = express.Router();
@@ -53,7 +54,8 @@ router.post('/document', authMiddleware, upload.single('document'), async (req, 
     fs.mkdirSync(docDir, { recursive: true });
 
     const ext      = EXT_BY_MIME[req.file.mimetype];
-    const filename = `${Date.now()}.${ext}`;
+    /* parte aleatoria: o url e publico e serve tambem os anexos das mensagens */
+    const filename = `${Date.now()}-${crypto.randomBytes(16).toString('hex')}.${ext}`;
     fs.writeFileSync(path.join(docDir, filename), req.file.buffer);
 
     const baseUrl = process.env.API_URL || 'https://api.saldesk.cv';

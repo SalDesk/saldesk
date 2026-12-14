@@ -2264,6 +2264,7 @@
       "staff": "Nieuw bericht van een medewerker"
     },
     "attachmentMarker": "[Bijlage: {{name}}]",
+    "attachmentInvalid": "Bijlagen: PDF, JPG, PNG of WebP, tot 10 MB.",
     "groupModal": {
       "title": "Nieuwe groep",
       "name": "Groepsnaam",

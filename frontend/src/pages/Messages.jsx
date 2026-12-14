@@ -21,6 +21,16 @@ import { ehDoOperador } from '../utils/mensagens';
 import { useLingua, linguaActual, localeDe } from '../utils/formatoLingua';
 import { rotuloCargo } from './staff/shared';
 import { mensagemErro } from '../utils/mensagemErro';
+import { uploadDocument, ALLOWED_DOCUMENT_TYPES, MAX_DOCUMENT_SIZE_BYTES } from '../services/uploadService';
+
+/* Texto da mensagem com as ligacoes (http/https) clicaveis -- o React escapa o resto */
+function comLigacoes(texto) {
+  return String(texto ?? '').split(/(https?:\/\/[^\s]+)/g).map((parte, i) => (
+    /^https?:\/\//.test(parte)
+      ? <a key={i} href={parte} target="_blank" rel="noopener noreferrer" className="underline break-all">{parte}</a>
+      : parte
+  ));
+}
 
 function formatTime(d, lang) {
   if (!d) return '';
@@ -194,7 +204,16 @@ export default function Messages() {
       .catch(() => {});
     /* So operadores (nao staff) gerem clientes -- falha em silencio para staff */
     listCustomers().then(c => setCustomers(c || [])).catch(() => {});
-    getLastActivity().then(a => setLastActivity(a || {})).catch(() => {});
+    getLastActivity().then(a => {
+      setLastActivity(a?.actividade || {});
+      /* nao lidas do servidor; somam-se as que chegaram pelo socket entretanto */
+      const doServidor = a?.naoLidas || {};
+      setUnreadCounts(prev => {
+        const junto = { ...doServidor };
+        for (const [id, n] of Object.entries(prev)) junto[id] = Math.max(junto[id] || 0, n);
+        return junto;
+      });
+    }).catch(() => {});
     registerPushNotifications();
 
     /* Destrava o toque de notificacao no primeiro clique/tecla do operador
@@ -324,8 +343,13 @@ export default function Messages() {
     setSending(true);
     setErroConversa('');
     try {
+      /* o ficheiro sobe primeiro; a mensagem leva o marcador e a ligacao */
+      let ligacao = '';
+      if (attachment) {
+        ligacao = (await uploadDocument(attachment))?.url || '';
+      }
       /* o marcador fica gravado na mensagem para quem a recebe: sempre em portugues */
-      const marcador = getT('pt')('messagesPage.attachmentMarker', { name: attachment?.name });
+      const marcador = getT('pt')('messagesPage.attachmentMarker', { name: attachment?.name }) + (ligacao ? ` ${ligacao}` : '');
       const msgContent = attachment
         ? (content ? `${content}\n${marcador}` : marcador)
         : content;
@@ -382,14 +406,24 @@ export default function Messages() {
 
   function handleFileChange(e) {
     const file = e.target.files?.[0];
-    if (file) setAttachment(file);
     e.target.value = '';
+    if (!file) return;
+    /* os mesmos tipos e limite que POST /upload/document aceita */
+    if (!ALLOWED_DOCUMENT_TYPES.includes(file.type) || file.size > MAX_DOCUMENT_SIZE_BYTES) {
+      setErroConversa(t('messagesPage.attachmentInvalid'));
+      return;
+    }
+    setErroConversa('');
+    setAttachment(file);
   }
 
   const staffContacts = staff.map(s => ({ ...s, type: 'staff', label: s.name, sublabel: rotuloCargo(s.role, t, lang) }));
   const otherContacts = [
     ...groups.map(g    => ({ ...g, type: 'group', label: g.name, sublabel: t('messagesPage.groupSublabel', { n: (g.members || []).length }) })),
-    ...customers.map(c => ({ ...c, type: 'guest', label: c.name, sublabel: c.email || c.phone || t('messagesPage.customer') })),
+    /* so clientes com conversa (ou a aberta); os outros encontram-se pela pesquisa */
+    ...customers
+      .filter(c => search.trim() || lastActivity[c.id] || unreadCounts[c.id] || selectedContact?.id === c.id)
+      .map(c => ({ ...c, type: 'guest', label: c.name, sublabel: c.email || c.phone || t('messagesPage.customer') })),
   ];
 
   /* Ordem de chegada -- conversa com actividade mais recente primeiro.
@@ -569,7 +603,7 @@ export default function Messages() {
                         {msg.sender_type === 'system' && (
                           <p className="text-xs font-semibold mb-1 opacity-70">{t('messagesPage.autoReply')}</p>
                         )}
-                        <p className="leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>
+                        <p className="leading-relaxed whitespace-pre-wrap break-words">{comLigacoes(msg.content)}</p>
                         {msg.channel && msg.channel !== 'internal' && (
                           <p className={`flex items-center gap-1 text-xs mt-1 ${msg.delivery_status === 'failed' ? 'text-[var(--error-light)]' : (isMe ? 'text-ocean-100' : 'text-n-600')}`}>
                             {msg.channel === 'email' ? <Mail size={11} strokeWidth={1.75} /> : <MessageSquare size={11} strokeWidth={1.75} />}
@@ -615,7 +649,7 @@ export default function Messages() {
                         type="file"
                         className="hidden"
                         onChange={handleFileChange}
-                        accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"
+                        accept="application/pdf,image/jpeg,image/png,image/webp"
                       />
                       <IconBtn
                         icon={Paperclip}
