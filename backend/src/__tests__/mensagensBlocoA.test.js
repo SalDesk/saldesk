@@ -111,3 +111,22 @@ describe('conversa com a SalDesk', () => {
     expect(enviarAlertaEmail).not.toHaveBeenCalled();
   });
 });
+
+/* Bloco B: as nao lidas por conversa so contavam o que chegava com a pagina aberta */
+describe('ultima actividade e nao lidas por conversa', () => {
+  it('devolve as nao lidas recebidas por conversa (cliente, colaborador, grupo)', async () => {
+    const OP = OPERADOR.id;
+    mockEstado.respostas.messages = (reg) => (reg.ops.some((o) => o[0] === 'eq' && o[1] === 'is_read')
+      ? { data: [
+        { sender_id: 'cli1', sender_type: 'guest', recipient_id: null, group_id: null },
+        { sender_id: 'cli1', sender_type: 'guest', recipient_id: null, group_id: null },
+        { sender_id: 'st1', sender_type: 'staff', recipient_id: OP, group_id: null },
+        { sender_id: 'st2', sender_type: 'staff', recipient_id: 'st3', group_id: null },
+        { sender_id: 'st1', sender_type: 'staff', recipient_id: null, group_id: 'g1' },
+      ], error: null }
+      : { data: [{ sender_id: 'cli1', recipient_id: OP, group_id: null, created_at: '2026-12-10' }], error: null });
+    const { corpo } = await chamar(messageController.listarUltimaActividade, {});
+    expect(corpo.data).toEqual({ cli1: '2026-12-10' });
+    expect(corpo.unread).toEqual({ cli1: 2, st1: 1, g1: 1 });
+  });
+});

@@ -25,6 +25,7 @@ vi.mock('../services/messageService', () => ({
 vi.mock('../services/staffService', () => ({ listStaff: vi.fn() }));
 vi.mock('../services/customersService', () => ({ listCustomers: vi.fn() }));
 vi.mock('../services/api', () => ({ default: { post: vi.fn() } }));
+import api from '../services/api';
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
 const AGORA = new Date().toISOString();
@@ -52,7 +53,8 @@ describe('Messages', () => {
     listStaff.mockReset().mockResolvedValue(COLABORADORES);
     listGroups.mockReset().mockResolvedValue(GRUPOS);
     listCustomers.mockReset().mockResolvedValue(CLIENTES);
-    getLastActivity.mockReset().mockResolvedValue(ACTIVIDADE);
+    getLastActivity.mockReset().mockResolvedValue({ actividade: ACTIVIDADE, naoLidas: {} });
+    api.post.mockReset().mockResolvedValue({ data: { data: { url: 'https://api.test/uploads/doc.png' } } });
     listMessages.mockReset().mockResolvedValue([]);
     markRead.mockReset().mockResolvedValue({});
     sendMessage.mockReset().mockImplementation(async (d) => ({ id: `n-${d.content}`, sender_type: 'manager', content: d.content, created_at: AGORA, channel: d.channel || 'internal', is_read: false }));
@@ -84,6 +86,8 @@ describe('Messages', () => {
   }
   async function abreConversa(nome, mensagens = []) {
     listMessages.mockResolvedValue(mensagens);
+    /* clientes sem conversa so aparecem quando se pesquisam */
+    if (!screen.queryByText(nome)) fireEvent.change(screen.getByPlaceholderText(/Pesquisar|Search/), { target: { value: nome } });
     fireEvent.click(contacto(nome));
     await waitFor(() => expect(listMessages).toHaveBeenCalled());
     await waitFor(() => expect(document.querySelector('.animate-spin')).toBeNull());
@@ -216,12 +220,14 @@ describe('Messages', () => {
     await abre();
     expect(screen.getByText('Colaboradores')).toBeInTheDocument();
     expect(screen.getByText('Conversas')).toBeInTheDocument();
-    expect(nomesDaBarra()).toEqual(['Ana', 'Rui', 'Maria Cliente', 'Equipa Kite', 'João Sem Contacto']);
+    expect(nomesDaBarra()).toEqual(['Ana', 'Rui', 'Maria Cliente', 'Equipa Kite']);
     expect(screen.getByText('Guia')).toBeInTheDocument();
     expect(screen.getByText('Grupo · 2 membros')).toBeInTheDocument();
     expect(screen.getByText('maria@x.cv')).toBeInTheDocument();
-    expect(screen.getByText('Cliente')).toBeInTheDocument();
     expect(screen.getByText('Seleccione uma conversa')).toBeInTheDocument();
+    /* cliente sem email nem telefone (so aparece pela pesquisa) */
+    fireEvent.change(screen.getByPlaceholderText('Pesquisar...'), { target: { value: 'João' } });
+    expect(screen.getByText('Cliente')).toBeInTheDocument();
   });
 
   it('a pesquisa filtra os contactos e diz quando não ha resultados', async () => {
@@ -389,7 +395,8 @@ describe('Messages', () => {
     expect(screen.getByText('foto.png')).toBeInTheDocument();
     fireEvent.change(caixa(), { target: { value: 'Veja' } });
     fireEvent.click(botaoEnviar());
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ content: 'Veja\n[Anexo: foto.png]' })));
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ content: 'Veja\n[Anexo: foto.png] https://api.test/uploads/doc.png' })));
+    expect(api.post).toHaveBeenCalledWith('/upload/document', expect.any(FormData), expect.objectContaining({ headers: { 'Content-Type': 'multipart/form-data' } }));
     await waitFor(() => expect(screen.queryByText('foto.png')).not.toBeInTheDocument());
     cleanup();
     await abre();
@@ -500,6 +507,56 @@ describe('Messages', () => {
     expect(sock.disconnect).toHaveBeenCalled();
   });
 
+  /* Verificacao 2026-12-06 (bloco B): nao lidas so contavam com a pagina aberta, a lista mostrava todos os
+     clientes como conversas e o anexo nunca era enviado (so o texto [Anexo: nome]) */
+  it('as nao lidas guardadas no servidor aparecem ao abrir a pagina', async () => {
+    getLastActivity.mockResolvedValue({ actividade: ACTIVIDADE, naoLidas: { s1: 3, c1: 1 } });
+    await abre();
+    await waitFor(() => expect(within(contacto('Rui')).getByText('3')).toBeInTheDocument());
+    expect(within(contacto('Maria Cliente')).getByText('1')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Mensagens \(4\)/ })).toBeInTheDocument();
+  });
+
+  it('clientes sem conversa nao aparecem na lista, mas encontram-se pela pesquisa', async () => {
+    await abre();
+    expect(screen.queryByText('João Sem Contacto')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('Pesquisar...'), { target: { value: 'joão' } });
+    expect(nomesDaBarra()).toEqual(['João Sem Contacto']);
+  });
+
+  it('o anexo e carregado e a mensagem leva a ligacao; a falha no carregamento nao envia', async () => {
+    await abre();
+    await abreConversa('Rui');
+    api.post.mockRejectedValueOnce({ response: { status: 400, data: { error: 'Ficheiro demasiado grande. Maximo 10MB.' } } });
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'contrato.pdf', { type: 'application/pdf' })] } });
+    fireEvent.change(caixa(), { target: { value: 'Contrato' } });
+    fireEvent.submit(caixa().closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ficheiro demasiado grande. Maximo 10MB.');
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(screen.getByText('contrato.pdf')).toBeInTheDocument();
+  });
+
+  it('ficheiro de tipo nao aceite ou acima de 10 MB e recusado logo ao escolher', async () => {
+    await abre();
+    await abreConversa('Rui');
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'folha.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('PDF, JPG, PNG ou WebP');
+    expect(screen.queryByText('folha.xlsx')).not.toBeInTheDocument();
+    const grande = new File(['x'], 'grande.pdf', { type: 'application/pdf' });
+    Object.defineProperty(grande, 'size', { value: 11 * 1024 * 1024 });
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [grande] } });
+    expect(screen.queryByText('grande.pdf')).not.toBeInTheDocument();
+  });
+
+  it('a ligacao do anexo na bolha abre numa janela nova', async () => {
+    await abre();
+    await abreConversa('Rui', [{ id: 'm9', sender_type: 'staff', sender_id: 's1', recipient_id: 'op1', content: 'Veja\n[Anexo: f.pdf] https://api.test/uploads/f.pdf', created_at: AGORA, is_read: true }]);
+    const link = screen.getByRole('link', { name: 'https://api.test/uploads/f.pdf' });
+    expect(link).toHaveAttribute('href', 'https://api.test/uploads/f.pdf');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   /* Verificacao 2026-12-06: a bolha do cliente dizia "Guest" e as falhas ao enviar ficavam caladas */
   it('a bolha do cliente mostra o nome do cliente; a do colaborador o nome dele', async () => {
     await abre();
@@ -547,7 +604,8 @@ describe('Messages em ingles', () => {
     listStaff.mockReset().mockResolvedValue(COLABORADORES);
     listGroups.mockReset().mockResolvedValue(GRUPOS);
     listCustomers.mockReset().mockResolvedValue(CLIENTES);
-    getLastActivity.mockReset().mockResolvedValue(ACTIVIDADE);
+    getLastActivity.mockReset().mockResolvedValue({ actividade: ACTIVIDADE, naoLidas: {} });
+    api.post.mockReset().mockResolvedValue({ data: { data: { url: 'https://api.test/uploads/doc.png' } } });
     listMessages.mockReset().mockResolvedValue([]);
     markRead.mockReset().mockResolvedValue({});
     sendMessage.mockReset().mockImplementation(async (d) => ({ id: `n-${d.content}`, sender_type: 'manager', content: d.content, created_at: AGORA, channel: d.channel || 'internal', is_read: false }));
@@ -579,6 +637,8 @@ describe('Messages em ingles', () => {
   }
   async function abreConversa(nome, mensagens = []) {
     listMessages.mockResolvedValue(mensagens);
+    /* clientes sem conversa so aparecem quando se pesquisam */
+    if (!screen.queryByText(nome)) fireEvent.change(screen.getByPlaceholderText(/Pesquisar|Search/), { target: { value: nome } });
     fireEvent.click(contacto(nome));
     await waitFor(() => expect(listMessages).toHaveBeenCalled());
     await waitFor(() => expect(document.querySelector('.animate-spin')).toBeNull());
@@ -596,9 +656,10 @@ describe('Messages em ingles', () => {
     expect(screen.getByText('Guide')).toBeInTheDocument();
     expect(screen.getByText('Driver')).toBeInTheDocument();
     expect(screen.getByText('Group · 2 members')).toBeInTheDocument();
-    expect(screen.getByText('Customer')).toBeInTheDocument();
     expect(screen.getByText('Select a conversation')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Search...')).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: 'João' } });
+    expect(screen.getByText('Customer')).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: 'zzz' } });
     expect(screen.getByText('No results')).toBeInTheDocument();
     expect(portuguesNoEcra(DADOS)).toEqual([]);
@@ -644,7 +705,7 @@ describe('Messages em ingles', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     /* o marcador fica gravado na mensagem para quem a recebe: o mesmo texto do painel em portugues */
     await waitFor(() => expect(sendMessage).toHaveBeenCalledWith({
-      content: 'Veja\n[Anexo: foto.png]', recipient_id: 's1', recipient_type: 'staff', message_type: 'direct',
+      content: 'Veja\n[Anexo: foto.png] https://api.test/uploads/doc.png', recipient_id: 's1', recipient_type: 'staff', message_type: 'direct',
     }));
   });
 

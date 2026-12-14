@@ -2264,6 +2264,7 @@
       "staff": "Neue Nachricht von einem Mitarbeiter"
     },
     "attachmentMarker": "[Anhang: {{name}}]",
+    "attachmentInvalid": "Anhänge: PDF, JPG, PNG oder WebP, bis 10 MB.",
     "groupModal": {
       "title": "Neue Gruppe",
       "name": "Gruppenname",

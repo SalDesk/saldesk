@@ -168,7 +168,27 @@ async function listarUltimaActividade(req, res, next) {
       const cid = m.group_id || (m.sender_id === currentId ? m.recipient_id : m.sender_id);
       if (cid && !ultima[cid]) ultima[cid] = m.created_at;
     }
-    return res.json({ data: ultima, message: 'Actividade recente' });
+
+    /* Nao lidas por conversa, recebidas por quem pede: de clientes (so o operador), dirigidas a
+       mim, ou de grupos. Antes so se contava o que chegava com a pagina aberta. */
+    const { data: porLerRows, error: errPorLer } = await supabaseAdmin
+      .from('messages')
+      .select('sender_id, sender_type, recipient_id, group_id')
+      .eq('operator_id', operatorId)
+      .eq('is_read', false)
+      .neq('sender_id', currentId)
+      .limit(1000);
+    if (errPorLer) throw errPorLer;
+    const unread = {};
+    for (const m of (porLerRows || [])) {
+      if (m.sender_type === 'manager' || m.sender_type === 'system') continue;
+      let cid = null;
+      if (m.group_id) cid = m.group_id;
+      else if (m.sender_type === 'guest') cid = req.operator ? m.sender_id : null;
+      else if (m.recipient_id === currentId) cid = m.sender_id;
+      if (cid) unread[cid] = (unread[cid] || 0) + 1;
+    }
+    return res.json({ data: ultima, unread, message: 'Actividade recente' });
   } catch (err) { next(err); }
 }
 
