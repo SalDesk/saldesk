@@ -268,13 +268,21 @@ function BookingLogModal({ partner, onSave, onClose }) {
   const [direction, setDirection] = useState('sent');
   const [count,     setCount]     = useState('1');
   const [saving,    setSaving]    = useState(false);
+  const [erro,      setErro]      = useState('');
 
   async function handleSave() {
-    const delta = Number(count) || 1;
+    const delta = Number(count);
+    if (!Number.isInteger(delta) || delta < 1 || delta > 1000) {
+      setErro(t('partnersPage.log.invalid'));
+      return;
+    }
+    setErro('');
     setSaving(true);
     try {
       await onSave(partner.id, direction, delta);
       onClose();
+    } catch (err) {
+      setErro(mensagemErro(err, t, t('errors.generic')));
     } finally {
       setSaving(false);
     }
@@ -291,7 +299,8 @@ function BookingLogModal({ partner, onSave, onClose }) {
             </button>
           ))}
         </div>
-        <Input label={t('partnersPage.log.count')} aria-label={t('partnersPage.log.count')} type="number" min="1" step="1" value={count} onChange={e => setCount(e.target.value)} />
+        <Input label={t('partnersPage.log.count')} aria-label={t('partnersPage.log.count')} type="number" min="1" max="1000" step="1" value={count} onChange={e => setCount(e.target.value)} />
+        {erro && <p role="alert" className="text-sm font-body text-[var(--error)]">{erro}</p>}
         <div className="flex gap-3">
           <Button variant="secondary" onClick={onClose} className="flex-1">{t('partnersPage.log.cancel')}</Button>
           <Button loading={saving} onClick={handleSave} className="flex-1">{t('partnersPage.log.record')}</Button>
@@ -310,8 +319,13 @@ export default function Partners() {
   const [loading,   setLoading]   = useState(true);
   const [modal,     setModal]     = useState(null);
   const [logModal,  setLogModal]  = useState(null);
-  const [activeTab, setActiveTab] = useState('parceiros');
+  /* O link das notificacoes abre um separador (?tab=pedidos) */
+  const [activeTab, setActiveTab] = useState(() => {
+    const pedido = new URLSearchParams(window.location.search).get('tab');
+    return ['parceiros', 'pedidos', 'contas', 'dashboard'].includes(pedido) ? pedido : 'parceiros';
+  });
   const [responding, setResponding] = useState(null);
+  const [erro, setErro] = useState('');
 
   useEffect(() => {
     listPartners().then(d => setPartners(d || [])).catch(() => {}).finally(() => setLoading(false));
@@ -334,11 +348,18 @@ export default function Partners() {
     setModal(null);
   }
 
+  function mostrarErro(err) {
+    setErro(mensagemErro(err, t, t('errors.generic')));
+  }
+
   async function handleRespond(id, status) {
     setResponding(id);
+    setErro('');
     try {
       const saved = await respondPartnership(id, status);
       setPartners(prev => prev.map(p => p.id === id ? saved : p));
+    } catch (err) {
+      mostrarErro(err);
     } finally {
       setResponding(null);
     }
@@ -346,15 +367,26 @@ export default function Partners() {
 
   async function handleDelete(id) {
     if (!window.confirm(t('partnersPage.confirmDelete'))) return;
-    await deletePartner(id);
-    setPartners(prev => prev.filter(p => p.id !== id));
+    setErro('');
+    try {
+      await deletePartner(id);
+      setPartners(prev => prev.filter(p => p.id !== id));
+    } catch (err) {
+      mostrarErro(err);
+    }
   }
 
   async function handleToggle(p) {
-    const updated = await updatePartner(p.id, { active: !p.active });
-    setPartners(prev => prev.map(x => x.id === p.id ? updated : x));
+    setErro('');
+    try {
+      const updated = await updatePartner(p.id, { active: !p.active });
+      setPartners(prev => prev.map(x => x.id === p.id ? updated : x));
+    } catch (err) {
+      mostrarErro(err);
+    }
   }
 
+  /* O modal mostra o seu proprio erro: aqui so se propaga */
   async function handleLogBooking(partnerId, direction, delta) {
     const updated = await registerPartnerBooking(partnerId, direction, delta);
     setPartners(prev => prev.map(p => p.id === partnerId ? updated : p));
@@ -410,6 +442,10 @@ export default function Partners() {
       <div className="mb-5">
         <Tabs tabs={TABS} value={activeTab} onChange={setActiveTab} />
       </div>
+
+      {erro && (
+        <p role="alert" className="mb-4 rounded-[14px] px-4 py-2.5 text-sm font-body bg-[var(--error-light)] text-[var(--error)]">{erro}</p>
+      )}
 
       {activeTab === 'parceiros' && (
         activePartners.length === 0 ? (
@@ -505,6 +541,11 @@ export default function Partners() {
                         {t(`partnersPage.partnershipTypes.${tipoParceria(p.partnership_type)}`)}
                         {p.commission_pct > 0 ? <>{' · '}<span className={NUM}>{t('partnersPage.commissionLine', { pct: p.commission_pct })}</span></> : ''}
                       </p>
+                      {(lang === 'pt' ? (p.message_pt || p.message_en) : (p.message_en || p.message_pt)) && (
+                        <p className="text-sm font-body text-n-700 mt-1.5 whitespace-pre-line break-words">
+                          {lang === 'pt' ? (p.message_pt || p.message_en) : (p.message_en || p.message_pt)}
+                        </p>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Button size="sm" icon={Check} className="min-h-11 md:min-h-0" loading={responding === p.id} onClick={() => handleRespond(p.id, 'accepted')}>{t('partnersPage.requests.accept')}</Button>
