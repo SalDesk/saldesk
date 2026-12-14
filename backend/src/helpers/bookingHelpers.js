@@ -631,5 +631,5 @@ module.exports = {
   verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta,
   verificarDisponibilidadeSlot, listarSlotsComDisponibilidade,
   normalizarHora, hojeEHoraCaboVerde, slotJaComecou, ocupacaoSlotsEmLote, diasBloqueadosEmLote, diasLivresDoMes,
-  calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade,
+  calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, diaBloqueado,
 };

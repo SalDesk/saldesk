@@ -24,6 +24,7 @@ import { rotuloMes } from '../utils/rotuloMes';
 import {
   nomeMes, diaAbreviado, rotuloEstado, dataVista, eurosVista,
 } from '../components/calendar/rotulosCalendario';
+import { eurosDecimais } from './reservations/shared';
 
 const STATUS_COLORS = {
   confirmed:   'bg-ocean-700 text-white',
@@ -81,6 +82,8 @@ export default function Calendar() {
   const [dados,       setDados]      = useState({ units: [], reservations: [], blocked_dates: [] });
   const [loading,     setLoading]    = useState(true);
   const [draggingId,  setDraggingId] = useState(null);
+  const [erroArrastar, setErroArrastar] = useState('');
+  const [avisoArrastar, setAvisoArrastar] = useState('');
 
   const [blockModal,   setBlockModal]   = useState(null);
   const [blockEnd,     setBlockEnd]     = useState('');
@@ -195,18 +198,22 @@ export default function Calendar() {
     }
   }
 
+  /* So a nova data de entrada e a unidade: o servidor mantem a duracao (passeios no mesmo dia,
+     noites no hotel), verifica os lugares e recalcula o preco */
   async function handleDrop(dateStr, unitId, dragData) {
-    const { reservationId, duration } = dragData;
+    const { reservationId } = dragData;
     setDraggingId(reservationId);
+    setErroArrastar('');
+    setAvisoArrastar('');
     try {
-      await updateReservation(reservationId, {
-        check_in:  dateStr,
-        check_out: addDays(dateStr, duration),
-        unit_id:   unitId,
-      });
+      const resposta = await updateReservation(reservationId, { check_in: dateStr, unit_id: unitId });
+      const preco = resposta?.preco;
+      if (preco?.recalculado && preco.novo !== preco.anterior) {
+        setAvisoArrastar(t('reservations.form.newPrice', { de: eurosDecimais(preco.anterior), para: eurosDecimais(preco.novo) }));
+      }
       await carregar();
     } catch (err) {
-      console.error(err);
+      setErroArrastar(mensagemErro(err, t, t('errors.generic')));
     } finally {
       setDraggingId(null);
     }
@@ -259,7 +266,7 @@ export default function Calendar() {
     if (!filterGuide) return null;
     const ids = new Set();
     for (const r of dados.reservations || []) {
-      if (r.staff_id === filterGuide || r.guide_id === filterGuide) ids.add(r.unit_id);
+      if ((r.staff_ids || []).includes(filterGuide)) ids.add(r.unit_id);
     }
     return ids;
   }, [filterGuide, dados.reservations]);
@@ -299,9 +306,10 @@ export default function Calendar() {
   }
 
   function getSlotsForCell(unit, dateStr) {
-    const res = resByUnit[unit.id]?.filter(r => r.check_in === dateStr) || [];
+    /* lugares_dia vem do servidor (so actividades); quem faltou ou cancelou nao ocupa */
+    const res = resByUnit[unit.id]?.filter(r => r.check_in === dateStr && r.status !== 'no_show' && r.status !== 'cancelled') || [];
     const booked = res.reduce((s, r) => s + (r.guests || 1), 0);
-    const total  = unit.capacity || 0;
+    const total  = unit.lugares_dia || 0;
     return total > 0 ? { booked, available: Math.max(0, total - booked), total } : null;
   }
 
@@ -596,6 +604,24 @@ export default function Calendar() {
       </div>
 
       {/* Main view */}
+      {avisoArrastar && (
+        <div role="status" className="mb-4 flex items-start justify-between gap-3 rounded-[14px] px-4 py-2.5 text-sm font-body bg-ocean-50 text-ocean-800">
+          <span>{avisoArrastar}</span>
+          <button type="button" onClick={() => setAvisoArrastar('')} aria-label={t('common.close')} className="shrink-0 opacity-70 hover:opacity-100">
+            <X size={14} strokeWidth={2} />
+          </button>
+        </div>
+      )}
+
+      {erroArrastar && (
+        <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-[14px] px-4 py-2.5 text-sm font-body bg-[var(--error-light)] text-[var(--error)]">
+          <span>{erroArrastar}</span>
+          <button type="button" onClick={() => setErroArrastar('')} aria-label={t('common.close')} className="shrink-0 opacity-70 hover:opacity-100">
+            <X size={14} strokeWidth={2} />
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>
       ) : view === 'month' ? (

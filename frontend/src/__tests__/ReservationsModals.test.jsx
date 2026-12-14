@@ -265,6 +265,15 @@ describe('Modais de Reservas', () => {
       });
     });
 
+    /* O check-in so se faz no dia da reserva: o motivo aparece no modal (antes ia so para a consola) */
+    it('levantamento recusado pelo servidor mostra o motivo e nao fecha', async () => {
+      changeStatus.mockReset().mockRejectedValue({ response: { status: 400, data: { error: 'O check-in só se faz no dia da reserva.', code: 'CHECKIN_TOO_EARLY' } } });
+      const props = renderModal();
+      fireEvent.click(botao('Confirmar levantamento'));
+      expect(await screen.findByText('O check-in só se faz no dia da reserva.')).toBeInTheDocument();
+      expect(props.onDone).not.toHaveBeenCalled();
+    });
+
     it('os campos tem a etiqueta por cima', () => {
       renderModal();
       temEtiquetaPorCima(['Km na saída', 'Danos existentes (registo)', 'Caução (€)']);

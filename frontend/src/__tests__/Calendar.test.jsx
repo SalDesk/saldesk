@@ -82,14 +82,15 @@ function reserva(over) {
   };
 }
 
-/* Tres reservas relativas a uma segunda-feira: r1 multi-dia em u1 (staff_id g1),
-   r2 de uma noite em u2 (guide_id g2), r3 no mesmo dia (domingo) em u2 (sem guia) */
+/* Tres reservas relativas a uma segunda-feira: r1 multi-dia em u1 (guia g1),
+   r2 de uma noite em u2 (guia g2), r3 no mesmo dia (domingo) em u2 (sem guia).
+   Os guias vem do servidor em staff_ids (atribuicoes da reserva). */
 function dadosDaSemana(seg, extra = {}) {
   return {
     units: UNIDADES,
     reservations: [
-      reserva({ id: 'r1', unit_id: 'u1', customer_name: 'Alfa Silva', check_in: somaDias(seg, 1), check_out: somaDias(seg, 4), staff_id: 'g1' }),
-      reserva({ id: 'r2', unit_id: 'u2', customer_name: 'Beta Costa', status: 'pending', check_in: somaDias(seg, 0), check_out: somaDias(seg, 1), guide_id: 'g2' }),
+      reserva({ id: 'r1', unit_id: 'u1', customer_name: 'Alfa Silva', check_in: somaDias(seg, 1), check_out: somaDias(seg, 4), staff_ids: ['g1'] }),
+      reserva({ id: 'r2', unit_id: 'u2', customer_name: 'Beta Costa', status: 'pending', check_in: somaDias(seg, 0), check_out: somaDias(seg, 1), staff_ids: ['g2'] }),
       reserva({ id: 'r3', unit_id: 'u2', customer_name: 'Gama Dias', check_in: somaDias(seg, 6), check_out: somaDias(seg, 6) }),
     ],
     blocked_dates: [],
@@ -354,18 +355,56 @@ describe('Calendar', () => {
       const sel = seletor('Todos os guias');
       expect([...sel.options].map(o => o.textContent)).toEqual(['Todos os guias', 'Guia Ana', 'Guia Rui']);
 
-      /* staff_id g1 -> r1 em u1 */
+      /* guia g1 -> r1 em u1 */
       fireEvent.change(sel, { target: { value: 'g1' } });
       expect(nomesDasUnidades()).toEqual(['Quarto Azul']);
       expect(celulas('Quarto Azul')).toEqual(['', 'Alfa', '·', '·', '', '', '']);
 
-      /* guide_id g2 -> r2 em u2 (as reservas dessa unidade mantem-se visiveis) */
+      /* guia g2 -> r2 em u2 (as reservas dessa unidade mantem-se visiveis) */
       fireEvent.change(sel, { target: { value: 'g2' } });
       expect(nomesDasUnidades()).toEqual(['Quarto Verde']);
       expect(celulas('Quarto Verde')).toEqual(['Beta', '', '', '', '', '', 'Gama']);
 
       fireEvent.change(sel, { target: { value: '' } });
       expect(nomesDasUnidades()).toEqual(['Quarto Azul', 'Quarto Verde']);
+    });
+
+    /* Verificacao 2026-12-04: arrastar mandava check_out calculado (um passeio ficava com uma noite)
+       e um erro do servidor (sem vagas, quarto ocupado) so ia para a consola */
+    function largarEm(nomeUnidade, indiceDia, payload) {
+      const linha = [...document.querySelectorAll('tbody tr')].find(tr => tr.querySelector('td')?.firstElementChild?.textContent === nomeUnidade);
+      const celula = linha.querySelectorAll('td')[indiceDia + 1];
+      fireEvent.drop(celula, { dataTransfer: { getData: () => JSON.stringify(payload) } });
+    }
+
+    it('arrastar para outro dia e unidade manda so a data de entrada e a unidade', async () => {
+      updateReservation.mockReset().mockResolvedValue({});
+      await abreSemana();
+      await accaoQueRecarrega(() => largarEm('Quarto Verde', 2, { reservationId: 'r1', duration: 3 }));
+      expect(updateReservation).toHaveBeenCalledWith('r1', { check_in: somaDias(seg, 2), unit_id: 'u2' });
+    });
+
+    it('arrastar que muda o preco (noites noutra unidade) avisa o novo preco', async () => {
+      updateReservation.mockReset().mockResolvedValue({ data: { id: 'r1' }, preco: { anterior: 300, novo: 450, recalculado: true, motivo: null } });
+      await abreSemana();
+      await accaoQueRecarrega(() => largarEm('Quarto Verde', 2, { reservationId: 'r1', duration: 3 }));
+      expect(await screen.findByText('Novo preço: €300.00 → €450.00')).toBeInTheDocument();
+    });
+
+    it('arrastar sem lugar mostra o motivo do servidor', async () => {
+      updateReservation.mockReset().mockRejectedValue({ response: { status: 409, data: { error: 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' } } });
+      await abreSemana();
+      largarEm('Quarto Verde', 2, { reservationId: 'r1', duration: 3 });
+      expect(await screen.findByText('Unidade indisponível nas datas seleccionadas')).toBeInTheDocument();
+    });
+
+    it('as vagas do dia vem do servidor e nao contam quem faltou', async () => {
+      carregaServicos({ dados: { ...dadosDaSemana(seg), units: [{ ...UNIDADES[0], lugares_dia: 6 }, UNIDADES[1]], reservations: [
+        reserva({ id: 'a', unit_id: 'u1', customer_name: 'Alfa Silva', check_in: somaDias(seg, 1), check_out: somaDias(seg, 1), guests: 2 }),
+        reserva({ id: 'b', unit_id: 'u1', customer_name: 'Beta Costa', status: 'no_show', check_in: somaDias(seg, 1), check_out: somaDias(seg, 1), guests: 3 }),
+      ] } });
+      await abreSemana();
+      expect(screen.getByText('4/6 vagas')).toBeInTheDocument();
     });
 
     it('os filtros de unidade e de guia combinam-se', async () => {
@@ -719,11 +758,11 @@ describe('Calendar', () => {
       changeStatus.mockReset().mockResolvedValue({});
       carregaServicos({
         dados: {
-          units: [{ ...UNIDADES[0], capacity: 6 }, UNIDADES[1]],
+          units: [{ ...UNIDADES[0], lugares_dia: 6 }, UNIDADES[1]],
           reservations: [
             reserva({
               id: 'r1', unit_id: 'u1', customer_name: 'Alfa Silva', check_in: '2026-11-24', check_out: '2026-11-27',
-              guests: 3, total_price: 12345, payment_status: 'paid', staff_id: 'g1',
+              guests: 3, total_price: 12345, payment_status: 'paid', staff_ids: ['g1'],
             }),
             reserva({
               id: 'r2', unit_id: 'u2', customer_name: 'Beta Costa', status: 'pending', check_in: '2026-11-25', check_out: '2026-11-26',

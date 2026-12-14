@@ -1,5 +1,17 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
+const { parseUnitMeta } = require('../helpers/bookingHelpers');
+
+/* Lugares de um dia numa actividade: soma dos horarios com capacidade, ou a capacidade da
+   unidade quando nao ha horarios. Hotel, rent-a-car e restaurante nao tem "lugares" (null). */
+function lugaresDoDia(unidade, tipo) {
+  if (tipo !== 'activity') return null;
+  const slots = Array.isArray(parseUnitMeta(unidade).time_slots) ? parseUnitMeta(unidade).time_slots : [];
+  const total = slots.length > 0
+    ? slots.reduce((s, h) => s + (Number(h.capacity) || 0), 0)
+    : Number(unidade.capacity) || 0;
+  return total > 0 ? total : null;
+}
 
 async function getCalendar(req, res, next) {
   try {
@@ -12,17 +24,23 @@ async function getCalendar(req, res, next) {
     // Obter IDs das unidades do operador para filtrar blocked_dates
     const { data: unidades } = await supabaseAdmin
       .from('units')
-      .select('id, name, unit_type')
+      .select('id, name, unit_type, capacity, description')
       .eq('operator_id', req.operator.id)
       .eq('status', 'active')
       .order('name');
 
     const unitIds = (unidades || []).map((u) => u.id);
 
+    let tipo = req.operator.operator_type;
+    if (!tipo) {
+      const { data: op } = await supabaseAdmin.from('operators').select('operator_type').eq('id', req.operator.id).single();
+      tipo = op?.operator_type;
+    }
+
     const [reservasRes, bloqueiosRes] = await Promise.all([
       supabaseAdmin
         .from('reservations')
-        .select('id, unit_id, customer_name, check_in, check_out, status, guests, source, start_time')
+        .select('id, unit_id, customer_name, check_in, check_out, status, guests, source, start_time, job_assignments(staff_id, status)')
         .eq('operator_id', req.operator.id)
         .neq('status', 'cancelled')
         .lte('check_in', end)
@@ -41,9 +59,15 @@ async function getCalendar(req, res, next) {
 
     return res.json({
       data: {
-        units: unidades || [],
-        // um so dia (check_in === check_out) conta; hotel que sai no 1.o dia nao
-        reservations: (reservasRes.data || []).filter((r) => r.check_out > start || r.check_in === r.check_out),
+        units: (unidades || []).map((u) => ({ id: u.id, name: u.name, unit_type: u.unit_type, lugares_dia: lugaresDoDia(u, tipo) })),
+        // um so dia (check_in === check_out) conta; hotel que sai no 1.o dia nao.
+        // staff_ids: guias/motoristas atribuidos (job_assignments), para o filtro de guia
+        reservations: (reservasRes.data || [])
+          .filter((r) => r.check_out > start || r.check_in === r.check_out)
+          .map(({ job_assignments: atribuicoes, ...r }) => ({
+            ...r,
+            staff_ids: [...new Set((atribuicoes || []).filter((a) => a.status !== 'cancelled').map((a) => a.staff_id).filter(Boolean))],
+          })),
         blocked_dates: bloqueiosRes.data || []
       },
       message: 'Calendário carregado'

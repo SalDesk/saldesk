@@ -540,6 +540,8 @@
     "createdAt": "Created at",
     "subtitle": "{{n}} result(s)",
     "manifestButton": "Manifest",
+    "voucherSent": "Voucher sent to {{nome}}.",
+    "staffNotes": "Team notes",
     "editTitle": "Edit Booking",
     "confirmDeleteIrreversible": "Delete this booking? This action cannot be undone.",
     "none": "None",
@@ -676,7 +678,18 @@
       "isoHint": "ISO 2 code",
       "optIn": "The customer agreed to receive messages about this booking on WhatsApp",
       "source": "Source",
-      "internalPlaceholder": "Internal notes..."
+      "internalPlaceholder": "Internal notes...",
+      "newPrice": "New price: {{de}} → {{para}}",
+      "priceKept": "The price stays the same ({{valor}}): {{motivo}}.",
+      "priceKeptReason": {
+        "source": "price set by the sales channel",
+        "voucher": "the booking has a discount voucher",
+        "options": "the activity has options; adjust the price by hand if needed",
+        "status": "the booking is no longer active",
+        "no_price": "the service has no price set",
+        "public": "booking made on the public page (children, offers and language); adjust by hand if needed",
+        "none": "no change"
+      }
     },
     "country": "Country",
     "assign": {
@@ -837,6 +850,9 @@
       "CURRENCY_LOCKED": "The currency cannot be changed after you create services or bookings, because prices are not converted. Please contact support.",
       "INVALID_LANGUAGE": "Invalid language (PT or EN).",
       "INVALID_NAME": "The name cannot be empty.",
+      "CHECKIN_TOO_EARLY": "Check-in can only be done on the day of the booking.",
+      "NO_CUSTOMER_EMAIL": "The booking has no customer email.",
+      "VOUCHER_NOT_AVAILABLE": "Vouchers can only be sent for active bookings.",
       "INVALID_CURRENCY": "Invalid currency. Use EUR or CVE.",
       "PLAN_REQUIRED": "This feature is not included in your plan.",
       "BOOKINGS_CLOSED": "Online bookings for this operator are temporarily unavailable. Please contact the operator.",

@@ -540,6 +540,8 @@
     "createdAt": "Criada em",
     "subtitle": "{{n}} resultado(s)",
     "manifestButton": "Manifesto",
+    "voucherSent": "Voucher enviado a {{nome}}.",
+    "staffNotes": "Notas da equipa",
     "editTitle": "Editar Reserva",
     "confirmDeleteIrreversible": "Eliminar esta reserva? Esta acção não pode ser desfeita.",
     "none": "Nenhuma",
@@ -676,7 +678,18 @@
       "isoHint": "Código ISO 2",
       "optIn": "O cliente aceitou receber mensagens sobre esta reserva por WhatsApp",
       "source": "Fonte",
-      "internalPlaceholder": "Notas internas..."
+      "internalPlaceholder": "Notas internas...",
+      "newPrice": "Novo preço: {{de}} → {{para}}",
+      "priceKept": "O preço mantém-se ({{valor}}): {{motivo}}.",
+      "priceKeptReason": {
+        "source": "preço do canal de venda",
+        "voucher": "a reserva tem um voucher de desconto",
+        "options": "a actividade tem opções; ajuste o preço à mão se for preciso",
+        "status": "a reserva já não está activa",
+        "no_price": "o serviço não tem preço definido",
+        "public": "reserva feita na página pública (crianças, ofertas e idioma); ajuste à mão se for preciso",
+        "none": "sem alteração"
+      }
     },
     "country": "País",
     "assign": {
@@ -837,6 +850,9 @@
       "CURRENCY_LOCKED": "A moeda não pode ser mudada depois de criar serviços ou reservas, porque os preços não são convertidos. Fale com o suporte.",
       "INVALID_LANGUAGE": "Idioma inválido (PT ou EN).",
       "INVALID_NAME": "O nome não pode ficar vazio.",
+      "CHECKIN_TOO_EARLY": "O check-in só se faz no dia da reserva.",
+      "NO_CUSTOMER_EMAIL": "A reserva não tem email do cliente.",
+      "VOUCHER_NOT_AVAILABLE": "Só se envia o voucher de reservas activas.",
       "INVALID_CURRENCY": "Moeda inválida. Use EUR ou CVE.",
       "PLAN_REQUIRED": "Esta funcionalidade não está incluída no seu plano.",
       "BOOKINGS_CLOSED": "As reservas online deste operador estão temporariamente indisponíveis. Contacte o operador.",

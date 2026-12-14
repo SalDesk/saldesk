@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button';
 import Input, { Textarea } from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
 import { useT } from '../../i18n';
+import { mensagemErro } from '../../utils/mensagemErro';
 import { parseRentacarMeta, FuelSelector, GROUP_LABEL_CLASS } from './shared';
 
 export default function LevantamentoModal({ reservation, units, open, onClose, onDone }) {
@@ -20,6 +21,7 @@ export default function LevantamentoModal({ reservation, units, open, onClose, o
     caucao_paid: prevMeta.caucao_paid ?? false,
   });
   const [saving, setSaving] = useState(false);
+  const [erro, setErro] = useState('');
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -39,6 +41,7 @@ export default function LevantamentoModal({ reservation, units, open, onClose, o
   async function handleSave() {
     if (!reservation) return;
     setSaving(true);
+    setErro('');
     try {
       let prevInternal = {};
       try { prevInternal = JSON.parse(reservation.notes_internal || '{}'); } catch {}
@@ -48,7 +51,7 @@ export default function LevantamentoModal({ reservation, units, open, onClose, o
       });
       await changeStatus(reservation.id, 'checked_in');
       onDone();
-    } catch (err) { console.error(err); }
+    } catch (err) { setErro(mensagemErro(err, t, t('errors.generic'))); }
     finally { setSaving(false); }
   }
 
@@ -91,6 +94,10 @@ export default function LevantamentoModal({ reservation, units, open, onClose, o
             {t('reservations.pickup.depositPaid')}
           </label>
         </div>
+
+        {erro && (
+          <p role="alert" className="text-sm font-body px-3 py-2 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">{erro}</p>
+        )}
 
         <div className="flex gap-3 pt-1">
           <Button type="button" variant="secondary" onClick={onClose} className="flex-1">{t('common.cancel')}</Button>
