@@ -145,16 +145,30 @@ async function actualizar(req, res, next) {
     const { name, phone, country_code, notes, tags, custom_price } = req.body;
 
     const updates = { updated_at: new Date().toISOString() };
-    if (name !== undefined) updates.name = name;
-    if (phone !== undefined) updates.phone = phone;
+    if (name !== undefined) {
+      const nome = String(name || '').trim();
+      if (!nome || nome.length > 200) return res.status(400).json({ error: 'Nome inválido.', code: 'INVALID_NAME' });
+      updates.name = nome;
+    }
+    if (phone !== undefined) updates.phone = String(phone || '').trim() || null;
     if (country_code !== undefined) {
-      updates.country_code = country_code.toUpperCase();
-      updates.language = detectarIdioma(country_code);
+      const pais = String(country_code || '').trim().toUpperCase();
+      if (pais && !/^[A-Z]{2}$/.test(pais)) {
+        return res.status(400).json({ error: 'O país tem de ser um código de 2 letras (ex.: PT, CV).', code: 'INVALID_COUNTRY' });
+      }
+      updates.country_code = pais || null;
+      updates.language = detectarIdioma(pais || null);
     }
     if (notes !== undefined) updates.notes = notes;
     if (tags !== undefined) updates.tags = Array.isArray(tags) ? tags.filter(Boolean) : [];
     if (custom_price !== undefined) {
-      updates.custom_price = custom_price === '' || custom_price === null ? null : Number(custom_price);
+      if (custom_price === '' || custom_price === null) {
+        updates.custom_price = null;
+      } else {
+        const preco = Number(custom_price);
+        if (!Number.isFinite(preco) || preco < 0) return res.status(400).json({ error: 'Valor inválido.', code: 'INVALID_AMOUNT' });
+        updates.custom_price = preco;
+      }
     }
 
     const { data, error } = await supabaseAdmin
@@ -284,35 +298,57 @@ async function importarCsv(req, res, next) {
 
     const operatorId = getOperatorId(req);
     let imported = 0;
+    let updated = 0;
     let skipped = 0;
+
+    /* Quem ja existe (por email, sem diferenca de maiusculas): so se actualizam as colunas que vem
+       preenchidas -- uma coluna vazia nunca apaga o telefone ou o pais que ja estavam gravados */
+    const { data: existentes, error: errExist } = await supabaseAdmin
+      .from('customers').select('id, email').eq('operator_id', operatorId);
+    if (errExist) throw errExist;
+    const porEmail = new Map((existentes || []).filter((c) => c.email).map((c) => [c.email.trim().toLowerCase(), c.id]));
 
     for (const linha of linhas) {
       const email = (linha.email || '').trim().toLowerCase();
       const name = [linha.first_name, linha.last_name].filter(Boolean).join(' ').trim();
       if (!email || !name) { skipped++; continue; }
 
-      const country_code = (linha.country_code || '').trim().toUpperCase() || null;
-      const language = ['pt', 'en'].includes((linha.language || '').trim().toLowerCase())
-        ? linha.language.trim().toLowerCase()
-        : detectarIdioma(country_code) || 'pt';
+      const phone = (linha.phone || '').trim() || null;
+      const paisBruto = (linha.country_code || '').trim().toUpperCase();
+      const country_code = /^[A-Z]{2}$/.test(paisBruto) ? paisBruto : null;
+      const linguaPedida = (linha.language || '').trim().toLowerCase();
+      const linguaValida = ['pt', 'en'].includes(linguaPedida) ? linguaPedida : null;
+      const agora = new Date().toISOString();
 
-      const { error } = await supabaseAdmin
-        .from('customers')
-        .upsert({
+      const idExistente = porEmail.get(email);
+      if (idExistente) {
+        const campos = { name, updated_at: agora };
+        if (phone) campos.phone = phone;
+        if (country_code) campos.country_code = country_code;
+        if (linguaValida) campos.language = linguaValida;
+        else if (country_code) campos.language = detectarIdioma(country_code);
+        const { error } = await supabaseAdmin
+          .from('customers').update(campos).eq('id', idExistente).eq('operator_id', operatorId);
+        if (error) { skipped++; continue; }
+        updated++;
+      } else {
+        const { data: novo, error } = await supabaseAdmin.from('customers').insert({
           operator_id: operatorId,
           name,
           email,
-          phone: (linha.phone || '').trim() || null,
+          phone,
           country_code,
-          language,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'operator_id,email' });
-
-      if (error) { skipped++; continue; }
-      imported++;
+          language: linguaValida || detectarIdioma(country_code) || 'pt',
+          updated_at: agora,
+        }).select('id').single();
+        if (error || !novo) { skipped++; continue; }
+        /* o mesmo email repetido mais abaixo no ficheiro actualiza este cliente novo */
+        porEmail.set(email, novo.id);
+        imported++;
+      }
     }
 
-    return res.json({ data: { imported, skipped }, message: 'Importacao concluida' });
+    return res.json({ data: { imported, updated, skipped }, message: 'Importacao concluida' });
   } catch (err) {
     next(err);
   }

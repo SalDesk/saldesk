@@ -54,24 +54,68 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
   // Comms history (local — from reservations automations)
   const [commsHistory, setCommsHistory] = useState([]);
 
+  /* Erros: ao carregar (com "Tentar de novo") e ao gravar (notas, etiquetas, contacto) */
+  const [erroCarregar, setErroCarregar] = useState('');
+  const [erroGravar,   setErroGravar]   = useState('');
+  const [tentativa,    setTentativa]    = useState(0);
+  /* Editar contacto: nome, telefone, pais e preco acordado */
+  const [editandoContacto, setEditandoContacto] = useState(false);
+  const [contacto, setContacto] = useState({ name: '', phone: '', country_code: '', custom_price: '' });
+  const [gravandoContacto, setGravandoContacto] = useState(false);
+
   useEffect(() => {
     if (!customerId) return;
     setLoading(true);
+    setErroCarregar('');
     getCustomer(customerId)
       .then(data => {
         setCustomer(data);
         setNotes(data.notes || '');
       })
+      .catch(err => setErroCarregar(mensagemErro(err, t, t('errors.generic'))))
       .finally(() => setLoading(false));
-  }, [customerId]);
+  }, [customerId, tentativa]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function abrirContacto() {
+    setErroGravar('');
+    setContacto({
+      name: customer.name || '',
+      phone: customer.phone || '',
+      country_code: customer.country_code || '',
+      custom_price: customer.custom_price != null ? String(customer.custom_price) : '',
+    });
+    setEditandoContacto(true);
+  }
+
+  async function guardarContacto() {
+    setGravandoContacto(true);
+    setErroGravar('');
+    try {
+      const dados = {
+        name: contacto.name.trim(),
+        phone: contacto.phone.trim(),
+        country_code: contacto.country_code.trim().toUpperCase(),
+        custom_price: contacto.custom_price,
+      };
+      const updated = await updateCustomer(customerId, dados);
+      setCustomer(c => ({ ...c, ...dados, ...updated }));
+      onUpdate?.(updated);
+      setEditandoContacto(false);
+    } catch (err) {
+      setErroGravar(mensagemErro(err, t, t('errors.generic')));
+    } finally { setGravandoContacto(false); }
+  }
 
   async function saveNotes() {
     setSaving(true);
+    setErroGravar('');
     try {
       const updated = await updateCustomer(customerId, { notes });
       setCustomer(c => ({ ...c, notes: updated.notes }));
       onUpdate?.(updated);
       setEditNotes(false);
+    } catch (err) {
+      setErroGravar(mensagemErro(err, t, t('errors.generic')));
     } finally { setSaving(false); }
   }
 
@@ -82,10 +126,13 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
       ? current.filter(t => t !== tag)
       : [...current, tag];
     setSavingTags(true);
+    setErroGravar('');
     try {
       const updated = await updateCustomer(customerId, { tags: next });
       setCustomer(c => ({ ...c, tags: next }));
       onUpdate?.(updated);
+    } catch (err) {
+      setErroGravar(mensagemErro(err, t, t('errors.generic')));
     } finally { setSavingTags(false); }
   }
 
@@ -95,11 +142,14 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
     if (current.includes(tagInput.trim())) { setTagInput(''); return; }
     const next = [...current, tagInput.trim()];
     setSavingTags(true);
+    setErroGravar('');
     try {
       const updated = await updateCustomer(customerId, { tags: next });
       setCustomer(c => ({ ...c, tags: next }));
       onUpdate?.(updated);
       setTagInput('');
+    } catch (err) {
+      setErroGravar(mensagemErro(err, t, t('errors.generic')));
     } finally { setSavingTags(false); }
   }
 
@@ -123,8 +173,8 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
   }
 
   function handleWhatsApp() {
-    if (!customer?.whatsapp && !customer?.phone) return;
-    const number = (customer.whatsapp || customer.phone).replace(/\D/g, '');
+    if (!customer?.phone) return;
+    const number = customer.phone.replace(/\D/g, '');
     /* Texto para o cliente: fica sempre em portugues, qualquer que seja a lingua do painel */
     const text   = encodeURIComponent(getT('pt')('customerDetail.messages.greeting', { name: customer.first_name || customer.name?.split(' ')[0] }));
     window.open(`https://wa.me/${number}?text=${text}`, '_blank');
@@ -158,6 +208,15 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
           </div>
           <IconBtn icon={X} label={t('common.close')} onClick={onClose} hover="hover:text-ocean-900 hover:bg-mare-head" className="text-n-600 shrink-0" />
         </div>
+
+        {(erroGravar || erroCarregar) && (
+          <div role="alert" className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-[14px] px-4 py-2.5 text-sm font-body bg-[var(--error-light)] text-[var(--error)]">
+            <span>{erroCarregar || erroGravar}</span>
+            {erroCarregar && (
+              <button type="button" onClick={() => setTentativa(n => n + 1)} className="shrink-0 font-semibold underline">{t('financial.errors.retry')}</button>
+            )}
+          </div>
+        )}
 
         {loading ? (
           <div className="flex-1 flex items-center justify-center">
@@ -195,14 +254,38 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
               {activeSection === 'perfil' && (
                 <div className="px-5 py-4 space-y-4">
                   <section className="rounded-[14px] border border-mare-card bg-mare-head p-4">
-                    <h3 className="text-xs font-body font-bold uppercase tracking-wide text-ocean-900 mb-3">{t('customerDetail.contact')}</h3>
-                    <div className="space-y-2">
-                      <InfoRow label={t('customers.email')} value={customer.email} />
-                      <InfoRow label={t('customers.phone')} value={customer.phone} mono />
-                      <InfoRow label="WhatsApp" value={customer.whatsapp} mono />
-                      <InfoRow label={t('customersPage.language')} value={customer.language?.toUpperCase()} />
-                      <InfoRow label={t('customerDetail.birthday')} value={customer.birthday ? formatDate(customer.birthday) : null} mono />
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-xs font-body font-bold uppercase tracking-wide text-ocean-900">{t('customerDetail.contact')}</h3>
+                      {!editandoContacto && (
+                        <button type="button" onClick={abrirContacto} aria-label={t('customerDetail.editContact')}
+                          className="text-xs text-ocean-700 hover:underline flex items-center gap-1 min-h-11 md:min-h-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500">
+                          <Pencil size={11} strokeWidth={1.75} /> {t('common.edit')}
+                        </button>
+                      )}
                     </div>
+                    {editandoContacto ? (
+                      <div className="space-y-2">
+                        <Input label={t('customerDetail.name')} aria-label={t('customerDetail.name')} value={contacto.name}
+                          onChange={e => setContacto(c => ({ ...c, name: e.target.value }))} />
+                        <Input label={t('customers.phone')} aria-label={t('customers.phone')} value={contacto.phone}
+                          onChange={e => setContacto(c => ({ ...c, phone: e.target.value }))} />
+                        <Input label={t('customerDetail.countryCode')} aria-label={t('customerDetail.countryCode')} value={contacto.country_code} maxLength={2}
+                          onChange={e => setContacto(c => ({ ...c, country_code: e.target.value.toUpperCase() }))} />
+                        <Input label={t('customerDetail.agreedPriceInput')} aria-label={t('customerDetail.agreedPriceInput')} type="number" min="0" step="0.01" value={contacto.custom_price}
+                          onChange={e => setContacto(c => ({ ...c, custom_price: e.target.value }))} />
+                        <div className="flex gap-2">
+                          <Button size="sm" variant="secondary" onClick={() => setEditandoContacto(false)} className="flex-1 min-h-11 md:min-h-0">{t('common.cancel')}</Button>
+                          <Button size="sm" loading={gravandoContacto} onClick={guardarContacto} className="flex-1 min-h-11 md:min-h-0">{t('customerDetail.saveContact')}</Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <InfoRow label={t('customers.email')} value={customer.email} />
+                        <InfoRow label={t('customers.phone')} value={customer.phone} mono />
+                        <InfoRow label={t('customersPage.language')} value={customer.language?.toUpperCase()} />
+                        <InfoRow label={t('customerDetail.agreedPrice')} value={customer.custom_price != null && customer.custom_price !== '' ? eurosDuasCasas(customer.custom_price, lang) : null} mono />
+                      </div>
+                    )}
                   </section>
 
                   {/* Tags */}
@@ -329,14 +412,14 @@ export default function CustomerDetail({ customerId, onClose, onUpdate }) {
                   {/* WhatsApp template */}
                   <section className="rounded-[14px] border border-mare-card bg-mare-head p-4">
                     <h3 className="text-xs font-body font-bold uppercase tracking-wide text-ocean-900 mb-3">WhatsApp</h3>
-                    {customer.whatsapp || customer.phone ? (
+                    {customer.phone ? (
                       <div className="space-y-2">
                         {[
                           { label: t('customerDetail.templates.confirmation'), text: tCliente('customerDetail.messages.confirmation', { name: customer.first_name || customer.name?.split(' ')[0] }) },
                           { label: t('customerDetail.templates.reminder'),     text: tCliente('customerDetail.messages.reminder') },
                           { label: t('customerDetail.templates.review'),       text: tCliente('customerDetail.messages.review') },
                         ].map(({ label, text }) => {
-                          const number = (customer.whatsapp || customer.phone || '').replace(/\D/g, '');
+                          const number = (customer.phone || '').replace(/\D/g, '');
                           return (
                             <a key={label}
                               href={`https://wa.me/${number}?text=${encodeURIComponent(text)}`}

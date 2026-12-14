@@ -199,7 +199,7 @@ function CsvImportModal({ open, onClose, onImported }) {
       const res = await api.post('/customers/import', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      onImported(res.data.data?.imported || 0);
+      onImported(res.data.data?.imported || 0, res.data.data?.updated || 0);
       onClose();
     } catch (err) {
       setError(mensagemErro(err, t, t('customersPage.importModal.importError')));
@@ -311,8 +311,10 @@ export default function Customers() {
     setCustomers(prev => prev.map(c => c.id === updated.id ? { ...c, ...updated } : c));
   }
 
-  function handleImported(count) {
-    setImportMsg(t('customersPage.importedMsg', { n: count }));
+  function handleImported(count, actualizados = 0) {
+    setImportMsg(actualizados > 0
+      ? t('customersPage.importedUpdatedMsg', { n: count, m: actualizados })
+      : t('customersPage.importedMsg', { n: count }));
     carregar('', '');
     setTimeout(() => setImportMsg(''), 4000);
   }
@@ -328,7 +330,8 @@ export default function Customers() {
     if (!segment) return true;
     const tags = c.tags || [];
     if (segment === 'vip')       return tags.includes('VIP') || Number(c.total_spent) > 500;
-    if (segment === 'tourist')   return tags.includes('turista') || (c.nationality !== 'CV' && c.country_code !== 'CV');
+    /* sem pais nao se sabe se e turista: so entra com a etiqueta */
+    if (segment === 'tourist')   return tags.includes('turista') || (!!c.country_code && c.country_code !== 'CV');
     if (segment === 'local')     return tags.includes('local') || c.country_code === 'CV';
     if (segment === 'group')     return tags.includes('grupo') || Number(c.total_visits) >= 5;
     if (segment === 'corporate') return tags.includes('corporativo') || tags.includes('empresa');
