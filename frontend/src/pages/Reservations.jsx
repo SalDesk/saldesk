@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Plus, ClipboardList, X } from 'lucide-react';
-import { listReservations, createReservation, updateReservation, deleteReservation } from '../services/reservationsService';
-import api from '../services/api';
+import { listReservations, createReservation, updateReservation, deleteReservation, sendVoucher } from '../services/reservationsService';
 import { listUnits } from '../services/unitsService';
 import { listStaff } from '../services/staffService';
 import useAuthStore from '../store/authStore';
@@ -59,6 +58,7 @@ export default function Reservations() {
   const [rescheduleRes,   setRescheduleRes]   = useState(null);
   const [noShowRes,       setNoShowRes]       = useState(null);
   const [voucherLoading,  setVoucherLoading]  = useState(null);
+  const [aviso,           setAviso]           = useState(null); // { tipo: 'ok' | 'erro', texto }
   const [levantamentoRes, setLevantamentoRes] = useState(null);
   const [devolucaoRes,    setDevolucaoRes]    = useState(null);
   const [detailsRes,      setDetailsRes]      = useState(null);
@@ -163,10 +163,13 @@ export default function Reservations() {
 
   async function handleSendVoucher(r) {
     setVoucherLoading(r.id);
+    setAviso(null);
     try {
-      await api.post(`/reservations/${r.id}/voucher`);
-    } catch (err) { console.error(err); }
-    finally { setVoucherLoading(null); }
+      await sendVoucher(r.id);
+      setAviso({ tipo: 'ok', texto: t('reservations.voucherSent', { nome: r.customer_name }) });
+    } catch (err) {
+      setAviso({ tipo: 'erro', texto: mensagemErro(err, t, t('errors.generic')) });
+    } finally { setVoucherLoading(null); }
   }
 
   return (
@@ -188,6 +191,18 @@ export default function Reservations() {
           </div>
         }
       />
+
+      {aviso && (
+        <div
+          role={aviso.tipo === 'erro' ? 'alert' : 'status'}
+          className={`mb-4 flex items-start justify-between gap-3 rounded-[14px] px-4 py-2.5 text-sm font-body ${aviso.tipo === 'erro' ? 'bg-[var(--error-light)] text-[var(--error)]' : 'bg-ocean-50 text-ocean-800'}`}
+        >
+          <span>{aviso.texto}</span>
+          <button type="button" onClick={() => setAviso(null)} aria-label={t('common.close')} className="shrink-0 opacity-70 hover:opacity-100">
+            <X size={14} strokeWidth={2} />
+          </button>
+        </div>
+      )}
 
       {/* Filtros */}
       {isActivity ? (

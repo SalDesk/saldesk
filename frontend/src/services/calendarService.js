@@ -14,7 +14,8 @@ export async function deleteBlockedDate(id) {
   await api.delete(`/calendar/blocked-dates/${id}`);
 }
 
+/* Devolve o corpo todo: { data, preco } (o preco novo, se mudou) */
 export async function updateReservation(id, payload) {
   const { data } = await api.put(`/reservations/${id}`, payload);
-  return data.data;
+  return data;
 }

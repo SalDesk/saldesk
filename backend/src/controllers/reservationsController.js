@@ -1,6 +1,6 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { cancelarPorReserva: cancelarMensagensDaReserva } = require('../messaging/outbox');
-const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade } = require('../helpers/bookingHelpers');
+const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, normalizarHora, hojeEHoraCaboVerde, diaBloqueado } = require('../helpers/bookingHelpers');
 const { opcoesDaActividade, opcaoEscolhida, opcaoMaisBarata, linhasNotasOpcao } = require('../helpers/opcoesActividade');
 const { obterOuCriarCliente, actualizarStatsCheckout } = require('../helpers/customerHelper');
 const { enviarEmail } = require('../helpers/emailHelper');
@@ -399,83 +399,203 @@ async function obter(req, res, next) {
   }
 }
 
+/* ─── Editar ─────────────────────────────────────────────────
+   Mudar pessoas, data, hora ou unidade segue as mesmas regras de lugares da criacao (mesa,
+   horario com capacidade, ou dia/noites exclusivos), sem contar a propria reserva, e o preco
+   e recalculado com o mesmo motor (decisao do dono 2026-12-14). Mantem o preco: reservas de
+   parceiro e OTA (preco do canal), com voucher (o desconto nao fica guardado) e actividades com
+   opcoes (a opcao escolhida nao fica guardada). Antes editar nao verificava lugares (overbooking),
+   reagendar passeios usava a regra de hotel e arrastar no Calendario ignorava a unidade. */
+const FONTES_PRECO_DO_CANAL = ['partner', 'viator', 'getyourguide', 'booking_com', 'airbnb', 'conect'];
+const ESTADOS_QUE_OCUPAM = ['pending', 'confirmed', 'checked_in'];
+const arred2 = (n) => Math.round(n * 100) / 100;
+const diaDe = (v) => (v === undefined || v === null || v === '' ? null : String(v).slice(0, 10));
+const diasEntre = (a, b) => Math.round((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / 86400000);
+function somarDiasData(d, n) {
+  const x = new Date(`${d}T00:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+}
+const falha = (status, error, code) => ({ falha: { status, corpo: { error, code } } });
+
+async function planearEdicao(operatorId, id, body) {
+  const { check_in, check_out, guests, start_time, unit_id } = body;
+  const { data: actual, error: errActual } = await supabaseAdmin
+    .from('reservations')
+    .select('id, unit_id, source, status, check_in, check_out, guests, start_time, duration_minutes, is_group_booking, total_price, amount_paid, payment_status, voucher_id, driver_included')
+    .eq('id', id)
+    .eq('operator_id', operatorId)
+    .single();
+  if (errActual && errActual.code !== 'PGRST116') throw errActual;
+  if (!actual) return falha(404, 'Reserva não encontrada', 'NOT_FOUND');
+
+  const anterior = Number(actual.total_price) || 0;
+
+  /* Reserva de parceiro: data, pessoas e hora vem do servico reservado, nao se editam. O
+     formulario envia sempre estes campos: so recusa quando um valor muda mesmo. */
+  if (actual.source === 'partner') {
+    const mudou = (check_in !== undefined && diaDe(check_in) !== diaDe(actual.check_in))
+      || (check_out !== undefined && diaDe(check_out) !== diaDe(actual.check_out))
+      || (guests !== undefined && Number(guests) !== Number(actual.guests))
+      || (unit_id && unit_id !== actual.unit_id)
+      || (start_time && normalizarHora(String(start_time)) !== normalizarHora(actual.start_time));
+    if (mudou) {
+      return falha(409, 'Numa reserva de parceiro, a data e as pessoas não se mudam. O vendedor pode cancelar e reservar de novo.', 'PARTNER_BOOKING_LOCKED');
+    }
+    return { updates: {}, preco: { anterior, novo: anterior, recalculado: false, motivo: 'source' } };
+  }
+
+  const novoCheckIn = check_in !== undefined && diaDe(check_in) ? diaDe(check_in) : actual.check_in;
+  const duracao = Math.max(0, diasEntre(actual.check_in, actual.check_out));
+  /* so com check_in, mantem-se a duracao (0 nos passeios, as noites no hotel) */
+  const novoCheckOut = check_out !== undefined && diaDe(check_out) ? diaDe(check_out) : somarDiasData(novoCheckIn, duracao);
+  const novasPessoas = guests !== undefined && guests !== null && guests !== '' ? Number(guests) : Number(actual.guests);
+  const novaUnidade = unit_id ? unit_id : actual.unit_id;
+  /* Hora vazia = sem mudanca (o formulario manda null nos servicos sem horarios) */
+  const horaPedida = start_time ? normalizarHora(String(start_time)) : normalizarHora(actual.start_time);
+
+  if (!Number.isInteger(novasPessoas) || novasPessoas < 1 || novasPessoas > 500) {
+    return falha(400, 'Número de pessoas inválido', 'INVALID_GUESTS');
+  }
+  if (novoCheckOut < novoCheckIn) {
+    return falha(400, 'Checkout não pode ser anterior ao check-in', 'INVALID_DATES');
+  }
+
+  const mudouData = novoCheckIn !== actual.check_in || novoCheckOut !== actual.check_out;
+  const mudouPessoas = novasPessoas !== Number(actual.guests);
+  const mudouUnidade = novaUnidade !== actual.unit_id;
+  const mudouHora = horaPedida !== normalizarHora(actual.start_time);
+  const preco = { anterior, novo: anterior, recalculado: false, motivo: null };
+
+  if (!mudouData && !mudouPessoas && !mudouUnidade && !mudouHora) return { updates: {}, preco };
+
+  const { data: unit } = await supabaseAdmin
+    .from('units')
+    .select('*, pricing_rules(*), operators(operator_type)')
+    .eq('id', novaUnidade)
+    .eq('operator_id', operatorId)
+    .single();
+  if (!unit || unit.unit_type === 'menu_item' || unit.unit_type === 'tasting_menu') {
+    return falha(404, 'Unidade não encontrada', 'NOT_FOUND');
+  }
+  const meta = parseUnitMeta(unit);
+  const isRestaurant = unit.operators?.operator_type === 'restaurant';
+  const slots = !isRestaurant && Array.isArray(meta.time_slots) ? meta.time_slots : [];
+  const updates = {};
+
+  let slot = null;
+  /* Reserva antiga ou importada (Viator) com hora que nao e um horario actual, ou sem hora: se
+     a hora e a unidade nao mudam, edita-se sem exigir horario (so se verifica o dia bloqueado) */
+  let horaLegada = false;
+  if (slots.length > 0) {
+    slot = slots.find((s) => normalizarHora(String(s.time)) === horaPedida);
+    if (!slot) {
+      if (mudouHora || mudouUnidade) return falha(400, 'Horário inválido para esta actividade', 'INVALID_TIME_SLOT');
+      horaLegada = true;
+    }
+  }
+  if (isRestaurant && !horaPedida) return falha(400, 'Hora da reserva é obrigatória', 'MISSING_FIELDS');
+
+  /* O que obriga a verificar lugares: num horario, as pessoas contam; numa mesa, a hora; nos
+     dias/noites exclusivos (hotel, rent-a-car, passeio sem horarios), so datas e unidade */
+  const precisaVerificar = isRestaurant
+    ? (mudouData || mudouUnidade || mudouHora)
+    : slot
+      ? (mudouData || mudouUnidade || mudouHora || mudouPessoas)
+      : (mudouData || mudouUnidade);
+
+  /* Uma reserva cancelada/terminada nao ocupa lugares: muda sem verificar */
+  if (ESTADOS_QUE_OCUPAM.includes(actual.status) && precisaVerificar) {
+    let disponivel;
+    if (isRestaurant) {
+      disponivel = await verificarDisponibilidadeMesa(supabaseAdmin, novaUnidade, novoCheckIn, horaPedida, Number(actual.duration_minutes) || DEFAULT_SEATING_MINUTES, id);
+    } else if (slot) {
+      disponivel = await verificarDisponibilidadeSlot(supabaseAdmin, novaUnidade, novoCheckIn, normalizarHora(String(slot.time)), novasPessoas, Number(slot.capacity) || 0, id, actual.is_group_booking === true);
+    } else if (horaLegada) {
+      disponivel = !(await diaBloqueado(supabaseAdmin, novaUnidade, novoCheckIn));
+    } else {
+      disponivel = await verificarDisponibilidade(supabaseAdmin, novaUnidade, novoCheckIn, novoCheckOut, id, { comHolds: true });
+    }
+    if (!disponivel) {
+      return falha(409, isRestaurant ? 'Mesa indisponível nesse horário' : slot ? 'Sem vagas neste horário' : 'Unidade indisponível nas datas seleccionadas', 'UNAVAILABLE');
+    }
+  }
+
+  if (mudouData) { updates.check_in = novoCheckIn; updates.check_out = novoCheckOut; }
+  if (mudouPessoas) updates.guests = novasPessoas;
+  if (mudouUnidade) updates.unit_id = novaUnidade;
+  if (mudouHora && (isRestaurant || slot)) updates.start_time = isRestaurant ? horaPedida : normalizarHora(String(slot.time));
+
+  /* Preco: muda com pessoas ou unidade, e com as datas so quando ha noites/dias a contar (num
+     passeio de um dia a data nao muda o preco). Mesas nao tem preco. */
+  const diaUnico = novoCheckOut === novoCheckIn;
+  if ((mudouPessoas || mudouUnidade || (mudouData && !diaUnico)) && !isRestaurant) {
+    if (FONTES_PRECO_DO_CANAL.includes(actual.source)) preco.motivo = 'source';
+    else if (!ESTADOS_QUE_OCUPAM.includes(actual.status)) preco.motivo = 'status';
+    /* A pagina publica cobra criancas, ofertas e idioma, que nao ficam guardados: nao se refaz */
+    else if (actual.source === 'public' && diaUnico) preco.motivo = 'public';
+    else if (actual.voucher_id) preco.motivo = 'voucher';
+    else if (opcoesDaActividade(meta).length > 0) preco.motivo = 'options';
+    else {
+      let total;
+      let dias = 0;
+      let semPreco = false;
+      if (actual.is_group_booking || diaUnico) {
+        const calc = precoActividade(unit, meta, { adults: novasPessoas, children: 0, mode: actual.is_group_booking ? 'private' : 'per_person', semSuplemento: true });
+        /* Grupo privado sem escalao para este numero de pessoas: o motor da 0, mantem-se o preco */
+        semPreco = calc.error?.code === 'NO_PRICE_FOR_GROUP';
+        total = calc.total;
+      } else {
+        const calc = calcularPreco(unit, novoCheckIn, novoCheckOut);
+        total = calc.total;
+        dias = calc.dias;
+      }
+      if (actual.driver_included && dias > 0 && meta.chauffeur_daily_rate) {
+        const motorista = arred2(Number(meta.chauffeur_daily_rate) * dias);
+        updates.chauffeur_price = motorista;
+        total += motorista;
+      }
+      if (!semPreco && Number.isFinite(Number(total))) {
+        preco.novo = arred2(Number(total));
+        preco.recalculado = true;
+        updates.total_price = preco.novo;
+        const pago = Number(actual.amount_paid) || 0;
+        if (pago > 0 && ['paid', 'partial'].includes(actual.payment_status)) {
+          updates.payment_status = pago >= preco.novo ? 'paid' : 'partial';
+        }
+      } else {
+        preco.motivo = 'no_price';
+      }
+    }
+  }
+  return { updates, preco };
+}
+
 async function actualizar(req, res, next) {
   try {
     if (!req.operator) {
       return res.status(403).json({ error: 'Apenas operadores podem gerir esta reserva', code: 'OPERATOR_ONLY' });
     }
 
-    const { customer_name, customer_email, customer_phone, customer_country, guests, notes,
-            notes_internal, notes_guest, fleet_id, check_in, check_out } = req.body;
+    const { customer_name, customer_email, customer_phone, customer_country,
+            notes, notes_internal, notes_guest, fleet_id } = req.body;
 
-    // Reserva de parceiro: data e pessoas vem do servico reservado, nao se editam.
-    // O formulario envia sempre os tres campos: so recusa quando um valor muda mesmo.
-    let manterDataEPessoas = false;
-    if (check_in !== undefined || check_out !== undefined || guests !== undefined) {
-      const { data: actualTipo, error: tipoErr } = await supabaseAdmin
-        .from('reservations')
-        .select('source, check_in, check_out, guests')
-        .eq('id', req.params.id)
-        .eq('operator_id', getOperatorId(req))
-        .single();
-      if (tipoErr && tipoErr.code !== 'PGRST116') throw tipoErr;
-      if (!actualTipo) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
-      if (actualTipo.source === 'partner') {
-        const dia = (v) => (v === undefined || v === null || v === '' ? null : String(v).slice(0, 10));
-        const mudou = (check_in !== undefined && dia(check_in) !== dia(actualTipo.check_in))
-          || (check_out !== undefined && dia(check_out) !== dia(actualTipo.check_out))
-          || (guests !== undefined && Number(guests) !== Number(actualTipo.guests));
-        if (mudou) {
-          return res.status(409).json({ error: 'Numa reserva de parceiro, a data e as pessoas não se mudam. O vendedor pode cancelar e reservar de novo.', code: 'PARTNER_BOOKING_LOCKED' });
-        }
-        // Valores iguais aos actuais: nao se reescrevem nem se reverifica a disponibilidade
-        manterDataEPessoas = true;
-      }
-    }
+    /* So se le a reserva quando o pedido mexe em datas, pessoas, hora ou unidade */
+    const CAMPOS_DE_LUGAR = ['check_in', 'check_out', 'guests', 'start_time', 'unit_id'];
+    const plano = CAMPOS_DE_LUGAR.some((c) => req.body[c] !== undefined)
+      ? await planearEdicao(getOperatorId(req), req.params.id, req.body)
+      : { updates: {}, preco: null };
+    if (plano.falha) return res.status(plano.falha.status).json(plano.falha.corpo);
 
-    const updates = { updated_at: new Date().toISOString() };
+    const updates = { ...plano.updates, updated_at: new Date().toISOString() };
     if (customer_name !== undefined) updates.customer_name = customer_name;
     if (customer_email !== undefined) updates.customer_email = customer_email;
     if (customer_phone !== undefined) updates.customer_phone = customer_phone;
     if (customer_country !== undefined) updates.customer_country = customer_country;
-    if (guests !== undefined && !manterDataEPessoas) updates.guests = guests;
     if (notes !== undefined) updates.notes = notes;
     if (notes_internal !== undefined) updates.notes_internal = notes_internal;
     if (notes_guest !== undefined) updates.notes_guest = notes_guest;
     if (fleet_id !== undefined) updates.fleet_id = fleet_id || null;
-
-    /* Reagendar (mudar check_in/check_out) precisa de reconfirmar disponibilidade --
-       sem isto, o pedido "tinha sucesso" mas ou nunca persistia a nova data (campos
-       fora do whitelist anterior) ou podia sobrepor outra reserva ja confirmada sem
-       qualquer aviso. */
-    if (!manterDataEPessoas && (check_in !== undefined || check_out !== undefined)) {
-      const { data: actual } = await supabaseAdmin
-        .from('reservations')
-        .select('unit_id, check_in, check_out')
-        .eq('id', req.params.id)
-        .eq('operator_id', getOperatorId(req))
-        .single();
-      if (!actual) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
-
-      const newCheckIn = check_in !== undefined ? check_in : actual.check_in;
-      /* Reagendar so e usado hoje para tours/actividades de um so dia
-         (check_in === check_out) -- se so vier check_in, o check_out
-         acompanha-o em vez de manter a data antiga e encolher/inverter a
-         estadia por engano. */
-      const newCheckOut = check_out !== undefined ? check_out : newCheckIn;
-
-      if (newCheckOut < newCheckIn) {
-        return res.status(400).json({ error: 'Checkout não pode ser anterior ao check-in', code: 'INVALID_DATES' });
-      }
-
-      const disponivel = await verificarDisponibilidade(supabaseAdmin, actual.unit_id, newCheckIn, newCheckOut, req.params.id, { comHolds: true });
-      if (!disponivel) {
-        return res.status(409).json({ error: 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
-      }
-
-      updates.check_in = newCheckIn;
-      updates.check_out = newCheckOut;
-    }
 
     const { data, error } = await supabaseAdmin
       .from('reservations')
@@ -495,7 +615,74 @@ async function actualizar(req, res, next) {
       return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
     }
 
-    return res.json({ data, message: 'Reserva actualizada' });
+    if (plano.updates.check_in || plano.updates.unit_id || plano.updates.guests) dispararSyncImediato(getOperatorId(req));
+
+    return res.json({ data, preco: plano.preco, message: 'Reserva actualizada' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/* Pre-visualizacao do preco ao editar (nao grava nada) */
+async function orcamentoEdicao(req, res, next) {
+  try {
+    if (!req.operator) {
+      return res.status(403).json({ error: 'Apenas operadores podem gerir esta reserva', code: 'OPERATOR_ONLY' });
+    }
+    const plano = await planearEdicao(getOperatorId(req), req.params.id, req.body || {});
+    if (plano.falha) return res.status(plano.falha.status).json(plano.falha.corpo);
+    return res.json({ data: plano.preco });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/* Enviar voucher: reenvia ao cliente a confirmacao da reserva (antes a rota nao existia e o
+   botao falhava em silencio) */
+async function enviarVoucher(req, res, next) {
+  try {
+    if (!req.operator) {
+      return res.status(403).json({ error: 'Apenas operadores podem gerir esta reserva', code: 'OPERATOR_ONLY' });
+    }
+    const { data: reserva, error } = await supabaseAdmin
+      .from('reservations')
+      .select('id, status, customer_name, customer_email, check_in, check_out, guests, total_price, start_time, units(name)')
+      .eq('id', req.params.id)
+      .eq('operator_id', getOperatorId(req))
+      .single();
+    if (error && error.code !== 'PGRST116') throw error;
+    if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
+    if (!['pending', 'confirmed', 'checked_in'].includes(reserva.status)) {
+      return res.status(409).json({ error: 'Só se envia o voucher de reservas activas.', code: 'VOUCHER_NOT_AVAILABLE' });
+    }
+    if (!reserva.customer_email) {
+      return res.status(400).json({ error: 'A reserva não tem email do cliente.', code: 'NO_CUSTOMER_EMAIL' });
+    }
+
+    const { data: operatorData } = await supabaseAdmin
+      .from('operators')
+      .select('name, email, currency, language')
+      .eq('id', getOperatorId(req))
+      .single();
+    const email = confirmacaoClienteEmail({
+      idioma: operatorData?.language || 'pt',
+      customerName: reserva.customer_name,
+      tourName: reserva.units?.name,
+      checkIn: reserva.check_in,
+      checkOut: reserva.check_out,
+      guests: reserva.guests || 1,
+      total: Number(reserva.total_price) || 0,
+      currency: operatorData?.currency || 'EUR',
+      operator: operatorData,
+      status: reserva.status,
+    });
+    try {
+      await enviarEmail({ to: reserva.customer_email, subject: email.subject, html: email.html, text: email.text });
+    } catch (errEnvio) {
+      console.error('[Email] Erro ao enviar voucher:', errEnvio.message);
+      return res.status(502).json({ error: 'Não foi possível enviar o email. Tente novamente.', code: 'EMAIL_FAILED' });
+    }
+    return res.json({ data: null, message: 'Voucher enviado' });
   } catch (err) {
     next(err);
   }
@@ -515,7 +702,7 @@ async function mudarStatus(req, res, next) {
 
     const { data: reserva } = await supabaseAdmin
       .from('reservations')
-      .select('status, customer_id, total_price, source')
+      .select('status, customer_id, total_price, source, check_in')
       .eq('id', req.params.id)
       .eq('operator_id', getOperatorId(req))
       .single();
@@ -529,6 +716,11 @@ async function mudarStatus(req, res, next) {
         error: `Transição de "${reserva.status}" para "${status}" não permitida`,
         code: 'INVALID_TRANSITION'
       });
+    }
+
+    /* Check-in so no proprio dia ou depois (hora de Cabo Verde); antes aceitava-se dias futuros */
+    if (status === 'checked_in' && reserva.check_in && String(reserva.check_in).slice(0, 10) > hojeEHoraCaboVerde().hoje) {
+      return res.status(400).json({ error: 'O check-in só se faz no dia da reserva.', code: 'CHECKIN_TOO_EARLY' });
     }
 
     // Reservas entre parceiros: o prestador cancela pela rpc (ja muda a reserva); o vendedor
@@ -606,6 +798,15 @@ async function eliminar(req, res, next) {
       return res.status(409).json({ error: 'Esta reserva está ligada a um serviço de parceiro. Cancele-a em vez de a apagar.', code: 'PARTNER_BOOKING_LINKED' });
     }
 
+    const { data: apagada, error: errLer } = await supabaseAdmin
+      .from('reservations')
+      .select('status, customer_id, total_price')
+      .eq('id', req.params.id)
+      .eq('operator_id', getOperatorId(req))
+      .single();
+    if (errLer && errLer.code !== 'PGRST116') throw errLer;
+    if (!apagada) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
+
     const { error } = await supabaseAdmin
       .from('reservations')
       .delete()
@@ -613,6 +814,28 @@ async function eliminar(req, res, next) {
       .eq('operator_id', getOperatorId(req));
 
     if (error) throw error;
+
+    /* Reserva terminada contou uma visita e o gasto no checkout: desconta-se (nunca abaixo de 0).
+       Os pontos de fidelidade ficam como estao (podem ja ter sido usados). */
+    if (apagada.status === 'checked_out' && apagada.customer_id) {
+      const { data: cliente } = await supabaseAdmin
+        .from('customers')
+        .select('total_visits, total_spent')
+        .eq('id', apagada.customer_id)
+        .eq('operator_id', getOperatorId(req))
+        .single();
+      if (cliente) {
+        await supabaseAdmin
+          .from('customers')
+          .update({
+            total_visits: Math.max(0, (Number(cliente.total_visits) || 0) - 1),
+            total_spent: Math.max(0, arred2((Number(cliente.total_spent) || 0) - (Number(apagada.total_price) || 0))),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', apagada.customer_id)
+          .eq('operator_id', getOperatorId(req));
+      }
+    }
 
     dispararSyncImediato(getOperatorId(req));
 
@@ -622,4 +845,4 @@ async function eliminar(req, res, next) {
   }
 }
 
-module.exports = { listar, criar, obter, actualizar, mudarStatus, eliminar };
+module.exports = { listar, criar, obter, actualizar, orcamentoEdicao, enviarVoucher, mudarStatus, eliminar };

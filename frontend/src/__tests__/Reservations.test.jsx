@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Reservations from '../pages/Reservations';
 import useAuthStore from '../store/authStore';
 import useUiStore from '../store/uiStore';
-import { listReservations, changeStatus, getReservation } from '../services/reservationsService';
+import { listReservations, changeStatus, getReservation, sendVoucher } from '../services/reservationsService';
 import { listUnits } from '../services/unitsService';
 import { listStaff } from '../services/staffService';
 
@@ -17,6 +17,8 @@ vi.mock('../services/reservationsService', () => ({
   changeStatus: vi.fn(),
   deleteReservation: vi.fn(),
   getReservation: vi.fn(),
+  sendVoucher: vi.fn(),
+  quoteReservation: vi.fn(),
 }));
 vi.mock('../services/unitsService', () => ({
   listUnits: vi.fn(),
@@ -408,6 +410,24 @@ describe('Reservations', () => {
       await waitFor(() => expect(changeStatus).toHaveBeenCalledWith('bbbbbbbb-0002', 'confirmed'));
       /* depois de actualizada deixa de haver reservas pendentes para confirmar */
       await waitFor(() => expect(screen.queryAllByRole('button', { name: 'Confirmar' })).toHaveLength(0));
+    });
+
+    /* Verificacao 2026-12-04: a rota do voucher nao existia e o erro so ia para a consola */
+    it('atividade: Enviar voucher envia e confirma no ecra', async () => {
+      sendVoucher.mockReset().mockResolvedValue({ data: null, message: 'Voucher enviado' });
+      renderPagina('activity');
+      await screen.findByText('Tour');
+      fireEvent.click(screen.getAllByRole('button', { name: 'Enviar voucher' })[0]);
+      await waitFor(() => expect(sendVoucher).toHaveBeenCalledWith('aaaaaaaa-0001'));
+      expect(await screen.findByText('Voucher enviado a Cliente Alfa.')).toBeInTheDocument();
+    });
+
+    it('atividade: Enviar voucher sem email do cliente mostra o motivo', async () => {
+      sendVoucher.mockReset().mockRejectedValue({ response: { status: 400, data: { error: 'A reserva não tem email do cliente.', code: 'NO_CUSTOMER_EMAIL' } } });
+      renderPagina('activity');
+      await screen.findByText('Tour');
+      fireEvent.click(screen.getAllByRole('button', { name: 'Enviar voucher' })[0]);
+      expect(await screen.findByText('A reserva não tem email do cliente.')).toBeInTheDocument();
     });
 
     it('restaurante: Sentar chama changeStatus com checked_in', async () => {

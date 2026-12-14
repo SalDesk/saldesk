@@ -4,7 +4,7 @@ import ReservationForm from '../components/reservations/ReservationForm';
 import ReservationDetailModal from '../components/reservations/ReservationDetailModal';
 import ReservationCard from '../components/reservations/ReservationCard';
 import useUiStore from '../store/uiStore';
-import { getReservation, changeStatus, deleteReservation } from '../services/reservationsService';
+import { getReservation, changeStatus, deleteReservation, quoteReservation } from '../services/reservationsService';
 import { getFleetAvailability } from '../services/fleetService';
 import { precoEstimado } from '../utils/opcoesActividade';
 
@@ -13,6 +13,7 @@ vi.mock('../services/reservationsService', () => ({
   getReservation: vi.fn(),
   changeStatus: vi.fn(),
   deleteReservation: vi.fn(),
+  quoteReservation: vi.fn(),
 }));
 /* Sem rede: a secao de servicos de parceiros consulta as reservas de parceiro */
 vi.mock('../services/partnerBookingsService', () => ({ listPartnerBookings: vi.fn(() => new Promise(() => {})), listAvailableOffers: vi.fn(), createPartnerBooking: vi.fn(), cancelPartnerBooking: vi.fn() }));
@@ -58,6 +59,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
     getReservation.mockReset();
     changeStatus.mockReset();
     deleteReservation.mockReset();
+    quoteReservation.mockReset();
     /* por omissao a disponibilidade de buggys nunca responde: nenhuma actualizacao fora do teste */
     getFleetAvailability.mockReset().mockImplementation(() => new Promise(() => {}));
     errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -471,13 +473,89 @@ describe('Formulário, detalhe e cartão de reserva', () => {
         check_in: AMANHA,
         check_out: MAIS_QUATRO,
         guests: 2,
-        tour_time: '09:00',
+        tour_time: '18:45',
         start_time: null,
         source: 'airbnb',
         notes: 'Nota antiga',
         whatsapp_opt_in: false,
         fleet_id: 'f9',
       });
+    });
+  });
+
+  /* Verificacao 2026-12-04: editar pessoas ou data nao recalculava o preco nem verificava lugares, a
+     hora de um passeio voltava sempre a 09:00 e as notas ganhavam outro "Hora:" a cada gravacao */
+  describe('ReservationForm: editar', () => {
+    const TOUR = {
+      id: 't2', name: 'Tour Sul', base_price: 40,
+      description: JSON.stringify({ time_slots: [{ time: '09:00', capacity: 8 }, { time: '14:00', capacity: 6 }] }),
+    };
+    const RESERVA = {
+      id: 'r1', unit_id: 't2', customer_name: 'Ana', customer_email: 'ana@exemplo.cv',
+      check_in: AMANHA, check_out: AMANHA, guests: 2, start_time: '14:00:00', notes: 'Hora: 14:00 | Vegetariano', source: 'manual',
+    };
+    function renderEdicao(over = {}) {
+      const props = { reservation: RESERVA, units: [TOUR], operatorType: 'activity', onSave: vi.fn(), onCancel: vi.fn(), loading: false, error: '', ...over };
+      render(<ReservationForm {...props} />);
+      return props;
+    }
+
+    it('parte da hora da reserva e nao repete o "Hora:" nas notas', () => {
+      const props = renderEdicao();
+      expect(campo('Horário')).toHaveValue('14:00');
+      expect(campo('Notas internas')).toHaveValue('Vegetariano');
+      fireEvent.click(botao('Guardar'));
+      expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ start_time: '14:00', notes: 'Hora: 14:00 | Vegetariano' }));
+    });
+
+    it('sem mudar nada nao pede preco ao servidor nem mostra a previsao local', () => {
+      renderEdicao();
+      expect(quoteReservation).not.toHaveBeenCalled();
+      expect(screen.queryByText('€80.00')).not.toBeInTheDocument();
+    });
+
+    it('mais pessoas: pede o preco ao servidor e mostra o antigo e o novo', async () => {
+      quoteReservation.mockResolvedValue({ anterior: 80, novo: 240, recalculado: true, motivo: null });
+      renderEdicao();
+      preencher('Hóspedes', '6');
+      await waitFor(() => expect(quoteReservation).toHaveBeenLastCalledWith('r1', {
+        unit_id: 't2', check_in: AMANHA, check_out: AMANHA, guests: 6, start_time: '14:00',
+      }));
+      expect(await screen.findByText('Novo preço: €80.00 → €240.00')).toBeInTheDocument();
+    });
+
+    it('preco de canal: diz que se mantem e porque', async () => {
+      quoteReservation.mockResolvedValue({ anterior: 80, novo: 80, recalculado: false, motivo: 'source' });
+      renderEdicao();
+      preencher('Hóspedes', '3');
+      expect(await screen.findByText('O preço mantém-se (€80.00): preço do canal de venda.')).toBeInTheDocument();
+    });
+
+    it('reserva importada sem hora: grava outros campos sem escolher horario', () => {
+      const props = renderEdicao({ reservation: { ...RESERVA, start_time: null, notes: '' } });
+      expect(campo('Horário')).toHaveValue('');
+      preencher('Telefone', '+238 911');
+      fireEvent.click(botao('Guardar'));
+      expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ customer_phone: '+238 911', start_time: '' }));
+      expect(quoteReservation).not.toHaveBeenCalled();
+    });
+
+    it('restaurante sem hora guardada: abrir e gravar nao inventa as 19:00', () => {
+      const props = renderEdicao({
+        operatorType: 'restaurant', units: [{ id: 'm1', name: 'Mesa 4', base_price: 0 }],
+        reservation: { ...RESERVA, unit_id: 'm1', start_time: null, notes: '' },
+      });
+      expect(campo('Hora')).toHaveValue('');
+      fireEvent.click(botao('Guardar'));
+      expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ start_time: '' }));
+      expect(quoteReservation).not.toHaveBeenCalled();
+    });
+
+    it('sem vagas: mostra o aviso do servidor antes de gravar', async () => {
+      quoteReservation.mockRejectedValue({ response: { status: 409, data: { error: 'Sem vagas neste horário', code: 'UNAVAILABLE' } } });
+      renderEdicao();
+      preencher('Hóspedes', '12');
+      expect(await screen.findByText('Sem vagas neste horário')).toBeInTheDocument();
     });
   });
 
@@ -500,6 +578,22 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       render(<ReservationDetailModal {...props} />);
       return props;
     }
+
+    /* Verificacao 2026-12-04: as notas da equipa (vendedor da praia, reembolsos) nao apareciam em lado nenhum */
+    it('mostra as notas da equipa, sem a lista de verificacao guardada em JSON', async () => {
+      getReservation.mockResolvedValue({ ...COMPLETA, notes_internal: '{"kms":120}\nVendedor: Rui (Praia)\nReembolso PayPal 20 EUR' });
+      renderDetalhe();
+      expect(await screen.findByText('Notas da equipa')).toBeInTheDocument();
+      expect(screen.getByText(/Vendedor: Rui \(Praia\)/)).toBeInTheDocument();
+      expect(screen.queryByText(/kms/)).not.toBeInTheDocument();
+    });
+
+    it('sem notas da equipa (ou so JSON) nao mostra o bloco', async () => {
+      getReservation.mockResolvedValue({ ...COMPLETA, notes_internal: '{"kms":120}' });
+      renderDetalhe();
+      await screen.findByText('Maria Silva');
+      expect(screen.queryByText('Notas da equipa')).not.toBeInTheDocument();
+    });
 
     it('pede a reserva pelo id e mostra todos os campos', async () => {
       getReservation.mockResolvedValue(COMPLETA);

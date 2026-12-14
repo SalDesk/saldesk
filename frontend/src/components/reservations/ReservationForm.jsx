@@ -7,11 +7,20 @@ import { parseTourMeta } from '../units/UnitForm';
 import useUiStore from '../../store/uiStore';
 import PartnerServicesSection from '../partners/PartnerServicesSection';
 import { eurosDecimais } from '../../pages/reservations/shared';
+import { quoteReservation } from '../../services/reservationsService';
+import { mensagemErro } from '../../utils/mensagemErro';
 import {
   opcoesValidas, nomeOpcao, unidadeOpcao, limitarVeiculos, precoEstimado, opcaoMaisBarata,
 } from '../../utils/opcoesActividade';
 
 const SOURCES = ['direct', 'booking_com', 'airbnb', 'viator', 'getyourguide', 'manual'];
+
+/* As notas de uma actividade comecam por "Hora: HH:MM" (escrito ao gravar). Ao editar separa-se,
+   para nao se acumular outro "Hora:" a cada gravacao. */
+function separarHora(notas) {
+  const m = /^Hora: (\d{2}:\d{2})(?: \| )?/.exec(notas || '');
+  return m ? { hora: m[1], resto: (notas || '').slice(m[0].length) } : { hora: '', resto: notas || '' };
+}
 
 /* `initial`: valores de partida de uma reserva NOVA (ex: unidade e data clicadas no Calendario).
    `reservation`: reserva existente a editar (activa o modo de edicao). */
@@ -20,6 +29,7 @@ export default function ReservationForm({ reservation, initial, units, operatorT
   const lang = useUiStore((s) => s.lang);
   const langOpcao = lang === 'pt' ? 'pt' : 'en';
   const origem = reservation || initial || null;
+  const notasDaReserva = reservation && operatorType === 'activity' ? separarHora(reservation.notes) : null;
   const [fleetId, setFleetId] = useState(reservation?.fleet_id || null);
   const [form, setForm] = useState({
     unit_id:          origem?.unit_id || '',
@@ -30,15 +40,20 @@ export default function ReservationForm({ reservation, initial, units, operatorT
     check_in:         origem?.check_in || '',
     check_out:        origem?.check_out || '',
     guests:           origem?.guests || 1,
-    tour_time:        origem?.tour_time || '09:00',
-    start_time:       origem?.start_time?.slice(0, 5) || '19:00',
+    tour_time:        reservation
+      ? (reservation.start_time?.slice(0, 5) || notasDaReserva?.hora || '')
+      : (origem?.tour_time || '09:00'),
+    /* Na edicao, sem hora guardada fica vazio (nunca se inventa as 19:00) */
+    start_time:       reservation ? (reservation.start_time?.slice(0, 5) || '') : (origem?.start_time?.slice(0, 5) || '19:00'),
     source:           origem?.source || 'manual',
-    notes:            origem?.notes || '',
+    notes:            notasDaReserva ? notasDaReserva.resto : (origem?.notes || ''),
     whatsapp_opt_in:  origem?.whatsapp_opt_in === true,
     option_id:        '',
     vehicles:         '',
   });
   const [pricePreview, setPricePreview] = useState(null);
+  // Edicao: preco e lugares vem do servidor (as mesmas regras de quem grava)
+  const [orcamento, setOrcamento] = useState(null); // { preco } | { erro }
   // Veiculos: a escrever mostra-se o que foi escrito; fora do campo, o valor limitado que se reserva
   const [aEditarVeiculos, setAEditarVeiculos] = useState(false);
 
@@ -66,7 +81,7 @@ export default function ReservationForm({ reservation, initial, units, operatorT
 
   useEffect(() => {
     const unit = units.find((u) => u.id === form.unit_id);
-    if (!unit) { setPricePreview(null); return; }
+    if (!unit || reservation) { setPricePreview(null); return; }
 
     if (operatorType === 'restaurant') {
       // Mesas nao tem preco por reserva (base_price e sempre 0) -- sem pre-visualizacao.
@@ -90,7 +105,34 @@ export default function ReservationForm({ reservation, initial, units, operatorT
         setPricePreview(null);
       }
     }
-  }, [form.unit_id, form.check_in, form.check_out, form.guests, units, operatorType, opcaoTotal, temOpcoesNaEdicao]);
+  }, [form.unit_id, form.check_in, form.check_out, form.guests, units, operatorType, opcaoTotal, temOpcoesNaEdicao, reservation]);
+
+  /* Edicao: so quando muda unidade, datas, pessoas ou hora se pergunta ao servidor (sem gravar) */
+  const horaEnviada = operatorType === 'restaurant' ? form.start_time : (unitSlots.length > 0 ? form.tour_time : null);
+  const pedidoEdicao = reservation ? {
+    unit_id: form.unit_id,
+    check_in: form.check_in,
+    check_out: form.check_out,
+    guests: Number(form.guests),
+    start_time: horaEnviada,
+  } : null;
+  const mudouLugar = !!reservation && (
+    form.unit_id !== reservation.unit_id
+    || form.check_in !== reservation.check_in
+    || form.check_out !== reservation.check_out
+    || Number(form.guests) !== Number(reservation.guests)
+    || (!!horaEnviada && horaEnviada !== (reservation.start_time || '').slice(0, 5))
+  );
+  const chaveEdicao = mudouLugar ? JSON.stringify(pedidoEdicao) : '';
+  useEffect(() => {
+    if (!chaveEdicao || !(Number(form.guests) >= 1)) { setOrcamento(null); return undefined; }
+    let activo = true;
+    quoteReservation(reservation.id, JSON.parse(chaveEdicao))
+      .then((preco) => { if (activo) setOrcamento({ preco }); })
+      .catch((err) => { if (activo) setOrcamento({ erro: mensagemErro(err, t) }); });
+    return () => { activo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveEdicao]);
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -132,7 +174,7 @@ export default function ReservationForm({ reservation, initial, units, operatorT
             required
           />
           {unitSlots.length > 0 ? (
-            <Select label={t('reservations.form.timeSlot')} value={form.tour_time} onChange={set('tour_time')} required>
+            <Select label={t('reservations.form.timeSlot')} value={form.tour_time} onChange={set('tour_time')} required={!reservation}>
               <option value="">{t('reservations.form.selectSlot')}</option>
               {unitSlots.map((s) => (
                 <option key={s.time} value={s.time}>{t('reservations.form.slot', { time: s.time, n: s.capacity })}</option>
@@ -151,7 +193,7 @@ export default function ReservationForm({ reservation, initial, units, operatorT
             onChange={e => setForm(f => ({ ...f, check_in: e.target.value, check_out: e.target.value }))}
             required
           />
-          <Input label={t('reservations.time')} type="time" value={form.start_time} onChange={set('start_time')} required />
+          <Input label={t('reservations.time')} type="time" value={form.start_time} onChange={set('start_time')} required={!reservation} />
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3">
@@ -192,6 +234,20 @@ export default function ReservationForm({ reservation, initial, units, operatorT
         onChange={setFleetId}
         onLoad={() => setFleetId(reservation?.fleet_id || null)}
       />
+
+      {orcamento?.preco && (
+        <div className="bg-ocean-50 border border-ocean-100 rounded-[14px] px-3 py-2 text-xs font-body text-ocean-700" role="status">
+          {orcamento.preco.recalculado
+            ? t('reservations.form.newPrice', { de: eurosDecimais(orcamento.preco.anterior), para: eurosDecimais(orcamento.preco.novo) })
+            : t('reservations.form.priceKept', {
+              valor: eurosDecimais(orcamento.preco.anterior),
+              motivo: t(`reservations.form.priceKeptReason.${orcamento.preco.motivo || 'none'}`),
+            })}
+        </div>
+      )}
+      {orcamento?.erro && (
+        <p className="text-xs font-body px-3 py-2 rounded-[14px] bg-[var(--warning-light)] text-[var(--warning)]" role="alert">{orcamento.erro}</p>
+      )}
 
       {pricePreview && (
         <div className="bg-ocean-50 border border-ocean-100 rounded-[14px] px-3 py-2 flex items-center justify-between">

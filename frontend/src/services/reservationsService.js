@@ -31,6 +31,17 @@ export async function updateReservation(id, dados) {
   return data.data;
 }
 
+/* Preco e lugares de uma edicao, sem gravar: { anterior, novo, recalculado, motivo } */
+export async function quoteReservation(id, dados) {
+  const { data } = await api.post(`/reservations/${id}/quote`, dados);
+  return data.data;
+}
+
+export async function sendVoucher(id) {
+  const { data } = await api.post(`/reservations/${id}/voucher`);
+  return data;
+}
+
 export async function changeStatus(id, status) {
   const { data } = await api.put(`/reservations/${id}/status`, { status });
   return data.data;

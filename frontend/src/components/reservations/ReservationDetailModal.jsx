@@ -14,6 +14,17 @@ import { localeDe, useLingua } from '../../utils/formatoLingua';
 import { rotuloEstadoPagamento } from '../../pages/financial/shared';
 import { formatDate, eurosDecimais, rotuloOrigem, rotuloMetodoReserva } from '../../pages/reservations/shared';
 
+/* notes_internal: vendedor da praia, reembolsos... e a lista de entrega/recolha do rent-a-car
+   em JSON (essa tem o seu proprio ecra, nao se mostra aqui) */
+function notasDaEquipa(texto) {
+  return String(texto || '').split('\n').filter((linha) => {
+    const l = linha.trim();
+    if (!l) return false;
+    if (!l.startsWith('{')) return true;
+    try { JSON.parse(l); return false; } catch { return true; }
+  }).join(' · ');
+}
+
 const PAYMENT_STATUS_VARIANT = {
   pending:  'pending',
   paid:     'confirmed',
@@ -171,6 +182,12 @@ export default function ReservationDetailModal({ reservationId, open, onClose })
           {reservation.notes && (
             <div className="pt-4 border-t border-n-100">
               <Row icon={StickyNote} label={t('reservations.notes')} value={reservation.notes} />
+            </div>
+          )}
+
+          {notasDaEquipa(reservation.notes_internal) && (
+            <div className="pt-4 border-t border-n-100">
+              <Row icon={StickyNote} label={t('reservations.staffNotes')} value={notasDaEquipa(reservation.notes_internal)} />
             </div>
           )}
 
