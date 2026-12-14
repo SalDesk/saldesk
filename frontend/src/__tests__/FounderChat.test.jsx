@@ -59,7 +59,7 @@ describe('FounderChat', () => {
     return screen.getByRole('button');
   }
   function caixa() {
-    return screen.getByPlaceholderText('Escreve uma mensagem...');
+    return screen.getByPlaceholderText('Escreva uma mensagem...');
   }
 
   it('mostra as mensagens alinhadas pelo remetente', async () => {
@@ -72,7 +72,7 @@ describe('FounderChat', () => {
     getFounderConversation.mockResolvedValue([]);
     renderPagina();
     expect(await screen.findByText('Sem mensagens ainda')).toBeInTheDocument();
-    expect(screen.getByText('Escreve aqui se precisares de contactar a equipa SalDesk')).toBeInTheDocument();
+    expect(screen.getByText('Escreva aqui se precisar de contactar a equipa SalDesk')).toBeInTheDocument();
   });
 
   it('enviar chama sendFounderMessage com o texto aparado, acrescenta a mensagem e limpa a caixa', async () => {
@@ -150,7 +150,7 @@ describe('FounderChat', () => {
       await abre();
       const cartao = document.querySelector('[data-mare-conversa]');
       expect(cartao).toHaveClass('bg-white', 'border', 'border-mare-card', 'rounded-[18px]');
-      const caixa = screen.getByPlaceholderText('Escreve uma mensagem...').closest('[data-mare-caixa]');
+      const caixa = screen.getByPlaceholderText('Escreva uma mensagem...').closest('[data-mare-caixa]');
       expect(caixa).toHaveClass('bg-mare-head', 'border', 'border-mare-card', 'rounded-[14px]');
     });
 
