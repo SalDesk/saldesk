@@ -79,7 +79,7 @@ function registarFalha(args, kind, err) {
     status: reenviavel ? 'pending' : 'permanent',
     attempts: 1,
     next_attempt_at: reenviavel ? proximaTentativa(1).toISOString() : null,
-    last_error: anexosDescartados ? 'anexos demasiado grandes para guardar: nao se reenvia' : err.message,
+    last_error: anexosDescartados ? 'anexos demasiado grandes para guardar: não se reenvia' : err.message,
   }).then(({ error: logErr }) => {
     if (logErr) console.error('[EmailFailureLog] Erro ao registar falha de email:', logErr.message);
   });

@@ -6,7 +6,7 @@ function getOperatorId(req) {
 
 const DEFAULT_LEVELS = [
   { name: 'Bronze', min: 0,   max: 100,  discount_pct: 5,  reward: '5% desconto em todas as reservas' },
-  { name: 'Prata',  min: 101, max: 499,  discount_pct: 10, reward: '10% desconto + upgrade gratuito disponivel' },
+  { name: 'Prata',  min: 101, max: 499,  discount_pct: 10, reward: '10% desconto + upgrade gratuito disponível' },
   { name: 'Ouro',   min: 500, max: null, discount_pct: 15, reward: '15% desconto + tour gratuito por ano' },
 ];
 
@@ -30,12 +30,12 @@ async function obterConfig(req, res, next) {
     const { data } = await supabaseAdmin
       .from('loyalty_config').select('*').eq('operator_id', operatorId).maybeSingle();
 
-    if (data) return res.json({ data, message: 'Configuracao de fidelidade' });
+    if (data) return res.json({ data, message: 'Configuração de fidelidade' });
 
     // Ainda nao existe linha para este operador — devolver defaults sem gravar
     return res.json({
       data: { operator_id: operatorId, active: false, points_per_euro: 1, levels: DEFAULT_LEVELS },
-      message: 'Configuracao de fidelidade (default)',
+      message: 'Configuração de fidelidade (default)',
     });
   } catch (err) { next(err); }
 }
@@ -56,7 +56,7 @@ async function actualizarConfig(req, res, next) {
       .select()
       .single();
     if (error) throw error;
-    return res.json({ data, message: 'Configuracao actualizada' });
+    return res.json({ data, message: 'Configuração actualizada' });
   } catch (err) { next(err); }
 }
 
@@ -80,14 +80,14 @@ async function historicoCliente(req, res, next) {
   try {
     const operatorId = getOperatorId(req);
     const cliente = await obterClienteDoOperador(operatorId, req.params.customerId);
-    if (!cliente) return res.status(404).json({ error: 'Cliente nao encontrado', code: 'NOT_FOUND' });
+    if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado', code: 'NOT_FOUND' });
 
     const { data, error } = await supabaseAdmin
       .from('loyalty_ledger').select('*')
       .eq('customer_id', cliente.id).eq('operator_id', operatorId)
       .order('created_at', { ascending: false }).limit(50);
     if (error) throw error;
-    return res.json({ data, message: 'Historico de pontos' });
+    return res.json({ data, message: 'Histórico de pontos' });
   } catch (err) { next(err); }
 }
 
@@ -96,10 +96,10 @@ async function ajustarPontos(req, res, next) {
     const operatorId = getOperatorId(req);
     const { delta, reason } = req.body;
     if (!delta || !Number.isFinite(Number(delta)) || Number(delta) === 0) {
-      return res.status(400).json({ error: 'delta obrigatorio (numero diferente de zero)', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'delta obrigatório (número diferente de zero)', code: 'MISSING_FIELDS' });
     }
     const cliente = await obterClienteDoOperador(operatorId, req.params.customerId);
-    if (!cliente) return res.status(404).json({ error: 'Cliente nao encontrado', code: 'NOT_FOUND' });
+    if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado', code: 'NOT_FOUND' });
 
     const aplicado = Math.max(-Number(cliente.loyalty_points || 0), Math.round(Number(delta)));
     const novoSaldo = Number(cliente.loyalty_points || 0) + aplicado;
@@ -122,7 +122,7 @@ async function resgatar(req, res, next) {
   try {
     const operatorId = getOperatorId(req);
     const cliente = await obterClienteDoOperador(operatorId, req.params.customerId);
-    if (!cliente) return res.status(404).json({ error: 'Cliente nao encontrado', code: 'NOT_FOUND' });
+    if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado', code: 'NOT_FOUND' });
 
     const saldo = Number(cliente.loyalty_points || 0);
     if (saldo <= 0) return res.status(400).json({ error: 'Sem pontos para resgatar', code: 'SEM_PONTOS' });
@@ -148,7 +148,7 @@ async function resgatar(req, res, next) {
       if (error) throw error;
       voucher = data;
     }
-    if (!voucher) return res.status(500).json({ error: 'Nao foi possivel gerar um codigo de voucher unico', code: 'VOUCHER_CODE_CLASH' });
+    if (!voucher) return res.status(500).json({ error: 'Não foi possível gerar um código de voucher único', code: 'VOUCHER_CODE_CLASH' });
 
     await supabaseAdmin.from('customers')
       .update({ loyalty_points: 0, updated_at: new Date().toISOString() })

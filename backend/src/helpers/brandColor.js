@@ -30,7 +30,7 @@ function validarCor(valor) {
   if (!HEX_RE.test(t)) return { ok: false, error: 'A cor tem de estar no formato #rrggbb (por exemplo #0d5470)' };
   const cor = t.toLowerCase();
   if (contrasteComBranco(cor) < CONTRASTE_MINIMO) {
-    return { ok: false, error: 'Esta cor e demasiado clara: o texto branco nao se leria bem. Escolha uma cor mais escura.' };
+    return { ok: false, error: 'Esta cor é demasiado clara: o texto branco não se leria bem. Escolha uma cor mais escura.' };
   }
   return { ok: true, cor };
 }

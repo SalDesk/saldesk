@@ -123,7 +123,7 @@ router.get('/payment-settings', async (req, res, next) => {
         has_paypal_webhook: !!data?.paypal_webhook_id_enc,
         has_sisp:           metodos.sisp,
       },
-      message: 'Configuracoes de pagamento',
+      message: 'Configurações de pagamento',
     });
   } catch (err) { next(err); }
 });
@@ -132,7 +132,7 @@ router.get('/payment-settings', async (req, res, next) => {
 router.post('/lead', async (req, res, next) => {
   try {
     const { email, name, operator_type, language = 'pt', source = 'website' } = req.body;
-    if (!email) return res.status(400).json({ error: 'Email obrigatorio', code: 'MISSING_FIELDS' });
+    if (!email) return res.status(400).json({ error: 'Email obrigatório', code: 'MISSING_FIELDS' });
     const { data, error } = await supabaseAdmin
       .from('leads')
       .upsert({ email, name: name || null, operator_type: operator_type || null, language, source }, { onConflict: 'email' })
@@ -206,7 +206,7 @@ router.get('/referrals', async (req, res, next) => {
         total: (referred || []).length,
         convertidos: (referred || []).filter(l => l.status === 'convertido').length,
       },
-      message: 'Indicacoes',
+      message: 'Indicações',
     });
   } catch (err) { next(err); }
 });

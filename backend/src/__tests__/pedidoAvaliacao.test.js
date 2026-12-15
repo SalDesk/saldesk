@@ -57,7 +57,7 @@ test('estado_do_token', () => {
 });
 
 test('modelo_por_omissao_e_neutro_e_preenchido', () => {
-  expect(R.DEFAULT_TEMPLATE.subject_pt).toBe('Como correu? Deixe a sua avaliacao');
+  expect(R.DEFAULT_TEMPLATE.subject_pt).toBe('Como correu? Deixe a sua avaliação');
   expect(R.DEFAULT_TEMPLATE.subject_en).toBe('How was it? Leave your review');
   expect(R.DEFAULT_TEMPLATE.body_pt).not.toMatch(/\btour\b/i);
   expect(R.DEFAULT_TEMPLATE.body_pt).toContain('{link_avaliacao}');

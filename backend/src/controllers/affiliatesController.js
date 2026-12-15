@@ -61,7 +61,7 @@ async function criar(req, res, next) {
   try {
     const operatorId = getOperatorId(req);
     const { name, email, commission_pct, code, active } = req.body;
-    if (!name || !email) return res.status(400).json({ error: 'Nome e email sao obrigatorios', code: 'MISSING_FIELDS' });
+    if (!name || !email) return res.status(400).json({ error: 'Nome e email são obrigatórios', code: 'MISSING_FIELDS' });
 
     const { data, error } = await supabaseAdmin
       .from('affiliates')
@@ -75,7 +75,7 @@ async function criar(req, res, next) {
       .select().single();
 
     if (error) {
-      if (error.code === '23505') return res.status(409).json({ error: 'Ja existe um afiliado com este codigo', code: 'DUPLICATE_CODE' });
+      if (error.code === '23505') return res.status(409).json({ error: 'Já existe um afiliado com este código', code: 'DUPLICATE_CODE' });
       throw error;
     }
     return res.status(201).json({ data: { ...data, bookings_count: 0, commission_owed: 0, commission_paid: 0, commission_pending: 0 }, message: 'Afiliado criado' });
@@ -97,10 +97,10 @@ async function actualizar(req, res, next) {
       .from('affiliates').update(updates).eq('id', req.params.id).eq('operator_id', operatorId).select().single();
 
     if (error) {
-      if (error.code === '23505') return res.status(409).json({ error: 'Ja existe um afiliado com este codigo', code: 'DUPLICATE_CODE' });
+      if (error.code === '23505') return res.status(409).json({ error: 'Já existe um afiliado com este código', code: 'DUPLICATE_CODE' });
       throw error;
     }
-    if (!data) return res.status(404).json({ error: 'Afiliado nao encontrado', code: 'NOT_FOUND' });
+    if (!data) return res.status(404).json({ error: 'Afiliado não encontrado', code: 'NOT_FOUND' });
 
     const stats = await comStats(operatorId, [data.id]);
     const s = stats[data.id] || { bookings_count: 0, revenue: 0, paid: 0 };
@@ -122,11 +122,11 @@ async function criarPagamento(req, res, next) {
   try {
     const operatorId = getOperatorId(req);
     const { amount, payment_date, note } = req.body;
-    if (!amount || Number(amount) <= 0) return res.status(400).json({ error: 'Montante invalido', code: 'INVALID_AMOUNT' });
+    if (!amount || Number(amount) <= 0) return res.status(400).json({ error: 'Montante inválido', code: 'INVALID_AMOUNT' });
 
     const { data: afiliado } = await supabaseAdmin
       .from('affiliates').select('id').eq('id', req.params.id).eq('operator_id', operatorId).maybeSingle();
-    if (!afiliado) return res.status(404).json({ error: 'Afiliado nao encontrado', code: 'NOT_FOUND' });
+    if (!afiliado) return res.status(404).json({ error: 'Afiliado não encontrado', code: 'NOT_FOUND' });
 
     const { data, error } = await supabaseAdmin
       .from('affiliate_payments')
@@ -144,8 +144,8 @@ async function obterConfig(req, res, next) {
     const operatorId = getOperatorId(req);
     const { data } = await supabaseAdmin
       .from('affiliate_config').select('*').eq('operator_id', operatorId).maybeSingle();
-    if (data) return res.json({ data, message: 'Configuracao de afiliados' });
-    return res.json({ data: { operator_id: operatorId, ...DEFAULT_CONF }, message: 'Configuracao de afiliados (default)' });
+    if (data) return res.json({ data, message: 'Configuração de afiliados' });
+    return res.json({ data: { operator_id: operatorId, ...DEFAULT_CONF }, message: 'Configuração de afiliados (default)' });
   } catch (err) { next(err); }
 }
 
@@ -161,7 +161,7 @@ async function actualizarConfig(req, res, next) {
     const { data, error } = await supabaseAdmin
       .from('affiliate_config').upsert(updates, { onConflict: 'operator_id' }).select().single();
     if (error) throw error;
-    return res.json({ data, message: 'Configuracao actualizada' });
+    return res.json({ data, message: 'Configuração actualizada' });
   } catch (err) { next(err); }
 }
 
@@ -177,14 +177,14 @@ async function encontrarAfiliadoActivo(operatorId, code) {
 async function portalLogin(req, res, next) {
   try {
     const { code, email } = req.body;
-    if (!code || !email) return res.status(400).json({ error: 'Codigo e email sao obrigatorios', code: 'MISSING_FIELDS' });
+    if (!code || !email) return res.status(400).json({ error: 'Código e email são obrigatórios', code: 'MISSING_FIELDS' });
 
     /* A rota do portal (/afiliado/:codigo) nao inclui o slug do operador,
        por isso o codigo tem de ser globalmente unico (ver migracao 022). */
     const { data: afiliado } = await supabaseAdmin
       .from('affiliates').select('*, operators(slug)').eq('code', String(code).toUpperCase())
       .ilike('email', email.trim()).eq('active', true).maybeSingle();
-    if (!afiliado) return res.status(400).json({ error: 'Codigo ou email invalido', code: 'INVALID_CREDENTIALS' });
+    if (!afiliado) return res.status(400).json({ error: 'Código ou email inválido', code: 'INVALID_CREDENTIALS' });
 
     const stats = await comStats(afiliado.operator_id, [afiliado.id]);
     const s = stats[afiliado.id] || { bookings_count: 0, revenue: 0, paid: 0 };

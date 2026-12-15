@@ -112,13 +112,13 @@ async function processarPendentes({ limite = 50, alertar } = {}) {
         if (ev.type === 'status' && await aplicarEstado(ev, row.provider)) estados++;
         if (ev.type === 'template') await aplicarTemplate(ev);
         if (row.provider === 'cloud_api' && !row.operator_id && alerta) {
-          await alerta(`Evento da Meta para um numero/conta desconhecidos (phone_number_id ${ev.phoneNumberId || '-'}, waba ${ev.wabaId || '-'}): nenhum operador o tem configurado.`);
+          await alerta(`Evento da Meta para um número/conta desconhecidos (phone_number_id ${ev.phoneNumberId || '-'}, waba ${ev.wabaId || '-'}): nenhum operador o tem configurado.`);
         }
         if (ev.type === 'session' && ev.event !== 'session.status' && alerta) {
-          await alerta(`Sessao do OpenWA: ${ev.event}${ev.status ? ` (${ev.status})` : ''}`);
+          await alerta(`Sessão do OpenWA: ${ev.event}${ev.status ? ` (${ev.status})` : ''}`);
         }
         if (ev.type === 'session' && ev.event === 'session.status' && ev.status && !['ready', 'authenticating', 'initializing', 'qr_ready', 'created'].includes(ev.status) && alerta) {
-          await alerta(`Sessao do OpenWA em estado "${ev.status}"`);
+          await alerta(`Sessão do OpenWA em estado "${ev.status}"`);
         }
       }
       await supabaseAdmin.from('message_inbound').update({ processed_at: new Date().toISOString() }).eq('id', row.id);

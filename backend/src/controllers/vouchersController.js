@@ -21,7 +21,7 @@ async function criar(req, res, next) {
   try {
     const { code, type, value, min_amount, expires_at, max_uses, unit_ids, active } = req.body;
     if (!code || !type || !value) {
-      return res.status(400).json({ error: 'code, type e value sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'code, type e value são obrigatórios', code: 'MISSING_FIELDS' });
     }
     const { data, error } = await supabaseAdmin
       .from('vouchers')
@@ -40,7 +40,7 @@ async function criar(req, res, next) {
       .single();
     if (error) {
       if (error.code === '23505') {
-        return res.status(409).json({ error: 'Ja existe um voucher com este codigo', code: 'DUPLICATE_CODE' });
+        return res.status(409).json({ error: 'Já existe um voucher com este código', code: 'DUPLICATE_CODE' });
       }
       throw error;
     }
@@ -70,11 +70,11 @@ async function actualizar(req, res, next) {
       .maybeSingle();
     if (error) {
       if (error.code === '23505') {
-        return res.status(409).json({ error: 'Ja existe um voucher com este codigo', code: 'DUPLICATE_CODE' });
+        return res.status(409).json({ error: 'Já existe um voucher com este código', code: 'DUPLICATE_CODE' });
       }
       throw error;
     }
-    if (!data) return res.status(404).json({ error: 'Voucher nao encontrado', code: 'NOT_FOUND' });
+    if (!data) return res.status(404).json({ error: 'Voucher não encontrado', code: 'NOT_FOUND' });
     return res.json({ data, message: 'Voucher actualizado' });
   } catch (err) { next(err); }
 }
@@ -134,14 +134,14 @@ async function validarVoucherPublico(req, res, next) {
   try {
     const { code, unit_id, amount } = req.body;
     if (!code || amount === undefined) {
-      return res.status(400).json({ error: 'code e amount sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'code e amount são obrigatórios', code: 'MISSING_FIELDS' });
     }
     const { data: operatorRow } = await supabaseAdmin
       .from('operators').select('id').eq('slug', req.params.slug).single();
-    if (!operatorRow) return res.status(404).json({ error: 'Operador nao encontrado', code: 'NOT_FOUND' });
+    if (!operatorRow) return res.status(404).json({ error: 'Operador não encontrado', code: 'NOT_FOUND' });
 
     const resultado = await validarVoucher(operatorRow.id, code, unit_id, Number(amount));
-    return res.json({ data: resultado, message: resultado.valid ? 'Codigo valido' : 'Codigo invalido' });
+    return res.json({ data: resultado, message: resultado.valid ? 'Código válido' : 'Código inválido' });
   } catch (err) { next(err); }
 }
 

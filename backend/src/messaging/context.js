@@ -31,7 +31,7 @@ async function criarLinkAvaliacao(operatorId, reserva) {
     .from('reviews').select('id, rating, review_token, token_expires_at')
     .eq('reservation_id', reserva.id).maybeSingle();
   if (existente && existente.rating !== null && existente.rating !== undefined) {
-    const err = new Error('Esta reserva ja foi avaliada');
+    const err = new Error('Esta reserva já foi avaliada');
     err.status = 409;
     err.code = 'ALREADY_REVIEWED';
     throw err;

@@ -23,7 +23,7 @@ async function requirePlanActive(req, res, next) {
 
     if (!isPlanActive(operator)) {
       return res.status(402).json({
-        error: 'A subscricao SalDesk esta suspensa ou o periodo de avaliacao expirou. Renova o plano para continuar.',
+        error: 'A subscrição SalDesk está suspensa ou o período de avaliação expirou. Renove o plano para continuar.',
         code: 'PLAN_INACTIVE',
       });
     }

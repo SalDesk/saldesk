@@ -43,20 +43,20 @@ async function listar(req, res, next) {
         ? payment_status.split(',').map((v) => v.trim())
         : [];
       if (!estadosPagamento.length || !estadosPagamento.every((v) => /^[a-z_]+$/.test(v))) {
-        return res.status(400).json({ error: `payment_status invalido: ${String(payment_status).slice(0, 60)}`, code: 'INVALID_PAYMENT_STATUS' });
+        return res.status(400).json({ error: `payment_status inválido: ${String(payment_status).slice(0, 60)}`, code: 'INVALID_PAYMENT_STATUS' });
       }
     }
 
     /* order_by: 'check_in' (omissao) ou 'created_at' (as criadas mais recentemente, ex.: "Reservas recentes");
        limit: inteiro 1-500 (sem limit devolve tudo, como antes) */
     if (order_by !== undefined && order_by !== '' && !['check_in', 'created_at'].includes(order_by)) {
-      return res.status(400).json({ error: 'order_by invalido (check_in ou created_at)', code: 'INVALID_ORDER_BY' });
+      return res.status(400).json({ error: 'order_by inválido (check_in ou created_at)', code: 'INVALID_ORDER_BY' });
     }
     let limite = null;
     if (limit !== undefined && limit !== '') {
       limite = typeof limit === 'string' && /^\d+$/.test(limit) ? Number(limit) : NaN;
       if (!Number.isInteger(limite) || limite < 1 || limite > 500) {
-        return res.status(400).json({ error: 'limit invalido (inteiro entre 1 e 500)', code: 'INVALID_LIMIT' });
+        return res.status(400).json({ error: 'limit inválido (inteiro entre 1 e 500)', code: 'INVALID_LIMIT' });
       }
     }
 

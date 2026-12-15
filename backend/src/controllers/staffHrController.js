@@ -48,7 +48,7 @@ async function listarFerias(req, res, next) {
       .eq('operator_id', operatorId)
       .order('start_date', { ascending: false });
     if (error) throw error;
-    return res.json({ data, message: 'Ferias listadas' });
+    return res.json({ data, message: 'Férias listadas' });
   } catch (err) { next(err); }
 }
 
@@ -63,7 +63,7 @@ async function criarFerias(req, res, next) {
     }
     const { type, start_date, end_date, notes } = req.body;
     if (!start_date || !end_date) {
-      return res.status(400).json({ error: 'start_date e end_date sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'start_date e end_date são obrigatórios', code: 'MISSING_FIELDS' });
     }
     if (end_date < start_date) {
       return res.status(400).json({ error: 'end_date deve ser posterior a start_date', code: 'INVALID_DATES' });
@@ -84,7 +84,7 @@ async function criarFerias(req, res, next) {
     if (data.status === 'approved') {
       await marcarIndisponivel(data);
     }
-    return res.status(201).json({ data, message: 'Pedido de ferias criado' });
+    return res.status(201).json({ data, message: 'Pedido de férias criado' });
   } catch (err) { next(err); }
 }
 
@@ -92,7 +92,7 @@ async function actualizarEstadoFerias(req, res, next) {
   try {
     const { status } = req.body;
     if (!['approved', 'rejected', 'pending'].includes(status)) {
-      return res.status(400).json({ error: 'status invalido', code: 'INVALID_STATUS' });
+      return res.status(400).json({ error: 'status inválido', code: 'INVALID_STATUS' });
     }
     const { data, error } = await supabaseAdmin
       .from('staff_leave')
@@ -101,7 +101,7 @@ async function actualizarEstadoFerias(req, res, next) {
       .eq('staff_id', req.params.id)
       .eq('operator_id', req.operator.id)
       .select().single();
-    if (error || !data) return res.status(404).json({ error: 'Nao encontrado', code: 'NOT_FOUND' });
+    if (error || !data) return res.status(404).json({ error: 'Não encontrado', code: 'NOT_FOUND' });
 
     if (status === 'approved') {
       await marcarIndisponivel(data);
@@ -124,7 +124,7 @@ async function marcarIndisponivel(leave) {
       operator_id: leave.operator_id,
       date: d.toISOString().split('T')[0],
       is_available: false,
-      notes: 'Ferias/ausencia',
+      notes: 'Férias/ausência',
     });
     d = new Date(d.getTime() + 86400000);
   }
@@ -175,7 +175,7 @@ async function actualizarSaldoFerias(req, res, next) {
   try {
     const { year, entitled_days } = req.body;
     if (!year || entitled_days === undefined) {
-      return res.status(400).json({ error: 'year e entitled_days sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'year e entitled_days são obrigatórios', code: 'MISSING_FIELDS' });
     }
     const { data, error } = await supabaseAdmin
       .from('staff_leave_balance')
@@ -188,7 +188,7 @@ async function actualizarSaldoFerias(req, res, next) {
       }, { onConflict: 'staff_id,year' })
       .select().single();
     if (error) throw error;
-    return res.json({ data, message: 'Saldo de ferias actualizado' });
+    return res.json({ data, message: 'Saldo de férias actualizado' });
   } catch (err) { next(err); }
 }
 
@@ -222,7 +222,7 @@ async function criarDocumento(req, res, next) {
     }
     const { type, name, file_url, expiry_date } = req.body;
     if (!name || !file_url) {
-      return res.status(400).json({ error: 'name e file_url sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'name e file_url são obrigatórios', code: 'MISSING_FIELDS' });
     }
     const { data, error } = await supabaseAdmin
       .from('staff_documents')
@@ -281,7 +281,7 @@ async function criarCertificacao(req, res, next) {
       return res.status(404).json({ error: 'Colaborador não encontrado', code: 'NOT_FOUND' });
     }
     const { name, issuer, issued_date, expiry_date, file_url } = req.body;
-    if (!name) return res.status(400).json({ error: 'name e obrigatorio', code: 'MISSING_FIELDS' });
+    if (!name) return res.status(400).json({ error: 'name é obrigatório', code: 'MISSING_FIELDS' });
     const { data, error } = await supabaseAdmin
       .from('staff_certifications')
       .insert({

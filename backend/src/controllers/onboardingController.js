@@ -37,10 +37,10 @@ async function createOperator(req, res, next) {
             slug, language, currency, timezone, island_id } = req.body;
 
     if (!name || !operator_type) {
-      return res.status(400).json({ error: 'Nome e tipo sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'Nome e tipo são obrigatórios', code: 'MISSING_FIELDS' });
     }
     if (!VALID_TYPES.includes(operator_type)) {
-      return res.status(400).json({ error: 'Tipo de operador invalido', code: 'INVALID_TYPE' });
+      return res.status(400).json({ error: 'Tipo de operador inválido', code: 'INVALID_TYPE' });
     }
 
     const slugFinal = await gerarSlugUnico(slug || name);
@@ -94,7 +94,7 @@ const IDIOMAS = ['pt', 'en'];
 async function updateOperator(req, res, next) {
   try {
     if (!req.operator) {
-      return res.status(404).json({ error: 'Perfil de operador nao encontrado', code: 'NOT_FOUND' });
+      return res.status(404).json({ error: 'Perfil de operador não encontrado', code: 'NOT_FOUND' });
     }
 
     const { name, operator_type, phone, whatsapp, address, description,
@@ -123,7 +123,7 @@ async function updateOperator(req, res, next) {
     let horasCancelamento;
     if (free_cancellation_hours !== undefined) {
       const h = validarHorasCancelamento(free_cancellation_hours);
-      if (!h.ok) return res.status(400).json({ error: 'Prazo de cancelamento invalido', code: 'INVALID_FREE_CANCELLATION' });
+      if (!h.ok) return res.status(400).json({ error: 'Prazo de cancelamento inválido', code: 'INVALID_FREE_CANCELLATION' });
       horasCancelamento = h.valor;
     }
     if (auto_confirm_bookings !== undefined && typeof auto_confirm_bookings !== 'boolean') {
@@ -217,7 +217,7 @@ async function getStatus(req, res) {
 async function markTourSeen(req, res, next) {
   try {
     if (!req.operator) {
-      return res.status(404).json({ error: 'Perfil de operador nao encontrado', code: 'NOT_FOUND' });
+      return res.status(404).json({ error: 'Perfil de operador não encontrado', code: 'NOT_FOUND' });
     }
     /* Sempre now() no servidor -- nunca aceitar um timestamp vindo do
        cliente para este tipo de flag "vista/nao vista". */
@@ -228,7 +228,7 @@ async function markTourSeen(req, res, next) {
       .select()
       .single();
     if (error) throw error;
-    return res.json({ data, message: 'Tour marcado como concluido' });
+    return res.json({ data, message: 'Tour marcado como concluído' });
   } catch (err) {
     next(err);
   }

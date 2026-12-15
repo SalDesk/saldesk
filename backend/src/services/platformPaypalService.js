@@ -33,8 +33,8 @@ async function createProduct() {
   const { data } = await axios.post(
     `${BASE}/v1/catalogs/products`,
     {
-      name: 'Subscricao SalDesk',
-      description: 'Subscricao mensal da plataforma SalDesk (gestao turistica)',
+      name: 'Subscrição SalDesk',
+      description: 'Subscrição mensal da plataforma SalDesk (gestão turística)',
       type: 'SERVICE',
       category: 'SOFTWARE',
     },

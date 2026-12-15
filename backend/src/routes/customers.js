@@ -16,7 +16,7 @@ const upload = multer({
     if (file.mimetype === 'text/csv' || file.originalname?.toLowerCase().endsWith('.csv')) {
       cb(null, true);
     } else {
-      cb(Object.assign(new Error('Formato invalido. Usa um ficheiro .csv.'), { status: 400 }));
+      cb(Object.assign(new Error('Formato inválido. Use um ficheiro .csv.'), { status: 400 }));
     }
   },
 });
@@ -41,7 +41,7 @@ router.post('/:id/email', emailClienteLimiter, enviarEmailCliente);
    geral, e o detalhe fica no registo do servidor. */
 function erroClientes(err, _req, res, _next) {
   if (err.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ error: 'Ficheiro demasiado grande. Maximo 5MB.', code: 'FILE_TOO_LARGE' });
+    return res.status(400).json({ error: 'Ficheiro demasiado grande. Máximo 5MB.', code: 'FILE_TOO_LARGE' });
   }
   if (err.message?.includes('Formato')) {
     return res.status(400).json({ error: err.message, code: 'INVALID_FORMAT' });

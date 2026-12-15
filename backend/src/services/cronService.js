@@ -226,7 +226,7 @@ async function enviarAlertaRH(operator, items, hoje) {
 
   const text = idioma === 'en'
     ? `Hello ${operator.name},\n\nThe following staff documents/certifications are expiring soon or already expired:\n\n${linhas}\n\nRenew them from the RH section of your SalDesk dashboard.`
-    : `Ola ${operator.name},\n\nOs seguintes documentos/certificacoes de colaboradores estao a expirar em breve ou ja expiraram:\n\n${linhas}\n\nRenova-os na seccao RH do teu painel SalDesk.`;
+    : `Olá ${operator.name},\n\nOs seguintes documentos/certificações de colaboradores estão a expirar em breve ou já expiraram:\n\n${linhas}\n\nRenove-os na secção RH do seu painel SalDesk.`;
 
   await enviarEmail({ to: operator.email, subject, text });
 }

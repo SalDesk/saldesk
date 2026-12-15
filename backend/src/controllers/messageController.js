@@ -59,7 +59,7 @@ async function listar(req, res, next) {
 async function enviar(req, res, next) {
   try {
     const { content, recipient_id, recipient_type, group_id, message_type = 'direct', channel = 'internal' } = req.body;
-    if (!content) return res.status(400).json({ error: 'Conteudo obrigatorio', code: 'MISSING_FIELDS' });
+    if (!content) return res.status(400).json({ error: 'Conteúdo obrigatório', code: 'MISSING_FIELDS' });
 
     const operatorId = getOperatorId(req);
     const senderId   = getSenderId(req);
@@ -86,10 +86,10 @@ async function enviar(req, res, next) {
     let effectiveChannel = 'internal';
     let deliveryStatus   = null;
     if (recipient_type === 'guest') {
-      if (!recipient_id) return res.status(400).json({ error: 'Cliente obrigatorio', code: 'MISSING_FIELDS' });
+      if (!recipient_id) return res.status(400).json({ error: 'Cliente obrigatório', code: 'MISSING_FIELDS' });
       const { data: cliente } = await supabaseAdmin
         .from('customers').select('name, email, phone').eq('id', recipient_id).eq('operator_id', operatorId).single();
-      if (!cliente) return res.status(404).json({ error: 'Cliente nao encontrado', code: 'NOT_FOUND' });
+      if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado', code: 'NOT_FOUND' });
 
       if (channel === 'email' || channel === 'whatsapp') {
         effectiveChannel = channel;
@@ -210,7 +210,7 @@ async function unreadCount(req, res, next) {
       .from('messages').select('*', { count: 'exact', head: true })
       .eq('operator_id', req.operator.id).eq('is_read', false).not('sender_type', 'in', '(manager,system)');
     if (error) throw error;
-    return res.json({ data: { count: count || 0 }, message: 'Contagem de nao lidas' });
+    return res.json({ data: { count: count || 0 }, message: 'Contagem de não lidas' });
   } catch (err) { next(err); }
 }
 
@@ -227,7 +227,7 @@ async function listarGrupos(req, res, next) {
 async function criarGrupo(req, res, next) {
   try {
     const { name, description, members = [] } = req.body;
-    if (!name) return res.status(400).json({ error: 'Nome obrigatorio', code: 'MISSING_FIELDS' });
+    if (!name) return res.status(400).json({ error: 'Nome obrigatório', code: 'MISSING_FIELDS' });
     const { data, error } = await supabaseAdmin
       .from('message_groups')
       .insert({ operator_id: req.operator.id, name, description: description || null, created_by: req.operator.id, members })
@@ -242,7 +242,7 @@ async function adicionarMembro(req, res, next) {
     const { member_id } = req.body;
     const { data: grupo } = await supabaseAdmin
       .from('message_groups').select('members').eq('id', req.params.id).eq('operator_id', req.operator.id).single();
-    if (!grupo) return res.status(404).json({ error: 'Grupo nao encontrado', code: 'NOT_FOUND' });
+    if (!grupo) return res.status(404).json({ error: 'Grupo não encontrado', code: 'NOT_FOUND' });
     const members = [...new Set([...(grupo.members || []), member_id])];
     const { data, error } = await supabaseAdmin
       .from('message_groups').update({ members, updated_at: new Date().toISOString() })

@@ -18,12 +18,12 @@ function hash(v) {
 function requireSyncToken(req, res, next) {
   const expected = process.env.WANDR_SYNC_TOKEN;
   if (!expected || expected.length < 32) {
-    return res.status(503).json({ error: 'Sincronizacao nao configurada.' });
+    return res.status(503).json({ error: 'Sincronização não configurada.' });
   }
   const header = req.headers.authorization || '';
   const provided = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!crypto.timingSafeEqual(hash(provided), hash(expected))) {
-    return res.status(401).json({ error: 'Nao autorizado.' });
+    return res.status(401).json({ error: 'Não autorizado.' });
   }
   next();
 }

@@ -32,7 +32,7 @@ const upload = multer({
     if (ALLOWED_MIMES.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(Object.assign(new Error('Formato invalido. Usa JPG, PNG ou WebP.'), { status: 400 }));
+      cb(Object.assign(new Error('Formato inválido. Use JPG, PNG ou WebP.'), { status: 400 }));
     }
   },
 });
@@ -50,7 +50,7 @@ router.post('/image', authMiddleware, upload.single('image'), async (req, res) =
     const operatorId = req.operator?.id || req.user?.operator_id;
     const travelerId = req.traveler?.id;
     if (!operatorId && !travelerId) {
-      return res.status(401).json({ success: false, error: 'Utilizador nao identificado.' });
+      return res.status(401).json({ success: false, error: 'Utilizador não identificado.' });
     }
     const namespace = operatorId ? 'operators' : 'travelers';
     const ownerId   = operatorId || travelerId;
@@ -97,7 +97,7 @@ router.post('/image', authMiddleware, upload.single('image'), async (req, res) =
 /* ── Error handler for multer ── */
 router.use((err, _req, res, _next) => {
   if (err.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ success: false, error: 'Ficheiro demasiado grande. Maximo 5MB.' });
+    return res.status(400).json({ success: false, error: 'Ficheiro demasiado grande. Máximo 5MB.' });
   }
   if (err.message?.includes('Formato')) {
     return res.status(400).json({ success: false, error: err.message });

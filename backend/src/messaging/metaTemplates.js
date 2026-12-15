@@ -4,7 +4,7 @@
    (nao ha linhas condicionais como no texto livre: por isso estes textos nao tem guia nem ponto de encontro).
    Cada WABA aprova os seus: a ligacao de um operador submete estes mesmos textos na conta dele.
 
-   Regras da Meta que o codigo respeita: variaveis numeradas em sequencia, o texto nao pode comecar nem acabar
+   Regras da Meta que o codigo respeita: variaveis numeradas em sequencia, o texto nao pode começar nem acabar
    numa variavel, cada variavel leva um exemplo, e os valores nao levam quebras de linha, tabulacoes nem mais de
    4 espacos seguidos. Pedidos de avaliacao contam como MARKETING (custa mais e pesa na qualidade do numero). */
 

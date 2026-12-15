@@ -37,10 +37,10 @@ async function connectChannel(req, res, next) {
     const { api_key, supplier_id, product_ids } = req.body;
 
     if (!['viator', 'getyourguide'].includes(channel)) {
-      return res.status(400).json({ error: 'Canal invalido', code: 'INVALID_CHANNEL' });
+      return res.status(400).json({ error: 'Canal inválido', code: 'INVALID_CHANNEL' });
     }
     if (!api_key) {
-      return res.status(400).json({ error: 'api_key e obrigatorio', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'api_key é obrigatório', code: 'MISSING_FIELDS' });
     }
 
     const { data, error } = await supabaseAdmin
@@ -111,7 +111,7 @@ async function getStatus(req, res, next) {
       return existing || { channel: ch, is_active: false, configured: false };
     });
 
-    return res.json({ data: configured, message: 'Estado das integracoes' });
+    return res.json({ data: configured, message: 'Estado das integrações' });
   } catch (err) {
     next(err);
   }

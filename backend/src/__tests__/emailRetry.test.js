@@ -267,7 +267,7 @@ describe('verificarSaudeEmail', () => {
     const c = cenario({ esgotados: [{ id: 'e1', context: 'A sua reserva foi confirmada', to_email: 'cliente@x.cv', last_error: 'Unauthorized' }, { id: 'e2', context: 'Nova reserva', to_email: 'op@x.cv', last_error: 'Unauthorized' }] });
     const estado = { alertando: false, ultimoAlerta: null };
     expect(await verificarSaudeEmail({ ...c, estado, agora: () => base })).toEqual(['esgotado']);
-    expect(c.alertas[0].texto).toContain('2 email(s) NAO foram entregues');
+    expect(c.alertas[0].texto).toContain('2 email(s) NÃO foram entregues');
     expect(c.marcados).toEqual(['e1', 'e2']);
   });
 

@@ -43,7 +43,7 @@ async function getConversation(req, res, next) {
 async function sendMessage(req, res, next) {
   try {
     const { content } = req.body;
-    if (!content?.trim()) return res.status(400).json({ error: 'Conteudo obrigatorio' });
+    if (!content?.trim()) return res.status(400).json({ error: 'Conteúdo obrigatório' });
 
     /* Ja ha mensagens deste operador por ler pelo fundador? Entao o aviso ja foi enviado */
     const { count: porLer } = await supabaseAdmin

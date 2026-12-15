@@ -34,7 +34,7 @@ const upload = multer({
     if (ALLOWED_MIMES.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(Object.assign(new Error('Formato invalido. Usa PDF, JPG, PNG ou WebP.'), { status: 400 }));
+      cb(Object.assign(new Error('Formato inválido. Use PDF, JPG, PNG ou WebP.'), { status: 400 }));
     }
   },
 });
@@ -47,7 +47,7 @@ router.post('/document', authMiddleware, upload.single('document'), async (req, 
 
     const operatorId = req.operator?.id || req.user?.operator_id;
     if (!operatorId) {
-      return res.status(401).json({ success: false, error: 'Operador nao identificado.' });
+      return res.status(401).json({ success: false, error: 'Operador não identificado.' });
     }
 
     const docDir = path.join(UPLOAD_ROOT, operatorId, 'documents');
@@ -73,7 +73,7 @@ router.post('/document', authMiddleware, upload.single('document'), async (req, 
 
 router.use((err, _req, res, _next) => {
   if (err.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ success: false, error: 'Ficheiro demasiado grande. Maximo 10MB.' });
+    return res.status(400).json({ success: false, error: 'Ficheiro demasiado grande. Máximo 10MB.' });
   }
   if (err.message?.includes('Formato')) {
     return res.status(400).json({ success: false, error: err.message });

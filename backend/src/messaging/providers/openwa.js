@@ -82,7 +82,7 @@ function criarOpenWaProvider({ baseUrl, apiKey, sessionId, webhookSecret = null,
 
   /* Sessao em baixo ou motor nao pronto: tenta de novo mais tarde e avisa. */
   async function retryComAlerta(motivo, retryAfterMs) {
-    await alertar(`OpenWA indisponivel (${motivo}). As mensagens ficam em fila e voltam a tentar.`);
+    await alertar(`OpenWA indisponível (${motivo}). As mensagens ficam em fila e voltam a tentar.`);
     return { status: 'retry', reason: motivo, retryAfterMs };
   }
 
@@ -118,8 +118,8 @@ function criarOpenWaProvider({ baseUrl, apiKey, sessionId, webhookSecret = null,
       return { status: 'retry', reason: r.corpo?.code || 'rate_limited', retryAfterMs: Math.min(Math.max(seg, 5), 3600) * 1000 };
     }
     if (r.status === 400) {
-      if (ERRO_DE_SESSAO.test(aviso)) return retryComAlerta(`sessao: ${aviso}`, RETRY_LONGO_MS);
-      return { status: 'failed', reason: `recusada: ${aviso || 'pedido invalido'}`, permanent: true };
+      if (ERRO_DE_SESSAO.test(aviso)) return retryComAlerta(`sessão: ${aviso}`, RETRY_LONGO_MS);
+      return { status: 'failed', reason: `recusada: ${aviso || 'pedido inválido'}`, permanent: true };
     }
     if (r.status === 404) return retryComAlerta(`sessao_nao_encontrada: ${aviso}`, RETRY_LONGO_MS);
     if (r.status === 409) return retryComAlerta('motor_nao_pronto', RETRY_MOTOR_MS);

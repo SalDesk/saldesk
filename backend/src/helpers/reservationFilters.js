@@ -36,17 +36,17 @@ function lerFiltrosDeData(query) {
     const valor = q[param];
     if (valor === undefined || valor === null || valor === '') continue;
     if (typeof valor !== 'string' || !dataExiste(valor)) {
-      throw erro400(`Data invalida em ${param}: ${valor}`, 'INVALID_DATE');
+      throw erro400(`Data inválida em ${param}: ${valor}`, 'INVALID_DATE');
     }
     filtros[chave] = valor;
   }
 
   // Datas ISO comparam-se como strings
   if (filtros.stayFrom && filtros.stayTo && filtros.stayFrom > filtros.stayTo) {
-    throw erro400('stay_from nao pode ser posterior a stay_to', 'INVALID_RANGE');
+    throw erro400('stay_from não pode ser posterior a stay_to', 'INVALID_RANGE');
   }
   if (filtros.checkInFrom && filtros.checkInTo && filtros.checkInFrom > filtros.checkInTo) {
-    throw erro400('check_in_from nao pode ser posterior a check_in_to', 'INVALID_RANGE');
+    throw erro400('check_in_from não pode ser posterior a check_in_to', 'INVALID_RANGE');
   }
 
   return filtros;

@@ -34,7 +34,7 @@ async function listar(req, res, next) {
     const { data, error } = await q;
     if (error) throw error;
 
-    return res.json({ data: data || [], message: 'Comissoes listadas' });
+    return res.json({ data: data || [], message: 'Comissões listadas' });
   } catch (err) {
     next(err);
   }
@@ -44,7 +44,7 @@ async function listar(req, res, next) {
 async function marcarPaga(req, res, next) {
   try {
     if (!req.operator) {
-      return res.status(403).json({ error: 'Apenas o operador pode marcar comissoes como pagas', code: 'FORBIDDEN' });
+      return res.status(403).json({ error: 'Apenas o operador pode marcar comissões como pagas', code: 'FORBIDDEN' });
     }
 
     const { status, notes } = req.body;
@@ -61,10 +61,10 @@ async function marcarPaga(req, res, next) {
 
     if (error) throw error;
     if (!data) {
-      return res.status(404).json({ error: 'Comissao nao encontrada', code: 'NOT_FOUND' });
+      return res.status(404).json({ error: 'Comissão não encontrada', code: 'NOT_FOUND' });
     }
 
-    return res.json({ data, message: 'Comissao marcada como paga' });
+    return res.json({ data, message: 'Comissão marcada como paga' });
   } catch (err) {
     next(err);
   }

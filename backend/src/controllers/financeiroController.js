@@ -45,7 +45,7 @@ async function resumo(req, res, next) {
   try {
     const { inicio, fim } = req.query;
     if (!inicio || !fim) {
-      return res.status(400).json({ error: 'inicio e fim sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
     const prev = calcularPeriodoAnterior(inicio, fim);
@@ -100,7 +100,7 @@ async function receita(req, res, next) {
   try {
     const { inicio, fim, granularidade = 'week' } = req.query;
     if (!inicio || !fim) {
-      return res.status(400).json({ error: 'inicio e fim sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
     const [{ data: reservas }, manuais] = await Promise.all([
@@ -132,7 +132,7 @@ async function receita(req, res, next) {
       .map((g) => ({ ...g, receita: arred(g.receita) }))
       .sort((a, b) => a.periodo.localeCompare(b.periodo));
 
-    return res.json({ data: resultado, message: 'Receita por periodo' });
+    return res.json({ data: resultado, message: 'Receita por período' });
   } catch (err) {
     next(err);
   }
@@ -158,7 +158,7 @@ async function unidades(req, res, next) {
   try {
     const { inicio, fim } = req.query;
     if (!inicio || !fim) {
-      return res.status(400).json({ error: 'inicio e fim sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
     const [unidadesRes, reservasRes] = await Promise.all([
@@ -185,7 +185,7 @@ async function topClientes(req, res, next) {
   try {
     const { inicio, fim } = req.query;
     if (!inicio || !fim) {
-      return res.status(400).json({ error: 'inicio e fim sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
     const { data: reservas } = await supabaseAdmin
@@ -219,7 +219,7 @@ async function canais(req, res, next) {
   try {
     const { inicio, fim } = req.query;
     if (!inicio || !fim) {
-      return res.status(400).json({ error: 'inicio e fim sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
     const reservas = await fetchReservas(req.operator.id, inicio, fim);
@@ -287,7 +287,7 @@ async function exportExcel(req, res, next) {
   try {
     const { inicio, fim } = req.query;
     if (!inicio || !fim) {
-      return res.status(400).json({ error: 'inicio e fim sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
     const d = await dadosRelatorio(req.operator.id, inicio, fim);
@@ -371,7 +371,7 @@ async function exportExcel(req, res, next) {
     wsRes2.columns = [{ header: 'Metrica', key: 'metrica', width: 30 }, { header: 'Valor', key: 'valor', width: 20 }];
     wsRes2.getRow(1).eachCell((cell) => Object.assign(cell, headerStyle));
     wsRes2.addRows([
-      { metrica: 'Periodo', valor: `${inicio} a ${fim}` },
+      { metrica: 'Período', valor: `${inicio} a ${fim}` },
       { metrica: 'Reservas confirmadas', valor: d.reservasContadas.length },
       { metrica: 'Receita de reservas (€)', valor: d.receitaReservas },
       { metrica: 'Receitas manuais (€)', valor: d.receitaManual },
@@ -394,7 +394,7 @@ async function exportPdf(req, res, next) {
   try {
     const { inicio, fim } = req.query;
     if (!inicio || !fim) {
-      return res.status(400).json({ error: 'inicio e fim sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
     const d = await dadosRelatorio(req.operator.id, inicio, fim);
@@ -413,7 +413,7 @@ async function exportPdf(req, res, next) {
 
     doc.font('Helvetica-Bold').fontSize(18).fillColor(OCEAN).text('SalDesk', 40, 40);
     doc.font('Helvetica-Bold').fontSize(12).fillColor(N900).text(req.operator.name || '', 40, 62);
-    doc.font('Helvetica').fontSize(9).fillColor(N500).text(`Relatorio financeiro  ·  ${inicio} a ${fim}`, 40, 80);
+    doc.font('Helvetica').fontSize(9).fillColor(N500).text(`Relatório financeiro  ·  ${inicio} a ${fim}`, 40, 80);
     doc.moveTo(40, 100).lineTo(555, 100).strokeColor(N200).stroke();
 
     let y = 118;
@@ -450,7 +450,7 @@ async function exportPdf(req, res, next) {
 
     y += 10;
     if (y > 700) { doc.addPage(); y = 40; }
-    doc.font('Helvetica-Bold').fontSize(11).fillColor(OCEAN).text('Reservas confirmadas do periodo', 40, y);
+    doc.font('Helvetica-Bold').fontSize(11).fillColor(OCEAN).text('Reservas confirmadas do período', 40, y);
     y += 20;
     const rcols = [{ x: 40, w: 60, h: 'Check-in' }, { x: 105, w: 60, h: 'Check-out' }, { x: 170, w: 140, h: 'Cliente' }, { x: 320, w: 120, h: 'Unidade' }, { x: 460, w: 95, h: 'Total' }];
     rcols.forEach((c) => doc.font('Helvetica-Bold').fontSize(8).fillColor(N500).text(c.h.toUpperCase(), c.x, y, { width: c.w }));
@@ -489,7 +489,7 @@ async function criarReceitaManual(req, res, next) {
   try {
     const { category, amount, currency, date, notes, receipt_url } = req.body;
     if (!category || amount === undefined || !date) {
-      return res.status(400).json({ error: 'category, amount e date sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'category, amount e date são obrigatórios', code: 'MISSING_FIELDS' });
     }
     const invalido = erroValorMoeda(amount, currency);
     if (invalido) return res.status(400).json(invalido);
@@ -532,7 +532,7 @@ async function actualizarReceitaManual(req, res, next) {
       .select()
       .maybeSingle();
     if (error) throw error;
-    if (!data) return res.status(404).json({ error: 'Receita nao encontrada', code: 'NOT_FOUND' });
+    if (!data) return res.status(404).json({ error: 'Receita não encontrada', code: 'NOT_FOUND' });
     return res.json({ data, message: 'Receita actualizada' });
   } catch (err) { next(err); }
 }
@@ -618,7 +618,7 @@ async function transacoes(req, res, next) {
   try {
     const { inicio, fim } = req.query;
     if (!inicio || !fim) {
-      return res.status(400).json({ error: 'inicio e fim sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
     const { data, error } = await supabaseAdmin

@@ -71,7 +71,7 @@ async function processarReenvios({ repo = repoSupabase(), enviar, agora = () => 
     if (!(await repo.reivindicar(row.id, t))) continue;
 
     if (expirado(row, t)) {
-      await repo.guardar(row.id, { status: 'abandoned', last_error: 'expirou antes de ser entregue (o conteudo deixou de fazer sentido)' }, t);
+      await repo.guardar(row.id, { status: 'abandoned', last_error: 'expirou antes de ser entregue (o conteúdo deixou de fazer sentido)' }, t);
       resumo.expirados++;
       continue;
     }
@@ -114,7 +114,7 @@ async function verificarSaudeEmail({ repo = repoSupabase(), alertar, estado, ago
   const { pendentes, esgotados } = await repo.estatisticas();
 
   if (esgotados.length) {
-    await alertar(`${esgotados.length} email(s) NAO foram entregues, mesmo depois de varias tentativas: ${resumirEmails(esgotados)}. Ultimo erro: ${esgotados[esgotados.length - 1].last_error || '-'}. Ver a tabela email_failures.`, 'esgotado');
+    await alertar(`${esgotados.length} email(s) NÃO foram entregues, mesmo depois de várias tentativas: ${resumirEmails(esgotados)}. Último erro: ${esgotados[esgotados.length - 1].last_error || '-'}. Ver a tabela email_failures.`, 'esgotado');
     await repo.marcarAlertados(esgotados.map((e) => e.id), t);
     accoes.push('esgotado');
   }
@@ -129,7 +129,7 @@ async function verificarSaudeEmail({ repo = repoSupabase(), alertar, estado, ago
       accoes.push('falha');
     }
   } else if (!pendentes.length && estado.alertando) {
-    await alertar('O envio de emails voltou ao normal: nao ha emails por entregar.', 'recuperado');
+    await alertar('O envio de emails voltou ao normal: não há emails por entregar.', 'recuperado');
     estado.alertando = false;
     estado.ultimoAlerta = null;
     accoes.push('recuperado');

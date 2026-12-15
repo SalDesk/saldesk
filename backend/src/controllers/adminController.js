@@ -391,8 +391,8 @@ async function updateOperator(req, res, next) {
       const suspending = updates.plan_status === 'suspended';
       const subject = suspending ? 'A sua conta SalDesk foi suspensa' : 'A sua conta SalDesk foi reactivada';
       const body = suspending
-        ? `Ola ${current.name},\n\nA sua conta na SalDesk foi suspensa.${reason ? `\n\nMotivo: ${reason}` : ''}\n\nContacte-nos para mais informacoes.\n\nEquipa SalDesk`
-        : `Ola ${current.name},\n\nA sua conta na SalDesk foi reactivada e ja pode aceder normalmente.\n\nEquipa SalDesk`;
+        ? `Olá ${current.name},\n\nA sua conta na SalDesk foi suspensa.${reason ? `\n\nMotivo: ${reason}` : ''}\n\nContacte-nos para mais informações.\n\nEquipa SalDesk`
+        : `Olá ${current.name},\n\nA sua conta na SalDesk foi reactivada e já pode aceder normalmente.\n\nEquipa SalDesk`;
       enviarEmail({ to: current.email, subject, text: body }).catch(() => {});
     }
 
@@ -407,7 +407,7 @@ async function updateOperatorStatus(req, res, next) {
 
 async function extendOperatorTrial(req, res, next) {
   const days = parseInt(req.body?.days ?? req.body?.extend_trial_days);
-  if (![7, 15, 30].includes(days)) return res.status(400).json({ error: 'Numero de dias invalido (7, 15 ou 30)' });
+  if (![7, 15, 30].includes(days)) return res.status(400).json({ error: 'Número de dias inválido (7, 15 ou 30)' });
   req.body = { extend_trial_days: days };
   return updateOperator(req, res, next);
 }
@@ -416,11 +416,11 @@ async function messageOperator(req, res, next) {
   try {
     const id = req.params.id;
     const { subject, body } = req.body;
-    if (!subject?.trim() || !body?.trim()) return res.status(400).json({ error: 'Assunto e mensagem obrigatorios' });
+    if (!subject?.trim() || !body?.trim()) return res.status(400).json({ error: 'Assunto e mensagem obrigatórios' });
 
     const { data: operator, error } = await supabaseAdmin.from('operators').select('id, name, email, notes_log').eq('id', id).single();
     if (error) throw error;
-    if (!operator) return res.status(404).json({ error: 'Operador nao encontrado' });
+    if (!operator) return res.status(404).json({ error: 'Operador não encontrado' });
 
     await enviarEmail({ to: operator.email, subject: subject.trim(), text: body.trim() });
 
@@ -440,7 +440,7 @@ async function impersonateOperator(req, res, next) {
     if (!operator?.user_id) return res.status(400).json({ error: 'Operador sem conta de utilizador associada' });
 
     const { data: authUser, error: userErr } = await supabaseAdmin.auth.admin.getUserById(operator.user_id);
-    if (userErr || !authUser?.user?.email) return res.status(404).json({ error: 'Utilizador nao encontrado' });
+    if (userErr || !authUser?.user?.email) return res.status(404).json({ error: 'Utilizador não encontrado' });
 
     /* Sem redirectTo explicito, o link caia na Site URL por defeito da
        Supabase -- que aponta para /reset-password (usado pelo fluxo real
@@ -460,7 +460,7 @@ async function impersonateOperator(req, res, next) {
         action_link: link?.properties?.action_link || null,
         operator:    { id: operator.id, name: operator.name },
       },
-      message: 'Link de acesso ao operador gerado — guarde a sua sessao actual antes de o abrir',
+      message: 'Link de acesso ao operador gerado — guarde a sua sessão actual antes de o abrir',
     });
   } catch (err) { next(err); }
 }
@@ -478,7 +478,7 @@ async function sendOperatorFirstAccess(req, res, next) {
     const { data: operator, error } = await supabaseAdmin
       .from('operators').select('id, name, email, user_id, notes_log').eq('id', id).single();
     if (error) throw error;
-    if (!operator) return res.status(404).json({ error: 'Operador nao encontrado' });
+    if (!operator) return res.status(404).json({ error: 'Operador não encontrado' });
     if (!operator.user_id) return res.status(400).json({ error: 'Operador sem conta de utilizador associada' });
     if (!operator.email) return res.status(400).json({ error: 'Operador sem email definido' });
 
@@ -488,7 +488,7 @@ async function sendOperatorFirstAccess(req, res, next) {
       options: { redirectTo: 'https://app.saldesk.cv/reset-password' },
     });
     if (linkErr) throw linkErr;
-    if (!link?.properties?.action_link) return res.status(500).json({ error: 'Nao foi possivel gerar o link de acesso' });
+    if (!link?.properties?.action_link) return res.status(500).json({ error: 'Não foi possível gerar o link de acesso' });
 
     const { subject, html, text } = operatorFirstAccessEmail({
       name: operator.name, operatorName: operator.name, link: link.properties.action_link,
@@ -591,11 +591,11 @@ async function sendLeadEmail(req, res, next) {
   try {
     const id = req.params.id;
     const { subject, body } = req.body;
-    if (!subject?.trim() || !body?.trim()) return res.status(400).json({ error: 'Assunto e mensagem obrigatorios' });
+    if (!subject?.trim() || !body?.trim()) return res.status(400).json({ error: 'Assunto e mensagem obrigatórios' });
 
     const { data: lead, error } = await supabaseAdmin.from('operator_leads').select('id, email, nome, status, contacted_at, contact_log, stage_history').eq('id', id).single();
     if (error) throw error;
-    if (!lead) return res.status(404).json({ error: 'Lead nao encontrado' });
+    if (!lead) return res.status(404).json({ error: 'Lead não encontrado' });
 
     await enviarEmail({ to: lead.email, subject: subject.trim(), text: body.trim() });
 
@@ -624,8 +624,8 @@ async function convertLead(req, res, next) {
     const id = req.params.id;
     const { data: lead, error: leadErr } = await supabaseAdmin.from('operator_leads').select('*').eq('id', id).single();
     if (leadErr) throw leadErr;
-    if (!lead) return res.status(404).json({ error: 'Lead nao encontrado' });
-    if (lead.converted_operator_id) return res.status(400).json({ error: 'Lead ja foi convertido' });
+    if (!lead) return res.status(404).json({ error: 'Lead não encontrado' });
+    if (lead.converted_operator_id) return res.status(400).json({ error: 'Lead já foi convertido' });
 
     const TYPE_MAP = { hotel: 'hotel', alojamento: 'hotel', activity: 'activity', actividade: 'activity', rentacar: 'rentacar', 'rent-a-car': 'rentacar', restaurant: 'restaurant', restaurante: 'restaurant' };
     const operatorType = TYPE_MAP[(lead.tipo_negocio || '').toLowerCase()] || 'activity';
@@ -658,7 +658,7 @@ async function convertLead(req, res, next) {
     });
     if (authErr) {
       if (authErr.message?.includes('already registered')) {
-        return res.status(409).json({ error: 'Ja existe uma conta com este email', code: 'EMAIL_EXISTS' });
+        return res.status(409).json({ error: 'Já existe uma conta com este email', code: 'EMAIL_EXISTS' });
       }
       throw authErr;
     }
@@ -710,12 +710,12 @@ async function updateLeadStage(req, res, next) {
   try {
     const id = req.params.id;
     const { stage } = req.body;
-    if (!LEAD_STATUSES.includes(stage)) return res.status(400).json({ error: 'Fase de pipeline invalida' });
+    if (!LEAD_STATUSES.includes(stage)) return res.status(400).json({ error: 'Fase de pipeline inválida' });
 
     const { data: current, error: curErr } = await supabaseAdmin
       .from('operator_leads').select('status, stage_history, contacted_at, converted_at').eq('id', id).single();
     if (curErr) throw curErr;
-    if (!current) return res.status(404).json({ error: 'Lead nao encontrado' });
+    if (!current) return res.status(404).json({ error: 'Lead não encontrado' });
 
     const now = new Date().toISOString();
     const updates = { status: stage };
@@ -739,11 +739,11 @@ async function addLeadNote(req, res, next) {
   try {
     const id = req.params.id;
     const { text } = req.body;
-    if (!text?.trim()) return res.status(400).json({ error: 'Texto da nota obrigatorio' });
+    if (!text?.trim()) return res.status(400).json({ error: 'Texto da nota obrigatório' });
 
     const { data: current, error: curErr } = await supabaseAdmin.from('operator_leads').select('notes_log').eq('id', id).single();
     if (curErr) throw curErr;
-    if (!current) return res.status(404).json({ error: 'Lead nao encontrado' });
+    if (!current) return res.status(404).json({ error: 'Lead não encontrado' });
 
     const log   = Array.isArray(current.notes_log) ? current.notes_log : [];
     const entry = { text: text.trim(), at: new Date().toISOString() };
@@ -762,12 +762,12 @@ async function addLeadContact(req, res, next) {
   try {
     const id = req.params.id;
     const { type, date, notes } = req.body;
-    if (!CONTACT_TYPES.includes(type)) return res.status(400).json({ error: 'Tipo de contacto invalido' });
+    if (!CONTACT_TYPES.includes(type)) return res.status(400).json({ error: 'Tipo de contacto inválido' });
 
     const { data: current, error: curErr } = await supabaseAdmin
       .from('operator_leads').select('contact_log, contacted_at, status, stage_history').eq('id', id).single();
     if (curErr) throw curErr;
-    if (!current) return res.status(404).json({ error: 'Lead nao encontrado' });
+    if (!current) return res.status(404).json({ error: 'Lead não encontrado' });
 
     const now   = new Date().toISOString();
     const log   = Array.isArray(current.contact_log) ? current.contact_log : [];
@@ -882,7 +882,7 @@ async function sendWaitlistEmail(req, res, next) {
 
     const subject = (req.body?.subject || '').trim() || 'A SalDesk acabou de ser lançada!';
     const body    = (req.body?.body    || '').trim() ||
-      'Ola!\n\nA SalDesk acabou de ser lancada e ja pode comecar a usar a plataforma.\n\nAceda em https://saldesk.cv e comece hoje mesmo.\n\nEquipa SalDesk';
+      'Olá!\n\nA SalDesk acabou de ser lançada e já pode começar a usar a plataforma.\n\nAceda em https://saldesk.cv e comece hoje mesmo.\n\nEquipa SalDesk';
 
     let sent = 0;
     /* eslint-disable no-await-in-loop */
@@ -910,14 +910,14 @@ async function listInviteCodes(req, res, next) {
 async function createInviteCode(req, res, next) {
   try {
     const { code, description, max_uses } = req.body;
-    if (!code || !code.trim()) return res.status(400).json({ error: 'Codigo obrigatorio' });
+    if (!code || !code.trim()) return res.status(400).json({ error: 'Código obrigatório' });
     const { data, error } = await supabaseAdmin.from('invite_codes').insert({
       code:        code.trim().toUpperCase(),
       description: description?.trim() || null,
       max_uses:    max_uses ? Number(max_uses) : 999,
     }).select().single();
     if (error) throw error;
-    return res.status(201).json({ data, message: 'Codigo de convite criado' });
+    return res.status(201).json({ data, message: 'Código de convite criado' });
   } catch (err) { next(err); }
 }
 
@@ -929,7 +929,7 @@ async function updateInviteCode(req, res, next) {
     if (req.body.max_uses    !== undefined) updates.max_uses    = Number(req.body.max_uses);
     const { data, error } = await supabaseAdmin.from('invite_codes').update(updates).eq('id', req.params.id).select().single();
     if (error) throw error;
-    return res.json({ data, message: 'Codigo actualizado' });
+    return res.json({ data, message: 'Código actualizado' });
   } catch (err) { next(err); }
 }
 
@@ -1229,9 +1229,9 @@ async function exportFinancial(req, res, next) {
 
     /* Folha 2 — Historico MRR */
     const months = lastMonths(12);
-    const wsMrr  = workbook.addWorksheet('Historico MRR');
+    const wsMrr  = workbook.addWorksheet('Histórico MRR');
     wsMrr.columns = [
-      { header: 'Mes',             key: 'month',    width: 12 },
+      { header: 'Mês',             key: 'month',    width: 12 },
       { header: 'MRR total (EUR)', key: 'mrr',      width: 18 },
       { header: 'Starter',         key: 'starter',  width: 12 },
       { header: 'Business',        key: 'business', width: 12 },
@@ -1274,7 +1274,7 @@ async function exportFinancial(req, res, next) {
       { header: 'Plano',         key: 'plan',         width: 12 },
       { header: 'Estado',        key: 'plan_status',  width: 14 },
       { header: 'Inscricao',     key: 'created_at',   width: 14 },
-      { header: 'EUR/mes',       key: 'monthly_eur',  width: 12 },
+      { header: 'EUR/mês',       key: 'monthly_eur',  width: 12 },
     ];
     wsOps.getRow(1).eachCell(c => Object.assign(c, H_STYLE));
     operators
@@ -1315,7 +1315,7 @@ function cmsRouter(table, orderCol = 'created_at') {
       try {
         const updates = { ...req.body, updated_at: new Date().toISOString() };
         const { data, error } = await supabaseAdmin.from(table).update(updates).eq('id', req.params.id).select().single();
-        if (error || !data) return res.status(404).json({ error: 'Nao encontrado' });
+        if (error || !data) return res.status(404).json({ error: 'Não encontrado' });
         return res.json({ data });
       } catch (err) { next(err); }
     },
@@ -1355,7 +1355,7 @@ async function updateCmsPricing(req, res, next) {
       updated_at: new Date().toISOString(),
     };
     const { data, error } = await supabaseAdmin.from('cms_pricing').update(updates).eq('plan', req.params.plan).select().single();
-    if (error || !data) return res.status(404).json({ error: 'Plano nao encontrado' });
+    if (error || !data) return res.status(404).json({ error: 'Plano não encontrado' });
     return res.json({ data });
   } catch (err) { next(err); }
 }
@@ -1432,7 +1432,7 @@ async function updateEmailTemplate(req, res, next) {
       updated_at: new Date().toISOString(),
     };
     const { data, error } = await supabaseAdmin.from('cms_email_templates').update(updates).eq('id', req.params.id).select().single();
-    if (error || !data) return res.status(404).json({ error: 'Template nao encontrado' });
+    if (error || !data) return res.status(404).json({ error: 'Template não encontrado' });
     return res.json({ data });
   } catch (err) { next(err); }
 }
@@ -1451,7 +1451,7 @@ function fillTemplateVars(text) {
 async function sendTestEmailTemplate(req, res, next) {
   try {
     const { data: tpl, error } = await supabaseAdmin.from('cms_email_templates').select('*').eq('id', req.params.id).single();
-    if (error || !tpl) return res.status(404).json({ error: 'Template nao encontrado' });
+    if (error || !tpl) return res.status(404).json({ error: 'Template não encontrado' });
 
     const to = req.body.to || req.user?.email;
     if (!to) return res.status(400).json({ error: 'Indique um email de destino' });
@@ -1539,7 +1539,7 @@ async function sendConversationMessage(req, res, next) {
   try {
     const { operatorId } = req.params;
     const { content } = req.body;
-    if (!content?.trim()) return res.status(400).json({ error: 'Conteudo obrigatorio' });
+    if (!content?.trim()) return res.status(400).json({ error: 'Conteúdo obrigatório' });
 
     const { data, error } = await supabaseAdmin.from('admin_messages').insert({
       operator_id: operatorId,
@@ -1584,7 +1584,7 @@ function buildTargetFilters(segment_plan, segment_type) {
 async function sendBroadcast(req, res, next) {
   try {
     const { title, content, target = 'all', segment_plan, segment_type } = req.body;
-    if (!title?.trim() || !content?.trim()) return res.status(400).json({ error: 'Titulo e conteudo obrigatorios' });
+    if (!title?.trim() || !content?.trim()) return res.status(400).json({ error: 'Título e conteúdo obrigatórios' });
 
     const { data: operators } = await supabaseAdmin
       .from('operators')
@@ -1674,7 +1674,7 @@ const SEGMENT_LABELS = { all: 'Todos', trial: 'Trial', paying: 'Pagantes' };
 async function sendMarketingEmail(req, res, next) {
   try {
     const { subject, body, target = 'all', segment_plan, segment_type } = req.body;
-    if (!subject?.trim() || !body?.trim()) return res.status(400).json({ error: 'Assunto e corpo obrigatorios' });
+    if (!subject?.trim() || !body?.trim()) return res.status(400).json({ error: 'Assunto e corpo obrigatórios' });
 
     const { data: operators } = await supabaseAdmin
       .from('operators')
@@ -1736,7 +1736,7 @@ async function sendLaunchEmail(req, res, next) {
 
     const emailSubject = (subject || '').trim() || 'A SalDesk acabou de ser lancada!';
     const emailBody    = (body    || '').trim() ||
-      'Ola!\n\nA SalDesk acabou de ser lancada e ja pode comecar a usar a plataforma gratuitamente.\n\nAceda em https://app.saldesk.cv e comece hoje mesmo.\n\nEquipa SalDesk';
+      'Olá!\n\nA SalDesk acabou de ser lançada e já pode começar a usar a plataforma gratuitamente.\n\nAceda em https://app.saldesk.cv e comece hoje mesmo.\n\nEquipa SalDesk';
 
     let sent = 0;
     for (const sub of list) {
@@ -1815,7 +1815,7 @@ function getPm2Status() {
       processes: procs.map(p => ({ name: p.name, status: p.pm2_env?.status || 'unknown', pid: p.pid })),
     };
   } catch (err) {
-    return { ok: false, simulated: true, processes: [], error: `PM2 nao disponivel: ${err.message}` };
+    return { ok: false, simulated: true, processes: [], error: `PM2 não disponível: ${err.message}` };
   }
 }
 
@@ -1831,7 +1831,7 @@ function getPm2Status() {
    nunca chega a entregar nem a gastar um envio a serio). */
 async function checkSendgridReal() {
   if (!(process.env.SENDGRID_API_KEY?.length > 10) || !process.env.SENDGRID_FROM_EMAIL) {
-    return { ok: false, error: 'SendGrid nao configurado (API key ou email de origem em falta)' };
+    return { ok: false, error: 'SendGrid não configurado (API key ou email de origem em falta)' };
   }
   try {
     const axios = require('axios');
@@ -1945,7 +1945,7 @@ async function getSystemSecurity(req, res, next) {
 async function blockIp(req, res, next) {
   try {
     const { ip } = req.body;
-    if (!ip?.trim()) return res.status(400).json({ error: 'IP obrigatorio' });
+    if (!ip?.trim()) return res.status(400).json({ error: 'IP obrigatório' });
     const cleanIp = ip.trim();
 
     /* Agora que o bloqueio e mesmo aplicado (blockedIpMiddleware), bloquear
@@ -1954,7 +1954,7 @@ async function blockIp(req, res, next) {
        pela propria interface. Confirmado ao vivo: aconteceu numa sessao de
        teste, so foi possivel destrancar via acesso directo a BD + restart. */
     if (cleanIp === req.ip) {
-      return res.status(400).json({ error: 'Nao podes bloquear o teu proprio IP', code: 'SELF_BLOCK' });
+      return res.status(400).json({ error: 'Não pode bloquear o seu próprio IP', code: 'SELF_BLOCK' });
     }
 
     const { data: existing } = await supabaseAdmin
@@ -1979,7 +1979,7 @@ async function blockIp(req, res, next) {
 async function unblockIp(req, res, next) {
   try {
     const { ip } = req.body;
-    if (!ip?.trim()) return res.status(400).json({ error: 'IP obrigatorio' });
+    if (!ip?.trim()) return res.status(400).json({ error: 'IP obrigatório' });
     const cleanIp = ip.trim();
 
     const { data: existing } = await supabaseAdmin
@@ -2067,7 +2067,7 @@ async function triggerBackup(req, res, next) {
 async function flushRedisCache(req, res, next) {
   try {
     const { isRedisAvailable } = require('../queues/queueManager');
-    if (!isRedisAvailable()) return res.status(503).json({ error: 'Redis nao disponivel' });
+    if (!isRedisAvailable()) return res.status(503).json({ error: 'Redis não disponível' });
     const Redis    = require('ioredis');
     const client   = new Redis(process.env.REDIS_URL || 'redis://localhost:6379', { enableOfflineQueue: false, connectTimeout: 3000 });
     await client.flushdb();
@@ -2077,7 +2077,7 @@ async function flushRedisCache(req, res, next) {
 }
 
 function restartApi(req, res) {
-  res.json({ message: 'Comando de restart enviado. O servidor ficara indisponivel alguns segundos.' });
+  res.json({ message: 'Comando de restart enviado. O servidor ficará indisponível alguns segundos.' });
   setTimeout(() => {
     const { exec } = require('child_process');
     exec(`"${pm2Bin()}" restart saldesk-api`, (err) => {
@@ -2093,7 +2093,7 @@ const PAGE_LABELS = {
   '/':              'Dashboard',
   '/unidades':      'Unidades',
   '/reservas':      'Reservas',
-  '/calendario':    'Calendario',
+  '/calendario':    'Calendário',
   '/guias':         'Guias',
   '/frota':         'Frota',
   '/clientes':      'Clientes',
@@ -2102,28 +2102,28 @@ const PAGE_LABELS = {
   '/financeiro':    'Financeiro',
   '/analytics':     'Analytics',
   '/meteorologia':  'Meteorologia',
-  '/previsao':      'Previsao',
-  '/avaliacoes':    'Avaliacoes',
-  '/ocorrencias':   'Ocorrencias',
+  '/previsao':      'Previsão',
+  '/avaliacoes':    'Avaliações',
+  '/ocorrencias':   'Ocorrências',
   '/feedback':      'Feedback',
   '/mensagens':     'Mensagens',
   '/integracoes':   'Channel Manager',
   '/marketing':     'Marketing',
-  '/automacoes':    'Automacoes',
+  '/automacoes':    'Automações',
   '/fidelidade':    'Fidelidade',
   '/vouchers':      'Vouchers',
   '/afiliados':     'Afiliados',
   '/grupos':        'Grupos',
   '/pacotes':       'Pacotes',
   '/parcerias':     'Parcerias',
-  '/editor-pagina': 'Editor da Pagina',
-  '/definicoes':    'Definicoes',
+  '/editor-pagina': 'Editor da Página',
+  '/definicoes':    'Definições',
   '/housekeeping':  'Housekeeping',
-  '/manutencao':    'Manutencao',
+  '/manutencao':    'Manutenção',
   '/menu-digital':  'Menu Digital',
   '/pedidos':       'Pedidos',
 };
-const SOURCE_LABELS = { direct: 'Directo', organic: 'Organico', social: 'Social', referral: 'Referencia' };
+const SOURCE_LABELS = { direct: 'Directo', organic: 'Orgânico', social: 'Social', referral: 'Referência' };
 
 function fmtDuration(ms) {
   const totalSec = Math.round(ms / 1000);
@@ -2445,11 +2445,11 @@ async function sendAnalyticsReport(req, res, next) {
       .filter(r => r.status === 'checked_out' && r.created_at?.slice(0, 7) === thisMonth)
       .reduce((s, r) => s + Number(r.total_price || 0), 0);
 
-    const body = `Relatorio Mensal SalDesk — ${monthName} ${year}
+    const body = `Relatório Mensal SalDesk — ${monthName} ${year}
 
 MRR actual: €${mrr}
 Operadores pagantes: ${paying}
-Novos registos este mes: ${newOps}
+Novos registos este mês: ${newOps}
 Total de operadores: ${ops.length}
 Receita gerada pelos operadores: €${Math.round(revenue)}
 Total de clientes na plataforma: ${cusRes.count || 0}
@@ -2459,11 +2459,11 @@ Enviado automaticamente pelo Painel do Fundador SalDesk.`;
 
     await enviarEmail({
       to:      'contacto@saldesk.cv',
-      subject: `Relatorio Mensal SalDesk — ${monthName} ${year}`,
+      subject: `Relatório Mensal SalDesk — ${monthName} ${year}`,
       text:    body,
     });
 
-    return res.json({ message: `Relatorio de ${monthName} ${year} enviado para contacto@saldesk.cv` });
+    return res.json({ message: `Relatório de ${monthName} ${year} enviado para contacto@saldesk.cv` });
   } catch (err) { next(err); }
 }
 
@@ -2490,7 +2490,7 @@ async function aprovarConect(req, res, next) {
       .update({ conect_status: 'published', updated_at: new Date().toISOString() })
       .eq('id', req.params.id).eq('conect_status', 'pending_review')
       .select().single();
-    if (error || !data) return res.status(404).json({ error: 'Unidade nao encontrada ou nao esta pendente', code: 'NOT_FOUND' });
+    if (error || !data) return res.status(404).json({ error: 'Unidade não encontrada ou não está pendente', code: 'NOT_FOUND' });
     return res.json({ data, message: 'Publicado no Conect' });
   } catch (err) { next(err); }
 }
@@ -2500,7 +2500,7 @@ async function rejeitarConect(req, res, next) {
     const { motivo } = req.body;
     const { data: unit } = await supabaseAdmin
       .from('units').select('operator_id, name').eq('id', req.params.id).eq('conect_status', 'pending_review').maybeSingle();
-    if (!unit) return res.status(404).json({ error: 'Unidade nao encontrada ou nao esta pendente', code: 'NOT_FOUND' });
+    if (!unit) return res.status(404).json({ error: 'Unidade não encontrada ou não está pendente', code: 'NOT_FOUND' });
 
     const { data, error } = await supabaseAdmin
       .from('units')
@@ -2514,7 +2514,7 @@ async function rejeitarConect(req, res, next) {
       enviarEmail({
         to: op.email,
         subject: `Submissao ao Conect rejeitada — ${unit.name}`,
-        text: `Ola ${op.name},\n\nA submissao de "${unit.name}" ao catalogo publico Conect nao foi aprovada.${motivo ? `\n\nMotivo: ${motivo}` : ''}\n\nPodes corrigir e submeter novamente a partir do painel.\n\nEquipa SalDesk`,
+        text: `Olá ${op.name},\n\nA submissao de "${unit.name}" ao catálogo público Conect não foi aprovada.${motivo ? `\n\nMotivo: ${motivo}` : ''}\n\nPode corrigir e submeter novamente a partir do painel.\n\nEquipa SalDesk`,
       }).catch(() => {});
     }
 

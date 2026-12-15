@@ -31,19 +31,19 @@ async function listar(req, res, next) {
     const { data, error } = await supabaseAdmin
       .from('occurrences').select('*').eq('operator_id', getOperatorId(req)).order('occurred_at', { ascending: false });
     if (error) throw error;
-    return res.json({ data: (data || []).map(toApi), message: 'Ocorrencias' });
+    return res.json({ data: (data || []).map(toApi), message: 'Ocorrências' });
   } catch (err) { next(err); }
 }
 
 async function criar(req, res, next) {
   try {
     const { description } = req.body;
-    if (!description) return res.status(400).json({ error: 'Descricao e obrigatoria', code: 'MISSING_FIELDS' });
+    if (!description) return res.status(400).json({ error: 'Descrição é obrigatória', code: 'MISSING_FIELDS' });
 
     const { data, error } = await supabaseAdmin
       .from('occurrences').insert({ operator_id: getOperatorId(req), ...toRow(req.body) }).select().single();
     if (error) throw error;
-    return res.status(201).json({ data: toApi(data), message: 'Ocorrencia registada' });
+    return res.status(201).json({ data: toApi(data), message: 'Ocorrência registada' });
   } catch (err) { next(err); }
 }
 
@@ -55,8 +55,8 @@ async function actualizar(req, res, next) {
       .eq('id', req.params.id).eq('operator_id', getOperatorId(req))
       .select().single();
     if (error) throw error;
-    if (!data) return res.status(404).json({ error: 'Ocorrencia nao encontrada', code: 'NOT_FOUND' });
-    return res.json({ data: toApi(data), message: 'Ocorrencia actualizada' });
+    if (!data) return res.status(404).json({ error: 'Ocorrência não encontrada', code: 'NOT_FOUND' });
+    return res.json({ data: toApi(data), message: 'Ocorrência actualizada' });
   } catch (err) { next(err); }
 }
 
@@ -64,7 +64,7 @@ async function eliminar(req, res, next) {
   try {
     const { error } = await supabaseAdmin.from('occurrences').delete().eq('id', req.params.id).eq('operator_id', getOperatorId(req));
     if (error) throw error;
-    return res.json({ message: 'Ocorrencia eliminada' });
+    return res.json({ message: 'Ocorrência eliminada' });
   } catch (err) { next(err); }
 }
 

@@ -41,7 +41,7 @@ async function authMiddleware(req, res, next) {
      mesmo padrao ja usado (correctamente) em travelerAuthController.js. */
   const { data, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !data?.user) {
-    return res.status(401).json({ error: 'Token invalido ou expirado', code: 'INVALID_TOKEN' });
+    return res.status(401).json({ error: 'Token inválido ou expirado', code: 'INVALID_TOKEN' });
   }
   const supaUser = data.user;
   req.user = { id: supaUser.id, email: supaUser.email, user_metadata: supaUser.user_metadata || {}, app_metadata: supaUser.app_metadata || {}, role: supaUser.role };
@@ -61,7 +61,7 @@ async function authMiddleware(req, res, next) {
   const isReadOnlyPreview = req.originalUrl.startsWith('/api/v1/messaging/templates/preview');
   if (req.operator?.is_demo && !isTelemetryView && !isReadOnlyPreview && req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
     return res.status(403).json({
-      error: 'Esta e uma conta de demonstracao — apenas leitura, sem alteracoes permitidas.',
+      error: 'Esta é uma conta de demonstração — apenas leitura, sem alterações permitidas.',
       code: 'DEMO_READ_ONLY',
     });
   }
