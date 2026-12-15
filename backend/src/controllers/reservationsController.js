@@ -559,7 +559,12 @@ async function planearEdicao(operatorId, id, body) {
         preco.novo = arred2(Number(total));
         preco.recalculado = true;
         updates.total_price = preco.novo;
-        const pago = Number(actual.amount_paid) || 0;
+        let pago = Number(actual.amount_paid) || 0;
+        /* Marcada como paga sem o valor: pagou o preco que tinha ate agora */
+        if (pago <= 0 && actual.payment_status === 'paid' && anterior > 0) {
+          pago = anterior;
+          updates.amount_paid = anterior;
+        }
         if (pago > 0 && ['paid', 'partial'].includes(actual.payment_status)) {
           updates.payment_status = pago >= preco.novo ? 'paid' : 'partial';
         }
@@ -569,6 +574,27 @@ async function planearEdicao(operatorId, id, body) {
     }
   }
   return { updates, preco };
+}
+
+/* A comissao do vendedor e uma percentagem do preco: se o preco da reserva muda, a comissao ainda
+   por pagar acompanha-o. As ja pagas ficam como estao. Uma falha aqui nao desfaz a edicao. */
+async function acertarComissoes(operatorId, reservationId, novoPreco) {
+  const { data: comissoes, error } = await supabaseAdmin
+    .from('seller_commissions')
+    .select('id, percentage')
+    .eq('operator_id', operatorId)
+    .eq('reservation_id', reservationId)
+    .eq('status', 'pending');
+  if (error) throw error;
+  for (const c of comissoes || []) {
+    if (c.percentage === null || c.percentage === undefined) continue;
+    const { error: erro } = await supabaseAdmin
+      .from('seller_commissions')
+      .update({ amount: Math.round(novoPreco * Number(c.percentage)) / 100 })
+      .eq('id', c.id)
+      .eq('status', 'pending');
+    if (erro) throw erro;
+  }
 }
 
 async function actualizar(req, res, next) {
@@ -613,6 +639,11 @@ async function actualizar(req, res, next) {
     }
     if (!data) {
       return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
+    }
+
+    if (plano.preco?.recalculado && plano.preco.novo !== plano.preco.anterior) {
+      await acertarComissoes(getOperatorId(req), req.params.id, plano.preco.novo)
+        .catch((e) => console.error('[Comissao] Erro ao acertar comissao:', e.message));
     }
 
     if (plano.updates.check_in || plano.updates.unit_id || plano.updates.guests) dispararSyncImediato(getOperatorId(req));

@@ -33,6 +33,17 @@ function somarDias(paidUntilActual, dias) {
   return new Date(Math.max(agora, actual) + dias * DIA_MS).toISOString();
 }
 
+/* Dias ja ganhos que ainda faltam (mes gratis de indicacao, periodo pago por SISP) somam-se ao fim
+   do novo periodo da PayPal, que antes os apagava. A PayPal cobra na mesma no dia dela: estes dias
+   ficam guardados e usam-se quando a subscricao acabar. Uma renovacao chega a volta do fim do
+   periodo, por isso poucos dias de diferenca nao contam. */
+const SOBRA_MINIMA_DIAS = 5;
+function fimComSobra(paidUntilActual, proximaCobranca) {
+  const sobra = paidUntilActual ? new Date(paidUntilActual).getTime() - Date.now() : 0;
+  if (sobra <= SOBRA_MINIMA_DIAS * DIA_MS) return proximaCobranca;
+  return new Date(new Date(proximaCobranca).getTime() + sobra).toISOString();
+}
+
 /* Recibo real anexado ao email de confirmacao -- ate agora so havia texto
    simples, sem referencia unica nem dados completos (exigido pelo
    checklist de validacao de site da SISP). Nunca bloqueia a activacao do
@@ -189,12 +200,12 @@ async function confirmSubscription(req, res, next) {
    gateway_order_id e marca 'completed', por isso nunca duplica. */
 async function activarSubscricaoConfirmada(payment, subscriptionId, nextBillingTime) {
   const nowIso = new Date().toISOString();
-  const paidUntil = nextBillingTime || new Date(Date.now() + 30 * DIA_MS).toISOString();
+  const proximaCobranca = nextBillingTime || new Date(Date.now() + 30 * DIA_MS).toISOString();
 
   if (!(await marcarPago(payment.id, nowIso))) return; // ja activada pelo outro caminho
 
   const { data: current } = await supabaseAdmin
-    .from('operators').select('name, email, phone, address, notes_log, paypal_subscription_id').eq('id', payment.operator_id).single();
+    .from('operators').select('name, email, phone, address, notes_log, paypal_subscription_id, plan_paid_until').eq('id', payment.operator_id).single();
   const log = Array.isArray(current?.notes_log) ? current.notes_log : [];
   const notas = [...log, { text: `Subscrição PayPal activada — plano "${payment.plan}", €${payment.amount_eur}`, at: nowIso, type: 'payment' }];
 
@@ -204,7 +215,7 @@ async function activarSubscricaoConfirmada(payment, subscriptionId, nextBillingT
     plan: payment.plan,
     plan_status: 'active',
     paypal_subscription_id: subscriptionId,
-    plan_paid_until: paidUntil,
+    plan_paid_until: fimComSobra(current?.plan_paid_until, proximaCobranca),
     notes_log: notas,
     updated_at: nowIso,
   }).eq('id', payment.operator_id);
@@ -232,7 +243,7 @@ async function activarSubscricaoConfirmada(payment, subscriptionId, nextBillingT
     enviarEmail({
       to: current.email,
       subject: 'Subscrição activa — SalDesk',
-      text: `Olá ${current.name},\n\nA sua subscrição SalDesk (plano ${payment.plan}, €${payment.amount_eur}/mês) está activa e renova automaticamente.\n\nEm anexo fica o recibo deste pagamento.\n\nPróxima cobrança: ${paidUntil.split('T')[0]}.\n\nObrigado por usar a SalDesk.`,
+      text: `Olá ${current.name},\n\nA sua subscrição SalDesk (plano ${payment.plan}, €${payment.amount_eur}/mês) está activa e renova automaticamente.\n\nEm anexo fica o recibo deste pagamento.\n\nPróxima cobrança: ${proximaCobranca.split('T')[0]}.\n\nObrigado por usar a SalDesk.`,
       attachments,
     }).catch(() => {});
   }
@@ -256,7 +267,7 @@ async function aplicarRecompensaReferencia(operatorId) {
 
   const { data: indicador } = await supabaseAdmin
     .from('operators')
-    .select('id, name, email, plan_paid_until, notes_log')
+    .select('id, name, email, plan_paid_until, plan_status, paypal_subscription_id, notes_log')
     .eq('id', referido.referred_by_operator_id).maybeSingle();
   if (!indicador) return;
 
@@ -281,10 +292,15 @@ async function aplicarRecompensaReferencia(operatorId) {
   }).eq('id', indicador.id);
 
   if (indicador.email) {
+    /* Com PayPal a cobranca mensal continua: o mes fica guardado para quando a subscricao acabar */
+    const comPaypal = indicador.plan_status === 'active' && !!indicador.paypal_subscription_id;
+    const comoSeUsa = comPaypal
+      ? 'por isso ganhou um mês grátis de subscrição. Como paga por PayPal, a cobrança mensal continua igual e o mês fica guardado: se um dia cancelar, a sua conta fica activa mais um mês sem pagar.'
+      : 'por isso ganhou um mês grátis de subscrição, já aplicado automaticamente à sua conta.';
     enviarEmail({
       to: indicador.email,
       subject: 'Ganhou um mês grátis na SalDesk!',
-      text: `Olá ${indicador.name},\n\nBoas noticias: ${referido.name}, que indicou para a SalDesk, tornou-se cliente pagante -- por isso ganhou um mês grátis de subscrição, já aplicado automaticamente à sua conta.\n\nObrigado por espalhar a palavra!\n\nEquipa SalDesk`,
+      text: `Olá ${indicador.name},\n\nBoas noticias: ${referido.name}, que indicou para a SalDesk, tornou-se cliente pagante, ${comoSeUsa}\n\nObrigado por espalhar a palavra!\n\nEquipa SalDesk`,
     }).catch(() => {});
   }
 }
@@ -294,24 +310,24 @@ async function aplicarRecompensaReferencia(operatorId) {
    activacao. Cria uma linha nova por cada cobranca recorrente. */
 async function registarRenovacao(operatorId, plan, amountEur, nextBillingTime, referencia) {
   const nowIso = new Date().toISOString();
-  const paidUntil = nextBillingTime || new Date(Date.now() + 30 * DIA_MS).toISOString();
+  const proximaCobranca = nextBillingTime || new Date(Date.now() + 30 * DIA_MS).toISOString();
 
   const { data: pagamento } = await supabaseAdmin.from('platform_payments').insert({
     operator_id: operatorId, plan, amount_eur: amountEur,
     gateway: 'paypal', gateway_order_id: referencia, status: 'completed', completed_at: nowIso,
   }).select().single();
 
+  const { data: op } = await supabaseAdmin.from('operators').select('name, email, phone, address, plan_paid_until').eq('id', operatorId).single();
   await supabaseAdmin.from('operators').update({
-    plan_paid_until: paidUntil, plan_status: 'active', updated_at: nowIso,
+    plan_paid_until: fimComSobra(op?.plan_paid_until, proximaCobranca), plan_status: 'active', updated_at: nowIso,
   }).eq('id', operatorId);
 
-  const { data: op } = await supabaseAdmin.from('operators').select('name, email, phone, address').eq('id', operatorId).single();
   if (op?.email) {
     const attachments = pagamento ? await gerarAnexoRecibo(pagamento, op) : undefined;
     enviarEmail({
       to: op.email,
       subject: 'Pagamento confirmado — SalDesk',
-      text: `Olá ${op.name},\n\nO seu pagamento de €${amountEur} para o plano ${plan} foi confirmado.\n\nEm anexo fica o recibo deste pagamento.\n\nA sua subscrição renova automaticamente. Próxima cobrança: ${paidUntil.split('T')[0]}.\n\nObrigado por usar a SalDesk.`,
+      text: `Olá ${op.name},\n\nO seu pagamento de €${amountEur} para o plano ${plan} foi confirmado.\n\nEm anexo fica o recibo deste pagamento.\n\nA sua subscrição renova automaticamente. Próxima cobrança: ${proximaCobranca.split('T')[0]}.\n\nObrigado por usar a SalDesk.`,
       attachments,
     }).catch(() => {});
   }

@@ -87,6 +87,8 @@ export default function OnboardingWizard() {
         ? await updateOperator(payload)
         : await createOperator(payload);
       setOperator(updated);
+      /* o endereco e criado pelo servidor: mostra-lo no passo 4 e na confirmacao */
+      if (updated?.slug) setData((d) => ({ ...d, slug: updated.slug }));
       setStep(nextStep);
     } catch (err) {
       setError(mensagemErro(err, t, t('errors.generic')));
@@ -254,7 +256,7 @@ export default function OnboardingWizard() {
                   <option value="en">{t('accountOptions.language.en')}</option>
                 </Select>
                 <Select label={t('onboarding.currency')} value={data.currency} onChange={set('currency')}>
-                  {['EUR', 'CVE', 'USD'].map((c) => <option key={c} value={c}>{t(`accountOptions.currency.${c}`)}</option>)}
+                  {['EUR', 'CVE'].map((c) => <option key={c} value={c}>{t(`accountOptions.currency.${c}`)}</option>)}
                 </Select>
               </div>
               <Select label={t('onboarding.timezone')} value={data.timezone} onChange={set('timezone')}>

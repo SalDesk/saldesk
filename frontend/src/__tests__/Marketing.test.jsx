@@ -88,7 +88,7 @@ describe('Marketing: montagem', () => {
   it('pede_ao_montar_ligacao_codigo_estatisticas_unidades_e_indicacoes', async () => {
     await montar();
     expect(screen.getByText('Marketing')).toBeInTheDocument();
-    expect(screen.getByText('Ferramentas de divulgação e planeador de conteudos')).toBeInTheDocument();
+    expect(screen.getByText('Ferramentas de divulgação e planeador de conteúdos')).toBeInTheDocument();
     expect(getBookingLink).toHaveBeenCalledTimes(1);
     expect(getWidgetCode).toHaveBeenCalledTimes(1);
     expect(getMarketingStats).toHaveBeenCalledTimes(1);

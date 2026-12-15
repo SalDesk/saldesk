@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const { supabaseAdmin } = require('../config/supabase');
 const { loadPriceMap } = require('../helpers/pricing');
+const { cobrancaDe } = require('../helpers/cobrancaOperador');
 
 const router = express.Router();
 
@@ -32,16 +33,21 @@ const limiter = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true,
 
 router.get('/subscriptions', limiter, requireSyncToken, async (req, res) => {
   try {
-    const [{ data, error }, prices] = await Promise.all([
+    const [{ data, error }, pagos, prices] = await Promise.all([
       supabaseAdmin
         .from('operators')
         .select('id, name, business_name, email, phone, plan, plan_status, trial_ends_at, plan_paid_until, paypal_subscription_id, created_at, is_demo')
         .not('is_demo', 'is', true)
         .neq('slug', 'wandr-interno') // operador interno da Wandr (OpenWA): nunca e cliente
         .order('created_at'),
+      supabaseAdmin
+        .from('platform_payments')
+        .select('operator_id, gateway, completed_at')
+        .eq('status', 'completed'),
       loadPriceMap(),
     ]);
-    if (error) throw error;
+    if (error || pagos.error) throw error || pagos.error;
+    const pagosDe = (id) => (pagos.data || []).filter((p) => p.operator_id === id);
 
     const operators = (data || []).map((o) => ({
       id: o.id,
@@ -54,7 +60,7 @@ router.get('/subscriptions', limiter, requireSyncToken, async (req, res) => {
       period: 'month',
       trial_ends_at: o.trial_ends_at,
       plan_paid_until: o.plan_paid_until,
-      billing: o.paypal_subscription_id ? 'paypal' : 'manual',
+      billing: cobrancaDe(o, pagosDe(o.id)),
       created_at: o.created_at,
     }));
     res.json({ data: { generated_at: new Date().toISOString(), operators } });

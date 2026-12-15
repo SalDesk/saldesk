@@ -68,6 +68,15 @@ export default function usePlan() {
     return false;
   }
 
+  /* O servidor recusa tudo (painel e reservas online): mesma regra de backend/src/helpers/planoActivo.js.
+     Avaliacao terminada mas com periodo pago a decorrer (mes gratis) continua aberta. */
+  function isPlanBlocked() {
+    if (planStatus === 'suspended') return true;
+    if (planStatus === 'cancelled' && !paidUntil) return true;
+    if (isTrialExpired()) return !(paidUntil && new Date(paidUntil) > new Date());
+    return isPaidPeriodOver();
+  }
+
   function trialDaysLeft() {
     if (!trialEndsAt) return 0;
     const diff = new Date(trialEndsAt) - new Date();
@@ -77,6 +86,6 @@ export default function usePlan() {
   return {
     plan, planStatus, trialEndsAt,
     getPlanLevel, canAccess,
-    isInTrial, isTrialExpired, trialDaysLeft, isPaidPeriodOver,
+    isInTrial, isTrialExpired, trialDaysLeft, isPaidPeriodOver, isPlanBlocked,
   };
 }

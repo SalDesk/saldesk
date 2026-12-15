@@ -332,13 +332,12 @@ describe('Definições: Perfil Público', () => {
     expect(screen.queryByText('Pergunta 3')).not.toBeInTheDocument();
   });
 
-  it('guardar_envia_so_os_campos_alterados_e_faqs_so_com_pergunta_e_setOperator', async () => {
+  it('guardar_envia_so_os_campos_alterados_mesmo_com_uma_pergunta_antiga_incompleta', async () => {
     await abrirPerfil();
     fireEvent.click(botao('Adicionar pergunta'));
-    fireEvent.change(campoFaq(3, 'Resposta PT', 'textarea'), { target: { value: 'só resposta' } });
     fireEvent.change(screen.getByLabelText('Descrição da empresa'), { target: { value: 'Nova desc' } });
     fireEvent.click(botao('Guardar perfil'));
-    /* so o que mudou: a FAQ so com resposta e descartada, por isso as FAQ nao mudaram */
+    /* so o que mudou: a linha nova vazia nao conta, e a P2 sem resposta ja la estava */
     await waitFor(() => expect(updateOperator).toHaveBeenCalledWith({ description: 'Nova desc' }));
     expect(await screen.findByText('Guardado com sucesso')).toBeInTheDocument();
     expect(useAuthStore.getState().operator.description).toBe('Nova desc');
