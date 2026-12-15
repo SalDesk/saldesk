@@ -368,3 +368,52 @@ describe('bloco 3: facturacao', () => {
     expect(mockBd.platform_paypal_plans.find((l) => l.plan === 'business').paypal_plan_id).toBe('PLAN-B');
   });
 });
+
+describe('mes gratis por indicacao com PayPal (2026-12-15)', () => {
+  const indicador = () => mockBd.operators.find((o) => o.id === 'op2');
+  const dias = (iso) => Math.round((new Date(iso).getTime() - Date.now()) / DIA);
+  beforeEach(() => {
+    Object.assign(operador(), { referred_by_operator_id: 'op2', referral_reward_granted_at: null });
+    mockBd.operators.push({ id: 'op2', name: 'Hotel Mar', email: 'mar@exemplo.cv', plan: 'pro', plan_status: 'active', plan_paid_until: emDias(10), paypal_subscription_id: 'SUB-2', notes_log: [] });
+    mockBd.platform_payments = [{ id: 'p1', operator_id: 'op1', plan: 'pro', amount_eur: 69, gateway: 'paypal', gateway_order_id: 'SUB-1', status: 'pending' }];
+    paypal.getSubscription.mockResolvedValue({ status: 'ACTIVE', billing_info: { next_billing_time: emDias(30) } });
+  });
+
+  it('a renovacao seguinte nao apaga o mes gratis de quem foi indicado', async () => {
+    await chamar(billing.confirmSubscription, { operator: { id: 'op1' }, body: { subscription_id: 'SUB-1' } });
+    expect(dias(operador().plan_paid_until)).toBe(60);
+    /* passa um mes */
+    operador().plan_paid_until = emDias(30);
+    mockBd.platform_payments[0].completed_at = emDias(-30);
+    await webhook(venda('SUB-1', 'V2'));
+    expect(dias(operador().plan_paid_until)).toBe(60);
+  });
+  it('a renovacao seguinte nao apaga o mes gratis de quem indicou', async () => {
+    indicador().plan_paid_until = emDias(30);
+    await webhook(venda('SUB-2', 'V1'));
+    expect(dias(indicador().plan_paid_until)).toBe(60);
+  });
+  it('renovacao normal, com horas ou dias de diferenca, conta so o mes novo', async () => {
+    indicador().plan_paid_until = emDias(2);
+    await webhook(venda('SUB-2', 'V1'));
+    expect(dias(indicador().plan_paid_until)).toBe(30);
+  });
+  it('mes gratis ganho antes de assinar nao se perde ao assinar por PayPal', async () => {
+    Object.assign(operador(), { referred_by_operator_id: null, plan_paid_until: emDias(28) });
+    await chamar(billing.confirmSubscription, { operator: { id: 'op1' }, body: { subscription_id: 'SUB-1' } });
+    expect(dias(operador().plan_paid_until)).toBe(58);
+  });
+  it('o recibo diz a data da proxima cobranca da PayPal, nao a do mes gratis', async () => {
+    indicador().plan_paid_until = emDias(30);
+    await webhook(venda('SUB-2', 'V1'));
+    const email = enviarEmail.mock.calls.map((c) => c[0]).find((e) => e.to === 'mar@exemplo.cv');
+    expect(email.text).toContain(emDias(30).split('T')[0]);
+    expect(email.text).not.toContain(emDias(60).split('T')[0]);
+  });
+  it('o aviso a quem indicou diz como se usa o mes quando paga por PayPal', async () => {
+    await chamar(billing.confirmSubscription, { operator: { id: 'op1' }, body: { subscription_id: 'SUB-1' } });
+    const email = enviarEmail.mock.calls.map((c) => c[0]).find((e) => e.to === 'mar@exemplo.cv');
+    expect(email.text).toMatch(/PayPal/);
+    expect(email.text).toMatch(/guardado/);
+  });
+});

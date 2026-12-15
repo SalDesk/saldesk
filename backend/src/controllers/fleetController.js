@@ -29,14 +29,14 @@ async function disponivel(req, res, next) {
     }
     const { data, error } = await q;
     if (error) throw error;
-    return res.json({ data, message: 'Frota disponivel' });
+    return res.json({ data, message: 'Frota disponível' });
   } catch (err) { next(err); }
 }
 
 async function criar(req, res, next) {
   try {
     const { name, type, description, notes, next_maintenance_at, last_maintenance_at, capacity, unit_id, plate, images } = req.body;
-    if (!name || !type) return res.status(400).json({ error: 'Nome e tipo sao obrigatorios', code: 'MISSING_FIELDS' });
+    if (!name || !type) return res.status(400).json({ error: 'Nome e tipo são obrigatórios', code: 'MISSING_FIELDS' });
     const { data, error } = await supabaseAdmin
       .from('fleet')
       .insert({ operator_id: req.operator.id, name, type, description: description || null, notes: notes || null, next_maintenance_at: next_maintenance_at || null, last_maintenance_at: last_maintenance_at || null, capacity: capacity || 2, unit_id: unit_id || null, plate: plate || null, images: images || [] })
@@ -63,7 +63,7 @@ async function actualizar(req, res, next) {
     if (images !== undefined)              updates.images = images;
     const { data, error } = await supabaseAdmin
       .from('fleet').update(updates).eq('id', req.params.id).eq('operator_id', req.operator.id).select().single();
-    if (error || !data) return res.status(404).json({ error: 'Nao encontrado', code: 'NOT_FOUND' });
+    if (error || !data) return res.status(404).json({ error: 'Não encontrado', code: 'NOT_FOUND' });
     return res.json({ data, message: 'Item actualizado' });
   } catch (err) { next(err); }
 }
@@ -79,7 +79,7 @@ async function eliminar(req, res, next) {
 async function atribuir(req, res, next) {
   try {
     const { reservation_id, staff_id } = req.body;
-    if (!reservation_id) return res.status(400).json({ error: 'reservation_id obrigatorio', code: 'MISSING_FIELDS' });
+    if (!reservation_id) return res.status(400).json({ error: 'reservation_id obrigatório', code: 'MISSING_FIELDS' });
     await supabaseAdmin.from('fleet').update({ status: 'in_use', updated_at: new Date().toISOString() }).eq('id', req.params.id);
     const { data, error } = await supabaseAdmin
       .from('fleet_assignments').insert({ fleet_id: req.params.id, reservation_id, staff_id: staff_id || null }).select().single();
@@ -103,7 +103,7 @@ async function getAvailability(req, res, next) {
   try {
     const { unit_id, date } = req.query;
     if (!unit_id || !date) {
-      return res.status(400).json({ error: 'unit_id e date sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'unit_id e date são obrigatórios', code: 'MISSING_FIELDS' });
     }
     const operatorId = getOperatorId(req);
 

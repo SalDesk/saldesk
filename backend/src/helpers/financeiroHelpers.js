@@ -102,11 +102,11 @@ function erroValorMoeda(amount, currency) {
   if (amount !== undefined) {
     const n = Number(amount);
     if (amount === null || amount === '' || !Number.isFinite(n) || n <= 0) {
-      return { error: 'O valor tem de ser um numero maior que zero.', code: 'INVALID_AMOUNT' };
+      return { error: 'O valor tem de ser um número maior que zero.', code: 'INVALID_AMOUNT' };
     }
   }
   if (currency !== undefined && currency !== null && currency !== '' && !MOEDAS.includes(currency)) {
-    return { error: 'Moeda invalida (EUR ou CVE).', code: 'INVALID_CURRENCY' };
+    return { error: 'Moeda inválida (EUR ou CVE).', code: 'INVALID_CURRENCY' };
   }
   return null;
 }

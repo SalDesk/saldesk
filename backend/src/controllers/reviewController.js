@@ -175,7 +175,7 @@ async function submitReview(req, res, next) {
     supabaseAdmin.from('notifications').insert({
       operator_id:        data.operator_id,
       notification_type:  'new_review',
-      content:             `Nova avaliacao de ${nota} estrelas recebida`,
+      content:             `Nova avaliação de ${nota} estrelas recebida`,
       link:                '/avaliacoes',
     }).then(({ error: notifErr }) => {
       if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);

@@ -191,7 +191,7 @@ async function submeterParaConect(req, res, next) {
     }
     const { conect_status } = req.body;
     if (!['pending_review', 'draft'].includes(conect_status)) {
-      return res.status(400).json({ error: 'Estado invalido', code: 'INVALID_STATUS' });
+      return res.status(400).json({ error: 'Estado inválido', code: 'INVALID_STATUS' });
     }
 
     const { data: current } = await supabaseAdmin

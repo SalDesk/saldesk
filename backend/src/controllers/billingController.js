@@ -33,6 +33,17 @@ function somarDias(paidUntilActual, dias) {
   return new Date(Math.max(agora, actual) + dias * DIA_MS).toISOString();
 }
 
+/* Dias ja ganhos que ainda faltam (mes gratis de indicacao, periodo pago por SISP) somam-se ao fim
+   do novo periodo da PayPal, que antes os apagava. A PayPal cobra na mesma no dia dela: estes dias
+   ficam guardados e usam-se quando a subscricao acabar. Uma renovacao chega a volta do fim do
+   periodo, por isso poucos dias de diferenca nao contam. */
+const SOBRA_MINIMA_DIAS = 5;
+function fimComSobra(paidUntilActual, proximaCobranca) {
+  const sobra = paidUntilActual ? new Date(paidUntilActual).getTime() - Date.now() : 0;
+  if (sobra <= SOBRA_MINIMA_DIAS * DIA_MS) return proximaCobranca;
+  return new Date(new Date(proximaCobranca).getTime() + sobra).toISOString();
+}
+
 /* Recibo real anexado ao email de confirmacao -- ate agora so havia texto
    simples, sem referencia unica nem dados completos (exigido pelo
    checklist de validacao de site da SISP). Nunca bloqueia a activacao do
@@ -56,7 +67,7 @@ async function chamarGatewayPaypal(fn) {
     return await fn();
   } catch (err) {
     console.error('[Billing] Erro ao comunicar com a PayPal:', err.response?.data || err.message);
-    const gatewayErr = new Error('Nao foi possivel comunicar com o gateway de pagamento. Tenta novamente em breve.');
+    const gatewayErr = new Error('Não foi possível comunicar com o gateway de pagamento. Tente novamente em breve.');
     gatewayErr.status = 502;
     gatewayErr.code = 'PAYPAL_GATEWAY_ERROR';
     throw gatewayErr;
@@ -115,13 +126,13 @@ async function createSubscriptionCheckout(req, res, next) {
   try {
     const { plan } = req.body;
     if (!PLANS.includes(plan)) {
-      return res.status(400).json({ error: 'Plano invalido', code: 'INVALID_PLAN' });
+      return res.status(400).json({ error: 'Plano inválido', code: 'INVALID_PLAN' });
     }
 
     const priceMap = await loadPriceMap();
     const amount = priceMap[plan];
     if (!amount) {
-      return res.status(400).json({ error: 'Preco nao configurado para este plano', code: 'PRICE_NOT_FOUND' });
+      return res.status(400).json({ error: 'Preço não configurado para este plano', code: 'PRICE_NOT_FOUND' });
     }
 
     const planId = await ensurePaypalPlan(plan, amount);
@@ -134,7 +145,7 @@ async function createSubscriptionCheckout(req, res, next) {
     ));
 
     const approveLink = (subscription.links || []).find((l) => l.rel === 'approve');
-    if (!approveLink) throw new Error('PayPal nao devolveu link de aprovacao');
+    if (!approveLink) throw new Error('PayPal não devolveu link de aprovação');
 
     const { error: insertError } = await supabaseAdmin.from('platform_payments').insert({
       operator_id: req.operator.id,
@@ -148,7 +159,7 @@ async function createSubscriptionCheckout(req, res, next) {
 
     return res.json({
       data: { approval_url: approveLink.href, subscription_id: subscription.id },
-      message: 'Subscricao criada',
+      message: 'Subscrição criada',
     });
   } catch (err) { next(err); }
 }
@@ -161,24 +172,24 @@ async function createSubscriptionCheckout(req, res, next) {
 async function confirmSubscription(req, res, next) {
   try {
     const { subscription_id } = req.body;
-    if (!subscription_id) return res.status(400).json({ error: 'subscription_id obrigatorio', code: 'MISSING_FIELDS' });
+    if (!subscription_id) return res.status(400).json({ error: 'subscription_id obrigatório', code: 'MISSING_FIELDS' });
 
     const { data: payment } = await supabaseAdmin
       .from('platform_payments').select('*')
       .eq('gateway_order_id', subscription_id).eq('operator_id', req.operator.id).maybeSingle();
-    if (!payment) return res.status(404).json({ error: 'Subscricao nao encontrada', code: 'NOT_FOUND' });
+    if (!payment) return res.status(404).json({ error: 'Subscrição não encontrada', code: 'NOT_FOUND' });
 
     if (payment.status === 'completed') {
-      return res.json({ data: { status: 'active' }, message: 'Subscricao ja confirmada' });
+      return res.json({ data: { status: 'active' }, message: 'Subscrição já confirmada' });
     }
 
     const subscription = await chamarGatewayPaypal(() => getSubscription(subscription_id));
     if (subscription.status !== 'ACTIVE') {
-      return res.status(402).json({ error: 'Subscricao ainda nao esta activa', code: 'SUBSCRIPTION_NOT_ACTIVE' });
+      return res.status(402).json({ error: 'Subscrição ainda não está activa', code: 'SUBSCRIPTION_NOT_ACTIVE' });
     }
 
     await activarSubscricaoConfirmada(payment, subscription_id, subscription.billing_info?.next_billing_time);
-    return res.json({ data: { status: 'active' }, message: 'Subscricao confirmada' });
+    return res.json({ data: { status: 'active' }, message: 'Subscrição confirmada' });
   } catch (err) { next(err); }
 }
 
@@ -189,14 +200,14 @@ async function confirmSubscription(req, res, next) {
    gateway_order_id e marca 'completed', por isso nunca duplica. */
 async function activarSubscricaoConfirmada(payment, subscriptionId, nextBillingTime) {
   const nowIso = new Date().toISOString();
-  const paidUntil = nextBillingTime || new Date(Date.now() + 30 * DIA_MS).toISOString();
+  const proximaCobranca = nextBillingTime || new Date(Date.now() + 30 * DIA_MS).toISOString();
 
   if (!(await marcarPago(payment.id, nowIso))) return; // ja activada pelo outro caminho
 
   const { data: current } = await supabaseAdmin
-    .from('operators').select('name, email, phone, address, notes_log, paypal_subscription_id').eq('id', payment.operator_id).single();
+    .from('operators').select('name, email, phone, address, notes_log, paypal_subscription_id, plan_paid_until').eq('id', payment.operator_id).single();
   const log = Array.isArray(current?.notes_log) ? current.notes_log : [];
-  const notas = [...log, { text: `Subscricao PayPal activada — plano "${payment.plan}", €${payment.amount_eur}`, at: nowIso, type: 'payment' }];
+  const notas = [...log, { text: `Subscrição PayPal activada — plano "${payment.plan}", €${payment.amount_eur}`, at: nowIso, type: 'payment' }];
 
   /* Primeiro a conta passa para a assinatura nova: o aviso "cancelada" da antiga, que a PayPal
      manda a seguir, ja nao encontra o operador (senao marcava-o cancelado e mandava o email). */
@@ -204,7 +215,7 @@ async function activarSubscricaoConfirmada(payment, subscriptionId, nextBillingT
     plan: payment.plan,
     plan_status: 'active',
     paypal_subscription_id: subscriptionId,
-    plan_paid_until: paidUntil,
+    plan_paid_until: fimComSobra(current?.plan_paid_until, proximaCobranca),
     notes_log: notas,
     updated_at: nowIso,
   }).eq('id', payment.operator_id);
@@ -216,11 +227,11 @@ async function activarSubscricaoConfirmada(payment, subscriptionId, nextBillingT
   if (antiga && antiga !== subscriptionId) {
     let nota;
     try {
-      await cancelSubscription(antiga, 'Substituida por uma nova subscricao SalDesk (mudanca de plano)');
-      nota = `Subscricao PayPal anterior (${antiga}) cancelada`;
+      await cancelSubscription(antiga, 'Substituída por uma nova subscrição SalDesk (mudança de plano)');
+      nota = `Subscrição PayPal anterior (${antiga}) cancelada`;
     } catch (err) {
       console.error('[Billing] Falha ao cancelar a subscricao PayPal anterior:', err.response?.data || err.message);
-      nota = `ATENCAO: cancelar na PayPal a subscricao anterior ${antiga} (o cancelamento automatico falhou)`;
+      nota = `ATENÇÃO: cancelar na PayPal a subscrição anterior ${antiga} (o cancelamento automático falhou)`;
     }
     await supabaseAdmin.from('operators').update({
       notes_log: [...notas, { text: nota, at: nowIso, type: 'payment' }],
@@ -231,8 +242,8 @@ async function activarSubscricaoConfirmada(payment, subscriptionId, nextBillingT
     const attachments = await gerarAnexoRecibo({ ...payment, completed_at: nowIso }, current);
     enviarEmail({
       to: current.email,
-      subject: 'Subscricao activa — SalDesk',
-      text: `Ola ${current.name},\n\nA tua subscricao SalDesk (plano ${payment.plan}, €${payment.amount_eur}/mes) esta activa e renova automaticamente.\n\nEm anexo fica o recibo deste pagamento.\n\nProxima cobranca: ${paidUntil.split('T')[0]}.\n\nObrigado por usares a SalDesk.`,
+      subject: 'Subscrição activa — SalDesk',
+      text: `Olá ${current.name},\n\nA sua subscrição SalDesk (plano ${payment.plan}, €${payment.amount_eur}/mês) está activa e renova automaticamente.\n\nEm anexo fica o recibo deste pagamento.\n\nPróxima cobrança: ${proximaCobranca.split('T')[0]}.\n\nObrigado por usar a SalDesk.`,
       attachments,
     }).catch(() => {});
   }
@@ -256,7 +267,7 @@ async function aplicarRecompensaReferencia(operatorId) {
 
   const { data: indicador } = await supabaseAdmin
     .from('operators')
-    .select('id, name, email, plan_paid_until, notes_log')
+    .select('id, name, email, plan_paid_until, plan_status, paypal_subscription_id, notes_log')
     .eq('id', referido.referred_by_operator_id).maybeSingle();
   if (!indicador) return;
 
@@ -272,19 +283,24 @@ async function aplicarRecompensaReferencia(operatorId) {
   await supabaseAdmin.from('operators').update({
     referral_reward_granted_at: nowIso,
     plan_paid_until: estenderUmMes(referido.plan_paid_until),
-    notes_log: [...logReferido, { text: `Mes gratis de indicacao aplicado (indicado por ${indicador.name})`, at: nowIso, type: 'referral' }],
+    notes_log: [...logReferido, { text: `Mês grátis de indicação aplicado (indicado por ${indicador.name})`, at: nowIso, type: 'referral' }],
   }).eq('id', referido.id);
 
   await supabaseAdmin.from('operators').update({
     plan_paid_until: estenderUmMes(indicador.plan_paid_until),
-    notes_log: [...logIndicador, { text: `Mes gratis de indicacao ganho (${referido.name} tornou-se cliente pagante)`, at: nowIso, type: 'referral' }],
+    notes_log: [...logIndicador, { text: `Mês grátis de indicação ganho (${referido.name} tornou-se cliente pagante)`, at: nowIso, type: 'referral' }],
   }).eq('id', indicador.id);
 
   if (indicador.email) {
+    /* Com PayPal a cobranca mensal continua: o mes fica guardado para quando a subscricao acabar */
+    const comPaypal = indicador.plan_status === 'active' && !!indicador.paypal_subscription_id;
+    const comoSeUsa = comPaypal
+      ? 'por isso ganhou um mês grátis de subscrição. Como paga por PayPal, a cobrança mensal continua igual e o mês fica guardado: se um dia cancelar, a sua conta fica activa mais um mês sem pagar.'
+      : 'por isso ganhou um mês grátis de subscrição, já aplicado automaticamente à sua conta.';
     enviarEmail({
       to: indicador.email,
-      subject: 'Ganhaste um mes gratis na SalDesk!',
-      text: `Ola ${indicador.name},\n\nBoas noticias: ${referido.name}, que indicaste para a SalDesk, tornou-se cliente pagante -- por isso ganhaste um mes gratis de subscricao, ja aplicado automaticamente a tua conta.\n\nObrigado por espalhares a palavra!\n\nEquipa SalDesk`,
+      subject: 'Ganhou um mês grátis na SalDesk!',
+      text: `Olá ${indicador.name},\n\nBoas noticias: ${referido.name}, que indicou para a SalDesk, tornou-se cliente pagante, ${comoSeUsa}\n\nObrigado por espalhar a palavra!\n\nEquipa SalDesk`,
     }).catch(() => {});
   }
 }
@@ -294,24 +310,24 @@ async function aplicarRecompensaReferencia(operatorId) {
    activacao. Cria uma linha nova por cada cobranca recorrente. */
 async function registarRenovacao(operatorId, plan, amountEur, nextBillingTime, referencia) {
   const nowIso = new Date().toISOString();
-  const paidUntil = nextBillingTime || new Date(Date.now() + 30 * DIA_MS).toISOString();
+  const proximaCobranca = nextBillingTime || new Date(Date.now() + 30 * DIA_MS).toISOString();
 
   const { data: pagamento } = await supabaseAdmin.from('platform_payments').insert({
     operator_id: operatorId, plan, amount_eur: amountEur,
     gateway: 'paypal', gateway_order_id: referencia, status: 'completed', completed_at: nowIso,
   }).select().single();
 
+  const { data: op } = await supabaseAdmin.from('operators').select('name, email, phone, address, plan_paid_until').eq('id', operatorId).single();
   await supabaseAdmin.from('operators').update({
-    plan_paid_until: paidUntil, plan_status: 'active', updated_at: nowIso,
+    plan_paid_until: fimComSobra(op?.plan_paid_until, proximaCobranca), plan_status: 'active', updated_at: nowIso,
   }).eq('id', operatorId);
 
-  const { data: op } = await supabaseAdmin.from('operators').select('name, email, phone, address').eq('id', operatorId).single();
   if (op?.email) {
     const attachments = pagamento ? await gerarAnexoRecibo(pagamento, op) : undefined;
     enviarEmail({
       to: op.email,
       subject: 'Pagamento confirmado — SalDesk',
-      text: `Ola ${op.name},\n\nO teu pagamento de €${amountEur} para o plano ${plan} foi confirmado.\n\nEm anexo fica o recibo deste pagamento.\n\nA tua subscricao renova automaticamente. Proxima cobranca: ${paidUntil.split('T')[0]}.\n\nObrigado por usares a SalDesk.`,
+      text: `Olá ${op.name},\n\nO seu pagamento de €${amountEur} para o plano ${plan} foi confirmado.\n\nEm anexo fica o recibo deste pagamento.\n\nA sua subscrição renova automaticamente. Próxima cobrança: ${proximaCobranca.split('T')[0]}.\n\nObrigado por usar a SalDesk.`,
       attachments,
     }).catch(() => {});
   }
@@ -322,7 +338,7 @@ async function cancelMySubscription(req, res, next) {
     const { data: operator } = await supabaseAdmin
       .from('operators').select('id, name, email, paypal_subscription_id, notes_log').eq('id', req.operator.id).single();
     if (!operator?.paypal_subscription_id) {
-      return res.status(400).json({ error: 'Nao existe subscricao activa para cancelar', code: 'NO_SUBSCRIPTION' });
+      return res.status(400).json({ error: 'Não existe subscrição activa para cancelar', code: 'NO_SUBSCRIPTION' });
     }
 
     await chamarGatewayPaypal(() => cancelSubscription(operator.paypal_subscription_id, 'Cancelado pelo operador via SalDesk'));
@@ -334,11 +350,11 @@ async function cancelMySubscription(req, res, next) {
     await supabaseAdmin.from('operators').update({
       plan_status: 'cancelled',
       paypal_subscription_id: null,
-      notes_log: [...log, { text: `Subscricao PayPal ${operator.paypal_subscription_id} cancelada pelo operador`, at: nowIso, type: 'payment' }],
+      notes_log: [...log, { text: `Subscrição PayPal ${operator.paypal_subscription_id} cancelada pelo operador`, at: nowIso, type: 'payment' }],
       updated_at: nowIso,
     }).eq('id', operator.id);
 
-    return res.json({ data: { status: 'cancelled' }, message: 'Subscricao cancelada' });
+    return res.json({ data: { status: 'cancelled' }, message: 'Subscrição cancelada' });
   } catch (err) { next(err); }
 }
 
@@ -356,10 +372,10 @@ async function actualizarEstadoPorSubscricao(subscriptionId, novoEstado, motivo)
   }).eq('id', op.id);
 
   if (op.email) {
-    const subject = novoEstado === 'suspended' ? 'A tua subscricao SalDesk foi suspensa' : 'A tua subscricao SalDesk foi cancelada';
+    const subject = novoEstado === 'suspended' ? 'A sua subscrição SalDesk foi suspensa' : 'A sua subscrição SalDesk foi cancelada';
     enviarEmail({
       to: op.email, subject,
-      text: `Ola ${op.name},\n\n${motivo}\n\nPodes reactivar a qualquer momento em Definicoes > Facturacao.\n\nEquipa SalDesk`,
+      text: `Olá ${op.name},\n\n${motivo}\n\nPode reactivar a qualquer momento em Definições > Facturação.\n\nEquipa SalDesk`,
     }).catch(() => {});
   }
 }
@@ -420,11 +436,11 @@ async function webhookPaypal(req, res, next) {
     }
 
     if (event.event_type === 'BILLING.SUBSCRIPTION.SUSPENDED') {
-      await actualizarEstadoPorSubscricao(event.resource?.id, 'suspended', 'A PayPal suspendeu a subscricao (falhas de pagamento repetidas).');
+      await actualizarEstadoPorSubscricao(event.resource?.id, 'suspended', 'A PayPal suspendeu a subscrição (falhas de pagamento repetidas).');
       return;
     }
     if (event.event_type === 'BILLING.SUBSCRIPTION.CANCELLED' || event.event_type === 'BILLING.SUBSCRIPTION.EXPIRED') {
-      await actualizarEstadoPorSubscricao(event.resource?.id, 'cancelled', 'A subscricao PayPal foi cancelada ou expirou.');
+      await actualizarEstadoPorSubscricao(event.resource?.id, 'cancelled', 'A subscrição PayPal foi cancelada ou expirou.');
       return;
     }
     if (event.event_type === 'BILLING.SUBSCRIPTION.PAYMENT.FAILED') {
@@ -434,8 +450,8 @@ async function webhookPaypal(req, res, next) {
         .from('operators').select('name, email').eq('paypal_subscription_id', event.resource?.id).maybeSingle();
       if (op?.email) {
         enviarEmail({
-          to: op.email, subject: 'Falha no pagamento da subscricao SalDesk',
-          text: `Ola ${op.name},\n\nNao foi possivel cobrar a tua subscricao SalDesk este mes. A PayPal vai tentar novamente automaticamente.\n\nSe o cartao mudou, actualiza-o directamente na tua conta PayPal.\n\nEquipa SalDesk`,
+          to: op.email, subject: 'Falha no pagamento da subscrição SalDesk',
+          text: `Olá ${op.name},\n\nNão foi possível cobrar a sua subscrição SalDesk este mês. A PayPal vai tentar novamente automaticamente.\n\nSe o cartão mudou, actualize-o directamente na sua conta PayPal.\n\nEquipa SalDesk`,
         }).catch(() => {});
       }
       return;
@@ -450,7 +466,7 @@ async function getBillingHistory(req, res, next) {
       .eq('operator_id', req.operator.id)
       .order('created_at', { ascending: false });
     if (error) throw error;
-    return res.json({ data, message: 'Historico de facturacao' });
+    return res.json({ data, message: 'Histórico de facturação' });
   } catch (err) { next(err); }
 }
 
@@ -468,7 +484,7 @@ async function createSispCheckout(req, res, next) {
   try {
     const { plan } = req.body;
     if (!PLANS.includes(plan)) {
-      return res.status(400).json({ error: 'Plano invalido', code: 'INVALID_PLAN' });
+      return res.status(400).json({ error: 'Plano inválido', code: 'INVALID_PLAN' });
     }
 
     /* Com a assinatura PayPal activa, pagar tambem por SISP cobrava o mesmo mes duas vezes. */
@@ -482,13 +498,13 @@ async function createSispCheckout(req, res, next) {
     const posID = process.env.PLATFORM_SISP_POS_ID;
     const posAutCode = process.env.PLATFORM_SISP_POS_AUTH_CODE;
     if (!posID || !posAutCode) {
-      return res.status(503).json({ error: 'Pagamento SISP ainda nao esta disponivel para a subscricao SalDesk.', code: 'SISP_NOT_CONFIGURED' });
+      return res.status(503).json({ error: 'Pagamento SISP ainda não está disponível para a subscrição SalDesk.', code: 'SISP_NOT_CONFIGURED' });
     }
 
     const priceMap = await loadPriceMap();
     const amountEur = priceMap[plan];
     if (!amountEur) {
-      return res.status(400).json({ error: 'Preco nao configurado para este plano', code: 'PRICE_NOT_FOUND' });
+      return res.status(400).json({ error: 'Preço não configurado para este plano', code: 'PRICE_NOT_FOUND' });
     }
     const amountCve = Math.round(amountEur * CVE_PER_EUR);
 
@@ -554,7 +570,7 @@ async function activarPagamentoSisp(payment, transactionID) {
     enviarEmail({
       to: current.email,
       subject: 'Pagamento confirmado — SalDesk',
-      text: `Ola ${current.name},\n\nO teu pagamento de €${payment.amount_eur} (plano ${payment.plan}) via SISP foi confirmado.\n\nEm anexo fica o recibo deste pagamento.\n\nA tua conta esta activa ate ${paidUntil.split('T')[0]}. Ao contrario do PayPal, o SISP nao renova automaticamente -- volta a Definicoes > Facturacao para pagar novamente antes dessa data.\n\nObrigado por usares a SalDesk.`,
+      text: `Olá ${current.name},\n\nO seu pagamento de €${payment.amount_eur} (plano ${payment.plan}) via SISP foi confirmado.\n\nEm anexo fica o recibo deste pagamento.\n\nA sua conta está activa até ${paidUntil.split('T')[0]}. Ao contrário do PayPal, o SISP não renova automaticamente -- volte a Definições > Facturação para pagar novamente antes dessa data.\n\nObrigado por usar a SalDesk.`,
       attachments,
     }).catch(() => {});
   }

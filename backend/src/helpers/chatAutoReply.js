@@ -11,7 +11,7 @@ const FUSO = 'Atlantic/Cape_Verde';
 const JANELA_SILENCIO_HORAS = 12;
 const MAX_TEXTO = 500;
 
-const TEXTO_PT = 'Obrigado pela sua mensagem. De momento estamos fora do horario de atendimento; responderemos assim que possivel.';
+const TEXTO_PT = 'Obrigado pela sua mensagem. De momento estamos fora do horário de atendimento; responderemos assim que possível.';
 const TEXTO_EN = 'Thank you for your message. We are currently outside our opening hours and will reply as soon as we can.';
 
 const HORA_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -29,7 +29,7 @@ function minutos(hhmm) {
 /* Valida e normaliza o que o operador envia. null/undefined = desligar (config nula). */
 function validarConfig(raw) {
   if (raw === null || raw === undefined) return { ok: true, config: null };
-  if (!ehObjecto(raw)) return { ok: false, error: 'Configuracao invalida' };
+  if (!ehObjecto(raw)) return { ok: false, error: 'Configuração inválida' };
   if (typeof raw.enabled !== 'boolean') return { ok: false, error: 'enabled tem de ser verdadeiro ou falso' };
 
   const dias = raw.days === undefined ? [1, 2, 3, 4, 5] : raw.days;
@@ -41,13 +41,13 @@ function validarConfig(raw) {
   if (typeof from !== 'string' || !HORA_RE.test(from) || typeof to !== 'string' || !HORA_RE.test(to)) {
     return { ok: false, error: 'from e to tem de estar no formato HH:MM' };
   }
-  if (minutos(to) === minutos(from)) return { ok: false, error: 'to tem de ser diferente de from (se for anterior, o horario atravessa a meia-noite)' };
+  if (minutos(to) === minutos(from)) return { ok: false, error: 'to tem de ser diferente de from (se for anterior, o horário atravessa a meia-noite)' };
 
   const textos = {};
   for (const chave of ['message_pt', 'message_en']) {
     const v = raw[chave] === undefined || raw[chave] === null ? '' : raw[chave];
     if (typeof v !== 'string' || v.trim().length > MAX_TEXTO) {
-      return { ok: false, error: `${chave} tem de ser texto com ate ${MAX_TEXTO} caracteres` };
+      return { ok: false, error: `${chave} tem de ser texto com até ${MAX_TEXTO} caracteres` };
     }
     textos[chave] = v.trim();
   }

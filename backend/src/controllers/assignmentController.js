@@ -31,16 +31,16 @@ async function listar(req, res, next) {
 async function criar(req, res, next) {
   try {
     const { reservation_id, staff_id, earnings_amount, notes_manager } = req.body;
-    if (!reservation_id) return res.status(400).json({ error: 'reservation_id e obrigatorio', code: 'MISSING_FIELDS' });
+    if (!reservation_id) return res.status(400).json({ error: 'reservation_id é obrigatório', code: 'MISSING_FIELDS' });
 
     let staff = null;
 
     const { data: reservation } = await supabaseAdmin.from('reservations').select('id, check_in, check_out, customer_name, units(name)').eq('id', reservation_id).eq('operator_id', req.operator.id).single();
-    if (!reservation) return res.status(404).json({ error: 'Reserva nao encontrada', code: 'NOT_FOUND' });
+    if (!reservation) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
 
     if (staff_id) {
       const { data } = await supabaseAdmin.from('staff').select('*').eq('id', staff_id).eq('operator_id', req.operator.id).single();
-      if (!data) return res.status(404).json({ error: 'Colaborador nao encontrado', code: 'NOT_FOUND' });
+      if (!data) return res.status(404).json({ error: 'Colaborador não encontrado', code: 'NOT_FOUND' });
       staff = data;
     }
 
@@ -73,7 +73,7 @@ async function mudarStatus(req, res, next) {
     const { status, notes_staff, notes_manager } = req.body;
     const { data: current } = await supabaseAdmin
       .from('job_assignments').select('*, staff(*)').eq('id', req.params.id).single();
-    if (!current) return res.status(404).json({ error: 'Nao encontrada', code: 'NOT_FOUND' });
+    if (!current) return res.status(404).json({ error: 'Não encontrada', code: 'NOT_FOUND' });
 
     const isOwnerOperator = req.operator && current.operator_id === req.operator.id;
     const isOwnerStaff    = req.staff && current.staff_id === req.staff.id;
@@ -82,7 +82,7 @@ async function mudarStatus(req, res, next) {
     }
 
     if (!TRANSITIONS[current.status]?.includes(status)) {
-      return res.status(400).json({ error: `Transicao ${current.status} -> ${status} invalida`, code: 'INVALID_TRANSITION' });
+      return res.status(400).json({ error: `Transicao ${current.status} -> ${status} inválida`, code: 'INVALID_TRANSITION' });
     }
 
     const updates = { status, updated_at: new Date().toISOString() };
@@ -111,7 +111,7 @@ async function criarComposta(req, res, next) {
   try {
     const { reservation_id, vehicle_id, guide_id, driver_id } = req.body;
     if (!reservation_id || !guide_id || !driver_id) {
-      return res.status(400).json({ error: 'reservation_id, guide_id e driver_id sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'reservation_id, guide_id e driver_id são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
     const isCombined = guide_id === driver_id;
@@ -157,11 +157,11 @@ async function criarComposta(req, res, next) {
 async function actualizarNotas(req, res, next) {
   try {
     const { notes_staff } = req.body;
-    if (!notes_staff) return res.status(400).json({ error: 'notes_staff e obrigatorio', code: 'MISSING_FIELDS' });
+    if (!notes_staff) return res.status(400).json({ error: 'notes_staff é obrigatório', code: 'MISSING_FIELDS' });
 
     const { data: current } = await supabaseAdmin
       .from('job_assignments').select('staff_id, operator_id').eq('id', req.params.id).single();
-    if (!current) return res.status(404).json({ error: 'Nao encontrada', code: 'NOT_FOUND' });
+    if (!current) return res.status(404).json({ error: 'Não encontrada', code: 'NOT_FOUND' });
 
     const isOwnerOperator = req.operator && current.operator_id === req.operator.id;
     const isOwnerStaff    = req.staff && current.staff_id === req.staff.id;
@@ -194,7 +194,7 @@ async function getAvailableStaff(req, res, next) {
 
     const unavailableIds = new Set((unavailable || []).map((u) => u.staff_id));
     const available = (allStaff || []).filter((s) => !unavailableIds.has(s.id));
-    return res.json({ data: available, message: 'Staff disponivel' });
+    return res.json({ data: available, message: 'Staff disponível' });
   } catch (err) { next(err); }
 }
 

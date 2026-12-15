@@ -59,7 +59,7 @@ async function obter(req, res, next) {
     ]);
 
     if (!clienteRes.data) {
-      return res.status(404).json({ error: 'Cliente nao encontrado', code: 'NOT_FOUND' });
+      return res.status(404).json({ error: 'Cliente não encontrado', code: 'NOT_FOUND' });
     }
 
     return res.json({
@@ -91,7 +91,7 @@ async function criar(req, res, next) {
     const emailNorm = (email || '').trim().toLowerCase();
     const nameNorm  = (name || '').trim();
     if (!emailNorm || !nameNorm) {
-      return res.status(400).json({ error: 'Nome e email sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'Nome e email são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
     const countryNorm = (country_code || '').trim().toUpperCase() || null;
@@ -180,7 +180,7 @@ async function actualizar(req, res, next) {
       .single();
 
     if (error || !data) {
-      return res.status(404).json({ error: 'Cliente nao encontrado', code: 'NOT_FOUND' });
+      return res.status(404).json({ error: 'Cliente não encontrado', code: 'NOT_FOUND' });
     }
 
     return res.json({ data, message: 'Cliente actualizado' });
@@ -289,11 +289,11 @@ async function importarCsv(req, res, next) {
         bom: true,
       });
     } catch {
-      return res.status(400).json({ error: 'Ficheiro CSV invalido', code: 'INVALID_CSV' });
+      return res.status(400).json({ error: 'Ficheiro CSV inválido', code: 'INVALID_CSV' });
     }
 
     if (linhas.length > 5000) {
-      return res.status(400).json({ error: 'Maximo de 5000 linhas por importacao', code: 'TOO_MANY_ROWS' });
+      return res.status(400).json({ error: 'Máximo de 5000 linhas por importação', code: 'TOO_MANY_ROWS' });
     }
 
     const operatorId = getOperatorId(req);
@@ -348,7 +348,7 @@ async function importarCsv(req, res, next) {
       }
     }
 
-    return res.json({ data: { imported, updated, skipped }, message: 'Importacao concluida' });
+    return res.json({ data: { imported, updated, skipped }, message: 'Importação concluída' });
   } catch (err) {
     next(err);
   }
@@ -375,11 +375,11 @@ async function enviarEmailCliente(req, res, next) {
     const assunto = String(req.body?.subject ?? '').trim();
     const mensagem = String(req.body?.body ?? '').trim();
     if (!assunto || !mensagem) {
-      return res.status(400).json({ error: 'Assunto e mensagem sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'Assunto e mensagem são obrigatórios', code: 'MISSING_FIELDS' });
     }
     if (assunto.length > MAX_ASSUNTO || mensagem.length > MAX_MENSAGEM) {
       return res.status(400).json({
-        error: `O assunto tem no maximo ${MAX_ASSUNTO} caracteres e a mensagem ${MAX_MENSAGEM}.`,
+        error: `O assunto tem no máximo ${MAX_ASSUNTO} caracteres e a mensagem ${MAX_MENSAGEM}.`,
         code: 'TOO_LONG',
       });
     }
@@ -391,9 +391,9 @@ async function enviarEmailCliente(req, res, next) {
       .eq('operator_id', getOperatorId(req))
       .maybeSingle();
     if (error) throw error;
-    if (!cliente) return res.status(404).json({ error: 'Cliente nao encontrado', code: 'NOT_FOUND' });
+    if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado', code: 'NOT_FOUND' });
     if (!cliente.email) {
-      return res.status(400).json({ error: 'Este cliente nao tem email.', code: 'NO_EMAIL' });
+      return res.status(400).json({ error: 'Este cliente não tem email.', code: 'NO_EMAIL' });
     }
 
     const nomeOperador = String(req.operator.name || '').trim() || 'SalDesk';

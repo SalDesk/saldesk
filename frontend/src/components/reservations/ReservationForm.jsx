@@ -126,11 +126,14 @@ export default function ReservationForm({ reservation, initial, units, operatorT
   const chaveEdicao = mudouLugar ? JSON.stringify(pedidoEdicao) : '';
   useEffect(() => {
     if (!chaveEdicao || !(Number(form.guests) >= 1)) { setOrcamento(null); return undefined; }
+    /* espera que se acabe de escrever: antes pedia o preco a cada tecla */
     let activo = true;
-    quoteReservation(reservation.id, JSON.parse(chaveEdicao))
-      .then((preco) => { if (activo) setOrcamento({ preco }); })
-      .catch((err) => { if (activo) setOrcamento({ erro: mensagemErro(err, t) }); });
-    return () => { activo = false; };
+    const espera = setTimeout(() => {
+      quoteReservation(reservation.id, JSON.parse(chaveEdicao))
+        .then((preco) => { if (activo) setOrcamento({ preco }); })
+        .catch((err) => { if (activo) setOrcamento({ erro: mensagemErro(err, t) }); });
+    }, 400);
+    return () => { activo = false; clearTimeout(espera); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chaveEdicao]);
 

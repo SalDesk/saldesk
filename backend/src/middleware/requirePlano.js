@@ -8,7 +8,7 @@ function requirePlano(minimo) {
     const nivel = NIVEL_PLANO[req.operator?.plan] || 0;
     if (nivel < exigido) {
       return res.status(403).json({
-        error: 'Esta funcionalidade nao esta incluida no plano actual.',
+        error: 'Esta funcionalidade não está incluída no plano actual.',
         code: 'PLAN_REQUIRED',
       });
     }

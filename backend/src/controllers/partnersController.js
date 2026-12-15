@@ -82,7 +82,7 @@ async function listar(req, res, next) {
 async function criar(req, res, next) {
   try {
     const { name } = req.body;
-    if (!name) return res.status(400).json({ error: 'Nome e obrigatorio', code: 'MISSING_FIELDS' });
+    if (!name) return res.status(400).json({ error: 'Nome é obrigatório', code: 'MISSING_FIELDS' });
     const invalido = erroValores(req.body);
     if (invalido) return res.status(400).json(invalido);
 
@@ -103,7 +103,7 @@ async function actualizar(req, res, next) {
       .eq('id', req.params.id).eq('operator_id', getOperatorId(req))
       .select().single();
     if (error) throw error;
-    if (!data) return res.status(404).json({ error: 'Parceiro nao encontrado', code: 'NOT_FOUND' });
+    if (!data) return res.status(404).json({ error: 'Parceiro não encontrado', code: 'NOT_FOUND' });
     return res.json({ data, message: 'Parceiro actualizado' });
   } catch (err) { next(err); }
 }
@@ -113,7 +113,7 @@ async function eliminar(req, res, next) {
     const operatorId = getOperatorId(req);
     const { data: linha } = await supabaseAdmin
       .from('partners').select('status, partnership_group_id, partner_operator_id, requested_by_operator_id, name').eq('id', req.params.id).eq('operator_id', operatorId).maybeSingle();
-    if (!linha) return res.status(404).json({ error: 'Parceiro nao encontrado', code: 'NOT_FOUND' });
+    if (!linha) return res.status(404).json({ error: 'Parceiro não encontrado', code: 'NOT_FOUND' });
 
     /* Um pedido pendente cancelado por qualquer um dos lados nao deve deixar
        a linha do outro lado pendurada -- apaga as duas. Uma parceria aceite
@@ -146,7 +146,7 @@ async function eliminar(req, res, next) {
 async function registarReserva(req, res, next) {
   try {
     const { direction, delta } = req.body;
-    if (!['sent', 'received'].includes(direction)) return res.status(400).json({ error: 'Direccao invalida', code: 'INVALID_DIRECTION' });
+    if (!['sent', 'received'].includes(direction)) return res.status(400).json({ error: 'Direcção inválida', code: 'INVALID_DIRECTION' });
     /* Inteiro de 1 a 1000 (sem delta conta 1); nunca negativo */
     const inc = delta === undefined || delta === null || delta === '' ? 1 : Number(delta);
     if (!Number.isInteger(inc) || inc < 1 || inc > 1000) {
@@ -155,7 +155,7 @@ async function registarReserva(req, res, next) {
 
     const { data: parceiro } = await supabaseAdmin
       .from('partners').select('bookings_sent, bookings_received, partner_operator_id').eq('id', req.params.id).eq('operator_id', getOperatorId(req)).maybeSingle();
-    if (!parceiro) return res.status(404).json({ error: 'Parceiro nao encontrado', code: 'NOT_FOUND' });
+    if (!parceiro) return res.status(404).json({ error: 'Parceiro não encontrado', code: 'NOT_FOUND' });
     if (parceiro.partner_operator_id) {
       return res.status(409).json({ error: 'Com operadores SalDesk, as reservas são contadas automaticamente', code: 'PARTNER_COUNTS_AUTOMATIC' });
     }
@@ -202,7 +202,7 @@ async function criarPedidoParceria(req, res, next) {
     const { partner_operator_id, partnership_type, commission_pct, avg_booking_value, message_pt, message_en } = req.body;
 
     if (!partner_operator_id) {
-      return res.status(400).json({ error: 'partner_operator_id e obrigatorio', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'partner_operator_id é obrigatório', code: 'MISSING_FIELDS' });
     }
     const invalido = erroValores(req.body);
     if (invalido) return res.status(400).json(invalido);
@@ -212,7 +212,7 @@ async function criarPedidoParceria(req, res, next) {
 
     const { data: alvo } = await supabaseAdmin
       .from('operators').select('id, name, operator_type').eq('id', partner_operator_id).eq('onboarding_complete', true).maybeSingle();
-    if (!alvo) return res.status(404).json({ error: 'Operador nao encontrado', code: 'NOT_FOUND' });
+    if (!alvo) return res.status(404).json({ error: 'Operador não encontrado', code: 'NOT_FOUND' });
 
     /* Este par tem sempre DUAS linhas (uma por lado) quando ja existe uma
        parceria pending/accepted -- .maybeSingle() falhava em silencio com
@@ -260,14 +260,14 @@ async function responderPedidoParceria(req, res, next) {
     const operatorId = getOperatorId(req);
     const { status } = req.body;
     if (!['accepted', 'rejected'].includes(status)) {
-      return res.status(400).json({ error: 'status invalido', code: 'INVALID_STATUS' });
+      return res.status(400).json({ error: 'status inválido', code: 'INVALID_STATUS' });
     }
 
     const { data: linha } = await supabaseAdmin
       .from('partners').select('*').eq('id', req.params.id).eq('operator_id', operatorId).maybeSingle();
-    if (!linha) return res.status(404).json({ error: 'Pedido nao encontrado', code: 'NOT_FOUND' });
+    if (!linha) return res.status(404).json({ error: 'Pedido não encontrado', code: 'NOT_FOUND' });
     if (linha.status !== 'pending') {
-      return res.status(400).json({ error: 'Este pedido ja foi respondido', code: 'ALREADY_RESPONDED' });
+      return res.status(400).json({ error: 'Este pedido já foi respondido', code: 'ALREADY_RESPONDED' });
     }
     if (linha.requested_by_operator_id === operatorId) {
       return res.status(403).json({ error: 'Não pode responder ao seu próprio pedido', code: 'FORBIDDEN' });

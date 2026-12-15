@@ -24,7 +24,7 @@ async function obter(req, res, next) {
       supabaseAdmin.from('staff').select('*').eq('id', req.params.id).eq('operator_id', req.operator.id).single(),
       supabaseAdmin.from('job_assignments').select('*, reservations(check_in, check_out, customer_name, units(name)), fleet(name, type)').eq('staff_id', req.params.id).order('created_at', { ascending: false }).limit(20),
     ]);
-    if (!staffRes.data) return res.status(404).json({ error: 'Colaborador nao encontrado', code: 'NOT_FOUND' });
+    if (!staffRes.data) return res.status(404).json({ error: 'Colaborador não encontrado', code: 'NOT_FOUND' });
     return res.json({ data: { ...staffRes.data, jobs: jobsRes.data || [] }, message: 'Colaborador encontrado' });
   } catch (err) { next(err); }
 }
@@ -35,7 +35,7 @@ async function criar(req, res, next) {
       name, role, phone, email, whatsapp,
       photo_url, skills, schedule, commission_pct, seller_zone, seller_tour_ids, hire_date,
     } = req.body;
-    if (!name || !role) return res.status(400).json({ error: 'Nome e cargo sao obrigatorios', code: 'MISSING_FIELDS' });
+    if (!name || !role) return res.status(400).json({ error: 'Nome e cargo são obrigatórios', code: 'MISSING_FIELDS' });
     const { data, error } = await supabaseAdmin
       .from('staff')
       .insert({
@@ -77,7 +77,7 @@ async function actualizar(req, res, next) {
     if (hire_date !== undefined)       updates.hire_date = hire_date;
     const { data, error } = await supabaseAdmin
       .from('staff').update(updates).eq('id', req.params.id).eq('operator_id', req.operator.id).select().single();
-    if (error || !data) return res.status(404).json({ error: 'Nao encontrado', code: 'NOT_FOUND' });
+    if (error || !data) return res.status(404).json({ error: 'Não encontrado', code: 'NOT_FOUND' });
     return res.json({ data, message: 'Colaborador actualizado' });
   } catch (err) { next(err); }
 }
@@ -132,7 +132,7 @@ async function setAvailability(req, res, next) {
       return res.status(403).json({ error: 'Acesso não autorizado', code: 'FORBIDDEN' });
     }
     const { dates } = req.body;
-    if (!Array.isArray(dates)) return res.status(400).json({ error: 'dates[] obrigatorio', code: 'MISSING_FIELDS' });
+    if (!Array.isArray(dates)) return res.status(400).json({ error: 'dates[] obrigatório', code: 'MISSING_FIELDS' });
     const operatorId = req.operator?.id || req.staff?.operator_id;
     const rows = dates.map((d) => ({
       staff_id: req.params.id, operator_id: operatorId,
@@ -149,7 +149,7 @@ async function savePushSubscription(req, res, next) {
   try {
     const { subscription } = req.body;
     await supabaseAdmin.from('staff').update({ push_subscription: subscription }).eq('id', req.params.id).eq('operator_id', req.operator.id);
-    return res.json({ data: null, message: 'Subscricao push guardada' });
+    return res.json({ data: null, message: 'Subscrição push guardada' });
   } catch (err) { next(err); }
 }
 
@@ -237,7 +237,7 @@ async function actualizarPerfilProprio(req, res, next) {
       .eq('id', req.staff.id)
       .select()
       .single();
-    if (error || !data) return res.status(404).json({ error: 'Nao encontrado', code: 'NOT_FOUND' });
+    if (error || !data) return res.status(404).json({ error: 'Não encontrado', code: 'NOT_FOUND' });
     return res.json({ data, message: 'Perfil actualizado' });
   } catch (err) { next(err); }
 }

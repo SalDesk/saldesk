@@ -20,7 +20,7 @@ function erro(message, code) {
 
 function chaveDoAmbiente(env = process.env) {
   const bruto = env.MESSAGING_ENCRYPTION_KEY;
-  if (!bruto) throw erro('MESSAGING_ENCRYPTION_KEY nao esta definida', 'NO_ENCRYPTION_KEY');
+  if (!bruto) throw erro('MESSAGING_ENCRYPTION_KEY não está definida', 'NO_ENCRYPTION_KEY');
   const chave = Buffer.from(bruto, 'base64');
   if (chave.length !== 32) throw erro('MESSAGING_ENCRYPTION_KEY tem de ter 32 bytes (base64)', 'BAD_ENCRYPTION_KEY');
   return chave;
@@ -44,7 +44,7 @@ function decifrar(cifrado, chave, aad) {
     return Buffer.concat([d.update(Buffer.from(partes[3], 'base64url')), d.final()]).toString('utf8');
   } catch (_) {
     // Chave errada, texto alterado ou ref trocado: nunca se distingue o motivo.
-    throw erro('Nao foi possivel decifrar o segredo', 'DECRYPT_FAILED');
+    throw erro('Não foi possível decifrar o segredo', 'DECRYPT_FAILED');
   }
 }
 

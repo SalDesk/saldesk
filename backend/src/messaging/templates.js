@@ -85,7 +85,7 @@ function validarTexto(gatilho, texto) {
     throw err;
   }
   if (gatilho === 'review_request' && !usaVariavel(texto, 'link_avaliacao')) {
-    const err = new Error('O pedido de avaliacao tem de incluir {link_avaliacao}');
+    const err = new Error('O pedido de avaliação tem de incluir {link_avaliacao}');
     err.status = 400;
     err.code = 'MISSING_REVIEW_LINK';
     throw err;
@@ -95,7 +95,7 @@ function validarTexto(gatilho, texto) {
 /* body vazio = volta ao texto por omissao. */
 async function guardarTemplate(operatorId, gatilho, idioma, body) {
   if (!GATILHOS.includes(gatilho) || !IDIOMAS.includes(idioma)) {
-    const err = new Error('Gatilho ou idioma invalido');
+    const err = new Error('Gatilho ou idioma inválido');
     err.status = 400;
     err.code = 'INVALID_TEMPLATE';
     throw err;
@@ -107,7 +107,7 @@ async function guardarTemplate(operatorId, gatilho, idioma, body) {
     return { custom: false, body: corpoPorOmissao(gatilho, idioma) };
   }
   if (texto.length > 1000) {
-    const err = new Error('Mensagem demasiado longa (maximo 1000 caracteres)');
+    const err = new Error('Mensagem demasiado longa (máximo 1000 caracteres)');
     err.status = 400;
     err.code = 'TEMPLATE_TOO_LONG';
     throw err;

@@ -72,7 +72,7 @@ async function obterConfig(operatorId) {
    manual = true: accao de uma pessoa no painel, nao espera pelas horas silenciosas. */
 async function enfileirar({ operatorId, bookingId = null, trigger, to, locale = 'pt', text, display = {}, dedupeKey, manual = false, optIn = false, templateParams = null, agora = new Date() }) {
   const e164 = paraE164(to);
-  if (!e164) throw erro(400, 'NO_PHONE', 'O cliente nao tem um numero de telefone valido');
+  if (!e164) throw erro(400, 'NO_PHONE', 'O cliente não tem um número de telefone válido');
   if (!text || !String(text).trim()) throw erro(400, 'EMPTY_MESSAGE', 'Mensagem vazia');
 
   const cfg = await obterConfig(operatorId);

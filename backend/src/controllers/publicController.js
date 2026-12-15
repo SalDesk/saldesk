@@ -1052,7 +1052,7 @@ async function discoverUnits(req, res, next) {
       enriched = enriched.slice(0, Math.min(parseInt(limit) || 9, 50));
     }
 
-    return res.json({ data: enriched, message: 'Servicos listados' });
+    return res.json({ data: enriched, message: 'Serviços listados' });
   } catch (err) {
     next(err);
   }
@@ -1386,7 +1386,7 @@ async function sendGuestChatMessage(req, res, next) {
     const { customer_id, token, name, email, phone, content } = req.body;
     const lang = req.body.lang === 'en' ? 'en' : 'pt';
     const trimmedContent = String(content || '').trim();
-    if (!trimmedContent) return res.status(400).json({ error: 'Mensagem obrigatoria', code: 'MISSING_FIELDS' });
+    if (!trimmedContent) return res.status(400).json({ error: 'Mensagem obrigatória', code: 'MISSING_FIELDS' });
     if (trimmedContent.length > 4000) return res.status(400).json({ error: 'Mensagem demasiado longa', code: 'TOO_LONG' });
 
     const { data: operator } = await supabaseAdmin
@@ -1408,7 +1408,7 @@ async function sendGuestChatMessage(req, res, next) {
       customer = existente;
     } else {
       if (!email || !String(email).trim()) {
-        return res.status(400).json({ error: 'Email obrigatorio', code: 'MISSING_FIELDS' });
+        return res.status(400).json({ error: 'Email obrigatório', code: 'MISSING_FIELDS' });
       }
       /* Email que ja e cliente: a mensagem nao e gravada e a conversa so abre com o
          codigo enviado para esse email (o widget guarda a mensagem e reenvia-a). */

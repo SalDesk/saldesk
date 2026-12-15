@@ -40,7 +40,7 @@ async function listar(req, res, next) {
 async function criar(req, res, next) {
   try {
     const { company, guests } = req.body;
-    if (!company || !guests) return res.status(400).json({ error: 'Empresa e numero de pessoas sao obrigatorios', code: 'MISSING_FIELDS' });
+    if (!company || !guests) return res.status(400).json({ error: 'Empresa e número de pessoas são obrigatórios', code: 'MISSING_FIELDS' });
 
     const { data, error } = await supabaseAdmin
       .from('groups').insert({ operator_id: getOperatorId(req), ...toRow(req.body) }).select().single();
@@ -57,7 +57,7 @@ async function actualizar(req, res, next) {
       .eq('id', req.params.id).eq('operator_id', getOperatorId(req))
       .select().single();
     if (error) throw error;
-    if (!data) return res.status(404).json({ error: 'Cotacao nao encontrada', code: 'NOT_FOUND' });
+    if (!data) return res.status(404).json({ error: 'Cotação não encontrada', code: 'NOT_FOUND' });
     return res.json({ data: toApi(data), message: 'Cotacao actualizada' });
   } catch (err) { next(err); }
 }
@@ -73,11 +73,11 @@ async function eliminar(req, res, next) {
 async function criarPagamento(req, res, next) {
   try {
     const { amount, date, note } = req.body;
-    if (!amount || Number(amount) <= 0) return res.status(400).json({ error: 'Montante invalido', code: 'INVALID_AMOUNT' });
+    if (!amount || Number(amount) <= 0) return res.status(400).json({ error: 'Montante inválido', code: 'INVALID_AMOUNT' });
 
     const { data: grupo } = await supabaseAdmin
       .from('groups').select('payments').eq('id', req.params.id).eq('operator_id', getOperatorId(req)).maybeSingle();
-    if (!grupo) return res.status(404).json({ error: 'Cotacao nao encontrada', code: 'NOT_FOUND' });
+    if (!grupo) return res.status(404).json({ error: 'Cotação não encontrada', code: 'NOT_FOUND' });
 
     const payments = [...(grupo.payments || []), { amount: Number(amount), date: date || new Date().toISOString().slice(0, 10), note: note || null }];
 

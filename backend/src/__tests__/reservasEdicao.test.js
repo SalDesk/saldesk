@@ -20,7 +20,7 @@ jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViaj
 jest.mock('../utils/urls', () => ({ frontendBase: jest.fn(() => 'https://app.saldesk.cv') }));
 jest.mock('../helpers/cancelamentoParceiro', () => ({ aoCancelarReservaDoVendedor: jest.fn(), aoCancelarReservaDoPrestador: jest.fn() }));
 
-const mockEstado = { reserva: null, unidades: {}, actualizacoes: [] };
+const mockEstado = { reserva: null, unidades: {}, actualizacoes: [], comissoes: [] };
 
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
@@ -41,6 +41,11 @@ jest.mock('../config/supabase', () => {
       if (tabela === 'units') {
         const u = mockEstado.unidades[b.filtros.id];
         return u && u.operator_id === b.filtros.operator_id ? { data: u, error: null } : { data: null, error: { code: 'PGRST116' } };
+      }
+      if (tabela === 'seller_commissions') {
+        const linhas = mockEstado.comissoes.filter((c) => Object.entries(b.filtros).every(([k, v]) => c[k] === v));
+        if (b.mudancas) linhas.forEach((c) => Object.assign(c, b.mudancas));
+        return { data: linhas.map((c) => ({ ...c })), error: null };
       }
       if (tabela === 'operators') return { data: { name: 'Sal Aventura', email: 'op@exemplo.cv', currency: 'EUR', language: 'pt' }, error: null };
       return { data: null, error: null };
@@ -89,6 +94,7 @@ async function chamar(fn, body = {}, id = 'r1') {
 beforeEach(() => {
   jest.clearAllMocks();
   mockEstado.actualizacoes = [];
+  mockEstado.comissoes = [];
   mockEstado.reserva = { ...RESERVA };
   mockEstado.unidades = {
     tour: unidade('tour', { time_slots: [{ time: '09:00', capacity: 8 }, { time: '14:00', capacity: 4 }] }),
@@ -245,6 +251,38 @@ describe('preco ao editar', () => {
     expect(mockEstado.reserva).toMatchObject({ total_price: 120, payment_status: 'partial' });
   });
 
+  it('paga sem valor registado: conta como paga pelo preco antigo e passa a parcial quando o preco sobe', async () => {
+    Object.assign(mockEstado.reserva, { payment_status: 'paid', amount_paid: null });
+    await chamar(actualizar, { guests: 4 });
+    expect(mockEstado.reserva).toMatchObject({ total_price: 160, amount_paid: 80, payment_status: 'partial' });
+  });
+  it('paga sem valor registado: se o preco desce continua paga, com o valor antigo', async () => {
+    Object.assign(mockEstado.reserva, { payment_status: 'paid', amount_paid: 0 });
+    await chamar(actualizar, { guests: 1 });
+    expect(mockEstado.reserva).toMatchObject({ total_price: 40, amount_paid: 80, payment_status: 'paid' });
+  });
+  it('por pagar e sem valor: nao inventa pagamento', async () => {
+    await chamar(actualizar, { guests: 4 });
+    expect(mockEstado.reserva).toMatchObject({ amount_paid: 0, payment_status: 'pending' });
+  });
+  it('a comissao do vendedor por pagar acompanha o preco novo', async () => {
+    mockEstado.comissoes = [{ id: 'c1', operator_id: 'op1', reservation_id: 'r1', status: 'pending', percentage: 10, amount: 8 }];
+    await chamar(actualizar, { guests: 4 });
+    expect(mockEstado.comissoes[0].amount).toBe(16);
+  });
+  it('comissao ja paga, ou de outra reserva, nao muda', async () => {
+    mockEstado.comissoes = [
+      { id: 'c1', operator_id: 'op1', reservation_id: 'r1', status: 'paid', percentage: 10, amount: 8 },
+      { id: 'c2', operator_id: 'op1', reservation_id: 'r2', status: 'pending', percentage: 10, amount: 8 },
+    ];
+    await chamar(actualizar, { guests: 4 });
+    expect(mockEstado.comissoes.map((c) => c.amount)).toEqual([8, 8]);
+  });
+  it('a pre-visualizacao nao mexe na comissao', async () => {
+    mockEstado.comissoes = [{ id: 'c1', operator_id: 'op1', reservation_id: 'r1', status: 'pending', percentage: 10, amount: 8 }];
+    await chamar(orcamentoEdicao, { guests: 4 });
+    expect(mockEstado.comissoes[0].amount).toBe(8);
+  });
   it('parcial que passa a cobrir o total fica pago', async () => {
     Object.assign(mockEstado.reserva, { amount_paid: 40, payment_status: 'partial' });
     await chamar(actualizar, { guests: 1 });

@@ -42,7 +42,7 @@ describe('segredos cifrados (AES-256-GCM)', () => {
   });
 
   test('a chave do ambiente tem de existir e ter 32 bytes', () => {
-    expect(() => secrets.chaveDoAmbiente({})).toThrow(/nao esta definida/);
+    expect(() => secrets.chaveDoAmbiente({})).toThrow(/não está definida/);
     expect(() => secrets.chaveDoAmbiente({ MESSAGING_ENCRYPTION_KEY: Buffer.alloc(16).toString('base64') })).toThrow(/32 bytes/);
     expect(secrets.chaveDoAmbiente({ MESSAGING_ENCRYPTION_KEY: chave.toString('base64') }).equals(chave)).toBe(true);
   });

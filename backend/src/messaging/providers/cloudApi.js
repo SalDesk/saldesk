@@ -157,7 +157,7 @@ function criarCloudApiProvider({
 
     const cred = await obterCredenciais(msg.operatorId);
     if (!cred?.phoneNumberId || !cred?.token) {
-      await alertar(`Cloud API sem credenciais para o operador ${msg.operatorId}: nao e possivel enviar.`);
+      await alertar(`Cloud API sem credenciais para o operador ${msg.operatorId}: não é possível enviar.`);
       return { status: 'retry', reason: 'credenciais_em_falta', retryAfterMs: RETRY_LONGO_MS };
     }
 

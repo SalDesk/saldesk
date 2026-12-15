@@ -13,9 +13,9 @@ const { enfileirar, resolverAgora, erro } = require('./outbox');
 const { paramsPara } = require('./metaTemplates');
 
 const ROTULOS_GATILHO = {
-  booking_confirmed: 'a confirmacao',
+  booking_confirmed: 'a confirmação',
   reminder_d1: 'o lembrete',
-  review_request: 'o pedido de avaliacao',
+  review_request: 'o pedido de avaliação',
 };
 
 async function carregarReserva(operatorId, reservationId) {
@@ -37,10 +37,10 @@ async function linhaExistente(operatorId, dedupeKey) {
 }
 
 async function enviarParaReserva({ operatorId, reservationId, trigger, resend = false }) {
-  if (!GATILHOS.includes(trigger)) throw erro(400, 'INVALID_TRIGGER', 'Tipo de mensagem invalido');
+  if (!GATILHOS.includes(trigger)) throw erro(400, 'INVALID_TRIGGER', 'Tipo de mensagem inválido');
 
   const reserva = await carregarReserva(operatorId, reservationId);
-  if (!reserva) throw erro(404, 'NOT_FOUND', 'Reserva nao encontrada');
+  if (!reserva) throw erro(404, 'NOT_FOUND', 'Reserva não encontrada');
 
   // Reserva de parceiro: o cliente e o operador vendedor, nao ha mensagens ao turista
   if (reserva.source === 'partner') {
@@ -48,7 +48,7 @@ async function enviarParaReserva({ operatorId, reservationId, trigger, resend = 
   }
 
   if (!ESTADOS_PERMITIDOS[trigger].includes(reserva.status)) {
-    throw erro(409, 'STATE_NOT_ALLOWED', `Nao e possivel enviar ${ROTULOS_GATILHO[trigger]} com a reserva em "${reserva.status}"`);
+    throw erro(409, 'STATE_NOT_ALLOWED', `Não é possível enviar ${ROTULOS_GATILHO[trigger]} com a reserva em "${reserva.status}"`);
   }
 
   // Idempotente: o mesmo gatilho para a mesma reserva devolve a mensagem que ja existe.

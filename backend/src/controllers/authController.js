@@ -50,7 +50,7 @@ async function register(req, res, next) {
 
       if (inviteError) throw inviteError;
       if (!inviteRow || inviteRow.uses >= inviteRow.max_uses) {
-        return res.status(400).json({ error: 'Codigo de convite invalido ou expirado', code: 'INVALID_INVITE' });
+        return res.status(400).json({ error: 'Código de convite inválido ou expirado', code: 'INVALID_INVITE' });
       }
       invite = inviteRow;
     } else {
@@ -60,7 +60,7 @@ async function register(req, res, next) {
       const { data: settingRow } = await supabaseAdmin
         .from('cms_settings').select('value').eq('key', 'invite_only').maybeSingle();
       if (settingRow?.value === 'true') {
-        return res.status(403).json({ error: 'Registo disponivel apenas por convite', code: 'INVITE_REQUIRED' });
+        return res.status(403).json({ error: 'Registo disponível apenas por convite', code: 'INVITE_REQUIRED' });
       }
     }
 
@@ -73,7 +73,7 @@ async function register(req, res, next) {
 
     if (error) {
       if (error.message.includes('already registered')) {
-        return res.status(409).json({ error: 'Email ja registado', code: 'EMAIL_EXISTS' });
+        return res.status(409).json({ error: 'Email já registado', code: 'EMAIL_EXISTS' });
       }
       return res.status(400).json({ error: error.message, code: 'REGISTER_ERROR' });
     }
@@ -144,7 +144,7 @@ async function login(req, res, next) {
         });
       }
       return res.status(401).json({
-        error: 'Credenciais invalidas',
+        error: 'Credenciais inválidas',
         code: 'INVALID_CREDENTIALS',
         attempts_remaining: Math.max(0, MAX_LOGIN_ATTEMPTS - newState.count),
       });
@@ -184,7 +184,7 @@ async function refresh(req, res, next) {
 
     const authJson = await supabaseTokenRequest('refresh_token', { refresh_token });
     if (!authJson.access_token || authJson.error) {
-      return res.status(401).json({ error: 'Sessao expirada, faca login novamente', code: 'INVALID_REFRESH_TOKEN' });
+      return res.status(401).json({ error: 'Sessão expirada, faça login novamente', code: 'INVALID_REFRESH_TOKEN' });
     }
 
     const { data: operator } = await supabaseAdmin
@@ -200,7 +200,7 @@ async function refresh(req, res, next) {
         user: authJson.user,
         operator: operator || null,
       },
-      message: 'Sessao renovada',
+      message: 'Sessão renovada',
     });
   } catch (err) {
     next(err);
@@ -220,7 +220,7 @@ async function logout(req, res, next) {
     if (token) {
       await supabaseAdmin.auth.admin.signOut(token);
     }
-    return res.json({ data: null, message: 'Sessao terminada' });
+    return res.json({ data: null, message: 'Sessão terminada' });
   } catch (err) {
     next(err);
   }
@@ -309,12 +309,12 @@ async function demoLogin(req, res, next) {
     const email = process.env.DEMO_OPERATOR_EMAIL;
     const password = process.env.DEMO_OPERATOR_PASSWORD;
     if (!email || !password) {
-      return res.status(503).json({ error: 'Conta de demonstracao nao configurada', code: 'DEMO_UNAVAILABLE' });
+      return res.status(503).json({ error: 'Conta de demonstração não configurada', code: 'DEMO_UNAVAILABLE' });
     }
 
     const authJson = await supabaseTokenRequest('password', { email, password });
     if (!authJson.access_token || authJson.error) {
-      return res.status(503).json({ error: 'Conta de demonstracao indisponivel', code: 'DEMO_UNAVAILABLE' });
+      return res.status(503).json({ error: 'Conta de demonstração indisponível', code: 'DEMO_UNAVAILABLE' });
     }
 
     const { data: operator } = await supabaseAdmin
@@ -335,7 +335,7 @@ async function demoLogin(req, res, next) {
         user: authJson.user,
         operator,
       },
-      message: 'Sessao de demonstracao iniciada',
+      message: 'Sessão de demonstração iniciada',
     });
   } catch (err) {
     next(err);

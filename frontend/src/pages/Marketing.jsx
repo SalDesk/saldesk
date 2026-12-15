@@ -5,6 +5,7 @@ import useAuthStore from '../store/authStore';
 import { useT } from '../i18n';
 import PageHeader from '../components/layout/PageHeader';
 import Tabs from '../components/ui/Tabs';
+import AvisoReservasFechadas from '../components/shared/AvisoReservasFechadas';
 import { loadPosts, savePosts } from './marketing/shared';
 import QrCodeTab from './marketing/QrCodeTab';
 import WidgetTab from './marketing/WidgetTab';
@@ -81,6 +82,8 @@ export default function Marketing() {
   return (
     <div>
       <PageHeader eyebrow={t('nav.sections.crescimento')} title={t('marketingPage.title')} subtitle={t('marketingPage.subtitle')} />
+
+      <AvisoReservasFechadas className="mb-6" />
 
       {/* Tabs */}
       <div className="mb-6">

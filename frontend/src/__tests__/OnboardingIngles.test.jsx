@@ -67,8 +67,8 @@ describe('Assistente de boas-vindas', () => {
     expect(screen.getByText(/o-seu-negocio/)).toBeInTheDocument();
     expect(portuguesNoEcra(ignorar)).toEqual([]);
     const moeda = screen.getByText('Currency').closest('div').querySelector('select');
-    expect([...moeda.options].map((o) => o.value)).toEqual(['EUR', 'CVE', 'USD']);
-    expect([...moeda.options].map((o) => o.textContent)).toEqual(['EUR — Euro', 'CVE — Escudo', 'USD — Dollar']);
+    expect([...moeda.options].map((o) => o.value)).toEqual(['EUR', 'CVE']);
+    expect([...moeda.options].map((o) => o.textContent)).toEqual(['EUR — Euro', 'CVE — Escudo']);
     fireEvent.change(screen.getByPlaceholderText('o-meu-negocio'), { target: { value: 'sal-kite' } });
     proximo('Continue');
 
@@ -110,7 +110,7 @@ describe('Assistente de boas-vindas', () => {
     await screen.findByText('Idioma, moeda e link de reserva');
     expect(screen.getByPlaceholderText('o-meu-negocio')).toBeInTheDocument();
     expect(screen.getByText(/o-seu-negocio/)).toBeInTheDocument();
-    expect(screen.getByText('USD — Dolar')).toBeInTheDocument();
+    expect(screen.getByText('CVE — Escudo')).toBeInTheDocument();
     expect(screen.getByText('Português')).toBeInTheDocument();
     expect(screen.getByText('Atlantic/Cape Verde (UTC-1)')).toBeInTheDocument();
     proximo('Continuar');

@@ -191,7 +191,7 @@ async function listarDaReserva(req, res, next) {
     const me = getOperatorId(req);
     const reservationId = req.query?.reservation_id;
     if (!reservationId) {
-      return res.status(400).json({ error: 'reservation_id e obrigatorio', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'reservation_id é obrigatório', code: 'MISSING_FIELDS' });
     }
 
     const { data: linhas, error } = await supabaseAdmin

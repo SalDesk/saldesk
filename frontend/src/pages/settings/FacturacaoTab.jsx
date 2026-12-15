@@ -115,6 +115,14 @@ export default function FacturacaoTab() {
 
   const paidUntil = operator?.plan_paid_until ? new Date(operator.plan_paid_until) : null;
   const hasActiveSubscription = operator?.plan_status === 'active' && !!operator?.paypal_subscription_id;
+  /* Com PayPal, o mes gratis de indicacao fica depois da proxima cobranca: a data da cobranca e um mes
+     depois do ultimo pagamento, e o que passa disso sao dias guardados */
+  const ultimoPaypal = history.find((p) => p.gateway === 'paypal' && p.status === 'completed' && p.completed_at);
+  const umMesDepois = ultimoPaypal ? new Date(ultimoPaypal.completed_at) : null;
+  if (umMesDepois) umMesDepois.setMonth(umMesDepois.getMonth() + 1);
+  const diasGuardados = hasActiveSubscription && paidUntil && umMesDepois > new Date()
+    ? Math.round((paidUntil - umMesDepois) / 86400000) : 0;
+  const temGuardados = diasGuardados > 5;
   const periodoAcabou = isPaidPeriodOver();
   const cancelada = operator?.plan_status === 'cancelled';
 
@@ -128,7 +136,10 @@ export default function FacturacaoTab() {
             {isInTrial() && <p className="text-xs font-body text-n-500 mt-1">{t('settings.facturacao.trialDaysLeft', { n: trialDaysLeft() })}</p>}
             {isTrialExpired() && <p className="text-xs font-body text-[var(--error)] mt-1">{t('settings.facturacao.trialEnded')}</p>}
             {hasActiveSubscription && paidUntil && (
-              <p className="text-xs font-body text-n-500 mt-1">{t('settings.facturacao.renewsOn', { date: formatarData(paidUntil) })}</p>
+              <p className="text-xs font-body text-n-500 mt-1">{t('settings.facturacao.renewsOn', { date: formatarData(temGuardados ? umMesDepois : paidUntil) })}</p>
+            )}
+            {temGuardados && (
+              <p className="text-xs font-body text-n-500 mt-1">{t('settings.facturacao.freeDaysSaved', { n: diasGuardados })}</p>
             )}
             {periodoAcabou && (
               <p className="text-xs font-body text-[var(--error)] mt-1">{t('settings.facturacao.periodEnded', { date: formatarData(paidUntil) })}</p>

@@ -17,7 +17,7 @@ function criarAlertador({ enviar, para, intervaloMs = INTERVALO_MS, agora = () =
       await enviar({
         to: para,
         subject: 'SalDesk: alerta da camada de mensagens (OpenWA)',
-        text: `${motivo}\n\nO OpenWA so e usado internamente pela Wandr. Enquanto a sessao estiver em baixo, as mensagens ficam em fila e tentam de novo sozinhas.\n\n(Este alerta repete-se no maximo uma vez por hora.)`,
+        text: `${motivo}\n\nO OpenWA só é usado internamente pela Wandr. Enquanto a sessão estiver em baixo, as mensagens ficam em fila e tentam de novo sozinhas.\n\n(Este alerta repete-se no máximo uma vez por hora.)`,
       });
       return true;
     } catch (err) {

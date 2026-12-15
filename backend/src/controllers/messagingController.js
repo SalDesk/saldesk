@@ -46,7 +46,7 @@ async function enviarParaReserva(req, res, next) {
     const data = await service.enviarParaReserva({
       operatorId: getOperatorId(req), reservationId, trigger, resend: resend === true,
     });
-    return res.status(data.created ? 201 : 200).json({ data, message: data.created ? 'Mensagem preparada' : 'Mensagem ja preparada' });
+    return res.status(data.created ? 201 : 200).json({ data, message: data.created ? 'Mensagem preparada' : 'Mensagem já preparada' });
   } catch (err) { next(err); }
 }
 
@@ -56,7 +56,7 @@ async function marcarAberto(req, res, next) {
     const operatorId = getOperatorId(req);
     const { data: linha } = await supabaseAdmin
       .from('message_outbox').select('id, booking_id').eq('id', req.params.id).eq('operator_id', operatorId).maybeSingle();
-    if (!linha) return res.status(404).json({ error: 'Mensagem nao encontrada', code: 'NOT_FOUND' });
+    if (!linha) return res.status(404).json({ error: 'Mensagem não encontrada', code: 'NOT_FOUND' });
     if (linha.booking_id && !(await podeAceder(req, linha.booking_id))) {
       return res.status(403).json({ error: 'Acesso negado', code: 'FORBIDDEN' });
     }

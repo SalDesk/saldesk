@@ -18,6 +18,8 @@ import { CopyButton, SaveBanner, CARTAO, CAIXA, TITULO } from './shared';
 import { COR_ORIGINAL, corValida } from '../../utils/brandPalette';
 import { mensagemErro } from '../../utils/mensagemErro';
 import { useT } from '../../i18n';
+import usePlan from '../../hooks/usePlan';
+import AvisoReservasFechadas from '../../components/shared/AvisoReservasFechadas';
 
 /* ─────────────────────────────────────────────────────────
    TAB 2 — PERFIL PUBLICO
@@ -36,6 +38,10 @@ const DIAS_CHAT = [
   { v: 1, l: 'mon' }, { v: 2, l: 'tue' }, { v: 3, l: 'wed' }, { v: 4, l: 'thu' },
   { v: 5, l: 'fri' }, { v: 6, l: 'sat' }, { v: 0, l: 'sun' },
 ];
+/* Textos de cada pergunta frequente; pergunta e resposta vao aos pares por lingua (o servidor confirma) */
+const CAMPOS_FAQ = ['question_pt', 'question_en', 'answer_pt', 'answer_en'];
+const faqIncompleta = (f) => ['pt', 'en'].some(l => !!(f[`question_${l}`] || '').trim() !== !!(f[`answer_${l}`] || '').trim());
+
 const CHAT_PADRAO = { enabled: false, days: [1, 2, 3, 4, 5], from: '09:00', to: '18:00', message_pt: '', message_en: '' };
 /* Igual ao texto de chatAutoReply.js no backend, mas aqui com acentos (a copia do backend nao tem). */
 const TEXTO_CHAT_PT = 'Obrigado pela sua mensagem. De momento estamos fora do horário de atendimento; responderemos assim que possível.';
@@ -99,7 +105,11 @@ export default function PerfilPublicoTab({ operator }) {
   const [corMarca, setCorMarca] = useState(operator?.brand_color || '');
 
   /* marketing — loaded separately */
-  const [bookingLink, setBookingLink] = useState('');
+  const [linkServidor, setBookingLink] = useState('');
+  const { isPlanBlocked } = usePlan();
+  /* Com o plano parado o servidor nao da o link: mostra-se o endereco na mesma */
+  const slugReservas = operator?.booking_link_slug || operator?.slug;
+  const bookingLink = linkServidor || (isPlanBlocked() && slugReservas ? `${window.location.origin}/book/${slugReservas}` : '');
   const [widget,      setWidget]      = useState('');
   const apiBase   = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api/v1').replace('/api/v1', '');
   const qrcodeUrl = operator?.booking_link_slug || operator?.slug ? `${apiBase}/api/v1/public/${operator.booking_link_slug || operator.slug}/qrcode` : null;
@@ -182,7 +192,7 @@ export default function PerfilPublicoTab({ operator }) {
       cancellation_policy_en: cancelPolicyEn,
       free_cancellation_hours: horasCancel === '' ? null : Number(horasCancel),
       auto_confirm_bookings: autoConfirm,
-      custom_faqs: faqs.filter(f => f.question_pt || f.question_en),
+      custom_faqs: faqs.filter(f => CAMPOS_FAQ.some(c => (f[c] || '').trim())),
       /* null quando nunca foi configurado e esta desligado (nao escreve valores por omissao) */
       chat_auto_reply: chatAuto.enabled || operator?.chat_auto_reply ? chatAuto : null,
       /* null repoe a cor original */
@@ -202,6 +212,8 @@ export default function PerfilPublicoTab({ operator }) {
     try {
       const payload = montarPayload();
       const alterados = camposAlterados(baseRef.current, payload);
+      /* so trava se as perguntas mudaram: uma incompleta antiga nao impede gravar o resto */
+      if (alterados.custom_faqs && faqs.some(faqIncompleta)) { setErro(t('settings.perfil.faqIncompleteSave')); return; }
       if (Object.keys(alterados).length) {
         const updated = await updateOperator(alterados);
         setOperator(updated);
@@ -403,13 +415,14 @@ export default function PerfilPublicoTab({ operator }) {
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <Input label={t('settings.perfil.questionPt')} aria-label={t('settings.perfil.questionPtAria', { n: i + 1 })} value={f.question_pt} onChange={e => updateFaq(i, 'question_pt', e.target.value)} />
-                <Input label={t('settings.perfil.questionEn')} aria-label={t('settings.perfil.questionEnAria', { n: i + 1 })} value={f.question_en} onChange={e => updateFaq(i, 'question_en', e.target.value)} />
+                <Input label={t('settings.perfil.questionPt')} aria-label={t('settings.perfil.questionPtAria', { n: i + 1 })} value={f.question_pt} maxLength={200} onChange={e => updateFaq(i, 'question_pt', e.target.value)} />
+                <Input label={t('settings.perfil.questionEn')} aria-label={t('settings.perfil.questionEnAria', { n: i + 1 })} value={f.question_en} maxLength={200} onChange={e => updateFaq(i, 'question_en', e.target.value)} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <Textarea label={t('settings.perfil.answerPt')} aria-label={t('settings.perfil.answerPtAria', { n: i + 1 })} rows={2} value={f.answer_pt} onChange={e => updateFaq(i, 'answer_pt', e.target.value)} />
-                <Textarea label={t('settings.perfil.answerEn')} aria-label={t('settings.perfil.answerEnAria', { n: i + 1 })} rows={2} value={f.answer_en} onChange={e => updateFaq(i, 'answer_en', e.target.value)} />
+                <Textarea label={t('settings.perfil.answerPt')} aria-label={t('settings.perfil.answerPtAria', { n: i + 1 })} rows={2} value={f.answer_pt} maxLength={2000} onChange={e => updateFaq(i, 'answer_pt', e.target.value)} />
+                <Textarea label={t('settings.perfil.answerEn')} aria-label={t('settings.perfil.answerEnAria', { n: i + 1 })} rows={2} value={f.answer_en} maxLength={2000} onChange={e => updateFaq(i, 'answer_en', e.target.value)} />
               </div>
+              {faqIncompleta(f) && <p className="text-xs font-body text-[var(--error)]">{t('settings.perfil.faqIncomplete')}</p>}
             </div>
           ))}
           <Button type="button" variant="secondary" icon={Plus} size="sm" className="min-h-11 md:min-h-0" onClick={addFaq}>
@@ -434,6 +447,7 @@ export default function PerfilPublicoTab({ operator }) {
       {/* Marketing tools */}
       <section className={CARTAO}>
         <h2 className={`${TITULO} mb-4`}>{t('settings.perfil.marketingTitle')}</h2>
+        <AvisoReservasFechadas className="mb-4" />
         <div className="space-y-4">
           <div>
             <h3 className={ETIQUETA}>

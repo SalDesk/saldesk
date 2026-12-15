@@ -4,11 +4,33 @@ const { enviarEmail } = require('../helpers/emailHelper');
 const { operatorWelcomeEmail } = require('../helpers/emailTemplates');
 const { validarConfig } = require('../helpers/chatAutoReply');
 const { validarCor } = require('../helpers/brandColor');
+const { validarPerguntas } = require('../helpers/perguntasOperador');
 
 const VALID_TYPES = ['hotel', 'activity', 'rentacar', 'restaurant'];
 
+const MOEDAS = ['CVE', 'EUR'];
+/* So pt e en tem efeito (emails e mensagens aos clientes so existem nestas duas) */
+const IDIOMAS = ['pt', 'en'];
+
+const MAX_SLUG = 60;
+/* /book/success e /book/cancel sao paginas da app (retorno do pagamento) */
+const SLUGS_RESERVADOS = ['success', 'cancel'];
+
+/* "São João & Filhos" -> "sao-joao-filhos" (os acentos caem, as letras ficam) */
 function limparSlug(s) {
-  return (s || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  return (typeof s === 'string' ? s : '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-/, '').slice(0, MAX_SLUG).replace(/-$/, '');
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RESPOSTA_ILHA = { error: 'Ilha inválida. Escolha uma ilha da lista.', code: 'INVALID_ISLAND' };
+/* Vazio = sem ilha. Uma ilha que nao existe dava erro 500 (chave estrangeira). */
+async function ilhaValida(islandId) {
+  if (!islandId) return true;
+  if (typeof islandId !== 'string' || !UUID.test(islandId)) return false;
+  const { data, error } = await supabaseAdmin.from('islands').select('id').eq('id', islandId).maybeSingle();
+  if (error) throw error;
+  return !!data;
 }
 
 /* Gera slug unico — tenta base, depois base-XXXX com sufixo aleatorio */
@@ -20,7 +42,7 @@ async function gerarSlugUnico(base, excludeId = null) {
     let q = supabaseAdmin.from('operators').select('id').eq('slug', candidato);
     if (excludeId) q = q.neq('id', excludeId);
     const { data } = await q.maybeSingle();
-    if (!data) return candidato;
+    if (!data && !SLUGS_RESERVADOS.includes(candidato)) return candidato;
     const sufixo = Math.random().toString(36).slice(2, 6);
     candidato = `${limparSlug(base)}-${sufixo}`;
   }
@@ -37,11 +59,19 @@ async function createOperator(req, res, next) {
             slug, language, currency, timezone, island_id } = req.body;
 
     if (!name || !operator_type) {
-      return res.status(400).json({ error: 'Nome e tipo sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'Nome e tipo são obrigatórios', code: 'MISSING_FIELDS' });
     }
     if (!VALID_TYPES.includes(operator_type)) {
-      return res.status(400).json({ error: 'Tipo de operador invalido', code: 'INVALID_TYPE' });
+      return res.status(400).json({ error: 'Tipo de operador inválido', code: 'INVALID_TYPE' });
     }
+
+    if (language && !IDIOMAS.includes(language)) {
+      return res.status(400).json({ error: 'Idioma inválido (pt ou en)', code: 'INVALID_LANGUAGE' });
+    }
+    if (currency && !MOEDAS.includes(currency)) {
+      return res.status(400).json({ error: 'Moeda inválida (CVE ou EUR)', code: 'INVALID_CURRENCY' });
+    }
+    if (!(await ilhaValida(island_id))) return res.status(400).json(RESPOSTA_ILHA);
 
     const slugFinal = await gerarSlugUnico(slug || name);
 
@@ -87,14 +117,10 @@ async function createOperator(req, res, next) {
   }
 }
 
-const MOEDAS = ['CVE', 'EUR'];
-/* So pt e en tem efeito (emails e mensagens aos clientes so existem nestas duas) */
-const IDIOMAS = ['pt', 'en'];
-
 async function updateOperator(req, res, next) {
   try {
     if (!req.operator) {
-      return res.status(404).json({ error: 'Perfil de operador nao encontrado', code: 'NOT_FOUND' });
+      return res.status(404).json({ error: 'Perfil de operador não encontrado', code: 'NOT_FOUND' });
     }
 
     const { name, operator_type, phone, whatsapp, address, description,
@@ -123,7 +149,7 @@ async function updateOperator(req, res, next) {
     let horasCancelamento;
     if (free_cancellation_hours !== undefined) {
       const h = validarHorasCancelamento(free_cancellation_hours);
-      if (!h.ok) return res.status(400).json({ error: 'Prazo de cancelamento invalido', code: 'INVALID_FREE_CANCELLATION' });
+      if (!h.ok) return res.status(400).json({ error: 'Prazo de cancelamento inválido', code: 'INVALID_FREE_CANCELLATION' });
       horasCancelamento = h.valor;
     }
     if (auto_confirm_bookings !== undefined && typeof auto_confirm_bookings !== 'boolean') {
@@ -135,6 +161,23 @@ async function updateOperator(req, res, next) {
     }
     if (language !== undefined && !IDIOMAS.includes(language)) {
       return res.status(400).json({ error: 'Idioma inválido (pt ou en)', code: 'INVALID_LANGUAGE' });
+    }
+
+    if (island_id !== undefined && !(await ilhaValida(island_id))) return res.status(400).json(RESPOSTA_ILHA);
+
+    /* O endereco so muda se vier outro. Vazio mantem o actual (o registo envia-o vazio entre passos;
+       antes trocava-o pelo nome). */
+    const slugVazio = slug === undefined || slug === null || (typeof slug === 'string' && !slug.trim());
+    const mudaSlug = !slugVazio && slug !== req.operator.slug;
+    if (mudaSlug && !limparSlug(slug)) {
+      return res.status(400).json({ error: 'O endereço da página precisa de letras ou números.', code: 'INVALID_SLUG' });
+    }
+
+    let perguntas;
+    if (custom_faqs !== undefined) {
+      const p = validarPerguntas(custom_faqs);
+      if (!p.ok) return res.status(400).json({ error: p.error, code: 'INVALID_FAQS' });
+      perguntas = p.perguntas;
     }
 
     /* Moeda: so CVE ou EUR (os pagamentos so sabem estas). Os precos dos servicos e o total das
@@ -173,7 +216,7 @@ async function updateOperator(req, res, next) {
     if (cover_images !== undefined)      updates.cover_images = cover_images;
     if (business_name !== undefined)     updates.business_name = business_name;
     if (tagline !== undefined)           updates.tagline = tagline;
-    if (custom_faqs !== undefined && Array.isArray(custom_faqs)) updates.custom_faqs = custom_faqs;
+    if (custom_faqs !== undefined)       updates.custom_faqs = perguntas;
     if (cancellation_policy_pt !== undefined) updates.cancellation_policy_pt = cancellation_policy_pt;
     if (cancellation_policy_en !== undefined) updates.cancellation_policy_en = cancellation_policy_en;
     if (chat_auto_reply !== undefined)   updates.chat_auto_reply = chatAutoReply;
@@ -184,8 +227,8 @@ async function updateOperator(req, res, next) {
       updates.page_config = page_config;
     }
 
-    if (slug !== undefined) {
-      const slugFinal = await gerarSlugUnico(slug || req.operator.name, req.operator.id);
+    if (mudaSlug) {
+      const slugFinal = await gerarSlugUnico(slug, req.operator.id);
       if (slugFinal !== req.operator.slug) updates.slug = slugFinal;
     }
 
@@ -217,7 +260,7 @@ async function getStatus(req, res) {
 async function markTourSeen(req, res, next) {
   try {
     if (!req.operator) {
-      return res.status(404).json({ error: 'Perfil de operador nao encontrado', code: 'NOT_FOUND' });
+      return res.status(404).json({ error: 'Perfil de operador não encontrado', code: 'NOT_FOUND' });
     }
     /* Sempre now() no servidor -- nunca aceitar um timestamp vindo do
        cliente para este tipo de flag "vista/nao vista". */
@@ -228,7 +271,7 @@ async function markTourSeen(req, res, next) {
       .select()
       .single();
     if (error) throw error;
-    return res.json({ data, message: 'Tour marcado como concluido' });
+    return res.json({ data, message: 'Tour marcado como concluído' });
   } catch (err) {
     next(err);
   }

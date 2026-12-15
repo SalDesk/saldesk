@@ -35,7 +35,7 @@ async function criarDespesa(req, res, next) {
   try {
     const { category, amount, currency, date, staff_id, is_recurring, notes, receipt_url } = req.body;
     if (!category || amount === undefined || !date) {
-      return res.status(400).json({ error: 'category, amount e date sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'category, amount e date são obrigatórios', code: 'MISSING_FIELDS' });
     }
     const invalido = erroValorMoeda(amount, currency);
     if (invalido) return res.status(400).json(invalido);
@@ -82,7 +82,7 @@ async function actualizarDespesa(req, res, next) {
       .select()
       .maybeSingle();
     if (error) throw error;
-    if (!data) return res.status(404).json({ error: 'Despesa nao encontrada', code: 'NOT_FOUND' });
+    if (!data) return res.status(404).json({ error: 'Despesa não encontrada', code: 'NOT_FOUND' });
     return res.json({ data, message: 'Despesa actualizada' });
   } catch (err) { next(err); }
 }
@@ -112,7 +112,7 @@ async function listarSalaryConfigs(req, res, next) {
     for (const c of data || []) {
       byStaff[c.staff_id] = { base: Number(c.base), food: Number(c.food), transport: Number(c.transport), inps_pct: Number(c.inps_pct) };
     }
-    return res.json({ data: byStaff, message: 'Configuracao salarial' });
+    return res.json({ data: byStaff, message: 'Configuração salarial' });
   } catch (err) { next(err); }
 }
 
@@ -121,7 +121,7 @@ async function actualizarSalaryConfig(req, res, next) {
     const { staffId } = req.params;
     const operatorId = getOperatorId(req);
     if (!(await staffPertenceAoOperador(staffId, operatorId))) {
-      return res.status(404).json({ error: 'Colaborador nao encontrado', code: 'NOT_FOUND' });
+      return res.status(404).json({ error: 'Colaborador não encontrado', code: 'NOT_FOUND' });
     }
     const { base, food, transport, inps_pct } = req.body;
     const { data, error } = await supabaseAdmin
@@ -138,7 +138,7 @@ async function actualizarSalaryConfig(req, res, next) {
       .select()
       .single();
     if (error) throw error;
-    return res.json({ data, message: 'Configuracao salarial actualizada' });
+    return res.json({ data, message: 'Configuração salarial actualizada' });
   } catch (err) { next(err); }
 }
 
@@ -155,7 +155,7 @@ async function listarSalaryPayments(req, res, next) {
     const mapped = (data || []).map(p => ({
       id: p.id, staffId: p.staff_id, staffName: p.staff?.name, month: p.month, year: p.year, amount: Number(p.amount), paid_at: p.paid_at,
     }));
-    return res.json({ data: mapped, message: 'Pagamentos de salario' });
+    return res.json({ data: mapped, message: 'Pagamentos de salário' });
   } catch (err) { next(err); }
 }
 
@@ -163,11 +163,11 @@ async function criarSalaryPayment(req, res, next) {
   try {
     const { staffId, month, year, amount } = req.body;
     if (!staffId || !month || !year || amount === undefined) {
-      return res.status(400).json({ error: 'staffId, month, year e amount sao obrigatorios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'staffId, month, year e amount são obrigatórios', code: 'MISSING_FIELDS' });
     }
     const operatorId = getOperatorId(req);
     if (!(await staffPertenceAoOperador(staffId, operatorId))) {
-      return res.status(404).json({ error: 'Colaborador nao encontrado', code: 'NOT_FOUND' });
+      return res.status(404).json({ error: 'Colaborador não encontrado', code: 'NOT_FOUND' });
     }
     const { data, error } = await supabaseAdmin
       .from('salary_payments')
@@ -192,7 +192,7 @@ async function obterObligations(req, res, next) {
       .eq('operator_id', getOperatorId(req))
       .maybeSingle();
     if (error) throw error;
-    return res.json({ data: data?.data || {}, message: 'Obrigacoes financeiras' });
+    return res.json({ data: data?.data || {}, message: 'Obrigações financeiras' });
   } catch (err) { next(err); }
 }
 
@@ -204,7 +204,7 @@ async function actualizarObligations(req, res, next) {
       .select('data')
       .single();
     if (error) throw error;
-    return res.json({ data: data.data, message: 'Obrigacoes actualizadas' });
+    return res.json({ data: data.data, message: 'Obrigações actualizadas' });
   } catch (err) { next(err); }
 }
 

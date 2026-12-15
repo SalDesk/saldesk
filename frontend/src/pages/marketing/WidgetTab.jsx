@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useT } from '../../i18n';
+import usePlan from '../../hooks/usePlan';
 import { CopyBtn, CARTAO, CAIXA } from './shared';
 
 /* O codigo vem do servidor (GET /marketing/widget-code): um iframe da pagina publica do operador
@@ -41,6 +42,7 @@ function PreviewWidget({ slug }) {
 /* ── WidgetTab ── */
 export default function WidgetTab({ widgetCode, slug }) {
   const t = useT();
+  const { isPlanBlocked } = usePlan();
   const [previewMode, setPreviewMode] = useState(false);
   const codigo = typeof widgetCode === 'string' ? widgetCode : '';
 
@@ -67,7 +69,7 @@ export default function WidgetTab({ widgetCode, slug }) {
           </div>
         ) : (
           <div className={`${CAIXA} px-4 py-6 text-center`}>
-            <p className="text-sm font-body text-n-600">{t('marketingPage.widget.failed')}</p>
+            <p className="text-sm font-body text-n-600">{t(isPlanBlocked() ? 'marketingPage.widget.blocked' : 'marketingPage.widget.failed')}</p>
           </div>
         )}
       </div>

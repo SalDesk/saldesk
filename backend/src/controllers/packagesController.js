@@ -40,7 +40,7 @@ async function listar(req, res, next) {
 async function criar(req, res, next) {
   try {
     const { name_pt, price } = req.body;
-    if (!name_pt || price === undefined) return res.status(400).json({ error: 'Nome e preco sao obrigatorios', code: 'MISSING_FIELDS' });
+    if (!name_pt || price === undefined) return res.status(400).json({ error: 'Nome e preço são obrigatórios', code: 'MISSING_FIELDS' });
 
     const { data, error } = await supabaseAdmin
       .from('packages').insert({ operator_id: getOperatorId(req), ...toRow(req.body) }).select().single();
@@ -57,7 +57,7 @@ async function actualizar(req, res, next) {
       .eq('id', req.params.id).eq('operator_id', getOperatorId(req))
       .select().single();
     if (error) throw error;
-    if (!data) return res.status(404).json({ error: 'Pacote nao encontrado', code: 'NOT_FOUND' });
+    if (!data) return res.status(404).json({ error: 'Pacote não encontrado', code: 'NOT_FOUND' });
     return res.json({ data: toApi(data), message: 'Pacote actualizado' });
   } catch (err) { next(err); }
 }

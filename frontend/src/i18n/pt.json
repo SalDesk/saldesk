@@ -89,6 +89,8 @@
     "fromPrice": "Plano {{plan}} a partir de",
     "pricePerMonth": "€{{price}}/mês",
     "viewPlans": "Ver planos de subscrição",
+    "bookingsClosedTitle": "Reservas online fechadas",
+    "bookingsClosedBody": "Com o plano parado, os clientes abrem a sua página e o widget, mas não conseguem reservar. Renove o plano para voltar a receber reservas.",
     "fallback": "Funcionalidade disponível num plano superior.",
     "features": {
       "colaboradores": "Gere a tua equipa, atribui trabalhos e acompanha o desempenho de cada colaborador.",
@@ -851,6 +853,9 @@
       "INVALID_LANGUAGE": "Idioma inválido (PT ou EN).",
       "INVALID_NAME": "O nome não pode ficar vazio.",
       "INVALID_ID": "Identificador inválido.",
+      "INVALID_ISLAND": "Ilha inválida. Escolha uma ilha da lista.",
+      "INVALID_SLUG": "O endereço da página precisa de letras ou números.",
+      "INVALID_FAQS": "Perguntas frequentes inválidas: cada pergunta precisa da resposta na mesma língua.",
       "INVALID_COUNTRY": "O país tem de ser um código de 2 letras (ex.: PT, CV).",
       "INVALID_DELTA": "Número de reservas inválido.",
       "INVALID_COMMISSION": "A comissão tem de estar entre 0 e 50 %.",
@@ -1064,6 +1069,8 @@
       "saveError": "Erro ao guardar o perfil",
       "logoUploadError": "Erro ao carregar o logótipo. Tente novamente.",
       "chatErrorDays": "Escolha pelo menos um dia de atendimento.",
+      "faqIncomplete": "Cada pergunta precisa da resposta na mesma língua.",
+      "faqIncompleteSave": "Há perguntas frequentes incompletas: preencha a pergunta e a resposta na mesma língua, ou remova-as.",
       "chatErrorHours": "A hora de fecho tem de ser diferente da hora de abertura.",
       "colorErrorLight": "Esta cor é demasiado clara: o texto branco não se leria bem. Escolha uma cor mais escura.",
       "colorErrorFormat": "Use o formato #rrggbb (por exemplo #0d5470).",
@@ -1181,6 +1188,7 @@
       "trialDaysLeft": "{{n}} dias restantes no período de avaliação",
       "trialEnded": "Período de avaliação terminado",
       "renewsOn": "Renova automaticamente a {{date}}",
+      "freeDaysSaved": "{{n}} dias grátis guardados: usam-se se um dia cancelar a subscrição.",
       "cancelledUntil": "Cancelada: mantém o acesso até {{date}}",
       "periodEnded": "O período pago terminou a {{date}}. Escolha um plano para continuar.",
       "paidUntil": "Pago até {{date}}",
@@ -3046,7 +3054,7 @@
     "currency": {
       "EUR": "EUR — Euro",
       "CVE": "CVE — Escudo",
-      "USD": "USD — Dolar"
+      "USD": "USD — Dólar"
     },
     "timezone": {
       "Atlantic/Cape_Verde": "Cabo Verde (UTC-1)",
@@ -4274,7 +4282,7 @@
   },
   "marketingPage": {
     "title": "Marketing",
-    "subtitle": "Ferramentas de divulgação e planeador de conteudos",
+    "subtitle": "Ferramentas de divulgação e planeador de conteúdos",
     "tabs": {
       "qrcode": "QR Code",
       "widget": "Widget",
@@ -4301,6 +4309,7 @@
       "preview": "Preview",
       "previewTitle": "Pré-visualização do widget",
       "failed": "Não foi possível gerar o código do widget. Recarrega a página e tenta de novo.",
+      "blocked": "O código do widget volta a aparecer quando renovar o plano.",
       "pasteHint": "Cole este código no HTML do seu website onde quer que o formulário apareça.",
       "colorNote": "A cor do widget é a da sua página pública. Defina-a em",
       "settingsLink": "Definições > Perfil Público",

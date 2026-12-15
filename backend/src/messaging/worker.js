@@ -89,9 +89,9 @@ async function verificarSessao() {
   if (accao === 'reiniciar') {
     // Tipico depois de reiniciar o contentor ou o servidor: volta a ligar sozinha, sem QR.
     const r = await provider.iniciarSessao();
-    await provider.alertar(`A sessao do OpenWA estava desligada (${detalhe}); a reiniciar sozinha (${r.ok ? 'pedido aceite' : `falhou, HTTP ${r.httpStatus}`}).`);
+    await provider.alertar(`A sessão do OpenWA estava desligada (${detalhe}); a reiniciar sozinha (${r.ok ? 'pedido aceite' : `falhou, HTTP ${r.httpStatus}`}).`);
   } else if (accao === 'humano') {
-    await provider.alertar(`A sessao do OpenWA precisa de atencao (${detalhe}). Pode ser preciso ligar outra vez o telemovel.`);
+    await provider.alertar(`A sessão do OpenWA precisa de atenção (${detalhe}). Pode ser preciso ligar outra vez o telemovel.`);
   }
   return { ...s, accao };
 }
@@ -109,10 +109,10 @@ async function verificarQualidade() {
   const resultado = [];
   for (const c of configs || []) {
     const cred = await obterCredenciais(c.operator_id);
-    if (!cred) { await provider.alertar(`Cloud API do operador ${c.operator_id}: sem credenciais para verificar o numero.`); continue; }
+    if (!cred) { await provider.alertar(`Cloud API do operador ${c.operator_id}: sem credenciais para verificar o número.`); continue; }
     const est = await provider.estadoNumero(cred);
     if (!est.ok) {
-      await provider.alertar(`Cloud API do operador ${c.operator_id}: nao foi possivel verificar o numero (HTTP ${est.httpStatus}${est.codigo ? `, codigo ${est.codigo}` : ''}).`);
+      await provider.alertar(`Cloud API do operador ${c.operator_id}: não foi possível verificar o número (HTTP ${est.httpStatus}${est.codigo ? `, código ${est.codigo}` : ''}).`);
       continue;
     }
     const accao = decidirQualidade(est);
@@ -121,9 +121,9 @@ async function verificarQualidade() {
     await supabaseAdmin.from('messaging_config').update(campos).eq('operator_id', c.operator_id);
     if (accao === 'suspender') {
       esquecerCredenciais(c.operator_id);
-      await provider.alertar(`Cloud API do operador ${c.operator_id} SUSPENSA: qualidade ${est.quality_rating}, estado ${est.status}. As mensagens passam ao wa.me ate se rever.`);
+      await provider.alertar(`Cloud API do operador ${c.operator_id} SUSPENSA: qualidade ${est.quality_rating}, estado ${est.status}. As mensagens passam ao wa.me até se rever.`);
     } else if (accao === 'avisar') {
-      await provider.alertar(`Cloud API do operador ${c.operator_id}: qualidade do numero ${est.quality_rating}, estado ${est.status}. Atencao ao volume e aos bloqueios.`);
+      await provider.alertar(`Cloud API do operador ${c.operator_id}: qualidade do número ${est.quality_rating}, estado ${est.status}. Atencao ao volume e aos bloqueios.`);
     }
     resultado.push({ operator_id: c.operator_id, accao, quality: est.quality_rating, status: est.status });
   }

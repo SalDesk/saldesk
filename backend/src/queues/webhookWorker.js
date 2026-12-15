@@ -89,8 +89,8 @@ async function encontrarUnidade(operatorId, channel, productCode) {
   return {
     unit: null,
     reason: productCode
-      ? `Produto OTA "${productCode}" nao esta mapeado a nenhuma unidade (operador tem ${activas.length} unidades activas). Configure o ID do produto na unidade correspondente.`
-      : `Payload sem codigo de produto e o operador tem ${activas.length} unidades activas — impossivel determinar a unidade sem ambiguidade.`,
+      ? `Produto OTA "${productCode}" não está mapeado a nenhuma unidade (operador tem ${activas.length} unidades activas). Configure o ID do produto na unidade correspondente.`
+      : `Payload sem código de produto e o operador tem ${activas.length} unidades activas — impossivel determinar a unidade sem ambiguidade.`,
   };
 }
 

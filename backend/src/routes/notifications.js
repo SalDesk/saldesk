@@ -12,16 +12,16 @@ router.use(requirePlanActive);
 router.post('/subscribe', async (req, res, next) => {
   try {
     const { subscription } = req.body;
-    if (!subscription) return res.status(400).json({ error: 'Subscricao obrigatoria', code: 'MISSING_FIELDS' });
+    if (!subscription) return res.status(400).json({ error: 'Subscrição obrigatória', code: 'MISSING_FIELDS' });
     await supabaseAdmin.from('operators').update({ push_subscription: subscription }).eq('id', req.operator.id);
-    return res.json({ data: null, message: 'Subscricao push guardada' });
+    return res.json({ data: null, message: 'Subscrição push guardada' });
   } catch (err) { next(err); }
 });
 
 router.delete('/unsubscribe', async (req, res, next) => {
   try {
     await supabaseAdmin.from('operators').update({ push_subscription: null }).eq('id', req.operator.id);
-    return res.json({ data: null, message: 'Subscricao removida' });
+    return res.json({ data: null, message: 'Subscrição removida' });
   } catch (err) { next(err); }
 });
 
@@ -38,7 +38,7 @@ router.get('/', async (req, res, next) => {
       .order('created_at', { ascending: false })
       .limit(30);
     if (error) throw error;
-    return res.json({ data, message: 'Notificacoes listadas' });
+    return res.json({ data, message: 'Notificações listadas' });
   } catch (err) { next(err); }
 });
 
@@ -52,8 +52,8 @@ router.put('/:id/read', async (req, res, next) => {
       .select()
       .maybeSingle();
     if (error) throw error;
-    if (!data) return res.status(404).json({ error: 'Notificacao nao encontrada', code: 'NOT_FOUND' });
-    return res.json({ data, message: 'Notificacao marcada como lida' });
+    if (!data) return res.status(404).json({ error: 'Notificação não encontrada', code: 'NOT_FOUND' });
+    return res.json({ data, message: 'Notificação marcada como lida' });
   } catch (err) { next(err); }
 });
 
