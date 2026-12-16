@@ -184,6 +184,7 @@ async function pesquisarOperadores(req, res, next) {
       .select('id, name, slug, logo_url, operator_type')
       .ilike('name', `%${q}%`)
       .eq('onboarding_complete', true)
+      .eq('is_demo', false)
       .neq('id', getOperatorId(req))
       .limit(10);
     if (error) throw error;
@@ -211,7 +212,7 @@ async function criarPedidoParceria(req, res, next) {
     }
 
     const { data: alvo } = await supabaseAdmin
-      .from('operators').select('id, name, operator_type').eq('id', partner_operator_id).eq('onboarding_complete', true).maybeSingle();
+      .from('operators').select('id, name, operator_type').eq('id', partner_operator_id).eq('onboarding_complete', true).eq('is_demo', false).maybeSingle();
     if (!alvo) return res.status(404).json({ error: 'Operador não encontrado', code: 'NOT_FOUND' });
 
     /* Este par tem sempre DUAS linhas (uma por lado) quando ja existe uma

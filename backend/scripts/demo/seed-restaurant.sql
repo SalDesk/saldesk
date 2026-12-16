@@ -40,24 +40,24 @@ DECLARE
   v_demo     boolean;
   v_tipo     text;
   v_nomes    text[] := ARRAY[
-    'Joao Silva|PT','Marta Ferreira|PT','Pedro Costa|PT','Ines Carvalho|PT',
+    'João Silva|PT','Marta Ferreira|PT','Pedro Costa|PT','Inês Carvalho|PT',
     'Lukas Weber|DE','Anna Schneider|DE','Jonas Fischer|DE','Laura Becker|DE',
     'Oliver Harris|GB','Emily Clarke|GB','James Walker|GB','Sophie Turner|GB',
-    'Louis Martin|FR','Camille Dubois|FR','Hugo Laurent|FR','Chloe Moreau|FR',
+    'Louis Martin|FR','Camille Dubois|FR','Hugo Laurent|FR','Chloé Moreau|FR',
     'Marco Rossi|IT','Giulia Bianchi|IT','Luca Romano|IT','Sara Conti|IT',
     'Daan Jansen|NL','Sanne Bakker|NL','Lars Visser|NL','Eva Smit|NL',
     'Carlos Tavares|CV','Neusa Lopes|CV','Edson Andrade|CV','Ludmila Fortes|CV',
     'Michael Brooks|US','Jessica Howard|US','Daniel Foster|US','Ashley Morgan|US',
     'Thomas Peeters|BE','Elise Janssens|BE','Noah Maes|BE','Lotte Claes|BE',
-    'Javier Garcia|ES','Lucia Navarro|ES','Pablo Ortega|ES','Carmen Vidal|ES'
+    'Javier García|ES','Lucía Navarro|ES','Pablo Ortega|ES','Carmen Vidal|ES'
   ];
   v_coment_pt text[] := ARRAY[
     'Peixe fresco e muito bem grelhado. Voltaremos.',
-    'Atendimento simpatico e a cachupa estava excelente.',
+    'Atendimento simpático e a cachupa estava excelente.',
     'Esplanada tranquila e comida cheia de sabor.',
     'Reserva sem problemas e a mesa estava pronta a horas.',
-    'Boa relacao qualidade preco, recomendo a lagosta.',
-    'Jantar perfeito para festejar o aniversario.'
+    'Boa relação qualidade-preço, recomendo a lagosta.',
+    'Jantar perfeito para festejar o aniversário.'
   ];
   v_coment_en text[] := ARRAY[
     'Fresh fish, beautifully grilled. We will be back.',
@@ -161,12 +161,12 @@ BEGIN
 
   -- Pratos: 6, no formato do menu digital (descricao em JSON, preco por pessoa)
   INSERT INTO _demo_pratos VALUES
-    (1, 'Pasteis de atum',      'Tuna pastries',       'Pasteis fritos recheados com atum e cebola.',               'Fried pastries filled with tuna and onion.',            'entradas',          ARRAY['gluten', 'peixe'],   ARRAY[]::text[],              false, '{}', 8),
-    (2, 'Cachupa rica',         'Rich cachupa',        'O prato nacional, com milho, feijao, carnes e enchidos.',   'The national dish, with corn, beans, meats and sausage.', 'pratos_principais', ARRAY[]::text[],            ARRAY['sem_gluten'],         true,  '{}', 14),
+    (1, 'Pastéis de atum',      'Tuna pastries',       'Pastéis fritos recheados com atum e cebola.',               'Fried pastries filled with tuna and onion.',            'entradas',          ARRAY['gluten', 'peixe'],   ARRAY[]::text[],              false, '{}', 8),
+    (2, 'Cachupa rica',         'Rich cachupa',        'O prato nacional, com milho, feijão, carnes e enchidos.',   'The national dish, with corn, beans, meats and sausage.', 'pratos_principais', ARRAY[]::text[],            ARRAY['sem_gluten'],         true,  '{}', 14),
     (3, 'Peixe grelhado do dia', 'Grilled fish of the day', 'Peixe fresco grelhado, com batata cozida e legumes.', 'Fresh grilled fish with boiled potato and vegetables.', 'pratos_principais', ARRAY['peixe'],          ARRAY['sem_gluten'],         false, '{"0": true, "1": true, "2": true, "3": true, "4": true, "5": true, "6": true}', 18),
     (4, 'Lagosta grelhada',     'Grilled lobster',     'Lagosta local grelhada com manteiga de alho.',              'Local lobster grilled with garlic butter.',             'pratos_principais', ARRAY['marisco', 'lactose'], ARRAY['sem_gluten'],      true,  '{}', 25),
     (5, 'Pudim de leite',       'Milk pudding',        'Pudim caseiro com calda de caramelo.',                      'Homemade pudding with caramel sauce.',                  'sobremesas',        ARRAY['lactose', 'ovos'],   ARRAY['vegetariano'],        false, '{}', 8),
-    (6, 'Ponche de cana',       'Sugarcane punch',     'Aguardente de cana com mel e sumo de limao.',               'Sugarcane spirit with honey and lime juice.',           'bebidas',           ARRAY[]::text[],            ARRAY['vegan'],              false, '{}', 9);
+    (6, 'Ponche de cana',       'Sugarcane punch',     'Aguardente de cana com mel e sumo de limão.',               'Sugarcane spirit with honey and lime juice.',           'bebidas',           ARRAY[]::text[],            ARRAY['vegan'],              false, '{}', 9);
 
   INSERT INTO units (operator_id, name, description, unit_type, base_price, price_unit, capacity, status, conect_status)
   SELECT v_op,
@@ -186,8 +186,8 @@ BEGIN
          split_part(t.e, '|', 1),
          split_part(t.e, '|', 2),
          CASE WHEN split_part(t.e, '|', 2) IN ('PT', 'CV') THEN 'pt' ELSE 'en' END,
-         lower(split_part(split_part(t.e, '|', 1), ' ', 1)) || '.' ||
-         lower(split_part(split_part(t.e, '|', 1), ' ', 2)) || '@example.com'
+         -- o email fica sem acentos
+         translate(lower(replace(split_part(t.e, '|', 1), ' ', '.')), 'ãêéí', 'aeei') || '@example.com'
   FROM unnest(v_nomes) WITH ORDINALITY AS t(e, i);
 
   INSERT INTO customers (operator_id, name, email, country_code, language)
