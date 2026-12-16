@@ -1114,13 +1114,20 @@ async function publicReviews(req, res, next) {
   try {
     const limit = Math.min(parseInt(req.query.limit) || 6, 20);
 
-    const { data: reviews, error } = await supabaseAdmin
+    /* As avaliacoes das contas de demonstracao sao ficticias: nunca saem aqui. */
+    const { data: demos, error: demosErr } = await supabaseAdmin
+      .from('operators').select('id').eq('is_demo', true);
+    if (demosErr) throw demosErr;
+
+    let consulta = supabaseAdmin
       .from('reviews')
       .select('id, rating, comment, created_at, operator_id, customer_id')
       .eq('is_public', true)
       .not('rating', 'is', null)
       .not('comment', 'is', null)
-      .neq('comment', '')
+      .neq('comment', '');
+    if (demos?.length) consulta = consulta.not('operator_id', 'in', `(${demos.map((o) => o.id).join(',')})`);
+    const { data: reviews, error } = await consulta
       .order('created_at', { ascending: false })
       .limit(limit);
 
