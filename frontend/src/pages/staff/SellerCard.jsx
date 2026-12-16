@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { listSellerCommissions, markCommissionPaid } from '../../services/sellerService';
+import { somaComissoes } from '../../utils/comissoes';
 import Badge from '../../components/ui/Badge';
 import { StaffAvatar, rotuloZona } from './shared';
 import { useT } from '../../i18n';
@@ -33,8 +34,8 @@ export default function SellerCard({ seller }) {
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const monthComms = comms.filter(c => c.created_at?.startsWith(month));
   const pendingComms = monthComms.filter(c => c.status === 'pending');
-  const totalMonth   = monthComms.reduce((sum, c) => sum + (c.amount || 0), 0);
-  const totalPending = pendingComms.reduce((sum, c) => sum + (c.amount || 0), 0);
+  const totalMonth   = somaComissoes(monthComms);
+  const totalPending = somaComissoes(pendingComms);
 
   /* Paga so as pendentes do mes (as que o total mostrado e a confirmacao contam). */
   async function handlePay() {

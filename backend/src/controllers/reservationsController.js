@@ -597,6 +597,18 @@ async function acertarComissoes(operatorId, reservationId, novoPreco) {
   }
 }
 
+/* Reserva cancelada: o vendedor ja nao recebe a comissao por pagar (decisao do dono 2026-12-16).
+   Uma ja paga fica como esta. */
+async function cancelarComissoes(operatorId, reservationId) {
+  const { error } = await supabaseAdmin
+    .from('seller_commissions')
+    .update({ status: 'cancelled' })
+    .eq('operator_id', operatorId)
+    .eq('reservation_id', reservationId)
+    .eq('status', 'pending');
+  if (error) throw error;
+}
+
 async function actualizar(req, res, next) {
   try {
     if (!req.operator) {
@@ -792,6 +804,8 @@ async function mudarStatus(req, res, next) {
     // Cancelar liberta a unidade nas datas -- disponibilidade mudou
     if (status === 'cancelled') {
       dispararSyncImediato(getOperatorId(req));
+      await cancelarComissoes(getOperatorId(req), req.params.id)
+        .catch((err) => console.error('[Comissao] Erro ao cancelar comissao:', err.message));
       // Mensagens de WhatsApp ainda por enviar desta reserva deixam de fazer sentido
       cancelarMensagensDaReserva(getOperatorId(req), req.params.id)
         .catch((err) => console.error('[Messaging] Falha a cancelar mensagens da reserva:', err.message));
