@@ -56,6 +56,7 @@ async function marcarPaga(req, res, next) {
       .update(updates)
       .eq('id', req.params.id)
       .eq('operator_id', req.operator.id)
+      .neq('status', 'cancelled') // a reserva foi cancelada: nada a pagar
       .select()
       .maybeSingle();
 

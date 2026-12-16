@@ -10,6 +10,7 @@ import { listReservations } from '../services/reservationsService';
 import {
   listSellerCommissions, getSellerCommissionPct,
 } from '../services/sellerService';
+import { comissaoConta, somaComissoes } from '../utils/comissoes';
 import { getMyProfile } from '../services/staffService';
 import useAuthStore from '../store/authStore';
 import Logo from '../components/shared/Logo';
@@ -134,7 +135,7 @@ export default function BeachSeller() {
   const now = new Date();
   const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const totalCurrentMonth = useMemo(() =>
-    commissions.filter(c => c.created_at?.startsWith(currentMonthKey)).reduce((s, c) => s + c.amount, 0),
+    somaComissoes(commissions.filter(c => c.created_at?.startsWith(currentMonthKey))),
     [commissions, currentMonthKey],
   );
 
@@ -147,7 +148,7 @@ export default function BeachSeller() {
     [commissions, monthKey],
   );
 
-  const totalMonth   = monthComms.reduce((s, c) => s + c.amount, 0);
+  const totalMonth   = somaComissoes(monthComms);
   const totalPaid    = monthComms.filter(c => c.status === 'paid').reduce((s, c) => s + c.amount, 0);
   const totalPending = monthComms.filter(c => c.status === 'pending').reduce((s, c) => s + c.amount, 0);
 
@@ -200,7 +201,7 @@ export default function BeachSeller() {
 
   /* Fim de turno — comissao gerada hoje */
   const todayCommission = useMemo(() =>
-    commissions.filter(c => c.created_at?.startsWith(TODAY)).reduce((s, c) => s + c.amount, 0),
+    somaComissoes(commissions.filter(c => c.created_at?.startsWith(TODAY))),
     [commissions],
   );
 
@@ -464,7 +465,7 @@ export default function BeachSeller() {
                       </div>
                       <div className="text-right">
                         <p className="font-display font-bold text-lg text-ocean-700">{fmtMoney(val)}</p>
-                        <p className="text-xs font-body text-turquoise-700">{t('beachSeller.list.commission', { amount: fmtMoney(com) })}</p>
+                        {estado !== 'cancelled' && <p className="text-xs font-body text-turquoise-700">{t('beachSeller.list.commission', { amount: fmtMoney(com) })}</p>}
                       </div>
                     </div>
                   </div>
@@ -548,14 +549,14 @@ export default function BeachSeller() {
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="font-display font-bold text-lg text-turquoise-700">{fmtMoney(c.amount)}</p>
+                        <p className={`font-display font-bold text-lg ${comissaoConta(c) ? 'text-turquoise-700' : 'text-n-400 line-through'}`}>{fmtMoney(c.amount)}</p>
                         <p className="text-[10px] font-body text-n-400">{t('beachSeller.comm.pctOf', { pct: c.percentage, amount: fmtMoney(c.reservations?.total_price) })}</p>
                       </div>
                     </div>
                     <div className="flex items-center justify-between mt-2 pt-2 border-t border-n-100">
-                      <span className={`text-xs font-mono px-2 py-0.5 rounded-lg flex items-center gap-1 ${c.status === 'paid' ? 'bg-turquoise-50 text-turquoise-700' : 'bg-yellow-50 text-yellow-700'}`}>
+                      <span className={`text-xs font-mono px-2 py-0.5 rounded-lg flex items-center gap-1 ${c.status === 'paid' ? 'bg-turquoise-50 text-turquoise-700' : comissaoConta(c) ? 'bg-yellow-50 text-yellow-700' : 'bg-n-100 text-n-600'}`}>
                         {c.status === 'paid' && <Check size={11} strokeWidth={2} />}
-                        {c.status === 'paid' ? t('beachSeller.comm.paid') : t('beachSeller.comm.pending')}
+                        {c.status === 'paid' ? t('beachSeller.comm.paid') : comissaoConta(c) ? t('beachSeller.comm.pending') : t('beachSeller.status.cancelled')}
                       </span>
                       {c.status === 'pending' && (
                         <span className="text-xs font-body text-n-400">

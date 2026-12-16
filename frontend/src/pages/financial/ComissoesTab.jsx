@@ -12,6 +12,7 @@ import Modal from '../../components/ui/Modal';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import { CARTAO, CAIXA, NUM, fmtMoney, AvisoErro } from './shared';
 import { mensagemErro } from '../../utils/mensagemErro';
+import { comissaoConta, somaComissoes } from '../../utils/comissoes';
 import { CARGO_VENDEDOR } from '../staff/shared';
 import { useLingua } from '../../utils/formatoLingua';
 import { useT } from '../../i18n';
@@ -84,15 +85,15 @@ function ComissoesTab({ currency }) {
       {aviso}
       {sellers.map(s => {
         const comms   = getMonthComms(s.id);
-        const total   = comms.reduce((sum, c) => sum + c.amount, 0);
-        const paid    = comms.filter(c => c.status === 'paid').reduce((sum, c) => sum + c.amount, 0);
+        const total   = somaComissoes(comms);
+        const paid    = somaComissoes(comms.filter(c => c.status === 'paid'));
         const pending = total - paid;
         return (
           <section key={s.id} className={CARTAO}>
             <div className="flex flex-wrap items-start gap-4">
               <div className="flex-1 min-w-0">
                 <p className="font-display font-semibold text-base text-ocean-900 break-words">{s.name}</p>
-                <p className="text-xs font-body text-n-600">{t('financial.commissions.summary', { pct: s.commission_pct ?? getSellerCommissionPct(s.id, 10), n: comms.length })}</p>
+                <p className="text-xs font-body text-n-600">{t('financial.commissions.summary', { pct: s.commission_pct ?? getSellerCommissionPct(s.id, 10), n: comms.filter(comissaoConta).length })}</p>
               </div>
               <div className="flex flex-wrap gap-4">
                 {[{l: t('financial.commissions.total'), v: fmtMoney(total, currency), c: 'text-n-800'}, {l: t('financial.paymentStatus.paid'), v: fmtMoney(paid, currency), c: 'text-[var(--success)]'}, {l: t('financial.paymentStatus.pending'), v: fmtMoney(pending, currency), c: 'text-[var(--warning)]'}].map(m => (
@@ -107,8 +108,8 @@ function ComissoesTab({ currency }) {
                   <div key={c.id} className="flex items-center justify-between gap-3 text-xs">
                     <span className="font-body text-n-700 truncate min-w-0">{c.reservations?.units?.name || c.reservations?.customer_name || '—'}</span>
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className={`${NUM} font-semibold text-[var(--success)]`}>{fmtMoney(c.amount, currency)}</span>
-                      <Badge variant={c.status === 'paid' ? 'confirmed' : 'pending'}>{c.status === 'paid' ? t('financial.paymentStatus.paid') : t('financial.paymentStatus.pending')}</Badge>
+                      <span className={`${NUM} font-semibold ${comissaoConta(c) ? 'text-[var(--success)]' : 'text-n-500 line-through'}`}>{fmtMoney(c.amount, currency)}</span>
+                      <Badge variant={c.status === 'paid' ? 'confirmed' : comissaoConta(c) ? 'pending' : 'cancelled'}>{c.status === 'paid' ? t('financial.paymentStatus.paid') : comissaoConta(c) ? t('financial.paymentStatus.pending') : t('reservations.status.cancelled')}</Badge>
                       {c.status === 'pending' && <button type="button" aria-label={t('financial.commissions.payAria', { name: c.reservations?.units?.name || c.reservations?.customer_name || '—' })} onClick={() => handlePay(s.id, c.id)} className="inline-flex items-center justify-center min-h-11 md:min-h-9 px-3 rounded-full font-semibold text-ocean-700 hover:bg-ocean-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500">{t('financial.commissions.pay')}</button>}
                     </div>
                   </div>
