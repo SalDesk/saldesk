@@ -40,26 +40,26 @@ DECLARE
   v_estado   text;
   v_pag      text;
   v_nomes    text[] := ARRAY[
-    'Joao Silva|PT','Marta Ferreira|PT','Pedro Costa|PT','Ines Carvalho|PT',
+    'João Silva|PT','Marta Ferreira|PT','Pedro Costa|PT','Inês Carvalho|PT',
     'Lukas Weber|DE','Anna Schneider|DE','Jonas Fischer|DE','Laura Becker|DE',
     'Oliver Harris|GB','Emily Clarke|GB','James Walker|GB','Sophie Turner|GB',
-    'Louis Martin|FR','Camille Dubois|FR','Hugo Laurent|FR','Chloe Moreau|FR',
+    'Louis Martin|FR','Camille Dubois|FR','Hugo Laurent|FR','Chloé Moreau|FR',
     'Marco Rossi|IT','Giulia Bianchi|IT','Luca Romano|IT','Sara Conti|IT',
     'Daan Jansen|NL','Sanne Bakker|NL','Lars Visser|NL','Eva Smit|NL',
     'Carlos Tavares|CV','Neusa Lopes|CV','Edson Andrade|CV','Ludmila Fortes|CV',
     'Michael Brooks|US','Jessica Howard|US','Daniel Foster|US','Ashley Morgan|US',
     'Thomas Peeters|BE','Elise Janssens|BE','Noah Maes|BE','Lotte Claes|BE',
-    'Javier Garcia|ES','Lucia Navarro|ES','Pablo Ortega|ES','Carmen Vidal|ES'
+    'Javier García|ES','Lucía Navarro|ES','Pablo Ortega|ES','Carmen Vidal|ES'
   ];
   v_coment_pt text[] := ARRAY[
-    'Quarto limpo e com vista fantastica. Voltaremos.',
-    'Pessoal muito simpatico e pequeno-almoco excelente.',
-    'Optima localizacao, perto da praia. Recomendo.',
-    'Tudo correu na perfeicao, check-in muito rapido.',
-    'Bom conforto e boa relacao qualidade preco.',
-    'Estadia tranquila, quarto espacoso e silencioso.',
+    'Quarto limpo e com vista fantástica. Voltaremos.',
+    'Pessoal muito simpático e pequeno-almoço excelente.',
+    'Óptima localização, perto da praia. Recomendo.',
+    'Tudo correu na perfeição, check-in muito rápido.',
+    'Bom conforto e boa relação qualidade-preço.',
+    'Estadia tranquila, quarto espaçoso e silencioso.',
     'Fomos muito bem recebidos, obrigado a toda a equipa.',
-    'Excelente para umas ferias a dois na ilha do Sal.'
+    'Excelente para umas férias a dois na ilha do Sal.'
   ];
   v_coment_en text[] := ARRAY[
     'Clean room with a fantastic view. We will be back.',
@@ -127,9 +127,9 @@ BEGIN
     (7,  '203', 'Mar Superior',     'Double', '2', 'Mar',       95,  2, true),
     (8,  '204', 'Piscina Superior', 'Double', '2', 'Piscina',   95,  2, true),
     (9,  '301', 'Suite Mar',        'Suite',  '3', 'Mar',       160, 3, true),
-    (10, '302', 'Suite Panoramica', 'Suite',  '3', 'Mar',       160, 3, true),
+    (10, '302', 'Suite Panorâmica', 'Suite',  '3', 'Mar',       160, 3, true),
     (11, '303', 'Vista Cidade',     'Double', '3', 'Cidade',    95,  2, true),
-    (12, '304', 'Em Renovacao',     'Twin',   '3', 'Sem vista', 85,  2, false);
+    (12, '304', 'Em Renovação',     'Twin',   '3', 'Sem vista', 85,  2, false);
 
   INSERT INTO units (operator_id, name, description, unit_type, base_price, capacity, status, conect_status)
   SELECT v_op,
@@ -153,8 +153,8 @@ BEGIN
          split_part(t.e, '|', 1),
          split_part(t.e, '|', 2),
          CASE WHEN split_part(t.e, '|', 2) IN ('PT', 'CV') THEN 'pt' ELSE 'en' END,
-         lower(split_part(split_part(t.e, '|', 1), ' ', 1)) || '.' ||
-         lower(split_part(split_part(t.e, '|', 1), ' ', 2)) || '@example.com'
+         -- o email fica sem acentos
+         translate(lower(replace(split_part(t.e, '|', 1), ' ', '.')), 'ãêéí', 'aeei') || '@example.com'
   FROM unnest(v_nomes) WITH ORDINALITY AS t(e, i);
 
   INSERT INTO customers (operator_id, name, email, country_code, language)

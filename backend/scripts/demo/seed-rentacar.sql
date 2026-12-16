@@ -44,24 +44,24 @@ DECLARE
   v_estado   text;
   v_pag      text;
   v_nomes    text[] := ARRAY[
-    'Joao Silva|PT','Marta Ferreira|PT','Pedro Costa|PT','Ines Carvalho|PT',
+    'João Silva|PT','Marta Ferreira|PT','Pedro Costa|PT','Inês Carvalho|PT',
     'Lukas Weber|DE','Anna Schneider|DE','Jonas Fischer|DE','Laura Becker|DE',
     'Oliver Harris|GB','Emily Clarke|GB','James Walker|GB','Sophie Turner|GB',
-    'Louis Martin|FR','Camille Dubois|FR','Hugo Laurent|FR','Chloe Moreau|FR',
+    'Louis Martin|FR','Camille Dubois|FR','Hugo Laurent|FR','Chloé Moreau|FR',
     'Marco Rossi|IT','Giulia Bianchi|IT','Luca Romano|IT','Sara Conti|IT',
     'Daan Jansen|NL','Sanne Bakker|NL','Lars Visser|NL','Eva Smit|NL',
     'Carlos Tavares|CV','Neusa Lopes|CV','Edson Andrade|CV','Ludmila Fortes|CV',
     'Michael Brooks|US','Jessica Howard|US','Daniel Foster|US','Ashley Morgan|US',
     'Thomas Peeters|BE','Elise Janssens|BE','Noah Maes|BE','Lotte Claes|BE',
-    'Javier Garcia|ES','Lucia Navarro|ES','Pablo Ortega|ES','Carmen Vidal|ES'
+    'Javier García|ES','Lucía Navarro|ES','Pablo Ortega|ES','Carmen Vidal|ES'
   ];
   v_coment_pt text[] := ARRAY[
-    'Carro limpo e em optimo estado. Levantamento muito rapido.',
+    'Carro limpo e em óptimo estado. Levantamento muito rápido.',
     'Excelente para explorar a ilha do Sal, sem surpresas.',
-    'Atendimento simpatico e preco justo. Voltaremos.',
-    'Tudo correu bem, a devolucao foi simples e sem filas.',
-    'Boa relacao qualidade preco e carro confortavel.',
-    'Optimo para a estrada ate Santa Maria, recomendo.'
+    'Atendimento simpático e preço justo. Voltaremos.',
+    'Tudo correu bem, a devolução foi simples e sem filas.',
+    'Boa relação qualidade-preço e carro confortável.',
+    'Óptimo para a estrada até Santa Maria, recomendo.'
   ];
   v_coment_en text[] := ARRAY[
     'Clean car in great shape. Pick-up was very quick.',
@@ -158,8 +158,8 @@ BEGIN
          split_part(t.e, '|', 1),
          split_part(t.e, '|', 2),
          CASE WHEN split_part(t.e, '|', 2) IN ('PT', 'CV') THEN 'pt' ELSE 'en' END,
-         lower(split_part(split_part(t.e, '|', 1), ' ', 1)) || '.' ||
-         lower(split_part(split_part(t.e, '|', 1), ' ', 2)) || '@example.com'
+         -- o email fica sem acentos
+         translate(lower(replace(split_part(t.e, '|', 1), ' ', '.')), 'ãêéí', 'aeei') || '@example.com'
   FROM unnest(v_nomes) WITH ORDINALITY AS t(e, i);
 
   INSERT INTO customers (operator_id, name, email, country_code, language)
