@@ -1,8 +1,8 @@
 const { addSecurityEvent } = require('../services/logStore');
+const { ehFundador } = require('../config/fundador');
 
 function requireFounder(req, res, next) {
-  const role = req.user?.user_metadata?.role;
-  if (role !== 'FUNDADOR') {
+  if (!ehFundador(req.user)) {
     return res.status(403).json({ error: 'Acesso restrito ao Fundador', code: 'FORBIDDEN' });
   }
   const hour       = new Date().getHours();
