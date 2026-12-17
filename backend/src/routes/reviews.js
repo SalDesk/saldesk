@@ -1,6 +1,6 @@
 const express = require('express');
 const router  = express.Router();
-const { listar, stats, requestReview, submitReview, reply, publicReviews, obterTemplate, actualizarTemplate, tokenInfo, obterDefinicoes, guardarDefinicoes } = require('../controllers/reviewController');
+const { listar, stats, pedidosAbertos, requestReview, submitReview, reply, publicReviews, obterTemplate, actualizarTemplate, tokenInfo, obterDefinicoes, guardarDefinicoes } = require('../controllers/reviewController');
 const { publicLimiter } = require('../middleware/rateLimiters');
 const auth  = require('../middleware/auth');
 const reqOp = require('../middleware/requireOperator');
@@ -22,6 +22,7 @@ router.put('/settings',         guardarDefinicoes);
 router.get('/template',         obterTemplate);
 router.put('/template',         actualizarTemplate);
 router.get('/',                 listar);
+router.get('/requests',         pedidosAbertos);
 router.post('/request',         requestReview);
 router.put('/:id/reply',        reply);
 

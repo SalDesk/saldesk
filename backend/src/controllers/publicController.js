@@ -22,6 +22,7 @@ const { validarConfig, deveResponder, textoDaResposta, JANELA_SILENCIO_HORAS } =
 const { filtroOrIlike } = require('../helpers/pesquisaTexto');
 const { validarDatasEstadia, precoEstadia, dataValida } = require('../helpers/reservaEstadia');
 const { hojeCaboVerde } = require('../helpers/pedidoAvaliacao');
+const { nomePublico } = require('../helpers/nomePublico');
 const {
   CAMPOS_PLANO, reservasAbertas, RESPOSTA_RESERVAS_FECHADAS, semCamposPlano, emailValido, pessoasValidas,
   servicoMaisReservado,
@@ -1163,7 +1164,7 @@ async function publicReviews(req, res, next) {
       comment:      r.comment,
       created_at:   r.created_at,
       operator:     opMap[r.operator_id] || null,
-      author_name:  custMap[r.customer_id]?.name || 'Visitante',
+      author_name:  nomePublico(custMap[r.customer_id]?.name) || 'Visitante',
       country_code: custMap[r.customer_id]?.country_code || null,
     }));
 
@@ -1213,9 +1214,10 @@ async function slugReviews(req, res, next) {
 
     const { data, error } = await supabaseAdmin
       .from('reviews')
-      .select('id, rating, comment, reply_text, replied_at, is_public, created_at, customer_id')
+      .select('id, rating, comment, reply_text, replied_at, is_public, created_at, customer_id, reservations(customer_name)')
       .eq('operator_id', operator.id)
       .eq('is_public', true)
+      .not('rating', 'is', null)
       .order('created_at', { ascending: false })
       .limit(20);
     if (error) throw error;
@@ -1237,7 +1239,8 @@ async function slugReviews(req, res, next) {
       reply_text:   r.reply_text,
       replied_at:   r.replied_at,
       created_at:   r.created_at,
-      author_name:  custMap[r.customer_id]?.name || 'Cliente',
+      /* nas paginas publicas so o primeiro nome e a inicial (sem ficha de cliente, o nome da reserva) */
+      author_name:  nomePublico(custMap[r.customer_id]?.name || r.reservations?.customer_name) || 'Cliente',
       country_code: custMap[r.customer_id]?.country_code || null,
     }));
 
@@ -1914,9 +1917,10 @@ async function getUnitReviews(req, res, next) {
 
       const { data: unitReviews } = await supabaseAdmin
         .from('reviews')
-        .select('id, rating, comment, reply_text, created_at, customer_id, helpful_count')
+        .select('id, rating, comment, reply_text, created_at, customer_id, helpful_count, reservations(customer_name)')
         .in('reservation_id', resIds)
         .eq('is_public', true)
+        .not('rating', 'is', null)
         .order('created_at', { ascending: false })
         .limit(20);
       reviews = unitReviews || [];
@@ -1926,9 +1930,10 @@ async function getUnitReviews(req, res, next) {
     if (reviews.length === 0) {
       const { data: opReviews } = await supabaseAdmin
         .from('reviews')
-        .select('id, rating, comment, reply_text, created_at, customer_id, helpful_count')
+        .select('id, rating, comment, reply_text, created_at, customer_id, helpful_count, reservations(customer_name)')
         .eq('operator_id', operator.id)
         .eq('is_public', true)
+        .not('rating', 'is', null)
         .order('created_at', { ascending: false })
         .limit(20);
       reviews = opReviews || [];
@@ -1950,7 +1955,7 @@ async function getUnitReviews(req, res, next) {
       comment: r.comment,
       reply_text: r.reply_text,
       created_at: r.created_at,
-      author_name: custMap[r.customer_id]?.name || 'Cliente',
+      author_name: nomePublico(custMap[r.customer_id]?.name || r.reservations?.customer_name) || 'Cliente',
       country_code: custMap[r.customer_id]?.country_code || null,
       helpful_count: r.helpful_count || 0,
     }));

@@ -20,7 +20,10 @@ function dia(n) {
 }
 
 function reserva(id, unitId, nome, checkOut, over) {
-  return { id, unit_id: unitId, units: { name: nome }, customers: { name: `Cliente ${id}` }, check_out: checkOut, ...over };
+  return {
+    id, unit_id: unitId, units: { name: nome }, customers: { name: `Cliente ${id}` }, check_out: checkOut,
+    status: 'checked_out', source: 'public', customer_email: `${id}@exemplo.cv`, ...over,
+  };
 }
 
 /* u1 Buggy Tour: 2 reservas, 1 avaliada (50%); u2 Mergulho: 4 reservas, 1 avaliada (25%); u3 Kitesurf: 5 sem avaliacao (0%) */
@@ -68,6 +71,7 @@ describe('Feedback', () => {
       if (falha) throw new Error('rede');
       if (url === '/reviews') return { data: { data: avaliacoes } };
       if (url === '/reviews/template') return { data: { data: template } };
+      if (url === '/reviews/requests') return { data: { data: [] } };
       if (url === '/reviews/settings') return { data: { data: { review_auto_request: automatico } } };
       throw new Error(`pedido inesperado: ${url}`);
     });
@@ -138,9 +142,9 @@ describe('Feedback', () => {
     await abre();
     expect(screen.getByText('Pendentes (9)')).toBeInTheDocument();
     separador('Pendentes (9)');
-    expect(screen.getByText('9 reserva(s) sem pedido de avaliação enviado.')).toBeInTheDocument();
+    expect(screen.getByText('9 reserva(s) terminada(s) sem avaliação.')).toBeInTheDocument();
     const cab = within(screen.getByRole('table')).getAllByRole('columnheader').map(c => c.textContent);
-    expect(cab).toEqual(['Cliente', 'Tour', 'Checkout', 'Dias desde checkout', '']);
+    expect(cab).toEqual(['Cliente', 'Tour', 'Checkout', 'Dias desde checkout', 'Pedido', '']);
     expect(linhas()).toHaveLength(9);
     const primeiras = linhas().slice(0, 4).map(l => within(l).getAllByRole('cell').map(c => c.textContent).slice(0, 2));
     expect(primeiras).toEqual([['Cliente a6', 'Mergulho'], ['Rui Direto', 'Buggy Tour'], ['Cliente a4', 'Mergulho'], ['Cliente a5', 'Mergulho']]);
@@ -162,10 +166,10 @@ describe('Feedback', () => {
     expect(new Set([dias[1].className, dias[2].className, dias[3].className]).size).toBe(3);
   });
 
-  it('"Reenviar pedido" envia o id da reserva', async () => {
+  it('"Enviar pedido" envia o id da reserva', async () => {
     await abre();
     separador('Pendentes (9)');
-    fireEvent.click(within(linhas()[0]).getByRole('button', { name: 'Reenviar pedido' }));
+    fireEvent.click(within(linhas()[0]).getByRole('button', { name: 'Enviar pedido' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/reviews/request', { reservation_id: 'a6' }));
     await waitFor(() => expect(within(linhas()[0]).getByRole('button', { name: 'Reenviar pedido' })).not.toBeDisabled());
   });
@@ -184,12 +188,12 @@ describe('Feedback', () => {
     servicos({ avaliacoes: [{ id: 'v', reservation_id: 'z1', rating: 3 }] });
     await abre();
     separador('Pendentes (0)');
-    expect(screen.getByText('Todos os tours tem avaliação solicitada.')).toBeInTheDocument();
+    expect(screen.getByText('Todas as reservas terminadas têm avaliação.')).toBeInTheDocument();
     cleanup();
     listReservations.mockResolvedValue([]);
     servicos({ avaliacoes: [] });
     await abre();
-    expect(screen.getByText('Sem tours com checkout registado.')).toBeInTheDocument();
+    expect(screen.getByText('Sem tours terminados.')).toBeInTheDocument();
   });
 
   it('o template carrega do servidor por cima da omissao e inserir uma variável acrescenta ao corpo PT', async () => {
@@ -208,7 +212,7 @@ describe('Feedback', () => {
     servicos({ falha: true });
     listReservations.mockRejectedValue(new Error('rede'));
     await abre();
-    expect(screen.getByText('Sem tours com checkout registado.')).toBeInTheDocument();
+    expect(screen.getByText('Sem tours terminados.')).toBeInTheDocument();
     separador('Template');
     /* modelo por omissao neutro: serve actividades, hoteis, rent-a-car e restaurantes */
     expect(campo('Assunto PT').value).toBe('Como correu? Deixe a sua avaliação');
@@ -360,7 +364,7 @@ describe('Feedback', () => {
       listReservations.mockResolvedValue([]);
       servicos({ avaliacoes: [] });
       await abre();
-      expect(screen.getByText('Sem tours com checkout registado.').closest('.border-mare-card')).toHaveClass('bg-white', 'rounded-[18px]');
+      expect(screen.getByText('Sem tours terminados.').closest('.border-mare-card')).toHaveClass('bg-white', 'rounded-[18px]');
     });
   });
 });
@@ -383,6 +387,7 @@ describe('Feedback: painel em inglês', () => {
     api.get.mockReset().mockImplementation(async (url) => {
       if (url === '/reviews') return { data: { data: AVALIACOES } };
       if (url === '/reviews/template') return { data: { data: null } };
+      if (url === '/reviews/requests') return { data: { data: [] } };
       if (url === '/reviews/settings') return { data: { data: { review_auto_request: true } } };
       throw new Error(`pedido inesperado: ${url}`);
     });
@@ -436,10 +441,10 @@ describe('Feedback: painel em inglês', () => {
   it('a_lista_de_pendentes_em_ingles_traduz_colunas_botao_e_data', async () => {
     await abreEn();
     fireEvent.click(screen.getByText('Pending (9)'));
-    expect(screen.getByText('9 booking(s) without a review request sent.')).toBeInTheDocument();
+    expect(screen.getByText('9 completed booking(s) without a review.')).toBeInTheDocument();
     const cabecalhos = within(screen.getByRole('table')).getAllByRole('columnheader').map(h => h.textContent);
-    expect(cabecalhos).toEqual(['Customer', 'Tour', 'Checkout', 'Days since checkout', '']);
-    expect(screen.getAllByRole('button', { name: 'Resend request' })).toHaveLength(9);
+    expect(cabecalhos).toEqual(['Customer', 'Tour', 'Checkout', 'Days since checkout', 'Request', '']);
+    expect(screen.getAllByRole('button', { name: 'Send request' })).toHaveLength(9);
     /* a data usa o formato ingles: "dd Mon yyyy" */
     expect(within(linhas()[0]).getByText(/^\d{2} [A-Z][a-z]{2} \d{4}$/)).toBeInTheDocument();
     expect(portuguesNoEcra(DADOS)).toEqual([]);

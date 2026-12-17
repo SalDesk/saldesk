@@ -17,11 +17,12 @@ import LoadingSpinner from '../components/shared/LoadingSpinner';
 import { useT } from '../i18n';
 import { formatarData } from '../utils/formatoLingua';
 import { formatarNota } from '../utils/formatoNota';
+import { mensagemErro } from '../utils/mensagemErro';
+import useAuthStore from '../store/authStore';
 
 /* Texto enviado ao cliente: fica em portugues e ingles em qualquer lingua do painel (so as etiquetas do
-   editor se traduzem). Parecido com o DEFAULT_TEMPLATE do backend (helpers/pedidoAvaliacao.js): texto neutro, serve
-   actividades, hoteis, rent-a-car e restaurantes. Esta copia do frontend tem acentos; a do
-   backend ainda nao. */
+   editor se traduzem). Igual ao DEFAULT_TEMPLATE do backend (helpers/pedidoAvaliacao.js): texto neutro, serve
+   actividades, hoteis, rent-a-car e restaurantes. */
 const DEFAULT_TEMPLATE = {
   subject_pt: 'Como correu? Deixe a sua avaliação',
   subject_en: 'How was it? Leave your review',
@@ -34,6 +35,25 @@ const TEMPLATE_VARS = [
   { key: '{nome_tour}',      id: 'tourName'     },
   { key: '{link_avaliacao}', id: 'reviewLink'   },
 ];
+
+/* Reservas terminadas: confirmadas (com ou sem check-in/check-out marcado), acabadas antes de hoje e
+   nunca de parceiro (o cliente e o outro operador). As mesmas regras do pedido no servidor. */
+const ESTADOS_TERMINADOS = ['confirmed', 'checked_in', 'checked_out'];
+function diaLocal(n = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d.toLocaleDateString('en-CA');
+}
+function terminou(r, hoje) {
+  const fim = String(r.check_out || '').slice(0, 10);
+  return ESTADOS_TERMINADOS.includes(r.status) && r.source !== 'partner' && !!fim && fim < hoje;
+}
+
+/* Pre-visualizacao: troca todas as ocorrencias, como o servidor */
+const EXEMPLO = { '{nome_cliente}': 'Maria Santos', '{nome_tour}': 'Kitesurf Lesson', '{link_avaliacao}': 'https://app.saldesk.cv/review/...' };
+function preencherExemplo(texto) {
+  return Object.entries(EXEMPLO).reduce((s, [chave, valor]) => s.split(chave).join(valor), String(texto || ''));
+}
 
 /* ── Helpers ── */
 function fmtDate(d) {
@@ -57,6 +77,7 @@ function StarRating({ value }) {
 /* ─────────────────────── Main ─────────────────────── */
 export default function Feedback() {
   const t = useT();
+  const { operator } = useAuthStore();
   const [activeTab,   setActiveTab]   = useState('tours');
   const [reservations, setReservations] = useState([]);
   const [reviews,     setReviews]     = useState([]);
@@ -65,25 +86,40 @@ export default function Feedback() {
   const [template,    setTemplate]    = useState(DEFAULT_TEMPLATE);
   const [tplSaving,   setTplSaving]   = useState(false);
   const [tplSaved,    setTplSaved]    = useState(false);
+  /* modelo que nao carregou: nao se grava o texto por omissao por cima do modelo do operador */
+  const [tplErro,     setTplErro]     = useState(false);
+  const [tplSaveErro, setTplSaveErro] = useState(null);
+  const [erroCarregar, setErroCarregar] = useState(false);
+  /* pedidos por responder: reservation_id -> data do pedido; resultado do envio por reserva */
+  const [pedidos,     setPedidos]     = useState({});
+  const [envio,       setEnvio]       = useState({});
   const [previewLang, setPreviewLang] = useState('pt');
   /* pedido automatico de avaliacao (ligado por omissao no servidor) */
   const [automatico,  setAutomatico]  = useState(true);
   const [autoErro,    setAutoErro]    = useState(false);
 
-  useEffect(() => {
+  function carregar() {
     setLoading(true);
-    Promise.all([
-      listReservations({ status: 'checked_out' }).catch(() => []),
-      api.get('/reviews').then(r => r.data.data || []).catch(() => []),
-      api.get('/reviews/template').then(r => r.data.data).catch(() => DEFAULT_TEMPLATE),
+    setErroCarregar(false);
+    setEnvio({});
+    const falhou = (valor) => () => { setErroCarregar(true); return valor; };
+    const hoje = diaLocal(0);
+    return Promise.all([
+      listReservations({ stay_to: diaLocal(-1) }).then(l => (l || []).filter(r => terminou(r, hoje))).catch(falhou([])),
+      api.get('/reviews').then(r => r.data.data || []).catch(falhou([])),
+      api.get('/reviews/template').then(r => { setTplErro(false); return r.data.data; }).catch(() => { setTplErro(true); return null; }),
       api.get('/reviews/settings').then(r => r.data.data?.review_auto_request !== false).catch(() => true),
-    ]).then(([res, rev, tpl, auto]) => {
-      setReservations(res || []);
-      setReviews(rev || []);
-      setTemplate({ ...DEFAULT_TEMPLATE, ...tpl });
+      api.get('/reviews/requests').then(r => r.data.data || []).catch(() => []),
+    ]).then(([res, rev, tpl, auto, abertos]) => {
+      setReservations(res);
+      setReviews(rev);
+      setTemplate({ ...DEFAULT_TEMPLATE, ...(tpl || {}) });
       setAutomatico(auto);
+      setPedidos(Object.fromEntries(abertos.map(p => [p.reservation_id, p.requested_at])));
     }).finally(() => setLoading(false));
-  }, []);
+  }
+
+  useEffect(() => { carregar(); }, []);
 
   /* Group reservations by unit */
   const tourStats = useMemo(() => {
@@ -120,9 +156,14 @@ export default function Feedback() {
 
   async function handleResend(reservationId) {
     setSending(p => ({ ...p, [reservationId]: true }));
+    setEnvio(p => ({ ...p, [reservationId]: null }));
     try {
       await api.post('/reviews/request', { reservation_id: reservationId });
-    } catch (err) { console.error(err); }
+      setPedidos(p => ({ ...p, [reservationId]: new Date().toISOString() }));
+      setEnvio(p => ({ ...p, [reservationId]: { ok: true } }));
+    } catch (err) {
+      setEnvio(p => ({ ...p, [reservationId]: { erro: mensagemErro(err, t) } }));
+    }
     finally { setSending(p => ({ ...p, [reservationId]: false })); }
   }
 
@@ -139,20 +180,25 @@ export default function Feedback() {
   }
 
   async function handleSaveTemplate() {
+    if (tplErro) return;
     setTplSaving(true);
+    setTplSaveErro(null);
     try {
       await api.put('/reviews/template', template);
       setTplSaved(true);
       setTimeout(() => setTplSaved(false), 2000);
+    } catch (err) {
+      setTplSaveErro(mensagemErro(err, t));
     } finally {
       setTplSaving(false);
     }
   }
 
-  /* Global stats */
+  /* Global stats: a taxa so conta as avaliacoes das reservas da lista (nunca passa de 100%) */
   const totalCompleted  = reservations.length;
   const totalReviews    = reviews.length;
-  const globalRate      = totalCompleted > 0 ? Math.round((totalReviews / totalCompleted) * 100) : 0;
+  const avaliadas       = totalCompleted - pendingReview.length;
+  const globalRate      = totalCompleted > 0 ? Math.round((avaliadas / totalCompleted) * 100) : 0;
   const globalAvg       = totalReviews > 0
     ? reviews.reduce((s, r) => s + Number(r.rating || 0), 0) / totalReviews
     : 0;
@@ -195,20 +241,34 @@ export default function Feedback() {
       },
     },
     {
+      key: 'pedido',
+      label: t('feedbackPage.cols.request'),
+      render: (r) => {
+        if (!String(r.customer_email || '').trim()) return <span className="text-xs font-body text-n-500 whitespace-nowrap">{t('feedbackPage.noEmail')}</span>;
+        if (envio[r.id]?.ok) return <span className="text-xs font-body font-semibold text-[var(--success)] whitespace-nowrap">{t('feedbackPage.sent')}</span>;
+        if (pedidos[r.id]) return <span className="text-xs font-body text-n-600 whitespace-nowrap">{t('feedbackPage.requestedOn', { date: fmtDate(pedidos[r.id]) })}</span>;
+        return <span className="text-xs font-body text-n-500 whitespace-nowrap">{t('feedbackPage.notRequested')}</span>;
+      },
+    },
+    {
       key: 'acoes',
       label: '',
       render: (r) => {
+        if (!String(r.customer_email || '').trim()) return null;
         const isSending = sending[r.id];
         return (
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={isSending ? RefreshCw : Send}
-            loading={isSending}
-            onClick={() => handleResend(r.id)}
-          >
-            {t('feedbackPage.resend')}
-          </Button>
+          <div className="flex flex-col items-start gap-1">
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={isSending ? RefreshCw : Send}
+              loading={isSending}
+              onClick={() => handleResend(r.id)}
+            >
+              {pedidos[r.id] ? t('feedbackPage.resend') : t('feedbackPage.send')}
+            </Button>
+            {envio[r.id]?.erro && <p role="alert" className="text-xs font-body text-[var(--error)] max-w-[220px]">{envio[r.id].erro}</p>}
+          </div>
         );
       },
     },
@@ -222,11 +282,15 @@ export default function Feedback() {
         eyebrow={t('nav.sections.clientes')}
         actions={
           <Button variant="secondary" icon={RefreshCw} size="sm" className="min-h-11 md:min-h-0"
-            onClick={() => { setLoading(true); window.location.reload(); }}>
+            onClick={carregar}>
             {t('feedbackPage.refresh')}
           </Button>
         }
       />
+
+      {erroCarregar && (
+        <p role="alert" className="mb-4 text-sm font-body text-[var(--error)]">{t('feedbackPage.loadError')}</p>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
@@ -316,6 +380,9 @@ export default function Feedback() {
             />
             {autoErro && <p className="text-xs font-body text-red-600 mt-2" role="alert">{t('feedbackPage.autoError')}</p>}
           </div>
+          {tplErro && (
+            <p role="alert" className="text-sm font-body text-[var(--error)]">{t('feedbackPage.templateLoadError')}</p>
+          )}
           <div className="bg-white rounded-[18px] border border-mare-card p-[22px]">
             <h3 className="font-display font-semibold text-lg text-ocean-900 mb-4">{t('feedbackPage.templateTitle')}</h3>
 
@@ -345,9 +412,11 @@ export default function Feedback() {
                 <Textarea label={t('feedbackPage.bodyEn')} value={template.body_en} rows={8}
                   onChange={e => setTemplate(p => ({ ...p, body_en: e.target.value }))} />
                 <Button icon={tplSaved ? CheckCircle2 : Save} onClick={handleSaveTemplate} loading={tplSaving}
+                  disabled={tplErro}
                   className={tplSaved ? '!bg-[var(--success)] !text-white' : ''}>
                   {tplSaved ? t('feedbackPage.saved') : t('feedbackPage.saveTemplate')}
                 </Button>
+                {tplSaveErro && <p role="alert" className="text-sm font-body text-[var(--error)]">{tplSaveErro}</p>}
               </div>
 
               <div>
@@ -362,17 +431,14 @@ export default function Feedback() {
                 </div>
                 <div className="border border-mare-card rounded-[14px] overflow-hidden">
                   <div className="bg-ocean-900 px-4 py-2.5">
-                    <p className="text-white text-[11px] font-display font-semibold">SalDesk Tours</p>
+                    <p className="text-white text-[11px] font-display font-semibold">{operator?.name || 'SalDesk'}</p>
                     <p className="text-ocean-300 text-[11px] font-mono mt-0.5">
                       {t('feedbackPage.previewSubject')} {previewLang === 'pt' ? template.subject_pt : template.subject_en}
                     </p>
                   </div>
                   <div className="bg-white px-5 py-4">
                     <pre className="text-xs font-body text-n-700 whitespace-pre-wrap leading-relaxed">
-                      {(previewLang === 'pt' ? template.body_pt : template.body_en)
-                        .replace('{nome_cliente}', 'Maria Santos')
-                        .replace('{nome_tour}', 'Kitesurf Lesson')
-                        .replace('{link_avaliacao}', 'https://saldesk.cv/review/...')}
+                      {preencherExemplo(previewLang === 'pt' ? template.body_pt : template.body_en)}
                     </pre>
                   </div>
                   <div className="bg-mare-head px-4 py-2 border-t border-mare-card">

@@ -14,12 +14,23 @@ const {
 
 /* Cria (ou renova, se ainda ninguem respondeu) o pedido da reserva e envia o e-mail.
    Nunca toca numa avaliacao ja dada. Uma falha de envio nao desfaz o pedido: o enviarEmail
-   guarda-a em email_failures e o emailRetryService volta a tentar com o mesmo link. */
-async function enviarPedido(reserva, { operadorId }) {
+   guarda-a em email_failures e o emailRetryService volta a tentar com o mesmo link.
+   Se a leitura da avaliacao existente falhar, nao grava nada: o upsert com rating null
+   apagaria uma avaliacao ja dada.
+   operador: { name, email } de quem envia (o e-mail sai com o nome do operador e as respostas
+   do cliente vao para o e-mail dele); sem ele, le-se da base de dados. */
+async function dadosDoOperador(operadorId) {
+  const { data, error } = await supabaseAdmin
+    .from('operators').select('name, email').eq('id', operadorId).maybeSingle();
+  return error ? null : data;
+}
+
+async function enviarPedido(reserva, { operadorId, operador } = {}) {
   if (!String(reserva.customer_email || '').trim()) return { ok: false, code: 'NO_EMAIL' };
 
-  const { data: existente } = await supabaseAdmin
+  const { data: existente, error: erroLeitura } = await supabaseAdmin
     .from('reviews').select('id, rating').eq('reservation_id', reserva.id).maybeSingle();
+  if (erroLeitura) throw erroLeitura;
   if (existente && existente.rating !== null && existente.rating !== undefined) {
     return { ok: false, code: 'ALREADY_REVIEWED' };
   }
@@ -36,6 +47,9 @@ async function enviarPedido(reserva, { operadorId }) {
   const link = `${frontendBase()}/review/${token}`;
   const { data: modelo } = await supabaseAdmin
     .from('review_request_templates').select('*').eq('operator_id', operadorId).maybeSingle();
+  const remetente = (operador && !Array.isArray(operador) ? operador : null) || await dadosDoOperador(operadorId);
+  const nomeRemetente = remetente && String(remetente.name || '').trim();
+  const emailRemetente = remetente && String(remetente.email || '').trim();
   const lang = detectarIdioma(reserva.customer_country) === 'en' ? 'en' : 'pt';
   /* campo do modelo do operador vazio cai para o texto por omissao */
   const campo = (nome) => (modelo && String(modelo[nome] || '').trim()) ? modelo[nome] : DEFAULT_TEMPLATE[nome];
@@ -46,6 +60,8 @@ async function enviarPedido(reserva, { operadorId }) {
       to: reserva.customer_email,
       subject: preencherModelo(campo(`subject_${lang}`), dados),
       text: preencherModelo(campo(`body_${lang}`), dados),
+      ...(nomeRemetente ? { fromName: nomeRemetente } : {}),
+      ...(emailRemetente ? { replyTo: emailRemetente } : {}),
       /* o link pessoal nao vai na copia para contacto@ (quem a lesse podia avaliar pelo cliente) */
       segredos: [link, token],
     });
@@ -72,12 +88,15 @@ async function enviarPedidosAutomaticos(agora = new Date()) {
   }
 
   const operadorIds = [...new Set(lista.map((r) => r.operator_id))];
-  const [{ data: operadores }, { data: jaPedidas }] = await Promise.all([
+  const [{ data: operadores, error: erroOps }, { data: jaPedidas, error: erroPedidas }] = await Promise.all([
     supabaseAdmin.from('operators')
-      .select('id, review_auto_request, is_demo, plan_status, trial_ends_at, plan_paid_until')
+      .select('id, name, email, review_auto_request, is_demo, plan_status, trial_ends_at, plan_paid_until')
       .in('id', operadorIds),
     supabaseAdmin.from('reviews').select('reservation_id').in('reservation_id', lista.map((r) => r.id)),
   ]);
+  /* sem saber quais ja tem pedido, nao se envia nada (amanha a janela de 3 dias recupera) */
+  if (erroOps) throw erroOps;
+  if (erroPedidas) throw erroPedidas;
   const porId = new Map((operadores || []).map((o) => [o.id, o]));
   const comPedido = new Set((jaPedidas || []).map((r) => r.reservation_id));
   const regras = { ...janela, internoId: process.env.WANDR_INTERNAL_OPERATOR_ID };
@@ -87,7 +106,7 @@ async function enviarPedidosAutomaticos(agora = new Date()) {
   for (const r of lista) {
     if (comPedido.has(r.id) || !reservaElegivel(r, porId.get(r.operator_id), regras)) { ignorados += 1; continue; }
     try {
-      const res = await enviarPedido(r, { operadorId: r.operator_id });
+      const res = await enviarPedido(r, { operadorId: r.operator_id, operador: porId.get(r.operator_id) });
       if (res.ok) enviados += 1; else ignorados += 1;
     } catch (err) {
       ignorados += 1;

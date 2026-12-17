@@ -61,11 +61,17 @@ function estadoDoToken(review, agora = new Date()) {
   return 'ok';
 }
 
+/* Substituicao com funcao: um "$&" ou "$1" no nome do cliente fica tal e qual */
 function preencherModelo(texto, { nome_cliente, nome_tour, link } = {}) {
   return String(texto || '')
-    .replace(/{nome_cliente}/g, nome_cliente || '')
-    .replace(/{nome_tour}/g, nome_tour || '')
-    .replace(/{link_avaliacao}/g, link || '');
+    .replace(/{nome_cliente}/g, () => nome_cliente || '')
+    .replace(/{nome_tour}/g, () => nome_tour || '')
+    .replace(/{link_avaliacao}/g, () => link || '');
+}
+
+/* Texto da notificacao ao operador quando chega uma avaliacao */
+function textoNotificacao(nota) {
+  return `Nova avaliação de ${nota} ${Number(nota) === 1 ? 'estrela' : 'estrelas'} recebida`;
 }
 
 module.exports = {
@@ -79,4 +85,5 @@ module.exports = {
   podeAvaliarViajante,
   estadoDoToken,
   preencherModelo,
+  textoNotificacao,
 };

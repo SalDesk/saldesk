@@ -17,7 +17,7 @@ const estado = { reservas: [], daUnidade: [], doOperador: [] };
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     const b = { filtros: {}, sel: '' };
-    ['order', 'limit'].forEach((m) => { b[m] = jest.fn(() => b); });
+    ['order', 'limit', 'not'].forEach((m) => { b[m] = jest.fn(() => b); });
     b.select = jest.fn((s) => { b.sel = s; return b; });
     b.eq = jest.fn((k, v) => { b.filtros[k] = v; return b; });
     b.in = jest.fn((k, v) => { b.filtros[k] = v; return b; });

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Star, MessageCircle, Send, Search } from 'lucide-react';
+import { Star, MessageCircle, Send, Pencil } from 'lucide-react';
 import api from '../services/api';
 import PageHeader from '../components/layout/PageHeader';
 import MareStat from '../components/shared/MareStat';
@@ -13,9 +13,21 @@ import EmptyState from '../components/ui/EmptyState';
 import { useT } from '../i18n';
 import { formatarData } from '../utils/formatoLingua';
 import { formatarNota } from '../utils/formatoNota';
+import { mensagemErro } from '../utils/mensagemErro';
 
 
 const PAGE_SIZE = 10;
+const MAX_RESPOSTA = 1000;
+
+/* Nome do cliente: a ficha do cliente ou, sem ficha, o nome escrito na reserva */
+function nomeCliente(review) {
+  return review.customers?.name || review.reservations?.customer_name || '';
+}
+
+/* Sem resposta = publica, com comentario e ainda sem resposta: a contagem e o filtro usam a mesma regra */
+function semResposta(review) {
+  return !review.reply_text && review.is_public && !!review.comment;
+}
 
 /* ── helpers ── */
 function StarRow({ rating, max = 5, size = 14 }) {
@@ -69,7 +81,7 @@ function StarBreakdown({ distribution, total }) {
 function ReviewCard({ review, onReply }) {
   const t = useT();
   const unitName = review.reservations?.units?.name || review.units?.name;
-  const customer = review.customers?.name || '';
+  const customer = nomeCliente(review);
   const country  = review.customers?.country_code;
 
   return (
@@ -115,12 +127,19 @@ function ReviewCard({ review, onReply }) {
           )}
         </div>
 
-        {/* Reply button */}
+        {/* Reply button (ou corrigir a resposta ja publicada) */}
         {!review.reply_text && review.is_public && (
           <Button variant="ghost" size="sm" icon={MessageCircle}
             onClick={() => onReply(review)}
             className="shrink-0 min-h-11 md:min-h-0">
             {t('reviewsPage.reply')}
+          </Button>
+        )}
+        {review.reply_text && (
+          <Button variant="ghost" size="sm" icon={Pencil}
+            onClick={() => onReply(review)}
+            className="shrink-0 min-h-11 md:min-h-0">
+            {t('reviewsPage.editReply')}
           </Button>
         )}
       </div>
@@ -135,6 +154,7 @@ export default function Reviews() {
   const [stats,      setStats]      = useState(null);
   const [units,      setUnits]      = useState([]);
   const [loading,    setLoading]    = useState(true);
+  const [erroCarregar, setErroCarregar] = useState(null);
   const [page,       setPage]       = useState(1);
 
   /* filters */
@@ -148,26 +168,42 @@ export default function Reviews() {
   const [replyModal,  setReplyModal]  = useState(null);
   const [replyText,   setReplyText]   = useState('');
   const [replying,    setReplying]    = useState(false);
+  const [replyErro,   setReplyErro]   = useState(null);
 
-  useEffect(() => {
-    Promise.all([
+  function carregar() {
+    setLoading(true);
+    setErroCarregar(null);
+    return Promise.all([
       api.get('/reviews').then(r => r.data.data || []),
       api.get('/reviews/stats').then(r => r.data.data),
       api.get('/units').then(r => r.data.data || []).catch(() => []),
     ])
       .then(([r, s, u]) => { setReviews(r); setStats(s); setUnits(u); })
+      .catch(() => setErroCarregar(true))
       .finally(() => setLoading(false));
-  }, []);
+  }
+
+  useEffect(() => { carregar(); }, []);
+
+  function abrirResposta(review) {
+    setReplyText(review.reply_text || '');
+    setReplyErro(null);
+    setReplyModal(review);
+  }
 
   async function handleReply(e) {
     e.preventDefault();
     if (!replyText.trim()) return;
     setReplying(true);
+    setReplyErro(null);
     try {
-      const { data } = await api.put(`/reviews/${replyModal.id}/reply`, { reply_text: replyText });
-      setReviews(prev => prev.map(r => r.id === data.data.id ? data.data : r));
+      const { data } = await api.put(`/reviews/${replyModal.id}/reply`, { reply_text: replyText.trim() });
+      /* junta ao cartao que ja existe: cliente e servico ficam mesmo que a resposta venha sem eles */
+      setReviews(prev => prev.map(r => r.id === replyModal.id ? { ...r, ...data.data } : r));
       setReplyModal(null);
       setReplyText('');
+    } catch (err) {
+      setReplyErro(mensagemErro(err, t));
     } finally { setReplying(false); }
   }
 
@@ -177,13 +213,13 @@ export default function Reviews() {
 
     if (filterStar > 0)          list = list.filter(r => r.rating === filterStar);
     if (filterUnit)               list = list.filter(r => (r.reservations?.units?.id || r.unit_id) === filterUnit);
-    if (filterReply === 'pending') list = list.filter(r => !r.reply_text && r.is_public);
+    if (filterReply === 'pending') list = list.filter(semResposta);
     if (filterReply === 'replied') list = list.filter(r => !!r.reply_text);
     if (search) {
       const q = search.toLowerCase();
       list = list.filter(r =>
         (r.comment || '').toLowerCase().includes(q) ||
-        (r.customers?.name || '').toLowerCase().includes(q)
+        nomeCliente(r).toLowerCase().includes(q)
       );
     }
 
@@ -199,9 +235,21 @@ export default function Reviews() {
 
   const paginated    = filtered.slice(0, page * PAGE_SIZE);
   const hasMore      = filtered.length > page * PAGE_SIZE;
-  const pendingReply = reviews.filter(r => !r.reply_text && r.is_public && r.comment).length;
+  const pendingReply = reviews.filter(semResposta).length;
 
   if (loading) return <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>;
+
+  if (erroCarregar) {
+    return (
+      <div>
+        <PageHeader title={t('reviewsPage.title')} eyebrow={t('nav.sections.clientes')} />
+        <div role="alert" className="bg-white border border-mare-card rounded-[18px] p-[22px] flex flex-wrap items-center gap-3">
+          <p className="text-sm font-body text-[var(--error)] flex-1 min-w-0">{t('reviewsPage.loadError')}</p>
+          <Button variant="secondary" size="sm" className="min-h-11 md:min-h-0" onClick={carregar}>{t('reviewsPage.retry')}</Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -343,8 +391,7 @@ export default function Reviews() {
       ) : (
         <div className="space-y-3">
           {paginated.map(r => (
-            <ReviewCard key={r.id} review={r}
-              onReply={rev => { setReplyText(''); setReplyModal(rev); }} />
+            <ReviewCard key={r.id} review={r} onReply={abrirResposta} />
           ))}
           {hasMore && (
             <div className="flex justify-center pt-2">
@@ -357,7 +404,7 @@ export default function Reviews() {
       )}
 
       {/* Reply modal */}
-      <Modal open={!!replyModal} onClose={() => setReplyModal(null)} title={t('reviewsPage.replyTitle')} size="md"
+      <Modal open={!!replyModal} onClose={() => setReplyModal(null)} title={replyModal?.reply_text ? t('reviewsPage.editReply') : t('reviewsPage.replyTitle')} size="md"
         footer={
           <>
             <Button variant="secondary" onClick={() => setReplyModal(null)}>{t('common.cancel')}</Button>
@@ -381,8 +428,9 @@ export default function Reviews() {
               label={t('reviewsPage.yourReply')}
               value={replyText}
               onChange={e => setReplyText(e.target.value)}
-              required rows={4}
+              required rows={4} maxLength={MAX_RESPOSTA}
               placeholder={t('reviewsPage.replyPlaceholder')} />
+            {replyErro && <p role="alert" className="mt-2 text-sm font-body text-[var(--error)]">{replyErro}</p>}
           </form>
         </div>
       </Modal>
