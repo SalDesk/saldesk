@@ -1,5 +1,6 @@
 const crypto             = require('crypto');
 const { supabaseAdmin }  = require('../config/supabase');
+const { ehFundador }     = require('../config/fundador');
 const { enviarEmail }    = require('../helpers/emailHelper');
 const { passwordResetEmail, operatorFirstAccessEmail } = require('../helpers/emailTemplates');
 const { loadPriceMap }  = require('../helpers/pricing');
@@ -1927,7 +1928,7 @@ async function getSystemSecurity(req, res, next) {
     try {
       const { data: users } = await supabaseAdmin.auth.admin.listUsers({ perPage: 100 });
       sessions = (users?.users || [])
-        .filter(u => u.user_metadata?.role === 'FUNDADOR')
+        .filter(ehFundador)
         .map(u => ({ user_id: u.id, email: u.email, last_sign_in: u.last_sign_in_at, created_at: u.created_at }));
     } catch { /* auth admin nao disponivel */ }
 

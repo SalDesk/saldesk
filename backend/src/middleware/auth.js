@@ -67,8 +67,9 @@ async function authMiddleware(req, res, next) {
   }
 
   req.staff = null;
-  if (!req.operator && supaUser.user_metadata?.staff_id) {
-    const staff = await supabaseGet('staff', { id: supaUser.user_metadata.staff_id, status: 'active' });
+  if (!req.operator) {
+    /* Pela conta ligada ao colaborador, nunca pelo staff_id do user_metadata (o utilizador pode escreve-lo) */
+    const staff = await supabaseGet('staff', { user_id: supaUser.id, status: 'active' });
     req.staff = staff || null;
   }
 

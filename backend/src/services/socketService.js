@@ -1,4 +1,5 @@
 const { supabaseAdmin } = require('../config/supabase');
+const { ehFundador } = require('../config/fundador');
 
 let io = null;
 
@@ -21,7 +22,7 @@ function initSocket(server) {
   /* Auth middleware — supabaseAdmin.auth.getUser() valida o token de verdade contra a
      Supabase (mesmo padrao de auth.js). O papel FUNDADOR nunca vem do handshake do cliente
      (era possivel entrar em admin:fundador so dizendo role:'FUNDADOR', sem token nenhum) --
-     deriva-se sempre do user_metadata do proprio token verificado. */
+     deriva-se sempre do id da conta do token verificado (o user_metadata e escrito pelo utilizador). */
   io.use(async (socket, next) => {
     const { token } = socket.handshake.auth;
 
@@ -32,7 +33,7 @@ function initSocket(server) {
       if (error || !data?.user) return next(new Error('Unauthorized'));
       const user = data.user;
 
-      if (user.user_metadata?.role === 'FUNDADOR') {
+      if (ehFundador(user)) {
         socket.data.role   = 'FUNDADOR';
         socket.data.userId = user.id;
         return next();
@@ -45,10 +46,10 @@ function initSocket(server) {
 
       if (operator) {
         operatorId = operator.id;
-      } else if (user.user_metadata?.staff_id) {
+      } else {
         const { data: staff } = await supabaseAdmin
           .from('staff').select('operator_id')
-          .eq('id', user.user_metadata.staff_id).eq('status', 'active').single();
+          .eq('user_id', user.id).eq('status', 'active').maybeSingle();
         if (staff) operatorId = staff.operator_id;
       }
 
