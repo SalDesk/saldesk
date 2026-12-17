@@ -9,10 +9,12 @@ import useAuthStore from '../store/authStore';
 import useUiStore from '../store/uiStore';
 import { createOperator, updateOperator } from '../services/authService';
 import { listIslands } from '../services/islandsService';
+import { uploadImage } from '../services/uploadService';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
 vi.mock('../services/authService', () => ({ createOperator: vi.fn(), updateOperator: vi.fn() }));
 vi.mock('../services/islandsService', () => ({ listIslands: vi.fn() }));
+vi.mock('../services/uploadService', async (original) => ({ ...(await original()), uploadImage: vi.fn() }));
 
 async function montar(lang) {
   useUiStore.setState({ lang });
@@ -92,6 +94,33 @@ describe('Assistente de boas-vindas', () => {
     const grande = new File([new Uint8Array(3 * 1024 * 1024)], 'a.png', { type: 'image/png' });
     fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [grande] } });
     expect(await screen.findByText('The logo must be smaller than 2MB')).toBeInTheDocument();
+  });
+
+  async function passoIdentidade() {
+    const { container } = await montar('pt');
+    fireEvent.click(screen.getByText('Hotel / Pensão'));
+    proximo('Continuar');
+    await screen.findByText('Dados do negócio');
+    proximo('Continuar');
+    await screen.findByText('Identidade');
+    return () => fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+  }
+
+  it('o logotipo segue para o servidor e grava-se com o passo', async () => {
+    let acabar;
+    uploadImage.mockReset().mockReturnValue(new Promise((r) => { acabar = r; }));
+    const escolher = await passoIdentidade();
+    escolher();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled()); /* a meio do envio gravava sem ele */
+    await act(async () => acabar({ url: 'https://api.saldesk.cv/uploads/operators/op1/a.webp' }));
+    proximo('Continuar');
+    await waitFor(() => expect(updateOperator).toHaveBeenCalledWith(expect.objectContaining({ logo_url: 'https://api.saldesk.cv/uploads/operators/op1/a.webp' })));
+  });
+
+  it('o logotipo que falha avisa sem falar de configuracoes internas', async () => {
+    uploadImage.mockReset().mockRejectedValue(new Error('x'));
+    (await passoIdentidade())();
+    expect(await screen.findByText('Não foi possível carregar o logótipo. Tente novamente.')).toBeInTheDocument();
   });
 
   it('em pt le como antes', async () => {
