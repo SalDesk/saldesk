@@ -205,7 +205,7 @@
     "uploadLogo": "Upload logo",
     "dragDrop": "or drag and drop here",
     "logoTooBig": "The logo must be smaller than 2MB",
-    "logoUploadError": "Could not upload the logo. Check the bucket permissions.",
+    "logoUploadError": "Could not upload the logo. Please try again.",
     "businessNamePlaceholder": "E.g. Sal Kite Center",
     "addressPlaceholder": "Santa Maria, Sal Island",
     "descriptionPlaceholder": "Describe your business in 2-3 sentences...",

@@ -205,7 +205,7 @@
     "uploadLogo": "Carregar logotipo",
     "dragDrop": "ou arraste e solte aqui",
     "logoTooBig": "Logotipo deve ter menos de 2MB",
-    "logoUploadError": "Erro ao carregar logotipo. Verifique as permissões do bucket.",
+    "logoUploadError": "Não foi possível carregar o logótipo. Tente novamente.",
     "businessNamePlaceholder": "Ex: Sal Kite Center",
     "addressPlaceholder": "Santa Maria, Ilha do Sal",
     "descriptionPlaceholder": "Descreva o seu negócio em 2-3 frases...",

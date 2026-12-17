@@ -1,21 +1,16 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Hotel, Waves, Car, UtensilsCrossed, Check, ArrowLeft, ArrowRight, ImageIcon } from 'lucide-react';
-import { createClient } from '@supabase/supabase-js';
 import useAuthStore from '../../store/authStore';
 import { createOperator, updateOperator } from '../../services/authService';
 import { listIslands } from '../../services/islandsService';
+import { uploadImage, validateImageFile } from '../../services/uploadService';
 import { useT } from '../../i18n';
 import Logo from '../shared/Logo';
 import Button from '../ui/Button';
 import Input, { Textarea, Select } from '../ui/Input';
 import LanguageToggle from '../shared/LanguageToggle';
 import { mensagemErro } from '../../utils/mensagemErro';
-
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL || '',
-  import.meta.env.VITE_SUPABASE_ANON_KEY || ''
-);
 
 const STEPS = [1, 2, 3, 4, 5];
 
@@ -44,19 +39,19 @@ export default function OnboardingWizard() {
   async function handleLogoUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = ''; /* permite escolher de novo o mesmo ficheiro */
     if (file.size > 2 * 1024 * 1024) { setError(t('onboarding.logoTooBig')); return; }
+    const invalido = validateImageFile(file);
+    if (invalido) { setError(invalido); return; }
     setUploadingLogo(true);
     setError('');
     try {
-      const ext  = file.name.split('.').pop();
-      const path = `logos/${user?.id || Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('logos').upload(path, file, { upsert: true });
-      if (upErr) throw upErr;
-      const { data: { publicUrl } } = supabase.storage.from('logos').getPublicUrl(path);
-      setLogoPreview(publicUrl);
-      setData((d) => ({ ...d, logo_url: publicUrl }));
+      /* o operador ja existe: e criado ao sair do passo 2 */
+      const { url } = await uploadImage(file);
+      setLogoPreview(url);
+      setData((d) => ({ ...d, logo_url: url }));
     } catch (err) {
-      setError(t('onboarding.logoUploadError'));
+      setError(mensagemErro(err, t, t('onboarding.logoUploadError')));
     } finally {
       setUploadingLogo(false);
     }
@@ -303,7 +298,7 @@ export default function OnboardingWizard() {
             <Button
               iconRight={ArrowRight}
               loading={loading}
-              disabled={step === 1 && !data.operator_type}
+              disabled={(step === 1 && !data.operator_type) || uploadingLogo}
               onClick={() => step === 1 ? setStep(2) : saveStep(step + 1)}
             >
               {t('onboarding.next')}
