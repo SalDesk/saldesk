@@ -43,8 +43,14 @@ router.get('/qrcode', async (req, res, next) => {
       bookingPath += `/mesa/${unit.id}`;
     }
 
+    /* tamanho (150 a 1000 px), cor (hex de 6 digitos) e formato escolhidos no painel; valores estranhos
+       voltam aos de omissao */
+    const pedido = parseInt(req.query.size, 10);
+    const lado = Number.isFinite(pedido) ? Math.min(1000, Math.max(150, pedido)) : 300;
+    const cor = /^[0-9a-f]{6}$/i.test(String(req.query.color || '')) ? String(req.query.color) : '000000';
+    const formato = req.query.format === 'svg' ? 'svg' : 'png';
     const url = encodeURIComponent(`${base}/${bookingPath}?ref=qr`);
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${url}&format=png`;
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${lado}x${lado}&color=${cor}&data=${url}&format=${formato}`;
     return res.redirect(qrUrl);
   } catch (err) { next(err); }
 });
@@ -128,20 +134,6 @@ router.get('/payment-settings', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-/* Registar lead do website */
-router.post('/lead', async (req, res, next) => {
-  try {
-    const { email, name, operator_type, language = 'pt', source = 'website' } = req.body;
-    if (!email) return res.status(400).json({ error: 'Email obrigatório', code: 'MISSING_FIELDS' });
-    const { data, error } = await supabaseAdmin
-      .from('leads')
-      .upsert({ email, name: name || null, operator_type: operator_type || null, language, source }, { onConflict: 'email' })
-      .select().single();
-    if (error) throw error;
-    return res.status(201).json({ data, message: 'Lead registado' });
-  } catch (err) { next(err); }
-});
-
 /* Alimenta a tab "Estatisticas" (frontend/src/pages/Marketing.jsx) -- a
    rota nunca existiu, a tab ficava sempre a mostrar 0 em silencio.
    profile_views/clicks vem da instrumentacao real de page_views (ver
@@ -151,18 +143,33 @@ router.get('/stats', async (req, res, next) => {
   try {
     const desde = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    const [{ data: views }, { data: reservas }] = await Promise.all([
-      supabaseAdmin.from('page_views').select('ref').eq('operator_id', req.operator.id).gte('created_at', desde),
-      supabaseAdmin.from('reservations').select('source').eq('operator_id', req.operator.id).neq('status', 'cancelled').gte('created_at', desde),
+    /* contagens na BD (sem o limite de 1000 linhas); uma falha da BD da erro, nunca zeros */
+    const [visitas, cliques] = await Promise.all([
+      supabaseAdmin.from('page_views').select('id', { count: 'exact', head: true }).eq('operator_id', req.operator.id).gte('created_at', desde),
+      supabaseAdmin.from('page_views').select('id', { count: 'exact', head: true }).eq('operator_id', req.operator.id).gte('created_at', desde).in('ref', ['qr', 'widget']),
     ]);
+    if (visitas.error) throw visitas.error;
+    if (cliques.error) throw cliques.error;
 
-    const profileViews = (views || []).length;
-    const clicks = (views || []).filter((v) => v.ref === 'qr' || v.ref === 'widget').length;
-    const bookingsDirect = (reservas || []).filter((r) => ['direct', 'public', 'admin'].includes(r.source)).length;
-    const conversionRate = clicks > 0 ? Math.round((bookingsDirect / clicks) * 1000) / 10 : 0;
+    const reservas = [];
+    for (let de = 0; ; de += 1000) {
+      const { data, error } = await supabaseAdmin.from('reservations').select('source')
+        .eq('operator_id', req.operator.id).neq('status', 'cancelled').gte('created_at', desde)
+        .order('created_at', { ascending: true }).range(de, de + 999);
+      if (error) throw error;
+      reservas.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+
+    const profileViews = visitas.count || 0;
+    const clicks = cliques.count || 0;
+    /* reservas pelo link: so as feitas na pagina de reservas (as do painel sao 'admin'/'manual'/'direct') */
+    const bookingsDirect = reservas.filter((r) => r.source === 'public').length;
+    /* conversao: visitas a pagina que acabaram em reserva */
+    const conversionRate = profileViews > 0 ? Math.round((bookingsDirect / profileViews) * 1000) / 10 : 0;
 
     const sources = {};
-    for (const r of reservas || []) {
+    for (const r of reservas) {
       const key = r.source || 'manual';
       sources[key] = (sources[key] || 0) + 1;
     }

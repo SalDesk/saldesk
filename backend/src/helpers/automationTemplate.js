@@ -27,6 +27,7 @@ function construirVariaveis(d) {
     guia: d.guide_name || '',
     ponto_encontro: d.meeting_point || '',
     link_avaliacao: d.review_link || '',
+    link_reserva: d.booking_link || '',
     // formulario manual (legado: mantem a data em AAAA-MM-DD como ate aqui)
     nome: d.customer_name || '',
     unidade: d.unit_name || '',

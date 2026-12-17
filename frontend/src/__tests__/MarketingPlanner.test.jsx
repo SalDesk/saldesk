@@ -294,10 +294,10 @@ describe('Planeador: PostModal', () => {
   it('o_preview_sem_texto_ou_sem_operador_mostra_as_frases_por_omissao', () => {
     render(<PostModal post={null} onSave={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getAllByText('o_seu_perfil')).toHaveLength(2);
-    expect(screen.getByText('A legenda aparecera aqui...')).toBeInTheDocument();
+    expect(screen.getByText('A legenda aparecerá aqui...')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Facebook' }));
     expect(screen.getByText('Página')).toBeInTheDocument();
-    expect(screen.getByText('O texto do post aparecera aqui...')).toBeInTheDocument();
+    expect(screen.getByText('O texto do post aparecerá aqui...')).toBeInTheDocument();
     expect(document.querySelector('img')).toBeNull();
   });
 

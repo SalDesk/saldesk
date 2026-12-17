@@ -13,7 +13,9 @@ sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 /* fromName/replyTo: emails escritos por um operador ao seu cliente saem do endereco da SalDesk com o nome do
    operador, e as respostas do cliente vao para o email do operador. */
 function montarMensagem({ to, subject, html, text, attachments, fromName, replyTo, semCopia }) {
-  const finalHtml = html || `<p style="font-family:Arial,sans-serif;line-height:1.6">${(text || '').replace(/\n/g, '<br>')}</p>`;
+  /* o texto e simples: um nome de cliente com "<b>" nao pode virar HTML no email */
+  const textoSeguro = (text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const finalHtml = html || `<p style="font-family:Arial,sans-serif;line-height:1.6">${textoSeguro.replace(/\n/g, '<br>')}</p>`;
   const finalText = text || (html ? html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '');
 
   /* BCC para a propria caixa de envio -- sem isto, nenhum email enviado via

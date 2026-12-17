@@ -18,6 +18,8 @@ import Input, { Textarea } from '../components/ui/Input';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import { useT } from '../i18n';
 import { formatarData } from '../utils/formatoLingua';
+import { mensagemErro } from '../utils/mensagemErro';
+import useAuthStore from '../store/authStore';
 
 /* Estilo Mare: cartao de pagina, titulo de cartao e figuras */
 const CARTAO = 'bg-white rounded-[18px] border border-mare-card min-w-0';
@@ -27,7 +29,9 @@ const FOCO = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring
 /* pilula PT/EN da pre-visualizacao: um unico conjunto de cores por estado */
 const pilulaLingua = (activa) => `text-xs px-3 min-h-11 md:min-h-8 rounded-full font-mono transition-colors ${FOCO} ${activa ? 'bg-ocean-700 text-white' : 'bg-n-100 text-n-700 hover:bg-n-200'}`;
 
-/* ── Sequence definitions ── */
+/* ── Sequence definitions ──
+   O antigo "D+1 — Pedido de avaliacao" saiu: nao tinha link e duplicava o pedido de avaliacao com link
+   (pagina Feedback). O servidor tambem deixou de o enviar (cronService). */
 const SEQUENCES = [
   {
     id: 'booking_email',
@@ -60,7 +64,7 @@ const SEQUENCES = [
       name: 'Lembrete 7 dias',
       subject_pt: 'O seu tour é em 7 dias — {nome_tour}',
       subject_en: 'Your tour is in 7 days — {nome_tour}',
-      message_pt: 'Olá {nome_cliente},\n\nO seu tour {nome_tour} é em 7 dias, em {data} às {hora}.\n\nPonto de encontro: {ponto_encontro}\nGuia: {guia}\n\nO que trazer:\n- Vestuário confortável\n- Protector solar e oculos de sol\n- Água e snack leve\n- Documento de identidade\n\nAte breve!',
+      message_pt: 'Olá {nome_cliente},\n\nO seu tour {nome_tour} é em 7 dias, em {data} às {hora}.\n\nPonto de encontro: {ponto_encontro}\nGuia: {guia}\n\nO que trazer:\n- Vestuário confortável\n- Protector solar e óculos de sol\n- Água e snack leve\n- Documento de identidade\n\nAté breve!',
       message_en: 'Hello {nome_cliente},\n\nYour {nome_tour} tour is in 7 days, on {data} at {hora}.\n\nMeeting point: {ponto_encontro}\nGuide: {guia}\n\nWhat to bring:\n- Comfortable clothing\n- Sunscreen and sunglasses\n- Water and light snack\n- ID document\n\nSee you soon!',
     },
   },
@@ -72,7 +76,7 @@ const SEQUENCES = [
       name: 'Instruções D-3',
       subject_pt: 'Instruções finais para o seu tour — {nome_tour}',
       subject_en: 'Final instructions for your tour — {nome_tour}',
-      message_pt: 'Olá {nome_cliente},\n\nO seu tour {nome_tour} é em apenas 3 dias!\n\n- Data: {data} às {hora}\n- Ponto de encontro: {ponto_encontro}\n- Guia: {guia}\n\nEm caso de cancelamento por mau tempo, entraremos em contacto com 24h de antecedência.\n\nAte breve!',
+      message_pt: 'Olá {nome_cliente},\n\nO seu tour {nome_tour} é em apenas 3 dias!\n\n- Data: {data} às {hora}\n- Ponto de encontro: {ponto_encontro}\n- Guia: {guia}\n\nEm caso de cancelamento por mau tempo, entraremos em contacto com 24h de antecedência.\n\nAté breve!',
       message_en: 'Hello {nome_cliente},\n\nYour {nome_tour} tour is in just 3 days!\n\n- Date: {data} at {hora}\n- Meeting point: {ponto_encontro}\n- Guide: {guia}\n\nIn case of cancellation due to bad weather, we will contact you 24h in advance.\n\nSee you soon!',
     },
   },
@@ -88,27 +92,15 @@ const SEQUENCES = [
     },
   },
   {
-    id: 'post1_review',
-    trigger_type: 'days_after_checkout', trigger_days: 1, channel: 'email',
-    Icon: Star, iconColor: 'text-sand-600', iconBg: 'bg-sand-50',
-    defaults: {
-      name: 'Pedido de avaliação',
-      subject_pt: 'Como correu o seu tour? — {nome_tour}',
-      subject_en: 'How was your tour? — {nome_tour}',
-      message_pt: 'Olá {nome_cliente},\n\nEsperamos que tenha tido uma experiência incrível no tour {nome_tour}!\n\nA sua opinião é muito importante para nós. Clique no link abaixo para deixar a sua avaliação:\n\n→ Avaliar o meu tour\n\nObrigado pela sua confiança!',
-      message_en: 'Hello {nome_cliente},\n\nWe hope you had an amazing experience on the {nome_tour} tour!\n\nYour feedback means the world to us. Click the link below to leave your review:\n\n→ Rate my tour\n\nThank you for your trust!',
-    },
-  },
-  {
     id: 'post7_discount',
     trigger_type: 'days_after_checkout', trigger_days: 7, channel: 'email',
     Icon: Gift, iconColor: 'text-[var(--success)]', iconBg: 'bg-[var(--success-light)]',
     defaults: {
       name: 'Desconto fidelidade D+7',
-      subject_pt: 'Um presente especial para si — {nome_tour}',
-      subject_en: 'A special gift for you',
-      message_pt: 'Olá {nome_cliente},\n\nObrigado por ter escolhido o tour {nome_tour}!\n\nComo agradecimento, temos um desconto especial de 10% para a sua próxima reserva. Use o código: VOLTA10\n\nValido por 30 dias. Reserve em: saldesk.cv\n\nEsperamos ve-lo em breve!',
-      message_en: 'Hello {nome_cliente},\n\nThank you for joining the {nome_tour} tour!\n\nAs a thank you, we have a special 10% discount for your next booking. Use code: BACK10\n\nValid for 30 days. Book at: saldesk.cv\n\nWe hope to see you soon!',
+      subject_pt: 'Obrigado por ter vindo — {nome_tour}',
+      subject_en: 'Thank you for joining us — {nome_tour}',
+      message_pt: 'Olá {nome_cliente},\n\nObrigado por ter escolhido {nome_tour}!\n\nEsperamos voltar a vê-lo em breve. Veja as nossas outras experiências e reserve directamente em:\n{link_reserva}\n\nAté breve!',
+      message_en: 'Hello {nome_cliente},\n\nThank you for choosing {nome_tour}!\n\nWe hope to see you again soon. See our other experiences and book directly at:\n{link_reserva}\n\nSee you soon!',
     },
   },
   {
@@ -119,8 +111,8 @@ const SEQUENCES = [
       name: 'Newsletter D+30',
       subject_pt: 'Novidades e novos tours para si',
       subject_en: 'New tours and updates for you',
-      message_pt: 'Olá {nome_cliente},\n\nJá passou um mês desde o seu tour {nome_tour}! Temos novidades incríveis:\n\n- Novos tours disponíveis para esta epoca\n- Pacotes especiais de fim de semana\n- Experiências exclusivas em Cabo Verde\n\nVeja todas as novidades e reserve em: saldesk.cv\n\nAte breve!',
-      message_en: 'Hello {nome_cliente},\n\nA month has passed since your {nome_tour} tour! We have amazing news:\n\n- New tours available this season\n- Special weekend packages\n- Exclusive experiences across Cabo Verde\n\nCheck out everything at: saldesk.cv\n\nSee you soon!',
+      message_pt: 'Olá {nome_cliente},\n\nJá passou um mês desde o seu tour {nome_tour}! Temos novidades:\n\n- Novos tours disponíveis para esta época\n- Pacotes especiais de fim de semana\n- Experiências exclusivas em Cabo Verde\n\nVeja todas as novidades e reserve em:\n{link_reserva}\n\nAté breve!',
+      message_en: 'Hello {nome_cliente},\n\nA month has passed since your {nome_tour} tour! We have news:\n\n- New tours available this season\n- Special weekend packages\n- Exclusive experiences across Cabo Verde\n\nSee everything and book at:\n{link_reserva}\n\nSee you soon!',
     },
   },
 ];
@@ -132,21 +124,26 @@ const VARS = [
   { key: '{hora}',         id: 'hora' },
   { key: '{guia}',         id: 'guia' },
   { key: '{ponto_encontro}', id: 'ponto_encontro' },
+  { key: '{link_reserva}', id: 'link_reserva' },
 ];
 
-const DEMO = {
-  '{nome_cliente}': 'Maria Santos',
-  '{nome_tour}':    'Kitesurf Lesson',
-  '{data}':         '15 Jun 2025',
-  '{hora}':         '09h00',
-  '{guia}':         'João Silva',
-  '{ponto_encontro}': 'Praia de Santa Maria, Sal',
-};
+/* Dados de exemplo da pre-visualizacao, no formato do envio real (automationTemplate.js no servidor) */
+function dadosExemplo(slug) {
+  return {
+    '{nome_cliente}': 'Maria Santos',
+    '{nome_tour}':    'Kitesurf Lesson',
+    '{data}':         '15/06/2026',
+    '{hora}':         '09:00',
+    '{guia}':         'João Silva',
+    '{ponto_encontro}': 'Praia de Santa Maria, Sal',
+    '{link_reserva}': `https://app.saldesk.cv/book/${slug || '...'}`,
+  };
+}
 
-function interpolate(text) {
+function interpolate(text, slug) {
   if (!text) return '';
   let out = text;
-  Object.entries(DEMO).forEach(([k, v]) => { out = out.split(k).join(v); });
+  Object.entries(dadosExemplo(slug)).forEach(([k, v]) => { out = out.split(k).join(v); });
   return out;
 }
 
@@ -163,8 +160,9 @@ function findAutomation(list, seq) {
 /* ── EmailPreview ── */
 function EmailPreview({ subject, body, isWhatsApp }) {
   const t = useT();
-  const pb = interpolate(body);
-  const ps = interpolate(subject);
+  const { operator } = useAuthStore();
+  const pb = interpolate(body, operator?.slug);
+  const ps = interpolate(subject, operator?.slug);
 
   if (isWhatsApp) {
     return (
@@ -189,7 +187,7 @@ function EmailPreview({ subject, body, isWhatsApp }) {
   return (
     <div className="border border-mare-card rounded-[14px] overflow-hidden">
       <div className="bg-ocean-900 px-4 py-2.5">
-        <p className="text-white text-[11px] font-display font-semibold">SalDesk Tours</p>
+        <p className="text-white text-[11px] font-display font-semibold">{operator?.name || 'SalDesk'}</p>
         {ps && <p className="text-ocean-300 text-[11px] font-mono mt-0.5">{t('automations.previewSubject')} {ps}</p>}
       </div>
       <div className="bg-white px-5 py-4">
@@ -212,6 +210,9 @@ function SequenceCard({ seq, automation, onSaved }) {
   const [previewLang, setPreviewLang] = useState('pt');
   const [saving,   setSaving]  = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [erro,     setErro]     = useState(null);
+  /* campo onde se esta a escrever: as variaveis entram ai */
+  const [campoActivo, setCampoActivo] = useState('message_pt');
 
   const [form, setForm] = useState(() => ({
     subject_pt: automation?.subject_pt || automation?.subject || seq.defaults.subject_pt || '',
@@ -235,6 +236,7 @@ function SequenceCard({ seq, automation, onSaved }) {
   async function handleToggle(e) {
     e.stopPropagation();
     setToggling(true);
+    setErro(null);
     try {
       if (automation) {
         const updated = await toggleAutomation(automation.id, !automation.active);
@@ -254,12 +256,13 @@ function SequenceCard({ seq, automation, onSaved }) {
         });
         onSaved(created, true);
       }
-    } catch (err) { console.error(err); }
+    } catch (err) { setErro(mensagemErro(err, t)); }
     finally { setToggling(false); }
   }
 
   async function handleSave() {
     setSaving(true);
+    setErro(null);
     try {
       const payload = {
         name: seq.defaults.name,
@@ -282,12 +285,13 @@ function SequenceCard({ seq, automation, onSaved }) {
       onSaved(result, !automation);
       setEditing(false);
       setPreview(false);
-    } catch (err) { console.error(err); }
+    } catch (err) { setErro(mensagemErro(err, t)); }
     finally { setSaving(false); }
   }
 
   function insertVar(v) {
-    setForm(p => ({ ...p, message_pt: p.message_pt + v }));
+    const campo = campoActivo;
+    setForm(p => ({ ...p, [campo]: (p[campo] || '') + v }));
   }
 
   function toggleOpen() {
@@ -338,6 +342,10 @@ function SequenceCard({ seq, automation, onSaved }) {
           ? <ChevronUp size={15} strokeWidth={1.75} className="text-n-500 shrink-0" />
           : <ChevronDown size={15} strokeWidth={1.75} className="text-n-500 shrink-0" />}
       </div>
+
+      {erro && (
+        <p role="alert" className="px-[22px] pb-3 text-sm font-body text-[var(--error)]">{erro}</p>
+      )}
 
       {/* Expanded */}
       {open && (
@@ -395,12 +403,12 @@ function SequenceCard({ seq, automation, onSaved }) {
 
               {hasEmail && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Input label={t('automations.subjectPt')} aria-label={t('automations.subjectPt')} value={form.subject_pt} onChange={e => setForm(p => ({ ...p, subject_pt: e.target.value }))} />
-                  <Input label={t('automations.subjectEn')} aria-label={t('automations.subjectEn')} value={form.subject_en} onChange={e => setForm(p => ({ ...p, subject_en: e.target.value }))} />
+                  <Input label={t('automations.subjectPt')} aria-label={t('automations.subjectPt')} value={form.subject_pt} onFocus={() => setCampoActivo('subject_pt')} onChange={e => setForm(p => ({ ...p, subject_pt: e.target.value }))} />
+                  <Input label={t('automations.subjectEn')} aria-label={t('automations.subjectEn')} value={form.subject_en} onFocus={() => setCampoActivo('subject_en')} onChange={e => setForm(p => ({ ...p, subject_en: e.target.value }))} />
                 </div>
               )}
-              <Textarea label={t('automations.messagePt')} aria-label={t('automations.messagePt')} value={form.message_pt} rows={5} onChange={e => setForm(p => ({ ...p, message_pt: e.target.value }))} />
-              <Textarea label={t('automations.messageEn')} aria-label={t('automations.messageEn')} value={form.message_en} rows={5} onChange={e => setForm(p => ({ ...p, message_en: e.target.value }))} />
+              <Textarea label={t('automations.messagePt')} aria-label={t('automations.messagePt')} value={form.message_pt} rows={5} onFocus={() => setCampoActivo('message_pt')} onChange={e => setForm(p => ({ ...p, message_pt: e.target.value }))} />
+              <Textarea label={t('automations.messageEn')} aria-label={t('automations.messageEn')} value={form.message_en} rows={5} onFocus={() => setCampoActivo('message_en')} onChange={e => setForm(p => ({ ...p, message_en: e.target.value }))} />
 
               <div className="flex items-center justify-between">
                 <button type="button" onClick={() => setPreview(p => !p)}
@@ -445,20 +453,20 @@ const STATUS_BADGE = { sent: 'confirmed', failed: 'cancelled', pending: 'pending
 function colunasHistorico(t) {
   return [
     {
-      key: 'created_at', label: t('automations.logs.date'),
+      key: 'sent_at', label: t('automations.logs.date'),
       render: l => (
         <span className={`text-xs ${NUM} text-n-600 whitespace-nowrap`}>
-          {l.created_at ? formatarData(new Date(l.created_at), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'}
+          {l.sent_at ? formatarData(new Date(l.sent_at), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'}
         </span>
       ),
     },
     {
       key: 'automation', label: t('automations.logs.automation'),
-      render: l => <span className="font-body text-n-700 block max-w-[180px] truncate">{l.automation_name || l.automation?.name || '—'}</span>,
+      render: l => <span className="font-body text-n-700 block max-w-[180px] truncate">{l.automation_name || '—'}</span>,
     },
     {
       key: 'customer', label: t('automations.logs.customer'),
-      render: l => <span className="font-body text-n-800 whitespace-nowrap">{l.recipient_name || l.customer_name || '—'}</span>,
+      render: l => <span className="font-body text-n-800 whitespace-nowrap">{l.customer_name || '—'}</span>,
     },
     {
       key: 'channel', label: t('automations.logs.channel'),
@@ -482,9 +490,10 @@ function colunasHistorico(t) {
   ];
 }
 
-function LogsTab({ logs, loading }) {
+function LogsTab({ logs, loading, erro }) {
   const t = useT();
   if (loading) return <div className="flex justify-center py-16"><LoadingSpinner size={32} /></div>;
+  if (erro) return <p role="alert" className="text-sm font-body text-[var(--error)]">{t('automations.logs.loadError')}</p>;
 
   if (!logs || logs.length === 0) {
     return (
@@ -517,20 +526,28 @@ export default function Automations() {
   const [loading,      setLoading]      = useState(true);
   const [loadingLogs,  setLoadingLogs]  = useState(false);
   const [logsLoaded,   setLogsLoaded]   = useState(false);
+  const [logsErro,     setLogsErro]     = useState(false);
+  /* sem a lista, os interruptores apareciam desligados e criavam automacoes repetidas */
+  const [erroCarregar, setErroCarregar] = useState(false);
 
-  useEffect(() => {
+  function carregar() {
+    setLoading(true);
+    setErroCarregar(false);
     listAutomations()
       .then(d => setAutomations(d || []))
-      .catch(() => {})
+      .catch(() => setErroCarregar(true))
       .finally(() => setLoading(false));
-  }, []);
+  }
+
+  useEffect(() => { carregar(); }, []);
 
   useEffect(() => {
     if (activeTab === 'historico' && !logsLoaded) {
       setLoadingLogs(true);
+      setLogsErro(false);
       getLogsAll()
         .then(d => { setLogs(d || []); setLogsLoaded(true); })
-        .catch(() => setLogsLoaded(true))
+        .catch(() => { setLogsErro(true); setLogsLoaded(true); })
         .finally(() => setLoadingLogs(false));
     }
   }, [activeTab, logsLoaded]);
@@ -557,6 +574,10 @@ export default function Automations() {
           <span className="font-semibold">{t('automations.varsAvailable')}</span>{' '}
           <span className="font-mono break-words">{VARS.map(v => v.key).join(' · ')}</span>
         </p>
+        <p className="text-xs font-body text-ocean-800 mt-1.5">
+          {t('automations.reviewNote')}{' '}
+          <a href="/feedback" className={`font-semibold underline rounded-sm ${FOCO}`}>{t('automations.reviewNoteLink')}</a>.
+        </p>
       </div>
 
       {/* Tabs */}
@@ -571,6 +592,11 @@ export default function Automations() {
       {activeTab === 'sequencias' && (
         loading ? (
           <div className="flex justify-center py-24"><LoadingSpinner size={36} /></div>
+        ) : erroCarregar ? (
+          <div className={`${CARTAO} p-[22px] space-y-3`}>
+            <p role="alert" className="text-sm font-body text-[var(--error)]">{t('automations.loadError')}</p>
+            <Button variant="secondary" onClick={carregar}>{t('automations.retry')}</Button>
+          </div>
         ) : (
           <div className="space-y-3">
             {SEQUENCES.map(seq => (
@@ -586,7 +612,7 @@ export default function Automations() {
       )}
 
       {activeTab === 'historico' && (
-        <LogsTab logs={logs} loading={loadingLogs} />
+        <LogsTab logs={logs} loading={loadingLogs} erro={logsErro} />
       )}
     </div>
   );

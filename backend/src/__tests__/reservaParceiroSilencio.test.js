@@ -65,7 +65,8 @@ test('automacoes ignoram reservas de parceiro', async () => {
   await processarAutomacoes();
   const reservas = estado.builders.filter((b) => b.tabela === 'reservations');
   expect(reservas.length).toBeGreaterThan(0);
-  expect(reservas[0].neq).toHaveBeenCalledWith('source', 'partner');
+  /* so fontes directas: 'partner' (e as OTAs) ficam de fora */
+  expect(reservas[0].in).toHaveBeenCalledWith('source', ['public', 'manual', 'admin', 'direct']);
 });
 
 test('whatsapp para reserva de parceiro da 409 PARTNER_MESSAGES_DISABLED', async () => {

@@ -10,6 +10,24 @@ const { expirarReservasNaoPagas } = require('../helpers/lugarRetido');
 
 // Variáveis das mensagens (modelos prontos e formulário manual): ver helpers/automationTemplate.js
 const { renderTemplate, pontoDeEncontro } = require('../helpers/automationTemplate');
+const { FONTES_DIRECTAS, ESTADOS_AVALIAVEIS, hojeCaboVerde } = require('../helpers/pedidoAvaliacao');
+const { isPlanActive } = require('../helpers/planoActivo');
+const { detectarIdioma } = require('../helpers/languageHelper');
+const { frontendBase } = require('../utils/urls');
+
+/* Quem pode enviar: nunca contas demo, o operador interno nem contas com o plano parado (estas nem
+   conseguem abrir o painel para desligar as automacoes). */
+function operadorPodeEnviar(op) {
+  if (!op || op.is_demo) return false;
+  if (process.env.WANDR_INTERNAL_OPERATOR_ID && op.id === process.env.WANDR_INTERNAL_OPERATOR_ID) return false;
+  return isPlanActive(op);
+}
+
+/* O antigo modelo "Pedido de avaliacao" (email, 1 dia depois) nao tinha link e duplicava o pedido de
+   avaliacao com link (pagina Feedback, servico pedidoAvaliacaoService): deixou de enviar. */
+function ePedidoAvaliacaoAntigo(auto) {
+  return auto.trigger_type === 'days_after_checkout' && Number(auto.trigger_days) === 1 && auto.channel === 'email';
+}
 
 function addDias(dataStr, dias) {
   const d = new Date(dataStr + 'T00:00:00Z');
@@ -20,11 +38,12 @@ function addDias(dataStr, dias) {
 async function processarAutomacoes() {
   console.log('[Cron] A processar automações...');
 
-  const hoje = new Date().toISOString().split('T')[0];
+  /* o dia de Cabo Verde: em UTC, as 23h ja e o dia seguinte e os lembretes saiam um dia antes */
+  const hoje = hojeCaboVerde();
 
   const { data: automations, error } = await supabaseAdmin
     .from('automations')
-    .select('*, operators(id, name)')
+    .select('*, operators(id, name, email, slug, is_demo, plan_status, trial_ends_at, plan_paid_until)')
     .eq('active', true);
 
   if (error) {
@@ -33,6 +52,7 @@ async function processarAutomacoes() {
   }
 
   for (const auto of automations || []) {
+    if (!operadorPodeEnviar(auto.operators) || ePedidoAvaliacaoAntigo(auto)) continue;
     try {
       await processarUmaAutomacao(auto, hoje);
     } catch (err) {
@@ -46,16 +66,17 @@ async function processarAutomacoes() {
 async function processarUmaAutomacao(auto, hoje) {
   let q = supabaseAdmin
     .from('reservations')
-    .select('id, customer_id, customer_name, customer_email, customer_phone, check_in, check_out, start_time, total_price, customers(language), units(name, description)')
+    .select('id, customer_id, customer_name, customer_email, customer_phone, customer_country, check_in, check_out, start_time, total_price, customers(language, phone), units(name, description)')
     .eq('operator_id', auto.operators.id)
     .neq('status', 'cancelled')
-    // Reservas de parceiro: o cliente e o operador vendedor, nunca recebem automacoes
-    .neq('source', 'partner');
+    /* So reservas directas: as de parceiro (o cliente e o outro operador) e as de OTA (as regras delas
+       proibem contactar o cliente fora da plataforma) nunca recebem automacoes */
+    .in('source', FONTES_DIRECTAS);
 
   switch (auto.trigger_type) {
     case 'booking_confirmed':
-      // Todas as reservas confirmadas criadas depois desta automação
-      q = q.eq('status', 'confirmed').gte('created_at', auto.created_at);
+      // Reservas confirmadas criadas depois desta automação, de tours que ainda não aconteceram
+      q = q.eq('status', 'confirmed').gte('created_at', auto.created_at).gte('check_in', hoje);
       break;
     case 'checkin_reminder':
       // Reservas com check-in amanhã
@@ -63,7 +84,7 @@ async function processarUmaAutomacao(auto, hoje) {
       break;
     case 'checkout_thanks':
       // Reservas com check-out ontem
-      q = q.eq('check_out', addDias(hoje, -1)).eq('status', 'checked_out');
+      q = q.eq('check_out', addDias(hoje, -1)).in('status', ESTADOS_AVALIAVEIS);
       break;
     case 'days_before_checkin':
       q = q
@@ -73,20 +94,25 @@ async function processarUmaAutomacao(auto, hoje) {
     case 'days_after_checkout':
       q = q
         .eq('check_out', addDias(hoje, -auto.trigger_days))
-        .eq('status', 'checked_out');
+        // o tour acabou mesmo sem o operador marcar o check-out
+        .in('status', ESTADOS_AVALIAVEIS);
       break;
     default:
       return;
   }
 
-  const { data: reservas } = await q;
+  const { data: reservas, error: erroReservas } = await q;
+  if (erroReservas) throw erroReservas;
   if (!reservas?.length) return;
 
-  // Carregar IDs de reservas já processadas por esta automação
-  const { data: logs } = await supabaseAdmin
+  /* Reservas ja processadas por esta automacao (so as encontradas: sem o limite de 1000 linhas).
+     Sem esta lista os mesmos emails seguiam outra vez a cada hora. */
+  const { data: logs, error: erroLogs } = await supabaseAdmin
     .from('automation_logs')
     .select('reservation_id')
-    .eq('automation_id', auto.id);
+    .eq('automation_id', auto.id)
+    .in('reservation_id', reservas.map((r) => r.id));
+  if (erroLogs) throw erroLogs;
 
   const jaEnviados = new Set((logs || []).map((l) => l.reservation_id));
   const pendentes = reservas.filter((r) => !jaEnviados.has(r.id));
@@ -97,7 +123,8 @@ async function processarUmaAutomacao(auto, hoje) {
 }
 
 async function enviarMensagem(auto, reserva) {
-  const idioma = reserva.customers?.language || 'pt';
+  /* lingua da ficha do cliente, senao a do pais da reserva; so ha texto PT e EN */
+  const idioma = (reserva.customers?.language || detectarIdioma(reserva.customer_country)) === 'pt' ? 'pt' : 'en';
   const dados = {
     customer_name: reserva.customer_name,
     unit_name: reserva.units?.name,
@@ -109,6 +136,7 @@ async function enviarMensagem(auto, reserva) {
     operator_name: auto.operators?.name,
     guide_name: await nomeDoGuia(reserva.id),
     meeting_point: pontoDeEncontro(reserva.units),
+    booking_link: auto.operators?.slug ? `${frontendBase()}/book/${auto.operators.slug}` : '',
   };
   const mensagem = renderTemplate(idioma === 'en' ? auto.message_en : auto.message_pt, dados);
 
@@ -121,14 +149,18 @@ async function enviarMensagem(auto, reserva) {
         ? (auto.subject?.replace('(PT)', '').trim() || 'Message from SalDesk')
         : (auto.subject || 'Mensagem SalDesk'), dados);
 
-      await enviarEmail({ to: reserva.customer_email, subject, text: mensagem });
+      /* sai com o nome do operador e as respostas do cliente vao para ele */
+      await enviarEmail({
+        to: reserva.customer_email, subject, text: mensagem,
+        fromName: auto.operators?.name || undefined, replyTo: auto.operators?.email || undefined,
+      });
     } else if (auto.channel === 'whatsapp') {
       // Fica na outbox ate alguem abrir o link no painel (status 'sent' aqui = preparada).
       await enfileirarAutomacao({
         operatorId: auto.operators.id,
         reservationId: reserva.id,
         automationId: auto.id,
-        to: reserva.customer_phone,
+        to: reserva.customer_phone || reserva.customers?.phone,
         locale: idioma,
         text: mensagem,
         display: { customerName: reserva.customer_name, tourName: reserva.units?.name || null, date: reserva.check_in },
@@ -140,7 +172,7 @@ async function enviarMensagem(auto, reserva) {
     console.error(`[Cron] Falha ao enviar para reserva ${reserva.id}:`, err.message);
   }
 
-  await supabaseAdmin.from('automation_logs').insert({
+  const { error: erroRegisto } = await supabaseAdmin.from('automation_logs').insert({
     automation_id: auto.id,
     reservation_id: reserva.id,
     customer_id: reserva.customer_id || null,
@@ -148,6 +180,7 @@ async function enviarMensagem(auto, reserva) {
     status,
     error_message: errorMessage
   });
+  if (erroRegisto) console.error(`[Cron] Envio da reserva ${reserva.id} nao registado:`, erroRegisto.message);
 }
 
 /* ══════════════════════════════════════════

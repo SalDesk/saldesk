@@ -839,7 +839,7 @@
       "ALREADY_EXISTS": "A partnership with this operator already exists.",
       "ALREADY_PAID": "This booking has already been paid. No new charge was made.",
       "ALREADY_RESPONDED": "This request has already been answered.",
-      "ALREADY_REVIEWED": "This booking has already been reviewed.", "BOOKING_NOT_ENDED": "The booking has not ended yet.",
+      "ALREADY_REVIEWED": "This booking has already been reviewed.", "AUTOMATION_EXISTS": "This automation already exists.", "BOOKING_NOT_ENDED": "The booking has not ended yet.",
       "BAD_ENCRYPTION_KEY": "Server configuration error (encryption key).",
       "BAD_SECRET_FORMAT": "A stored credential has an unknown format.",
       "CAPACITY_EXCEEDED": "This group exceeds this activity's capacity.",
@@ -3316,6 +3316,10 @@
   },
   "automations": {
     "title": "Communication Automations",
+    "loadError": "Could not load the automations.",
+    "retry": "Try again",
+    "reviewNote": "The review request after the tour, with the review link, is sent from the",
+    "reviewNoteLink": "Feedback page",
     "activeCount": "{{count}} active sequence(s)",
     "varsAvailable": "Available variables:",
     "vars": {
@@ -3324,7 +3328,8 @@
       "data": "Tour date",
       "hora": "Tour time",
       "guia": "Assigned guide name",
-      "ponto_encontro": "Meeting point"
+      "ponto_encontro": "Meeting point",
+      "link_reserva": "Link to your booking page"
     },
     "tabs": {
       "sequences": "Sequences",
@@ -3356,7 +3361,7 @@
         "subtitle": "1 day after the tour"
       },
       "post7_discount": {
-        "title": "D+7 — Discount on next booking",
+        "title": "D+7 — Invitation to come back",
         "subtitle": "7 days after the tour"
       },
       "post30_newsletter": {
@@ -3375,7 +3380,7 @@
     "hide": "Hide",
     "viewPreview": "View preview",
     "hidePreview": "Hide preview",
-    "variablesHint": "Variables — click to insert into the PT body",
+    "variablesHint": "Variables — click to insert into the field you are editing",
     "saveTemplate": "Save template",
     "previewWhatsApp": "WhatsApp preview",
     "previewSubject": "Subject:",
@@ -3390,6 +3395,7 @@
       "status": "Status",
       "sent": "Sent",
       "failed": "Failed",
+      "loadError": "Could not load the sending history.",
       "emptyTitle": "No sending history.",
       "emptyDescription": "Messages will appear here once the first automations have been triggered.",
       "showing": "Showing {{shown}} of {{total}} records"
@@ -4363,7 +4369,8 @@
       "sizeAria": "QR code size",
       "generate": "Generate preview",
       "preview": "Preview",
-      "alt": "QR code"
+      "alt": "QR code",
+      "loadError": "Could not generate the QR code."
     },
     "widget": {
       "htmlCode": "HTML code",
@@ -4391,6 +4398,7 @@
         "status": "Status"
       },
       "status": {
+        "prospeccao": "Prospecting",
         "novo": "New",
         "contactado": "Contacted",
         "demo_agendada": "Demo scheduled",
@@ -4405,20 +4413,24 @@
       "bookings": "Bookings via link",
       "conversion": "Conversion rate",
       "last30": "last 30 days",
-      "clicksToBookings": "clicks → bookings",
+      "clicksToBookings": "visits that ended in a booking",
+      "loadError": "Could not load the statistics.",
       "postsTitle": "Posts — {{month}}",
       "total": "Total",
       "published": "Published",
       "scheduled": "Scheduled",
       "cancelled": "Cancelled",
       "origin": "Booking sources",
-      "noSourcesA": "Source data not available. Configure the endpoint",
-      "noSourcesB": "with the field",
+      "noSources": "No bookings in the last 30 days.",
       "bookingLink": "Direct booking link",
       "open": "Open",
       "sources": {
         "direct": "Direct",
         "manual": "Manual",
+        "public": "Booking page",
+        "admin": "Dashboard",
+        "partner": "Partner",
+        "conect": "Conect",
         "social": "Social"
       }
     },

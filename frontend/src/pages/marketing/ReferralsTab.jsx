@@ -10,6 +10,7 @@ import { CopyBtn, valorDoTile, CARTAO, CAIXA, TITULO, NUM } from './shared';
 /* variante do Badge por estado da indicacao (desconhecido cai em novo); o rotulo vem de
    marketingPage.referrals.status.<estado> e um estado desconhecido mostra-se tal e qual */
 const REFERRAL_STATUS_VARIANT = {
+  prospeccao: 'default',
   novo: 'info',
   contactado: 'direct',
   demo_agendada: 'direct',
