@@ -7,6 +7,7 @@ const {
 const { detectarIdioma } = require('../helpers/languageHelper');
 const { enviarPedido } = require('../services/pedidoAvaliacaoService');
 const { nomePublico } = require('../helpers/nomePublico');
+const { ligarAoGuia } = require('../helpers/avaliacaoGuia');
 
 const TOKEN_VALIDO = /^[a-f0-9]{40}$/;
 const MAX_ASSUNTO = 200;
@@ -246,7 +247,7 @@ async function submitReview(req, res, next) {
       .from('reviews')
       .update({ rating: nota, comment: texto || null, review_token: null, token_expires_at: null, is_public: true })
       .eq('id', review.id).eq('review_token', token)
-      .select('id, operator_id, staff_id, rating, comment')
+      .select('id, operator_id, reservation_id, rating, comment')
       .maybeSingle();
     if (error) throw error;
     if (!data) return res.status(404).json({ error: 'Link inválido', code: 'NOT_FOUND' });
@@ -260,14 +261,8 @@ async function submitReview(req, res, next) {
       if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
     });
 
-    if (data.staff_id) {
-      const { data: staff } = await supabaseAdmin.from('staff').select('average_rating, total_jobs_completed').eq('id', data.staff_id).single();
-      if (staff) {
-        const n = staff.total_jobs_completed || 1;
-        const newAvg = ((staff.average_rating || 0) * (n - 1) + nota) / n;
-        await supabaseAdmin.from('staff').update({ average_rating: Math.round(newAvg * 100) / 100 }).eq('id', data.staff_id);
-      }
-    }
+    /* a avaliacao fica com o guia da reserva e a media dele recalcula-se */
+    await ligarAoGuia(data);
 
     /* ao publico so volta o que ele proprio enviou: nunca ids internos */
     return res.json({ data: { rating: data.rating, comment: data.comment }, message: 'Avaliação enviada. Obrigado!' });

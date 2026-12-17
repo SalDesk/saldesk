@@ -6,6 +6,7 @@ const { desenharRecibo } = require('../helpers/receiptPdf');
 const { frontendBase } = require('../utils/urls');
 // As reservas do viajante sao as que tem o email dele (curingas do LIKE escapados, igualdade exacta)
 const { padraoEmail, mesmoEmail } = require('../helpers/emailPadrao');
+const { ligarAoGuia } = require('../helpers/avaliacaoGuia');
 
 /* Reservas, recibos e avaliacoes so com o email confirmado: sem isto, quem soubesse o email de
    um turista criava uma conta com ele e via as reservas dele (helpers/verificacaoEmailViajante.js) */
@@ -141,10 +142,10 @@ async function submitReview(req, res, next) {
     /* um pedido por responder so e preenchido se ainda nao tiver nota; dois envios ao mesmo tempo dao
        409 (a UNIQUE da reserva ou o filtro rating null), nunca 500 nem duas avaliacoes */
     const { data, error } = existing
-      ? await supabaseAdmin.from('reviews').update(payload).eq('id', existing.id).is('rating', null).select('rating, comment').maybeSingle()
+      ? await supabaseAdmin.from('reviews').update(payload).eq('id', existing.id).is('rating', null).select('id, reservation_id, rating, comment').maybeSingle()
       : await supabaseAdmin.from('reviews').insert({
         operator_id: reservation.operator_id, reservation_id: reservationId, customer_id: reservation.customer_id || null, ...payload,
-      }).select('rating, comment').maybeSingle();
+      }).select('id, reservation_id, rating, comment').maybeSingle();
 
     if (error && error.code !== '23505') throw error;
     if (!data) return res.status(409).json({ error: 'Já avaliou esta reserva', code: 'ALREADY_REVIEWED' });
@@ -157,6 +158,9 @@ async function submitReview(req, res, next) {
     }).then(({ error: notifErr }) => {
       if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
     });
+
+    /* a avaliacao fica com o guia da reserva e a media dele recalcula-se */
+    await ligarAoGuia(data);
 
     return res.status(201).json({ data: { rating: data.rating, comment: data.comment }, message: 'Avaliação enviada, obrigado!' });
   } catch (err) {
