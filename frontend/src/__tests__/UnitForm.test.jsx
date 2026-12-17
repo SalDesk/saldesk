@@ -638,6 +638,28 @@ describe('TourForm', () => {
       expect(metaGravada(onSave).stops).toEqual([{ name: 'B', desc: null, lat: 10.5, lng: 0 }]);
     });
 
+    it('voltar a gravar não inventa coordenadas 0,0 nas paragens que não as têm', () => {
+      const unit = {
+        id: 't9', name: 'Tour', unit_type: 'Tour', status: 'active', capacity: 4, base_price: 10,
+        description: JSON.stringify({ stops: [{ name: 'Sem pino', desc: null, lat: null, lng: null }, { name: 'Antiga' }] }),
+      };
+      const { onSave } = renderForm('activity', { unit });
+      fireEvent.click(botao('Guardar alterações'));
+      expect(metaGravada(onSave).stops).toEqual([
+        { name: 'Sem pino', desc: null, lat: null, lng: null },
+        { name: 'Antiga', desc: null, lat: null, lng: null },
+      ]);
+    });
+
+    it('um escalão com o máximo abaixo do mínimo é travado', () => {
+      const { onSave } = preencherMinimo();
+      fireEvent.click(botao('Adicionar escalão'));
+      escrever(screen.getByLabelText(/mínimo/i), '4');
+      escrever(screen.getByLabelText(/máximo/i), '2');
+      fireEvent.click(botao('Criar tour'));
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
     it('horários: adicionar, editar e remover', () => {
       const { onSave } = preencherMinimo();
       fireEvent.click(botao('Adicionar horário'));
@@ -903,6 +925,35 @@ describe('TourForm', () => {
       expect(screen.getByText('0/10')).toBeInTheDocument();
     });
   });
+});
+
+/* ---------- Tipos fora da lista ---------- */
+
+describe('tipo gravado que já não está na lista', () => {
+  it.each([
+    ['activity', 'Categoria', 'Salinas e Tubarões'],
+    ['hotel', 'Tipo', 'Quarto Standard'],
+    ['rentacar', 'Categoria', 'Jipe'],
+  ])('%s: aparece escolhido e não se perde ao gravar', (tipo, etiqueta, valor) => {
+    const unit = { id: 'x1', name: 'Existente', unit_type: valor, status: 'active', capacity: 2, base_price: 10, description: '{"brand":"A","name":"B"}' };
+    const { onSave } = renderForm(tipo, { unit });
+    expect(campo(etiqueta).selectedOptions[0].textContent).toBe(valor);
+    fireEvent.click(botao('Guardar alterações'));
+    expect(guardar(onSave).unit_type).toBe(valor);
+  });
+});
+
+it('mesa: o máximo de pessoas não pode ser menor que o mínimo', () => {
+  const { onSave } = renderForm('restaurant');
+  escrever(screen.getAllByRole('spinbutton')[0], '6');
+  escrever(screen.getAllByRole('spinbutton')[1], '4');
+  fireEvent.click(botao('Criar mesa'));
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+it('quarto: avisa que os preços por época ainda não entram nas reservas', () => {
+  renderForm('hotel');
+  expect(screen.getByText(/ainda não entram no cálculo das reservas/)).toBeInTheDocument();
 });
 
 /* ---------- Quarto de hotel ---------- */

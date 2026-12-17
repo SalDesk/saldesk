@@ -9,6 +9,7 @@ import PartnerServicesSection from '../partners/PartnerServicesSection';
 import { eurosDecimais } from '../../pages/reservations/shared';
 import { quoteReservation } from '../../services/reservationsService';
 import { mensagemErro } from '../../utils/mensagemErro';
+import { descontoPorDuracao } from '../../utils/precosUnidade';
 import {
   opcoesValidas, nomeOpcao, unidadeOpcao, limitarVeiculos, precoEstimado, opcaoMaisBarata,
 } from '../../utils/opcoesActividade';
@@ -99,7 +100,8 @@ export default function ReservationForm({ reservation, initial, units, operatorT
         const dias = Math.ceil(
           (new Date(form.check_out) - new Date(form.check_in)) / (1000 * 60 * 60 * 24)
         );
-        const total = Number(unit.base_price) * dias;
+        const desconto = descontoPorDuracao(parseTourMeta(unit.description), dias);
+        const total = Math.round(Number(unit.base_price) * dias * (100 - desconto)) / 100;
         setPricePreview(Number.isFinite(total) ? { total, dias, tipo: 'hotel' } : null);
       } else {
         setPricePreview(null);

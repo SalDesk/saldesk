@@ -12,6 +12,8 @@ import UnitForm, { parseTourMeta } from '../components/units/UnitForm';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import { mensagemErro } from '../utils/mensagemErro';
 
+const CAIXA_ERRO = 'text-sm font-body px-4 py-3 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]';
+
 function TableQrModal({ unit, onClose }) {
   const t = useT();
   const { operator } = useAuthStore();
@@ -78,17 +80,23 @@ export default function Units() {
   const [formLoading,  setFormLoading]  = useState(false);
   const [formError,    setFormError]    = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError,  setDeleteError]  = useState('');
+  const [deleting,     setDeleting]     = useState(false);
+  const [loadError,    setLoadError]    = useState(false);
+  const [actionError,  setActionError]  = useState('');
   const [qrTarget,     setQrTarget]     = useState(null);
 
   async function carregar() {
+    setLoading(true);
+    setLoadError(false);
     try {
       const data = await listUnits();
       const filtered = opType === 'restaurant'
         ? data.filter(u => u.unit_type !== 'menu_item' && u.unit_type !== 'tasting_menu')
         : data;
       setUnits(filtered);
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -117,34 +125,45 @@ export default function Units() {
 
   async function handleToggle(unit) {
     const next = unit.status === 'inactive' ? 'active' : 'inactive';
+    setActionError('');
     try {
       const updated = await toggleUnitStatus(unit.id, next);
-      setUnits(units.map((u) => (u.id === updated.id ? updated : u)));
+      setUnits((actuais) => actuais.map((u) => (u.id === updated.id ? updated : u)));
     } catch (err) {
-      console.error(err);
+      setActionError(mensagemErro(err, t, t('errors.generic')));
     }
   }
 
   async function handleSubmitConect(unit) {
     const next = ['published', 'paused'].includes(unit.conect_status) ? 'draft' : 'pending_review';
+    setActionError('');
     try {
       const updated = await updateConectStatus(unit.id, next);
-      setUnits(units.map((u) => (u.id === updated.id ? updated : u)));
+      setUnits((actuais) => actuais.map((u) => (u.id === updated.id ? updated : u)));
     } catch (err) {
-      console.error(err);
+      setActionError(mensagemErro(err, t, t('errors.generic')));
     }
   }
 
   async function handleDelete() {
     if (!deleteTarget) return;
+    setDeleteError('');
+    setDeleting(true);
     try {
       await deleteUnit(deleteTarget.id);
-      setUnits(units.filter((u) => u.id !== deleteTarget.id));
-    } catch (err) {
-      console.error(err);
-    } finally {
+      setUnits((actuais) => actuais.filter((u) => u.id !== deleteTarget.id));
       setDeleteTarget(null);
+    } catch (err) {
+      setDeleteError(mensagemErro(err, t, t('errors.generic')));
+    } finally {
+      setDeleting(false);
     }
+  }
+
+  /* abre (unidade) ou fecha (null) a confirmacao, sempre sem o erro da vez anterior */
+  function confirmarEliminar(unit) {
+    setDeleteError('');
+    setDeleteTarget(unit);
   }
 
   const stats = useMemo(() => ({
@@ -216,16 +235,23 @@ export default function Units() {
         </div>
       )}
 
+      {actionError && <p role="alert" className={`${CAIXA_ERRO} mb-6`}>{actionError}</p>}
+
       {loading ? (
         <div className="flex justify-center py-20">
           <LoadingSpinner size={32} />
+        </div>
+      ) : loadError ? (
+        <div className={`${CAIXA_ERRO} flex flex-wrap items-center justify-between gap-3`}>
+          <p role="alert">{t('units.loadError')}</p>
+          <Button size="sm" variant="secondary" onClick={carregar} className="min-h-11 md:min-h-0">{t('units.retry')}</Button>
         </div>
       ) : (
         <UnitList
           units={units}
           operatorType={opType}
           onEdit={(unit) => { setFormError(''); setModal(unit); }}
-          onDelete={setDeleteTarget}
+          onDelete={confirmarEliminar}
           onToggle={handleToggle}
           onSubmitConect={handleSubmitConect}
           onViewQr={opType === 'restaurant' ? setQrTarget : undefined}
@@ -257,15 +283,15 @@ export default function Units() {
 
       <Modal
         open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => confirmarEliminar(null)}
         title={t('common.confirm')}
         size="sm"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
+            <Button variant="secondary" onClick={() => confirmarEliminar(null)}>
               {t('common.cancel')}
             </Button>
-            <Button variant="danger" onClick={handleDelete}>
+            <Button variant="danger" onClick={handleDelete} loading={deleting}>
               {t('common.delete')}
             </Button>
           </>
@@ -274,6 +300,7 @@ export default function Units() {
         <p className="text-sm font-body text-n-700">
           {t(`units.page.${pagina}.deleteMsg`, { name: deleteTarget?.name || '' })}
         </p>
+        {deleteError && <p role="alert" className={`${CAIXA_ERRO} mt-4`}>{deleteError}</p>}
       </Modal>
     </div>
   );

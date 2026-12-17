@@ -728,28 +728,28 @@
         "subtitle": "{{n}} tour(s) available",
         "newBtn": "New Tour",
         "editPrefix": "Edit tour",
-        "deleteMsg": "Delete the tour \"{{name}}\"? Its bookings will be kept but the tour will no longer be available."
+        "deleteMsg": "Delete the tour \"{{name}}\"? This cannot be undone. If it has bookings, deactivate it instead of deleting it."
       },
       "hotel": {
         "title": "Rooms & Accommodation",
         "subtitle": "{{n}} unit(s) registered",
         "newBtn": "New Unit",
         "editPrefix": "Edit",
-        "deleteMsg": "Delete the unit \"{{name}}\"? Its bookings will be kept but the unit will no longer be available."
+        "deleteMsg": "Delete the unit \"{{name}}\"? This cannot be undone. If it has bookings, deactivate it instead of deleting it."
       },
       "rentacar": {
         "title": "Fleet",
         "subtitle": "{{n}} vehicle(s) registered",
         "newBtn": "New Vehicle",
         "editPrefix": "Edit",
-        "deleteMsg": "Delete the vehicle \"{{name}}\"? Its bookings will be kept."
+        "deleteMsg": "Delete the vehicle \"{{name}}\"? This cannot be undone. If it has bookings, deactivate it instead of deleting it."
       },
       "restaurant": {
         "title": "Tables",
         "subtitle": "{{n}} table(s) registered",
         "newBtn": "New Table",
         "editPrefix": "Edit",
-        "deleteMsg": "Delete the table \"{{name}}\"? Its bookings will be kept."
+        "deleteMsg": "Delete the table \"{{name}}\"? This cannot be undone. If it has bookings, deactivate it instead of deleting it."
       }
     },
     "statTotal": "Total",
@@ -757,6 +757,8 @@
     "statInactive": "Inactive",
     "incompleteOne": "unit is missing a category and/or coordinates — this data helps SalDesk Conect recommend and locate your services. Edit each unit to fill it in.",
     "incompleteMany": "units are missing a category and/or coordinates — this data helps SalDesk Conect recommend and locate your services. Edit each unit to fill it in.",
+    "loadError": "Your services could not be loaded.",
+    "retry": "Try again",
     "downloadQr": "Download QR code",
     "qrAlt": "QR code",
     "list": {
@@ -909,7 +911,10 @@
       "INVALID_TRANSITION": "This change is not allowed in the current state.",
       "INVALID_TRIGGER": "Invalid message type.",
       "INVALID_TYPE": "Invalid operator type.",
-      "INVALID_VALUE": "Automatic review requests must be on or off.",
+      "INVALID_VALUE": "Invalid value.",
+      "UNIT_IN_USE": "This service has bookings or orders and cannot be deleted. Deactivate it so it no longer appears.",
+      "OTA_PRODUCT_IN_USE": "This product code is already linked to another service.",
+      "INVALID_CAPACITY": "Capacity must be a whole number greater than zero.",
       "INVALID_VOUCHER": "This voucher code is not valid.",
       "INVITE_REQUIRED": "Registration is by invitation only.",
       "IP_BLOCKED": "Access blocked.",
@@ -1598,6 +1603,7 @@
       "adults": "Adults",
       "children": "Children",
       "seasonPrices": "Prices by season (€ / night)",
+      "seasonNote": "Season prices are not used in booking totals yet: the base price is always charged.",
       "basePrice": "Base price",
       "low": "Low season",
       "mid": "Mid season",
@@ -1641,6 +1647,7 @@
       "kmExtra": "Extra km cost (€)",
       "discountWeek": "Weekly discount (%)",
       "discountMonth": "Monthly discount (%)",
+      "discountNote": "The weekly discount applies to bookings of 7 days or more and the monthly one from 30 days.",
       "driver": "Driver requirements",
       "minAge": "Minimum age",
       "licenseYears": "Licence held for (years)",
@@ -4426,6 +4433,7 @@
     "disconnect": "Disconnect",
     "configure": "Set up",
     "webhookUrls": "Webhook URLs to set up on the platforms:",
+    "status": { "received": "Received", "processed": "Processed", "failed": "Failed" },
     "logsTitle": "Integration logs",
     "events": "{{n}} event(s)",
     "cols": {

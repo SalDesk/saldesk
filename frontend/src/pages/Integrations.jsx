@@ -134,7 +134,7 @@ const colunasLogs = (t, lang) => [
   { key: 'created_at', label: t('integrationsPage.cols.date'),      render: (r) => <span className={`${NUM} text-xs text-n-600`}>{formatDate(r.created_at, lang)}</span>, width: '140px' },
   { key: 'channel',    label: t('integrationsPage.cols.channel'),     render: (r) => <Badge variant="info">{r.channel}</Badge>,                                          width: '120px' },
   { key: 'event_type', label: t('integrationsPage.cols.event'),    render: (r) => <span className="text-xs font-body text-n-700">{r.event_type}</span> },
-  { key: 'status',     label: t('integrationsPage.cols.status'),    render: (r) => <Badge variant={STATUS_BADGE[r.status] || 'default'}>{r.status}</Badge>,             width: '110px' },
+  { key: 'status',     label: t('integrationsPage.cols.status'),    render: (r) => <Badge variant={STATUS_BADGE[r.status] || 'default'}>{STATUS_BADGE[r.status] ? t(`integrationsPage.status.${r.status}`) : r.status}</Badge>,             width: '110px' },
   { key: 'external_ref', label: t('integrationsPage.cols.ref'), render: (r) => <span className={`${NUM} text-xs text-n-600 break-all`}>{r.external_ref || '—'}</span>,      width: '130px' },
   { key: 'error_message', label: t('integrationsPage.cols.error'),   render: (r) => r.error_message ? <span className="text-xs text-[var(--error)] truncate max-w-[200px] block">{r.error_message}</span> : <span className="text-n-500">—</span> },
 ];
@@ -151,9 +151,11 @@ export default function Integrations() {
   const [connectForm, setConnectForm] = useState({});
   const [connectLoading, setConnectLoading] = useState(false);
   const [connectError, setConnectError] = useState('');
+  const [pageError, setPageError] = useState('');
 
   async function carregar() {
     setLoading(true);
+    setPageError('');
     try {
       const [status, logsData] = await Promise.all([
         getStatus(),
@@ -163,7 +165,7 @@ export default function Integrations() {
       setLogs(logsData.data || []);
       setLogsTotal(logsData.total || 0);
     } catch (err) {
-      console.error(err);
+      setPageError(mensagemErro(err, t, t('errors.generic')));
     } finally {
       setLoading(false);
     }
@@ -173,22 +175,24 @@ export default function Integrations() {
 
   async function handleSync(channel) {
     setSyncing(channel);
+    setPageError('');
     try {
       await syncManual(channel);
       setTimeout(carregar, 2000);
     } catch (err) {
-      console.error(err);
+      setPageError(mensagemErro(err, t, t('errors.generic')));
     } finally {
       setSyncing(null);
     }
   }
 
   async function handleDisconnect(channel) {
+    setPageError('');
     try {
       await disconnectChannel(channel);
       carregar();
     } catch (err) {
-      console.error(err);
+      setPageError(mensagemErro(err, t, t('errors.generic')));
     }
   }
 
@@ -231,6 +235,10 @@ export default function Integrations() {
           </Button>
         }
       />
+
+      {pageError && (
+        <p role="alert" className="mb-6 text-sm font-body px-4 py-3 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">{pageError}</p>
+      )}
 
       {loading ? (
         <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>

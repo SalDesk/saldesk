@@ -4,7 +4,7 @@ import Button from '../../ui/Button';
 import ImageUploader from '../../shared/ImageUploader';
 import {
   AmenitiesPicker, IncludedItemsEditor, StopsEditor, TimeSlotsEditor, PriceTiersEditor,
-  SectionLabel, CAIXA_SECAO, ChipToggle, OtaFields, buildOtaProductIds, LANGUAGES, UNIT_TYPES_BY_OPERATOR,
+  SectionLabel, CAIXA_SECAO, ChipToggle, OtaFields, buildOtaProductIds, LANGUAGES, UNIT_TYPES_BY_OPERATOR, comTipoActual,
 } from './editors';
 import LocalizacaoPontoEncontro from './LocalizacaoPontoEncontro';
 import {
@@ -23,6 +23,9 @@ export function parseTourMeta(description) {
   if (!description?.startsWith('{')) return {};
   try { return JSON.parse(description); } catch { return {}; }
 }
+
+/* Campo de coordenada de uma paragem: vazio, null ou em falta e "sem coordenada", nunca 0 */
+const numeroOuNull = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 
 export default function TourForm({ unit, onSave, onCancel, loading, error }) {
   const t = useT();
@@ -126,8 +129,8 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
         .map(s => ({
           name: s.name,
           desc: s.desc || null,
-          lat: s.lat !== '' ? Number(s.lat) : null,
-          lng: s.lng !== '' ? Number(s.lng) : null,
+          lat: numeroOuNull(s.lat),
+          lng: numeroOuNull(s.lng),
         })),
       time_slots: form.time_slots
         .filter(s => s.time && s.capacity)
@@ -183,7 +186,7 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Select label={t('unitForm.tour.category')} value={form.unit_type} onChange={set('unit_type')} required>
-              {UNIT_TYPES_BY_OPERATOR.activity.map(tp => (
+              {comTipoActual(UNIT_TYPES_BY_OPERATOR.activity, unit?.unit_type === 'Outro' ? null : unit?.unit_type).map(tp => (
                 <option key={tp} value={tp}>{rotuloTipoUnidade(tp, t, lang)}</option>
               ))}
               <option value="Outro">{t('unitForm.tour.other')}</option>

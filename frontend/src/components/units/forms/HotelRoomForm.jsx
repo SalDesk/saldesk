@@ -7,7 +7,7 @@ import { rotuloComodidade, rotuloTipoUnidade, rotuloVistaQuarto } from '../rotul
 import { useLingua } from '../../../utils/formatoLingua';
 import {
   AmenitiesPicker, IncludedItemsEditor,
-  SectionLabel, CAIXA_SECAO, OtaFields, ConectFields, buildOtaProductIds,
+  SectionLabel, CAIXA_SECAO, OtaFields, ConectFields, buildOtaProductIds, comTipoActual,
 } from './editors';
 
 const ROOM_TYPES  = ['Single', 'Double', 'Twin', 'Suite', 'Apartamento', 'Villa', 'Bungalow'];
@@ -118,7 +118,7 @@ export default function HotelRoomForm({ unit, onSave, onCancel, loading, error }
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <Select label={t('unitForm.hotel.type')} value={form.unit_type} onChange={set('unit_type')} required>
-            {ROOM_TYPES.map(tp => <option key={tp} value={tp}>{rotuloTipoUnidade(tp, t, lang)}</option>)}
+            {comTipoActual(ROOM_TYPES, unit?.unit_type).map(tp => <option key={tp} value={tp}>{rotuloTipoUnidade(tp, t, lang)}</option>)}
           </Select>
           <Input label={t('unitForm.hotel.floor')} value={form.floor} onChange={set('floor')} placeholder="1" />
           <Select label={t('unitForm.hotel.view')} value={form.view} onChange={set('view')}>
@@ -151,6 +151,7 @@ export default function HotelRoomForm({ unit, onSave, onCancel, loading, error }
           <Input label={t('unitForm.hotel.high')} type="number" value={form.price_high} onChange={set('price_high')} min="0" step="0.01" placeholder="0.00" />
           <Input label={t('unitForm.hotel.peak')} type="number" value={form.price_peak} onChange={set('price_peak')} min="0" step="0.01" placeholder="0.00" />
         </div>
+        <p className="text-xs font-body text-n-500 mt-2">{t('unitForm.hotel.seasonNote')}</p>
       </div>
 
       <div className={CAIXA_SECAO}>

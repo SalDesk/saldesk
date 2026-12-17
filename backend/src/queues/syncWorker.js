@@ -13,12 +13,29 @@ async function processSyncJob({ data }) {
 
   if (!ch || !ch.is_active) return;
 
+  /* Nada a enviar nao e uma sincronizacao feita: fica dito o que falta, sem data nem sucesso */
+  const { data: unidades, error: errUnidades } = await supabaseAdmin
+    .from('units')
+    .select('id, name, ota_product_ids')
+    .eq('operator_id', operatorId)
+    .eq('status', 'active');
+  if (errUnidades) throw errUnidades;
+  const ligadas = (unidades || []).filter((u) => u.ota_product_ids?.[channel]);
+  const impedimento = razaoParaNaoEnviar(channel, ch, ligadas);
+  if (impedimento) {
+    await supabaseAdmin
+      .from('operator_channels')
+      .update({ sync_error: impedimento, updated_at: new Date().toISOString() })
+      .eq('id', channelId);
+    return;
+  }
+
   const apiKey = decrypt(ch.api_key_enc);
   const hoje   = new Date().toISOString().split('T')[0];
   const fim    = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
   /* Obter reservas e datas bloqueadas do periodo */
-  const [reservasRes, bloqueiosRes, unidadesRes] = await Promise.all([
+  const [reservasRes, bloqueiosRes] = await Promise.all([
     supabaseAdmin
       .from('reservations')
       .select('unit_id, check_in, check_out, status')
@@ -29,14 +46,13 @@ async function processSyncJob({ data }) {
     supabaseAdmin
       .from('blocked_dates')
       .select('unit_id, date')
+      .in('unit_id', ligadas.map((u) => u.id))
       .gte('date', hoje)
       .lte('date', fim),
-    supabaseAdmin
-      .from('units')
-      .select('id, name')
-      .eq('operator_id', operatorId)
-      .eq('status', 'active'),
   ]);
+  /* Sem estes dados enviava-se tudo como livre: falha e a fila volta a tentar */
+  if (reservasRes.error) throw reservasRes.error;
+  if (bloqueiosRes.error) throw bloqueiosRes.error;
 
   const daysUnavailable = {};
   for (const r of reservasRes.data || []) {
@@ -63,9 +79,9 @@ async function processSyncJob({ data }) {
 
   try {
     if (channel === 'viator') {
-      await sincronizarViator(apiKey, ch.supplier_id, unidadesRes.data || [], daysUnavailable, ch.product_ids);
+      await sincronizarViator(apiKey, ch.supplier_id, ligadas, daysUnavailable);
     } else if (channel === 'getyourguide') {
-      await sincronizarGyg(apiKey, unidadesRes.data || [], daysUnavailable, ch.product_ids);
+      await sincronizarGyg(apiKey, ligadas, daysUnavailable);
     }
   } catch (err) {
     syncError = err.message;
@@ -79,7 +95,7 @@ async function processSyncJob({ data }) {
   await supabaseAdmin
     .from('operator_channels')
     .update({
-      last_sync_at: new Date().toISOString(),
+      ...(syncError ? {} : { last_sync_at: new Date().toISOString() }),
       sync_error:   syncError || null,
       updated_at:   new Date().toISOString(),
     })
@@ -88,36 +104,42 @@ async function processSyncJob({ data }) {
   if (!syncError) {
     await supabaseAdmin.from('integration_logs').insert({
       operator_id: operatorId, channel,
-      event_type: 'sync_success', payload: { units: (unidadesRes.data || []).length },
+      event_type: 'sync_success', payload: { units: ligadas.length },
       status: 'processed',
     });
   }
 }
 
-async function sincronizarViator(apiKey, supplierId, units, daysUnavailable, productIds) {
-  if (!process.env.VIATOR_API_BASE_URL || !supplierId) return;
+function razaoParaNaoEnviar(channel, ch, ligadas) {
+  const nome = channel === 'viator' ? 'Viator' : 'GetYourGuide';
+  const url = channel === 'viator' ? process.env.VIATOR_API_BASE_URL : process.env.GYG_API_BASE_URL;
+  if (!url) return `O envio para a ${nome} ainda não está disponível.`;
+  if (channel === 'viator' && !ch.supplier_id) return 'Falta o Supplier ID da Viator.';
+  if (!ligadas.length) return `Nenhum serviço activo tem o código do produto ${nome}. Preencha-o na edição do serviço.`;
+  return null;
+}
+
+/* Envia sempre, mesmo sem dias ocupados: so assim um dia que ficou livre volta a abrir no canal */
+async function sincronizarViator(apiKey, supplierId, units, daysUnavailable) {
   /* Viator Connectivity API — actualizar disponibilidade */
   const baseUrl = process.env.VIATOR_API_BASE_URL;
   for (const unit of units) {
-    const blocked = [...(daysUnavailable[unit.id] || [])];
-    if (!blocked.length) continue;
+    const blocked = [...(daysUnavailable[unit.id] || [])].sort();
     await axios.post(
       `${baseUrl}/availability/schedules/update`,
-      { supplierId, blocked },
+      { supplierId, productCode: unit.ota_product_ids.viator, blocked },
       { headers: { 'exp-api-key': apiKey, 'Content-Type': 'application/json' }, timeout: 10000 }
     );
   }
 }
 
-async function sincronizarGyg(apiKey, units, daysUnavailable, productIds) {
-  if (!process.env.GYG_API_BASE_URL) return;
+async function sincronizarGyg(apiKey, units, daysUnavailable) {
   const baseUrl = process.env.GYG_API_BASE_URL;
   for (const unit of units) {
-    const blocked = [...(daysUnavailable[unit.id] || [])];
-    if (!blocked.length) continue;
+    const blocked = [...(daysUnavailable[unit.id] || [])].sort();
     await axios.put(
       `${baseUrl}/availability`,
-      { blocked_dates: blocked },
+      { product_id: unit.ota_product_ids.getyourguide, blocked_dates: blocked },
       { headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, timeout: 10000 }
     );
   }

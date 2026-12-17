@@ -9,14 +9,16 @@ const { registarUsoVoucher } = require('../controllers/vouchersController');
 const AVISO_INCOMPLETO = 'Pagamento incompleto — verificar';
 
 // Nunca lanca: qualquer falha fica so no log.
-async function avisarNovaReserva({ reserva, operator, unitName, totalOperador, incompleto = false }) {
+// canal: reserva feita numa OTA (ex: 'GetYourGuide') -- o cliente ja recebeu a confirmacao dela,
+// por isso so se avisa o operador.
+async function avisarNovaReserva({ reserva, operator, unitName, totalOperador, incompleto = false, canal = null }) {
   try {
     const jaConfirmada = reserva.status === 'confirmed';
     const currency = operator.currency || 'EUR';
 
     const base = reserva.driver_included
       ? `Nova reserva EXECUTIVO com motorista de ${reserva.customer_name} — ${unitName} (atribuir condutor)`
-      : `Nova reserva de ${reserva.customer_name} — ${unitName}`;
+      : `Nova reserva de ${reserva.customer_name}${canal ? ` via ${canal}` : ''} — ${unitName}`;
     const content = base + (jaConfirmada ? ' (já confirmada)' : '') + (incompleto ? ` — ${AVISO_INCOMPLETO}` : '');
 
     supabaseAdmin.from('notifications').insert({
@@ -30,7 +32,7 @@ async function avisarNovaReserva({ reserva, operator, unitName, totalOperador, i
 
     const idioma = detectarIdioma(reserva.customer_country);
 
-    if (!incompleto) {
+    if (!incompleto && !canal) {
       /* O email de confirmacao mostra o nome real da mesa/unidade. */
       const clienteEmail = confirmacaoClienteEmail({
         idioma,

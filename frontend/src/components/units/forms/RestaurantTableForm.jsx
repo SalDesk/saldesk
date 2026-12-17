@@ -112,7 +112,7 @@ export default function RestaurantTableForm({ unit, onSave, onCancel, loading, e
         <SectionLabel>{t('unitForm.section.capacity')}</SectionLabel>
         <div className="grid grid-cols-2 gap-3">
           <Input label={t('unitForm.table.min')} type="number" value={form.capacity_min} onChange={set('capacity_min')} min="1" required />
-          <Input label={t('unitForm.table.max')} type="number" value={form.capacity_max} onChange={set('capacity_max')} min="1" required />
+          <Input label={t('unitForm.table.max')} type="number" value={form.capacity_max} onChange={set('capacity_max')} min={Math.max(1, Number(form.capacity_min) || 1)} required />
         </div>
       </div>
 

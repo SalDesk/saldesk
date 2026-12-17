@@ -145,6 +145,7 @@
    mesma metodologia usada em get-availabilities. */
 
 const axios = require('axios');
+const { avisarNovaReserva } = require('../helpers/avisosReserva');
 const { supabaseAdmin } = require('../config/supabase');
 const {
   verificarDisponibilidade, calcularPreco, parseUnitMeta,
@@ -629,6 +630,17 @@ async function cancelReservation(req, res, next) {
   }
 }
 
+/* Avisa o operador (notificacao e email) de uma reserva feita na GetYourGuide. Em fundo: nunca
+   atrasa nem faz falhar a resposta a GYG. */
+function avisarOperadorDaReserva(reserva) {
+  Promise.all([
+    supabaseAdmin.from('operators').select('id, name, email, currency').eq('id', reserva.operator_id).maybeSingle(),
+    supabaseAdmin.from('units').select('name').eq('id', reserva.unit_id).maybeSingle(),
+  ]).then(([{ data: operator }, { data: unit }]) => operator && avisarNovaReserva({
+    reserva, operator, unitName: unit?.name || '', canal: 'GetYourGuide',
+  })).catch((err) => console.error('[GYG] Erro ao avisar o operador da reserva:', err.message));
+}
+
 /* 4. Booking -- confirmado pelo spec: POST /1/book/, {data:{productId,
    reservationReference, gygBookingReference, currency, dateTime,
    bookingItems, travelers, comment}}, sucesso devolve {data:{bookingReference,
@@ -756,6 +768,7 @@ async function createBooking(req, res, next) {
     if (antigaCancelada) cancelarServicosDeParceiroEmFundo(hold.operator_id, holdAntigo.reservation_id);
 
     notifyAvailabilityChanged(hold.unit_id).catch(() => {});
+    avisarOperadorDaReserva(reserva);
     /* So dispara se o email da reserva GYG coincidir com uma conta de
        viajante SalDesk ja existente -- normalmente nao coincide, ja que
        clientes da GYG reservam inteiramente dentro da plataforma deles. */
@@ -810,6 +823,14 @@ async function cancelBooking(req, res, next) {
 
     notifyAvailabilityChanged(data.unit_id).catch(() => {});
     cancelarServicosDeParceiroEmFundo(data.operator_id, data.id);
+    supabaseAdmin.from('notifications').insert({
+      operator_id:       data.operator_id,
+      notification_type: 'cancellation',
+      content:           `Reserva de ${data.customer_name} para ${data.check_in} cancelada na GetYourGuide`,
+      link:              `/reservas/${data.id}`,
+    }).then(({ error: notifErr }) => {
+      if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
+    });
     criarNotificacaoViajante(
       data.customer_email, 'cancelled', 'A sua reserva foi cancelada.', `${frontendBase()}/viajante`,
     ).catch(() => {});
