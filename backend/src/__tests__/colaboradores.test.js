@@ -275,7 +275,17 @@ describe('ferias', () => {
     const f = (type, start_date, end_date) => mockBd.staff_leave.push({ staff_id: 'a1', operator_id: 'opA', status: 'approved', type, start_date, end_date });
     f('vacation', '2026-12-30', '2027-01-02'); f('sick', '2027-03-01', '2027-03-20'); f('vacation', '2027-12-31', '2028-01-04');
     const r = await chamar(rh.obterSaldoFerias, { params: { id: 'a1' }, query: { year: '2027' } });
-    expect(r.body.data.used_days).toBe(3);
+    expect(r.body.data.used_days).toBe(2); /* 1 jan e 31 dez (sextas); 2 jan e sabado */
+  });
+  it('saldo: conta dias uteis, sem sabados nem domingos', async () => {
+    const usados = async (start_date, end_date) => {
+      mockBd.staff_leave = [{ staff_id: 'a1', operator_id: 'opA', status: 'approved', type: 'vacation', start_date, end_date }];
+      return (await chamar(rh.obterSaldoFerias, { params: { id: 'a1' }, query: { year: '2027' } })).body.data.used_days;
+    };
+    expect(await usados('2027-03-01', '2027-03-14')).toBe(10); /* duas semanas completas */
+    expect(await usados('2027-03-05', '2027-03-08')).toBe(2);  /* sexta a segunda */
+    expect(await usados('2027-03-06', '2027-03-07')).toBe(0);  /* so o fim-de-semana */
+    expect(await usados('2027-01-01', '2027-12-31')).toBe(261);
   });
   it('direito: so para colaborador do operador e com numero valido', async () => {
     const por = (id, body) => chamar(rh.actualizarSaldoFerias, { params: { id }, body });

@@ -24,6 +24,7 @@ import LoadingSpinner from '../components/shared/LoadingSpinner';
 import ExpiryBadge from '../components/shared/ExpiryBadge';
 import { useT } from '../i18n';
 import { mensagemErro } from '../utils/mensagemErro';
+import { textoDiasAusencia } from '../utils/diasFerias';
 import { useLingua } from '../utils/formatoLingua';
 import { rotuloCargo, rotuloMes, rotuloTipoFerias, rotuloEstadoFerias, TIPOS_FERIAS } from './staff/shared';
 
@@ -48,10 +49,6 @@ const NUM = 'font-mono tabular-nums';
 const SEM_DADOS = 'bg-white rounded-[18px] border border-mare-card';
 
 const LEAVE_BADGE = { pending: 'pending', approved: 'confirmed', rejected: 'cancelled' };
-
-function daysBetween(a, b) {
-  return Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
-}
 
 /* Confirmacao de uma accao que nao se desfaz: alvo null = fechada */
 function Confirmar({ alvo, texto, accao, onFechar, onConfirmar }) {
@@ -172,6 +169,8 @@ function FeriasTab({ staffId }) {
       </div>
       </section>
 
+      <p className="text-xs font-body text-n-600 mb-3">{t('hr.workdaysNote')}</p>
+
       {balance?.entitled_days == null && (
         <p className="text-xs font-body text-n-700 bg-[var(--warning-light)] border border-[var(--warning)] rounded-[14px] px-3 py-2">
           {balance?.suggested_days != null
@@ -194,7 +193,7 @@ function FeriasTab({ staffId }) {
             <div className="min-w-0">
               <p className="font-body font-semibold text-sm text-n-900 break-words">
                 {rotuloTipoFerias(l.type, t)} · <span className={NUM}>{l.start_date} → {l.end_date}</span>
-                <span className={`${NUM} text-n-600 font-normal`}> ({t('hr.daysCount', { n: daysBetween(l.start_date, l.end_date) })})</span>
+                <span className={`${NUM} text-n-600 font-normal`}> ({textoDiasAusencia(l, t)})</span>
               </p>
               {l.notes && <p className="text-xs font-body text-n-600 mt-0.5 break-words">{l.notes}</p>}
             </div>

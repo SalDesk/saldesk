@@ -100,15 +100,15 @@ describe('RH', () => {
 
   it('pedido_mostra_nome_tipo_datas_e_dias', async () => {
     await abre();
-    /* daysBetween e inclusivo: 5 dias seguidos = 5, o mesmo dia = 1 */
+    /* ferias contam dias uteis (terca a sabado = 4); as outras ausencias, dias de calendario */
     const pendentes = screen.getByText('Pedidos de férias pendentes', { selector: 'h3' }).parentElement;
     const p1 = within(pendentes).getByText('Ana Ferreira').parentElement;
     expect(p1.textContent).toContain('Férias');
     expect(p1.textContent).toContain('2026-12-01 → 2026-12-05');
-    expect(p1.textContent).toContain('(5 dias)');
+    expect(p1.textContent).toContain('(4 dias úteis)');
     const p2 = within(pendentes).getByText('Rui Lopes').parentElement;
     expect(p2.textContent).toContain('Doença');
-    expect(p2.textContent).toContain('(1 dias)');
+    expect(p2.textContent).toContain('(1 dia)');
     /* tipo desconhecido mostra o valor tal e qual */
     const p3 = within(pendentes).getByText('Carla Dias').parentElement;
     expect(p3.textContent).toContain('viagem_especial');
@@ -266,7 +266,7 @@ describe('RH em inglês', () => {
     const pendentes = screen.getByText('Pending leave requests', { selector: 'h3' }).parentElement;
     const p1 = within(pendentes).getByText('Ana Ferreira').parentElement;
     expect(p1.textContent).toContain('Annual leave · 2026-12-01 → 2026-12-05');
-    expect(p1.textContent).toContain('(5 day(s))');
+    expect(p1.textContent).toContain('(4 working days)');
     expect(within(pendentes).getByText('Rui Lopes').parentElement.textContent).toContain('Sick leave');
     expect(screen.getByText('Expiring soon')).toBeInTheDocument();
     expect(screen.getByText('Passaporte').closest('div.flex.items-center.justify-between').textContent).toContain('(expires soon)');

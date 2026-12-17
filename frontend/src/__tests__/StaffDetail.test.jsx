@@ -128,11 +128,12 @@ describe('Detalhe do colaborador: Férias', () => {
     expect(screen.getByText('22 dias')).toBeInTheDocument();
     expect(screen.getByText('5 dias')).toBeInTheDocument();
     expect(screen.getByText('17 dias')).toBeInTheDocument();
-    expect(linha('2026-12-01 → 2026-12-05')).toHaveTextContent('Férias · 2026-12-01 → 2026-12-05 (5 dias)');
+    expect(screen.getByText('As férias contam só dias úteis, de segunda a sexta.')).toBeInTheDocument();
+    expect(linha('2026-12-01 → 2026-12-05')).toHaveTextContent('Férias · 2026-12-01 → 2026-12-05 (4 dias úteis)');
     expect(linha('2026-12-01 → 2026-12-05')).toHaveTextContent('Natal');
     expect(linha('2026-12-01 → 2026-12-05')).toHaveTextContent('Pendente');
     expect(linha('2026-11-02 → 2026-11-02')).toHaveTextContent('Doença');
-    expect(linha('2026-11-02 → 2026-11-02')).toHaveTextContent('(1 dias)');
+    expect(linha('2026-11-02 → 2026-11-02')).toHaveTextContent('(1 dia)');
     expect(linha('2026-11-02 → 2026-11-02')).toHaveTextContent('Aprovado');
     expect(linha('2026-10-01 → 2026-10-03')).toHaveTextContent('xyz'); /* tipo desconhecido tal e qual */
     expect(linha('2026-10-01 → 2026-10-03')).toHaveTextContent('Rejeitado');
@@ -621,7 +622,7 @@ describe('Detalhe do colaborador em inglês', () => {
     expect(screen.getByText('Used')).toBeInTheDocument();
     expect(screen.getByText('Remaining')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Set entitlement' })).toBeInTheDocument();
-    expect(linha('2026-12-01 → 2026-12-05')).toHaveTextContent('Annual leave · 2026-12-01 → 2026-12-05 (5 day(s))');
+    expect(linha('2026-12-01 → 2026-12-05')).toHaveTextContent('Annual leave · 2026-12-01 → 2026-12-05 (4 working days)');
     expect(linha('2026-12-01 → 2026-12-05')).toHaveTextContent('Pending');
     expect(linha('2026-11-02 → 2026-11-02')).toHaveTextContent('Sick leave');
     expect(linha('2026-11-02 → 2026-11-02')).toHaveTextContent('Approved');

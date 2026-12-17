@@ -2003,6 +2003,10 @@
     "errorUpdate": "Erro ao actualizar pedido",
     "errorLoad": "Erro ao carregar RH",
     "daysCount": "{{n}} dias",
+    "day": "1 dia",
+    "workday": "1 dia útil",
+    "workdaysCount": "{{n}} dias úteis",
+    "workdaysNote": "As férias contam só dias úteis, de segunda a sexta.",
     "daysUnit": "dias",
     "expired": "(expirado)",
     "expiresSoon": "(expira em breve)",
@@ -2038,7 +2042,7 @@
       "used": "Usados",
       "remaining": "Restantes",
       "configure": "Configurar direito",
-      "suggestion": "O direito a férias ainda não foi configurado. Sugestão com base na data de admissão (22 dias/12 meses, proporcional): {{n}} dias — confirma ou ajusta em \"Configurar direito\".",
+      "suggestion": "O direito a férias ainda não foi configurado. Sugestão com base na data de admissão (22 dias úteis/12 meses, proporcional): {{n}} dias — confirma ou ajusta em \"Configurar direito\".",
       "notConfigured": "O número de dias de férias ainda não está configurado — define o direito anual deste colaborador acima (adiciona a data de admissão no perfil do colaborador para receberes uma sugestão automática).",
       "requests": "Pedidos",
       "newRequest": "Novo pedido",
@@ -2051,7 +2055,7 @@
       "createRequest": "Criar pedido",
       "entitlementTitle": "Direito a férias — {{year}}",
       "daysPerYear": "Dias de férias por ano",
-      "hintSuggested": "Pré-preenchido com a sugestão proporcional (22 dias/12 meses) a partir da data de admissão — ajusta se o contrato definir outro valor.",
+      "hintSuggested": "Pré-preenchido com a sugestão proporcional (22 dias úteis/12 meses) a partir da data de admissão — ajusta se o contrato definir outro valor.",
       "hintManual": "Define aqui o número de dias segundo o contrato/lei aplicável."
     },
     "upload": {
