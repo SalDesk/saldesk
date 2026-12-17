@@ -4,6 +4,12 @@ const { NOTA_AUSENCIA, dataValida, staffPertenceAoOperador } = require('../helpe
 const TIPOS_AUSENCIA = ['vacation', 'sick', 'maternity', 'paternity', 'unpaid', 'other'];
 const DIA = 86400000;
 const contarDias = (inicio, fim) => Math.round((Date.parse(fim) - Date.parse(inicio)) / DIA) + 1;
+/* As ferias gastam dias uteis (segunda a sexta). Igual no ecra: frontend/src/utils/diasFerias.js */
+const contarDiasUteis = (inicio, fim) => {
+  let n = 0;
+  for (let d = Date.parse(inicio); d <= Date.parse(fim); d += DIA) if (![0, 6].includes(new Date(d).getUTCDay())) n += 1;
+  return n;
+};
 /* O endereco abre-se num link do painel: so http(s), nunca javascript: */
 const ficheiroValido = (v) => typeof v === 'string' && /^https?:\/\//i.test(v);
 
@@ -185,7 +191,7 @@ async function obterSaldoFerias(req, res, next) {
     const [{ data: balance }, { data: approved }, { data: staffRow }] = respostas;
 
     /* So ferias (doenca, maternidade... nao gastam o direito) e so os dias que caem neste ano */
-    const usedDays = (approved || []).reduce((sum, l) => sum + contarDias(
+    const usedDays = (approved || []).reduce((sum, l) => sum + contarDiasUteis(
       l.start_date < `${year}-01-01` ? `${year}-01-01` : l.start_date,
       l.end_date > `${year}-12-31` ? `${year}-12-31` : l.end_date,
     ), 0);

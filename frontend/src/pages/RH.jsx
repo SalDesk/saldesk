@@ -10,12 +10,9 @@ import LoadingSpinner from '../components/shared/LoadingSpinner';
 import ExpiryBadge from '../components/shared/ExpiryBadge';
 import { useT } from '../i18n';
 import { mensagemErro } from '../utils/mensagemErro';
+import { textoDiasAusencia } from '../utils/diasFerias';
 import { useLingua } from '../utils/formatoLingua';
 import { rotuloCargo, rotuloTipoFerias } from './staff/shared';
-
-function daysBetween(a, b) {
-  return Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
-}
 
 /* Estilo Mare: cartao de pagina, titulo de cartao, caixa interior calma e figuras em mono */
 const CARTAO = 'bg-white rounded-[18px] border border-mare-card p-[22px] min-w-0';
@@ -83,7 +80,7 @@ export default function RH() {
                     <p className="font-body font-semibold text-sm text-n-900 truncate">{l.staff_name}</p>
                     <p className="text-xs font-body text-n-600">
                       {rotuloTipoFerias(l.type, t)} · <span className={NUM}>{l.start_date} → {l.end_date}</span>
-                      <span className={`text-n-600 ${NUM}`}> ({t('hr.daysCount', { n: daysBetween(l.start_date, l.end_date) })})</span>
+                      <span className={`text-n-600 ${NUM}`}> ({textoDiasAusencia(l, t)})</span>
                     </p>
                   </div>
                   <div className="flex items-center shrink-0">

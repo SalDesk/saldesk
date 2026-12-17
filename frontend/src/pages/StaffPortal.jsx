@@ -23,6 +23,7 @@ import { useT } from '../i18n';
 import { mensagemErro } from '../utils/mensagemErro';
 import { formatarData, useLingua } from '../utils/formatoLingua';
 import { lerFotoPerfil } from '../utils/fotoPerfil';
+import { textoDiasAusencia } from '../utils/diasFerias';
 import LanguageToggle from '../components/shared/LanguageToggle';
 import { rotuloCargo, rotuloDia, rotuloMes, rotuloTipoFerias, rotuloEstadoFerias, TIPOS_FERIAS, tryParseNotes } from './staff/shared';
 
@@ -585,7 +586,6 @@ function StaffAvailability({ staffId }) {
 const LEAVE_STATUS_CLS = {
   pending: 'bg-sand-100 text-sand-600', approved: 'bg-ocean-50 text-ocean-700', rejected: 'bg-red-50 text-error',
 };
-function daysBetween(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000) + 1; }
 
 /* ── As minhas ferias ── */
 function MyLeaveSection({ staffId }) {
@@ -643,6 +643,7 @@ function MyLeaveSection({ staffId }) {
           <div><p className="font-display font-bold text-lg text-turquoise-600">{balance.remaining_days ?? '—'}</p><p className="text-[10px] font-body text-n-400 uppercase">{t('staffPortal.leave.remaining')}</p></div>
         </div>
       )}
+      {balance && <p className="text-xs font-body text-n-500 mb-2">{t('hr.workdaysNote')}</p>}
 
       {showForm && (
         <form onSubmit={submitLeave} className="bg-white rounded-2xl border border-n-200 p-4 mb-2 space-y-3">
@@ -668,7 +669,7 @@ function MyLeaveSection({ staffId }) {
             <div key={l.id} className="flex items-center justify-between gap-2 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-body font-semibold text-n-800 truncate">{rotuloTipoFerias(l.type, t)}</p>
-                <p className="text-xs font-body text-n-400">{l.start_date} → {l.end_date} ({daysBetween(l.start_date, l.end_date)}d)</p>
+                <p className="text-xs font-body text-n-400">{l.start_date} → {l.end_date} ({textoDiasAusencia(l, t)})</p>
               </div>
               <span className={`text-[10px] font-body font-bold uppercase px-2 py-1 rounded-full shrink-0 ${LEAVE_STATUS_CLS[l.status]}`}>
                 {rotuloEstadoFerias(l.status, t)}
