@@ -107,7 +107,7 @@ describe('Reviews', () => {
     expect(screen.getAllByText('Privada').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Buggy Tour').some(e => e.tagName === 'SPAN')).toBe(true);
     expect(screen.getByText('Ana · CV')).toBeInTheDocument();
-    expect(screen.getByText('Cliente anonimo')).toBeInTheDocument();
+    expect(screen.getByText('Cliente anónimo')).toBeInTheDocument();
     expect(screen.getByText('Sem comentário')).toBeInTheDocument();
     expect(screen.getByText('Resposta do operador')).toBeInTheDocument();
     expect(screen.getByText('Obrigado pela visita')).toBeInTheDocument();
@@ -163,12 +163,13 @@ describe('Reviews', () => {
     expect(screen.queryByDisplayValue('Todos os serviços')).not.toBeInTheDocument();
   });
 
-  it('o filtro de resposta mostra as sem resposta (públicas) ou as respondidas', async () => {
+  it('o filtro de resposta mostra as sem resposta (públicas, com comentário) ou as respondidas', async () => {
     await abre();
     const sel = screen.getByDisplayValue('Todas');
     expect([...sel.options].map(o => o.textContent)).toEqual(['Todas', 'Sem resposta', 'Respondidas']);
     fireEvent.change(sel, { target: { value: 'pending' } });
-    expect(screen.getByText('2 resultado(s)')).toBeInTheDocument();
+    /* a r4 e publica mas sem comentario: nao conta como "sem resposta" (igual ao numero do quadro) */
+    expect(screen.getByText('1 resultado(s)')).toBeInTheDocument();
     expect(screen.getByText('Excelente passeio')).toBeInTheDocument();
     fireEvent.change(sel, { target: { value: 'replied' } });
     expect(screen.getByText('1 resultado(s)')).toBeInTheDocument();
@@ -179,7 +180,7 @@ describe('Reviews', () => {
     await abre();
     fireEvent.click(screen.getByRole('button', { name: 'Ver agora' }));
     expect(screen.getByDisplayValue('Sem resposta')).toBeInTheDocument();
-    expect(screen.getByText('2 resultado(s)')).toBeInTheDocument();
+    expect(screen.getByText('1 resultado(s)')).toBeInTheDocument();
   });
 
   it('a pesquisa procura no comentário e no nome do cliente', async () => {

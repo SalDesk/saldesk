@@ -839,7 +839,7 @@
       "ALREADY_EXISTS": "A partnership with this operator already exists.",
       "ALREADY_PAID": "This booking has already been paid. No new charge was made.",
       "ALREADY_RESPONDED": "This request has already been answered.",
-      "ALREADY_REVIEWED": "This booking has already been reviewed.",
+      "ALREADY_REVIEWED": "This booking has already been reviewed.", "BOOKING_NOT_ENDED": "The booking has not ended yet.",
       "BAD_ENCRYPTION_KEY": "Server configuration error (encryption key).",
       "BAD_SECRET_FORMAT": "A stored credential has an unknown format.",
       "CAPACITY_EXCEEDED": "This group exceeds this activity's capacity.",
@@ -3451,20 +3451,28 @@
       "template": "Template"
     },
     "unnamedService": "Unnamed service",
-    "noTours": "No tours with a recorded checkout.",
+    "noTours": "No completed tours yet.",
     "toursDoneSuffix": "tours completed",
     "reviewsSuffix": "reviews",
     "rateSuffix": "response rate",
-    "allRequested": "All tours have a review request.",
-    "pendingNote": "{{count}} booking(s) without a review request sent.",
+    "allRequested": "All completed bookings have a review.",
+    "pendingNote": "{{count}} completed booking(s) without a review.",
     "showing": "Showing {{shown}} of {{total}}",
     "cols": {
       "customer": "Customer",
       "tour": "Tour",
       "checkout": "Checkout",
-      "daysSince": "Days since checkout"
+      "daysSince": "Days since checkout",
+      "request": "Request"
     },
     "resend": "Resend request",
+    "send": "Send request",
+    "sent": "Sent",
+    "notRequested": "Not requested",
+    "requestedOn": "Requested on {{date}}",
+    "noEmail": "No email",
+    "loadError": "Could not load the data. Click Refresh to try again.",
+    "templateLoadError": "Could not load the template. Click Refresh before changing it.",
     "autoLabel": "Request a review automatically the next day",
     "autoHint": "Sends an email the day after the activity or stay, to direct bookings only and once per booking.",
     "autoError": "Could not save. Please try again.",
@@ -3518,7 +3526,10 @@
     "replyTitle": "Reply to review",
     "publishReply": "Publish reply",
     "yourReply": "Your reply (will be published)",
-    "replyPlaceholder": "Thank you for your visit and for your comment..."
+    "replyPlaceholder": "Thank you for your visit and for your comment...",
+    "editReply": "Edit reply",
+    "loadError": "Could not load the reviews.",
+    "retry": "Try again"
   },
   "customersPage": {
     "segments": {

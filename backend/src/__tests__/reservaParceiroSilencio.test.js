@@ -186,7 +186,7 @@ test('pedido manual de avaliacao a reserva de parceiro da 409 e nao envia', asyn
 });
 
 test('pedido manual de avaliacao a reserva normal continua a enviar', async () => {
-  estado.respostas.reservations = { select: { data: { id: 'r1', source: 'public', customer_email: 'a@b.cv' }, error: null } };
+  estado.respostas.reservations = { select: { data: { id: 'r1', source: 'public', status: 'confirmed', check_out: '2026-01-10', customer_email: 'a@b.cv' }, error: null } };
   const res = criarRes();
   await requestReview(reqDe({ body: { reservation_id: 'r1' } }), res, jest.fn());
   expect(enviarPedido).toHaveBeenCalledTimes(1);

@@ -1,5 +1,5 @@
 const { supabaseAdmin } = require('../config/supabase');
-const { podeAvaliarViajante, hojeCaboVerde } = require('../helpers/pedidoAvaliacao');
+const { podeAvaliarViajante, hojeCaboVerde, textoNotificacao } = require('../helpers/pedidoAvaliacao');
 const { getDiscoverCatalog } = require('../services/discoverCatalogService');
 const PDFDocument = require('pdfkit');
 const { desenharRecibo } = require('../helpers/receiptPdf');
@@ -115,7 +115,7 @@ async function submitReview(req, res, next) {
 
     const { data: reservation } = await supabaseAdmin
       .from('reservations')
-      .select('id, operator_id, customer_email, status, check_out')
+      .select('id, operator_id, customer_id, customer_email, status, check_out')
       .eq('id', reservationId)
       .maybeSingle();
 
@@ -136,13 +136,29 @@ async function submitReview(req, res, next) {
       return res.status(409).json({ error: 'Já avaliou esta reserva', code: 'ALREADY_REVIEWED' });
     }
 
-    const payload = { rating, comment: comment || null, is_public: true, review_token: null, token_expires_at: null };
+    const texto = typeof comment === 'string' ? comment.trim() : '';
+    const payload = { rating, comment: texto || null, is_public: true, review_token: null, token_expires_at: null };
+    /* um pedido por responder so e preenchido se ainda nao tiver nota; dois envios ao mesmo tempo dao
+       409 (a UNIQUE da reserva ou o filtro rating null), nunca 500 nem duas avaliacoes */
     const { data, error } = existing
-      ? await supabaseAdmin.from('reviews').update(payload).eq('id', existing.id).select().single()
-      : await supabaseAdmin.from('reviews').insert({ operator_id: reservation.operator_id, reservation_id: reservationId, ...payload }).select().single();
+      ? await supabaseAdmin.from('reviews').update(payload).eq('id', existing.id).is('rating', null).select('rating, comment').maybeSingle()
+      : await supabaseAdmin.from('reviews').insert({
+        operator_id: reservation.operator_id, reservation_id: reservationId, customer_id: reservation.customer_id || null, ...payload,
+      }).select('rating, comment').maybeSingle();
 
-    if (error) throw error;
-    return res.status(201).json({ data, message: 'Avaliação enviada, obrigado!' });
+    if (error && error.code !== '23505') throw error;
+    if (!data) return res.status(409).json({ error: 'Já avaliou esta reserva', code: 'ALREADY_REVIEWED' });
+
+    supabaseAdmin.from('notifications').insert({
+      operator_id: reservation.operator_id,
+      notification_type: 'new_review',
+      content: textoNotificacao(rating),
+      link: '/avaliacoes',
+    }).then(({ error: notifErr }) => {
+      if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
+    });
+
+    return res.status(201).json({ data: { rating: data.rating, comment: data.comment }, message: 'Avaliação enviada, obrigado!' });
   } catch (err) {
     next(err);
   }
