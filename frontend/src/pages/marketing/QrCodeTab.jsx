@@ -10,23 +10,33 @@ import { CARTAO, CAIXA, TITULO } from './shared';
 const QR_COLORS     = ['#0D5470', '#062A38', '#D4A82A', '#1A7A4A', '#B91C1C', '#1A2332'];
 
 /* ── QrCodeTab ── */
-export default function QrCodeTab({ slug, units }) {
+export default function QrCodeTab({ slug, units, bookingLink }) {
   const t = useT();
   const [selectedUnit, setSelectedUnit] = useState('');
   const [qrColor,      setQrColor]      = useState('#0D5470');
   const [qrSize,       setQrSize]       = useState('300');
   const [qrUrl,        setQrUrl]        = useState('');
   const [loading,      setLoading]      = useState(false);
+  const [erro,         setErro]         = useState(false);
+
+  const parametros = (extra = {}) => {
+    const params = { size: qrSize, color: qrColor.replace('#', ''), ...extra };
+    if (selectedUnit) params.unitId = selectedUnit;
+    return params;
+  };
 
   function generateQr() {
     setLoading(true);
-    const params = { size: qrSize, color: qrColor.replace('#', '') };
-    if (selectedUnit) params.unit_id = selectedUnit;
-    getQrCode(params)
+    setErro(false);
+    getQrCode(parametros())
       .then(blob => setQrUrl(URL.createObjectURL(blob)))
-      .catch(() => {})
+      .catch(() => { setQrUrl(''); setErro(true); })
       .finally(() => setLoading(false));
   }
+
+  /* endereco que o QR abre (o mesmo que o servidor codifica) */
+  const base = bookingLink || (slug ? `${window.location.origin}/book/${slug}` : '');
+  const destino = selectedUnit ? `${base}/mesa/${selectedUnit}` : base;
 
   useEffect(() => { generateQr(); }, [selectedUnit]);
 
@@ -38,34 +48,30 @@ export default function QrCodeTab({ slug, units }) {
     a.click();
   }
 
+  /* SVG verdadeiro (vectorial), pedido ao servidor: aumenta sem perder qualidade na impressao */
   function downloadSvg() {
     if (!qrUrl) return;
-    const img = new window.Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const size = parseInt(qrSize);
-      const canvas = document.createElement('canvas');
-      canvas.width = size; canvas.height = size;
-      canvas.getContext('2d').drawImage(img, 0, 0, size, size);
-      const base64 = canvas.toDataURL('image/png');
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size}" height="${size}"><image width="${size}" height="${size}" xlink:href="${base64}"/></svg>`;
-      const blob = new Blob([svg], { type: 'image/svg+xml' });
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement('a');
-      a.href = url; a.download = `qrcode-${selectedUnit || slug || 'saldesk'}.svg`; a.click();
-      URL.revokeObjectURL(url);
-    };
-    img.src = qrUrl;
+    setErro(false);
+    getQrCode(parametros({ format: 'svg' }))
+      .then(blob => {
+        const url = URL.createObjectURL(blob);
+        const a   = document.createElement('a');
+        a.href = url; a.download = `qrcode-${selectedUnit || slug || 'saldesk'}.svg`; a.click();
+        URL.revokeObjectURL?.(url);
+      })
+      .catch(() => setErro(true));
   }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Controls */}
       <section className={`${CARTAO} space-y-5`}>
-        <Select label={t('marketingPage.qr.for')} aria-label={t('marketingPage.qr.for')} value={selectedUnit} onChange={e => setSelectedUnit(e.target.value)}>
-          <option value="">{t('marketingPage.qr.publicProfile')}</option>
-          {units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-        </Select>
+        {units.length > 0 && (
+          <Select label={t('marketingPage.qr.for')} aria-label={t('marketingPage.qr.for')} value={selectedUnit} onChange={e => setSelectedUnit(e.target.value)}>
+            <option value="">{t('marketingPage.qr.publicProfile')}</option>
+            {units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </Select>
+        )}
 
         <div>
           <label className="text-xs font-body font-bold uppercase tracking-wide text-n-600 block mb-2">{t('marketingPage.qr.color')}</label>
@@ -97,6 +103,8 @@ export default function QrCodeTab({ slug, units }) {
           {t('marketingPage.qr.generate')}
         </Button>
 
+        {erro && <p role="alert" className="text-sm font-body text-[var(--error)]">{t('marketingPage.qr.loadError')}</p>}
+
         <div className="flex gap-3">
           <Button variant="secondary" icon={Download} onClick={downloadPng} disabled={!qrUrl || loading} className="flex-1 min-h-11 md:min-h-0">
             PNG
@@ -121,9 +129,7 @@ export default function QrCodeTab({ slug, units }) {
         </div>
         <div className={`${CAIXA} w-full`}>
           <p className="text-xs font-mono text-n-600 break-all text-center">
-            {selectedUnit
-              ? `saldesk.cv/book/${slug || '...'}/servico/${selectedUnit}`
-              : `saldesk.cv/book/${slug || '...'}`}
+            {destino || '...'}
           </p>
         </div>
       </section>

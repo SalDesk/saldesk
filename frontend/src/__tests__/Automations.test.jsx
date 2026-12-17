@@ -22,7 +22,8 @@ const T_WHATS = 'Nova reserva — WhatsApp de boas-vindas';
 const T_D7 = 'D-7 — Email de preparação';
 const T_D3 = 'D-3 — Email com instruções';
 const T_D1 = 'D-1 — WhatsApp de lembrete';
-const TITULOS = [T_EMAIL, T_WHATS, T_D7, T_D3, T_D1, 'D+1 — Pedido de avaliação', 'D+7 — Desconto próxima reserva', 'D+30 — Newsletter de novos tours'];
+/* o antigo "D+1 — Pedido de avaliação" saiu: o pedido com link e enviado a partir da pagina Feedback */
+const TITULOS = [T_EMAIL, T_WHATS, T_D7, T_D3, T_D1, 'D+7 — Convite para voltar', 'D+30 — Newsletter de novos tours'];
 
 const A1 = { id: 'a1', trigger_type: 'booking_confirmed', trigger_days: null, channel: 'email', active: true, subject_pt: 'Assunto PT guardado', subject_en: 'Subject EN saved', message_pt: 'Mensagem guardada PT', message_en: 'Saved message EN' };
 const A2 = { id: 'a2', trigger_type: 'days_before_checkin', trigger_days: 7, channel: 'email', active: false, subject: 'Assunto antigo', message_pt: 'Corpo D7' };
@@ -64,17 +65,20 @@ const separador = (rotulo) => screen.getAllByText(rotulo).find(e => e.closest('b
 /* ───────────────────────── caracterizacao: estrutura e sequencias ───────────────────────── */
 
 describe('Automações: lista de sequências', () => {
-  it('mostra_as_oito_sequencias_e_o_subtitulo_com_as_activas', async () => {
+  it('mostra_as_sete_sequencias_e_o_subtitulo_com_as_activas', async () => {
     await montar();
     expect(screen.getByText('Automações de Comunicação')).toBeInTheDocument();
     TITULOS.forEach(t => expect(screen.getByText(t)).toBeInTheDocument());
+    expect(screen.queryByText('D+1 — Pedido de avaliação')).not.toBeInTheDocument();
     expect(screen.getByText('Email imediato ao cliente após confirmação')).toBeInTheDocument();
     expect(screen.getByText('7 dias antes do tour')).toBeInTheDocument();
     expect(screen.getByText('30 dias após o tour')).toBeInTheDocument();
     expect(screen.getByText('3 sequência(s) activa(s)')).toBeInTheDocument();
-    expect(screen.getAllByText('Email')).toHaveLength(6);
+    expect(screen.getAllByText('Email')).toHaveLength(5);
     expect(screen.getAllByText('WhatsApp')).toHaveLength(2);
-    expect(screen.getByText('Variáveis disponíveis:').parentElement.textContent).toContain('{nome_cliente} · {nome_tour} · {data} · {hora} · {guia} · {ponto_encontro}');
+    expect(screen.getByText('Variáveis disponíveis:').parentElement.textContent).toContain('{nome_cliente} · {nome_tour} · {data} · {hora} · {guia} · {ponto_encontro} · {link_reserva}');
+    const aviso = screen.getByText(/O pedido de avaliação depois do tour é enviado/);
+    expect(within(aviso).getByRole('link', { name: 'Feedback' })).toHaveAttribute('href', '/feedback');
   });
 
   it('encontra_a_automacao_por_tipo_canal_e_dias', async () => {
@@ -100,13 +104,19 @@ describe('Automações: lista de sequências', () => {
     expect(screen.getByText('0 sequência(s) activa(s)')).toBeInTheDocument();
   });
 
-  it('listAutomations_a_falhar_ou_nulo_nao_rebenta', async () => {
+  it('listAutomations_a_falhar_avisa_sem_cartoes_e_nulo_mostra_as_sequencias', async () => {
+    /* sem a lista, os interruptores apareceriam desligados e criariam automacoes repetidas */
     listAutomations.mockRejectedValue(new Error('x'));
-    await montar();
+    render(<Automations />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar as automações.');
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    expect(screen.queryByText(T_EMAIL)).not.toBeInTheDocument();
     expect(screen.getByText('0 sequência(s) activa(s)')).toBeInTheDocument();
     cleanup();
     listAutomations.mockResolvedValue(null);
     await montar();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    TITULOS.forEach(t => expect(screen.getByText(t)).toBeInTheDocument());
     expect(screen.getByText('0 sequência(s) activa(s)')).toBeInTheDocument();
   });
 
@@ -164,12 +174,12 @@ describe('Automações: cartão de sequência', () => {
     await waitFor(() => expect(esbatida(T_EMAIL)).toBe(true));
   });
 
-  it('falha_ao_alternar_deixa_o_estado_e_regista_console.error', async () => {
-    toggleAutomation.mockRejectedValue(new Error('x'));
+  it('falha_ao_alternar_deixa_o_estado_e_mostra_o_erro_do_servidor_no_cartao', async () => {
+    toggleAutomation.mockRejectedValue(Object.assign(new Error('x'), { response: { data: { error: 'Sem permissão' } } }));
     await montar();
     fireEvent.click(interruptor(T_D7));
-    await waitFor(() => expect(spyErr).toHaveBeenCalled());
-    spyErr.mockClear();
+    const cartaoD7 = cabecalho(T_D7).parentElement;
+    expect(await within(cartaoD7).findByRole('alert')).toHaveTextContent('Sem permissão');
     expect(esbatida(T_D7)).toBe(true);
     await waitFor(() => expect(interruptor(T_D7)).not.toBeDisabled());
   });
@@ -178,8 +188,8 @@ describe('Automações: cartão de sequência', () => {
     await montar();
     abrir(T_EMAIL);
     fireEvent.click(botao('Editar template'));
-    expect(screen.getByText('Variáveis — clique para inserir no corpo PT')).toBeInTheDocument();
-    ['{nome_cliente}', '{nome_tour}', '{data}', '{hora}', '{guia}', '{ponto_encontro}'].forEach(v => {
+    expect(screen.getByText('Variáveis — clique para inserir no campo onde está a escrever')).toBeInTheDocument();
+    ['{nome_cliente}', '{nome_tour}', '{data}', '{hora}', '{guia}', '{ponto_encontro}', '{link_reserva}'].forEach(v => {
       expect(screen.getByRole('button', { name: v })).toBeInTheDocument();
     });
     expect(campo('Assunto PT')).toHaveValue('Assunto PT guardado');
@@ -193,13 +203,17 @@ describe('Automações: cartão de sequência', () => {
     expect(campo('Mensagem PT', 'textarea')).toBeInTheDocument();
   });
 
-  it('clicar_numa_variavel_acrescenta_so_ao_corpo_PT', async () => {
+  it('clicar_numa_variavel_acrescenta_ao_campo_com_foco_por_omissao_o_corpo_PT', async () => {
     await montar();
     abrir(T_EMAIL);
     fireEvent.click(botao('Editar template'));
     fireEvent.click(botao('{data}'));
     expect(campo('Mensagem PT', 'textarea')).toHaveValue('Mensagem guardada PT{data}');
     expect(campo('Mensagem EN', 'textarea')).toHaveValue('Saved message EN');
+    fireEvent.focus(campo('Assunto PT'));
+    fireEvent.click(botao('{link_reserva}'));
+    expect(campo('Assunto PT')).toHaveValue('Assunto PT guardado{link_reserva}');
+    expect(campo('Mensagem PT', 'textarea')).toHaveValue('Mensagem guardada PT{data}');
   });
 
   it('guardar_sem_automacao_chama_createAutomation_com_campos_pt_en_e_active_true', async () => {
@@ -252,20 +266,21 @@ describe('Automações: cartão de sequência', () => {
 });
 
 describe('Automações: pre-visualizacao', () => {
-  it('preview_substitui_as_seis_variaveis_pelos_dados_de_exemplo_em_PT_e_EN', async () => {
+  it('preview_substitui_as_variaveis_pelos_dados_de_exemplo_em_PT_e_EN', async () => {
     listAutomations.mockResolvedValue([]);
     const { container } = await montar();
     abrir(T_EMAIL);
     fireEvent.click(botao('Preview'));
-    expect(screen.getByText('SalDesk Tours')).toBeInTheDocument();
+    /* sem operador na sessao, o cabecalho do email diz SalDesk */
+    expect(screen.getByText('SalDesk')).toBeInTheDocument();
     expect(screen.getByText('Assunto: A sua reserva foi confirmada — Kitesurf Lesson')).toBeInTheDocument();
     const corpo = container.querySelector('pre').textContent;
     expect(corpo).toContain('Olá Maria Santos,');
-    expect(corpo).toContain('Kitesurf Lesson em 15 Jun 2025 às 09h00');
+    expect(corpo).toContain('Kitesurf Lesson em 15/06/2026 às 09:00');
     expect(corpo).toContain('Ponto de encontro: Praia de Santa Maria, Sal');
     expect(corpo).toContain('Guia: João Silva');
     expect(corpo).not.toMatch(/\{[a-z_]+\}/);
-    expect(screen.getByText('Preview com dados de exemplo. Variáveis substituidas no envio real.')).toBeInTheDocument();
+    expect(screen.getByText('Preview com dados de exemplo. Variáveis substituídas no envio real.')).toBeInTheDocument();
     fireEvent.click(botao('EN'));
     expect(screen.getByText('Assunto: Your booking is confirmed — Kitesurf Lesson')).toBeInTheDocument();
     expect(container.querySelector('pre').textContent).toContain('Hello Maria Santos,');
@@ -282,7 +297,7 @@ describe('Automações: pre-visualizacao', () => {
     expect(screen.getByText('09:00')).toBeInTheDocument();
     expect(screen.getByText('Preview com dados de exemplo.')).toBeInTheDocument();
     expect(screen.queryByText(/^Assunto:/)).not.toBeInTheDocument();
-    expect(container.querySelector('pre').textContent).toContain('Olá Maria Santos! Lembrete: o seu tour *Kitesurf Lesson* é amanhã em 15 Jun 2025 às 09h00.');
+    expect(container.querySelector('pre').textContent).toContain('Olá Maria Santos! Lembrete: o seu tour *Kitesurf Lesson* é amanhã em 15/06/2026 às 09:00.');
   });
 
   it('na_edicao_Ver_preview_alterna_e_corpo_vazio_mostra_sem_conteudo', async () => {
@@ -375,10 +390,12 @@ describe('Automações: design system (estrutura e sequências)', () => {
 /* ───────────────────────── caracterizacao: historico de envios ───────────────────────── */
 
 const fmtData = (d) => new Date(d).toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+/* o servidor devolve as linhas ja planas: { id, sent_at, channel, status, error_message, automation_name, customer_name } */
 const LOGS = [
-  { id: 'l1', created_at: '2026-11-05T10:30:00Z', automation_name: 'Lembrete 7 dias', recipient_name: 'Maria', channel: 'email', status: 'sent' },
-  { id: 'l2', created_at: '2026-11-04T08:00:00Z', automation: { name: 'Via objecto' }, customer_name: 'João', channel: 'whatsapp', status: 'failed' },
-  { id: 'l3', channel: 'email', status: 'pending' },
+  { id: 'l1', sent_at: '2026-11-05T10:30:00Z', automation_name: 'Lembrete 7 dias', customer_name: 'Maria', channel: 'email', status: 'sent', error_message: null },
+  { id: 'l2', sent_at: '2026-11-04T08:00:00Z', automation_name: 'Instruções D-3', customer_name: 'João', channel: 'whatsapp', status: 'failed', error_message: 'Número inválido' },
+  /* campos antigos (created_at, automation.name, recipient_name) ja nao se leem */
+  { id: 'l3', created_at: '2026-11-03T08:00:00Z', automation: { name: 'Via objecto' }, recipient_name: 'Antigo', channel: 'email', status: 'pending' },
   { id: 'l4', channel: 'whatsapp', status: 'queued' },
   { id: 'l5', channel: 'email' },
 ];
@@ -399,7 +416,7 @@ describe('Automações: histórico', () => {
     const r = linhas();
     expect(r).toHaveLength(5);
     expect(celulas(r[0]).map(t => t.replace(/\s/g, ' '))).toEqual([fmtData('2026-11-05T10:30:00Z').replace(/\s/g, ' '), 'Lembrete 7 dias', 'Maria', 'Email', 'Enviado']);
-    expect(celulas(r[1]).slice(1)).toEqual(['Via objecto', 'João', 'WhatsApp', 'Falhou']);
+    expect(celulas(r[1]).slice(1)).toEqual(['Instruções D-3', 'João', 'WhatsApp', 'Falhou']);
     expect(celulas(r[2])).toEqual(['—', '—', '—', 'Email', 'pending']);
     expect(celulas(r[3])).toEqual(['—', '—', '—', 'WhatsApp', 'queued']);
     expect(celulas(r[4])).toEqual(['—', '—', '—', 'Email', '—']);
@@ -416,7 +433,7 @@ describe('Automações: histórico', () => {
   });
 
   it('mostra_no_maximo_100_linhas_e_o_aviso_com_o_total', async () => {
-    const muitos = Array.from({ length: 120 }, (_, i) => ({ id: `m${i}`, channel: 'email', status: 'sent', recipient_name: `C${i}` }));
+    const muitos = Array.from({ length: 120 }, (_, i) => ({ id: `m${i}`, channel: 'email', status: 'sent', customer_name: `C${i}` }));
     await abrirHistorico(muitos);
     await screen.findByText('C0');
     expect(linhas()).toHaveLength(100);
@@ -442,11 +459,12 @@ describe('Automações: histórico', () => {
     expect(screen.queryByText('Sem histórico de envios.')).not.toBeInTheDocument();
   });
 
-  it('getLogsAll_a_falhar_ou_nulo_mostra_o_vazio_e_nao_volta_a_tentar', async () => {
+  it('getLogsAll_a_falhar_avisa_e_nao_volta_a_tentar_e_nulo_mostra_o_vazio', async () => {
     getLogsAll.mockRejectedValue(new Error('x'));
     await montar();
     fireEvent.click(separador('Histórico de envios'));
-    expect(await screen.findByText('Sem histórico de envios.')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o histórico de envios.');
+    expect(screen.queryByText('Sem histórico de envios.')).not.toBeInTheDocument();
     fireEvent.click(separador('Sequências'));
     fireEvent.click(separador('Histórico de envios'));
     expect(getLogsAll).toHaveBeenCalledTimes(1);
@@ -455,6 +473,7 @@ describe('Automações: histórico', () => {
     await montar();
     fireEvent.click(separador('Histórico de envios'));
     expect(await screen.findByText('Sem histórico de envios.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 
@@ -515,7 +534,8 @@ describe('Automações: painel em inglês', () => {
     expect(screen.getByText('Communication Automations')).toBeInTheDocument();
     expect(screen.getByText('3 active sequence(s)')).toBeInTheDocument();
     expect(screen.getByText('Available variables:').parentElement.textContent).toContain('{nome_cliente} · {nome_tour}');
-    expect(screen.getByText('D+7 — Discount on next booking')).toBeInTheDocument();
+    expect(screen.getByText('D+7 — Invitation to come back')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Feedback page' })).toHaveAttribute('href', '/feedback');
     expect(screen.getByText('30 days after the tour')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Deactivate New booking — Confirmation email' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Activate D-7 — Preparation email' })).toBeInTheDocument();
@@ -529,7 +549,7 @@ describe('Automações: painel em inglês', () => {
     fireEvent.click(screen.getByText(E_EMAIL).parentElement.parentElement);
     expect(screen.getByText('Subject PT')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Edit template' }));
-    expect(screen.getByText('Variables — click to insert into the PT body')).toBeInTheDocument();
+    expect(screen.getByText('Variables — click to insert into the field you are editing')).toBeInTheDocument();
     expect(screen.getByLabelText('Message PT').value).toBe('Mensagem guardada PT');
     fireEvent.click(screen.getByRole('button', { name: 'View preview' }));
     expect(screen.getByText('Preview with sample data. Variables are replaced when the message is actually sent.')).toBeInTheDocument();
@@ -563,7 +583,7 @@ describe('Automações: painel em inglês', () => {
 
   it('o_historico_em_ingles_traduz_colunas_e_estados_e_mantem_os_valores_desconhecidos', async () => {
     getLogsAll.mockResolvedValue([
-      { id: 'l1', created_at: '2026-11-05T10:30:00Z', automation_name: 'Reminder', recipient_name: 'Maria', channel: 'email', status: 'sent' },
+      { id: 'l1', sent_at: '2026-11-05T10:30:00Z', automation_name: 'Reminder', customer_name: 'Maria', channel: 'email', status: 'sent' },
       { id: 'l2', channel: 'whatsapp', status: 'failed' },
       { id: 'l3', channel: 'email', status: 'queued' },
     ]);
@@ -709,7 +729,7 @@ describe('Automações: estilo Mare', () => {
   });
 
   it('o_historico_com_dados_fica_num_cartao_Mare_e_a_data_e_mono', async () => {
-    getLogsAll.mockResolvedValue([{ id: 'l1', created_at: '2026-11-05T10:30:00Z', automation_name: 'X', recipient_name: 'Ana', channel: 'email', status: 'sent' }]);
+    getLogsAll.mockResolvedValue([{ id: 'l1', sent_at: '2026-11-05T10:30:00Z', automation_name: 'X', customer_name: 'Ana', channel: 'email', status: 'sent' }]);
     await montar();
     fireEvent.click(separador('Histórico de envios'));
     const tabela = await screen.findByRole('table');

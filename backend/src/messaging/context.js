@@ -14,6 +14,7 @@ async function nomeDoGuia(reservaId) {
       .select('staff(name)')
       .eq('reservation_id', reservaId)
       .eq('role', 'guide')
+      .neq('status', 'cancelled')
       .order('assigned_at', { ascending: true })
       .limit(1);
     return data?.[0]?.staff?.name || '';

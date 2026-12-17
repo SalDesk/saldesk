@@ -839,7 +839,7 @@
       "ALREADY_EXISTS": "Já existe uma parceria com este operador.",
       "ALREADY_PAID": "Esta reserva já está paga.",
       "ALREADY_RESPONDED": "Este pedido já foi respondido.",
-      "ALREADY_REVIEWED": "Esta reserva já foi avaliada.", "BOOKING_NOT_ENDED": "A reserva ainda não terminou.",
+      "ALREADY_REVIEWED": "Esta reserva já foi avaliada.", "AUTOMATION_EXISTS": "Esta automação já existe.", "BOOKING_NOT_ENDED": "A reserva ainda não terminou.",
       "BAD_ENCRYPTION_KEY": "Erro de configuração do servidor.",
       "BAD_SECRET_FORMAT": "Formato de segredo desconhecido.",
       "CAPACITY_EXCEEDED": "Lotação excedida.",
@@ -3316,6 +3316,10 @@
   },
   "automations": {
     "title": "Automações de Comunicação",
+    "loadError": "Não foi possível carregar as automações.",
+    "retry": "Tentar de novo",
+    "reviewNote": "O pedido de avaliação depois do tour é enviado, com o link para avaliar, a partir da página",
+    "reviewNoteLink": "Feedback",
     "activeCount": "{{count}} sequência(s) activa(s)",
     "varsAvailable": "Variáveis disponíveis:",
     "vars": {
@@ -3324,7 +3328,8 @@
       "data": "Data do tour",
       "hora": "Hora do tour",
       "guia": "Nome do guia atribuído",
-      "ponto_encontro": "Ponto de encontro"
+      "ponto_encontro": "Ponto de encontro",
+      "link_reserva": "Link da sua página de reservas"
     },
     "tabs": {
       "sequences": "Sequências",
@@ -3356,7 +3361,7 @@
         "subtitle": "1 dia após o tour"
       },
       "post7_discount": {
-        "title": "D+7 — Desconto próxima reserva",
+        "title": "D+7 — Convite para voltar",
         "subtitle": "7 dias após o tour"
       },
       "post30_newsletter": {
@@ -3375,13 +3380,13 @@
     "hide": "Ocultar",
     "viewPreview": "Ver preview",
     "hidePreview": "Ocultar preview",
-    "variablesHint": "Variáveis — clique para inserir no corpo PT",
+    "variablesHint": "Variáveis — clique para inserir no campo onde está a escrever",
     "saveTemplate": "Guardar template",
     "previewWhatsApp": "WhatsApp Preview",
     "previewSubject": "Assunto:",
     "emptyBody": "(sem conteúdo)",
     "sampleNote": "Preview com dados de exemplo.",
-    "sampleNoteLong": "Preview com dados de exemplo. Variáveis substituidas no envio real.",
+    "sampleNoteLong": "Preview com dados de exemplo. Variáveis substituídas no envio real.",
     "logs": {
       "date": "Data",
       "automation": "Automação",
@@ -3390,6 +3395,7 @@
       "status": "Estado",
       "sent": "Enviado",
       "failed": "Falhou",
+      "loadError": "Não foi possível carregar o histórico de envios.",
       "emptyTitle": "Sem histórico de envios.",
       "emptyDescription": "Os envios aparecerão aqui após as primeiras automações serem disparadas.",
       "showing": "A mostrar {{shown}} de {{total}} registos"
@@ -4363,7 +4369,8 @@
       "sizeAria": "Tamanho do QR code",
       "generate": "Gerar preview",
       "preview": "Preview",
-      "alt": "QR Code"
+      "alt": "QR Code",
+      "loadError": "Não foi possível gerar o código QR."
     },
     "widget": {
       "htmlCode": "Código HTML",
@@ -4391,6 +4398,7 @@
         "status": "Estado"
       },
       "status": {
+        "prospeccao": "Prospecção",
         "novo": "Novo",
         "contactado": "Contactado",
         "demo_agendada": "Demo agendada",
@@ -4405,20 +4413,24 @@
       "bookings": "Reservas via link",
       "conversion": "Taxa de conversão",
       "last30": "últimos 30 dias",
-      "clicksToBookings": "cliques → reservas",
+      "clicksToBookings": "visitas que acabaram em reserva",
+      "loadError": "Não foi possível carregar as estatísticas.",
       "postsTitle": "Posts — {{month}}",
       "total": "Total",
       "published": "Publicados",
       "scheduled": "Agendados",
       "cancelled": "Cancelados",
       "origin": "Origem das reservas",
-      "noSourcesA": "Dados de origem não disponíveis. Configure o endpoint",
-      "noSourcesB": "com campo",
+      "noSources": "Sem reservas nos últimos 30 dias.",
       "bookingLink": "Link de reserva directa",
       "open": "Abrir",
       "sources": {
         "direct": "Directa",
         "manual": "Manual",
+        "public": "Página de reservas",
+        "admin": "Painel",
+        "partner": "Parceiro",
+        "conect": "Conect",
         "social": "Social"
       }
     },
@@ -4471,8 +4483,8 @@
       "now": "Agora",
       "pageFallback": "Página",
       "profileFallback": "o_seu_perfil",
-      "captionPlaceholder": "A legenda aparecera aqui...",
-      "bodyPlaceholder": "O texto do post aparecera aqui..."
+      "captionPlaceholder": "A legenda aparecerá aqui...",
+      "bodyPlaceholder": "O texto do post aparecerá aqui..."
     }
   },
   "integrationsPage": {

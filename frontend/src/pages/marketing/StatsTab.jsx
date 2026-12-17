@@ -1,13 +1,12 @@
 import { Eye, MousePointerClick, TrendingUp, BarChart2, ExternalLink } from 'lucide-react';
 import MareStat from '../../components/shared/MareStat';
 import { useT } from '../../i18n';
-import { nomeMes } from '../../components/calendar/rotulosCalendario';
-import { CopyBtn, postDateKey, valorDoTile, CARTAO, CAIXA, TITULO, NUM } from './shared';
+import { CopyBtn, valorDoTile, CARTAO, CAIXA, TITULO, NUM } from './shared';
 
 /* Origens com nome de marca (iguais em todas as linguas); as outras vem de marketingPage.stats.sources e
    uma origem desconhecida mostra-se tal e qual */
 const SRC_MARCA = { booking_com: 'Booking', airbnb: 'Airbnb', viator: 'Viator', getyourguide: 'GYG' };
-const SRC_TRADUZIDAS = { direct: 'direct', public: 'direct', manual: 'manual', social: 'social' };
+const SRC_TRADUZIDAS = { direct: 'direct', public: 'public', manual: 'manual', admin: 'admin', partner: 'partner', conect: 'conect', social: 'social' };
 
 function rotuloOrigemMarketing(src, t) {
   if (SRC_MARCA[src]) return SRC_MARCA[src];
@@ -16,14 +15,9 @@ function rotuloOrigemMarketing(src, t) {
 }
 
 /* ── StatsTab ── */
-export default function StatsTab({ stats, statsLoading, posts, bookingLink }) {
+/* O cartao dos posts do mes saiu com o planeador (escondido: so guardava no browser, nunca publicava) */
+export default function StatsTab({ stats, statsLoading, erro, bookingLink }) {
   const t = useT();
-  const now = new Date();
-  const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const postsThisMonth = posts.filter(p => postDateKey(p).startsWith(monthStr));
-  const agendados  = postsThisMonth.filter(p => p.status === 'agendado').length;
-  const publicados = postsThisMonth.filter(p => p.status === 'publicado').length;
-  const cancelados = postsThisMonth.filter(p => p.status === 'cancelado').length;
 
   const sources = stats?.sources
     ? Object.entries(stats.sources).sort((a, b) => b[1] - a[1])
@@ -32,44 +26,21 @@ export default function StatsTab({ stats, statsLoading, posts, bookingLink }) {
 
   return (
     <div className="space-y-5">
+      {erro && <p role="alert" className="text-sm font-body text-[var(--error)]">{t('marketingPage.stats.loadError')}</p>}
+
       {/* KPIs */}
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MareStat icon={Eye}               label={t('marketingPage.stats.visits')}     value={valorDoTile(stats?.profile_views ?? 0, statsLoading)}   hint={t('marketingPage.stats.last30')} />
-        <MareStat icon={MousePointerClick} label={t('marketingPage.stats.clicks')}     value={valorDoTile(stats?.clicks ?? 0, statsLoading)}          hint={t('marketingPage.stats.last30')} />
-        <MareStat icon={TrendingUp}        label={t('marketingPage.stats.bookings')}   value={valorDoTile(stats?.bookings_direct ?? 0, statsLoading)} hint={t('marketingPage.stats.last30')} />
+        <MareStat icon={Eye}               label={t('marketingPage.stats.visits')}     value={valorDoTile(stats ? (stats.profile_views ?? 0) : null, statsLoading)}   hint={t('marketingPage.stats.last30')} />
+        <MareStat icon={MousePointerClick} label={t('marketingPage.stats.clicks')}     value={valorDoTile(stats ? (stats.clicks ?? 0) : null, statsLoading)}          hint={t('marketingPage.stats.last30')} />
+        <MareStat icon={TrendingUp}        label={t('marketingPage.stats.bookings')}   value={valorDoTile(stats ? (stats.bookings_direct ?? 0) : null, statsLoading)} hint={t('marketingPage.stats.last30')} />
         <MareStat icon={BarChart2}         label={t('marketingPage.stats.conversion')} value={valorDoTile(stats ? `${stats.conversion_rate ?? 0}%` : null, statsLoading)} hint={t('marketingPage.stats.clicksToBookings')} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Posts this month */}
-        <section className={CARTAO}>
-          <h2 className={`${TITULO} mb-4`}>{t('marketingPage.stats.postsTitle', { month: nomeMes(now.getMonth(), t) })}</h2>
-          <div className="flex flex-wrap gap-x-6 gap-y-3">
-            <div>
-              <p className={`${NUM} font-bold text-3xl text-ocean-900`}>{postsThisMonth.length}</p>
-              <p className="text-xs font-body text-n-600 mt-0.5">{t('marketingPage.stats.total')}</p>
-            </div>
-            <div>
-              <p className={`${NUM} font-bold text-3xl text-[var(--success)]`}>{publicados}</p>
-              <p className="text-xs font-body text-n-600 mt-0.5">{t('marketingPage.stats.published')}</p>
-            </div>
-            <div>
-              <p className={`${NUM} font-bold text-3xl text-ocean-500`}>{agendados}</p>
-              <p className="text-xs font-body text-n-600 mt-0.5">{t('marketingPage.stats.scheduled')}</p>
-            </div>
-            {cancelados > 0 && (
-              <div>
-                <p className={`${NUM} font-bold text-3xl text-[var(--error)]`}>{cancelados}</p>
-                <p className="text-xs font-body text-n-600 mt-0.5">{t('marketingPage.stats.cancelled')}</p>
-              </div>
-            )}
-          </div>
-        </section>
-
+      <div className="grid grid-cols-1 gap-4">
         {/* Origin */}
         <section className={CARTAO}>
           <h2 className={`${TITULO} mb-4`}>{t('marketingPage.stats.origin')}</h2>
-          {sources ? (
+          {sources?.length ? (
             <div className="space-y-2.5">
               {sources.map(([src, count]) => (
                 <div key={src} className="flex items-center gap-3">
@@ -83,7 +54,7 @@ export default function StatsTab({ stats, statsLoading, posts, bookingLink }) {
             </div>
           ) : (
             <p className="text-xs font-body text-n-600">
-              {t('marketingPage.stats.noSourcesA')} <span className="font-mono">/marketing/stats</span> {t('marketingPage.stats.noSourcesB')} <span className="font-mono">sources</span>.
+              {t('marketingPage.stats.noSources')}
             </p>
           )}
         </section>
