@@ -1,3 +1,4 @@
+import { escalaoDoGrupo } from '../utils/precosUnidade';
 import initialLang from '../utils/initialLang';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -185,8 +186,7 @@ function metaDaActividade(unit, meta, lang) {
    calcularPrecoPrivado() do backend (bookingHelpers.js) para o preview do
    cliente nunca divergir do que e realmente cobrado na submissao. */
 function calcPrivatePrice(unitMeta, numPessoas) {
-  const tiers = Array.isArray(unitMeta.price_tiers) ? unitMeta.price_tiers : [];
-  const tier = tiers.find(t => numPessoas >= Number(t.pax_min) && numPessoas <= Number(t.pax_max));
+  const tier = escalaoDoGrupo(unitMeta.price_tiers, numPessoas);
   if (tier) return Number(tier.price) || 0;
   return Number(unitMeta.price_private) || 0;
 }
@@ -812,7 +812,7 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
           <div className="bg-n-50 border border-n-200 rounded-xl p-3 space-y-1.5">
             <p className="text-xs font-body font-semibold text-n-600">{lang==='en'?'Group pricing':'Preços por grupo'}</p>
             {priceTiers.map((t,i)=>{
-              const activeTier=numPessoas>=Number(t.pax_min)&&numPessoas<=Number(t.pax_max);
+              const activeTier=t===escalaoDoGrupo(priceTiers,numPessoas);
               return (
                 <div key={i} className={`flex justify-between text-xs font-body ${activeTier?'text-brand-700 font-bold':'text-n-500'}`}>
                   <span>{t.pax_min}-{t.pax_max} {lang==='en'?'people':'pessoas'}</span>

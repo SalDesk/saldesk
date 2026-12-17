@@ -63,7 +63,7 @@ describe('updateUnit: erros da BD', () => {
 
   test('violacao de uma regra CHECK da BD da 400 INVALID_VALUE, nao 404', async () => {
     estado.resposta = { data: null, error: { code: '23514', message: 'violates check constraint "units_capacity_check"' } };
-    const { res } = await actualizar({ capacity: 0 });
+    const { res } = await actualizar({ duration_minutes: -5 });
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json.mock.calls[0][0].code).toBe('INVALID_VALUE');
   });

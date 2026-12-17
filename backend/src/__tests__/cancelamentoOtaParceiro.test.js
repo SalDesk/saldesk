@@ -62,6 +62,7 @@ describe('webhook OTA de cancelamento', () => {
 
   beforeEach(() => {
     estado.respostas['operators.select'] = { data: { name: 'Logan' }, error: null };
+    estado.respostas['reservations.select'] = { data: [{ id: 'r1', customer_name: 'Ana', status: 'confirmed', notes: 'Ref. OTA: V123' }], error: null };
     estado.respostas['reservations.update'] = { data: { id: 'r1', customer_name: 'Ana' }, error: null };
   });
 

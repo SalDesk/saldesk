@@ -71,7 +71,16 @@ async function verificarDisponibilidade(supabase, unitId, checkIn, checkOut, exc
   return !(bloqueadas?.length > 0);
 }
 
-// Calcula o preço total dia a dia aplicando pricing_rules activas
+/* Desconto do rent-a-car por duracao (meta.discount_week a partir de 7 dias, discount_month a
+   partir de 30), em percentagem. So conta um, o do mes primeiro; fora de 0-100 ignora-se.
+   Espelhado em frontend/src/utils/precosUnidade.js. */
+function descontoPorDuracao(unit, dias) {
+  const meta = parseUnitMeta(unit);
+  const valido = (v) => { const n = Number(v); return n > 0 && n < 100 ? n : 0; };
+  return (dias >= 30 && valido(meta.discount_month)) || (dias >= 7 && valido(meta.discount_week)) || 0;
+}
+
+// Calcula o preço total dia a dia aplicando pricing_rules activas e o desconto por duração
 function calcularPreco(unit, checkIn, checkOut) {
   const dtIn = new Date(checkIn);
   const dtOut = new Date(checkOut);
@@ -105,6 +114,7 @@ function calcularPreco(unit, checkIn, checkOut) {
   }
 
   const dias = Math.ceil((dtOut - dtIn) / (1000 * 60 * 60 * 24));
+  total *= 1 - descontoPorDuracao(unit, dias) / 100;
   return { total: Math.round(total * 100) / 100, dias };
 }
 
@@ -127,7 +137,11 @@ function parseUnitMeta(unit) {
    caminhos de reserva nunca poderem divergir no preco cobrado. */
 function calcularPrecoPrivado(unitMeta, numPessoas) {
   const tiers = Array.isArray(unitMeta.price_tiers) ? unitMeta.price_tiers : [];
-  const tier = tiers.find((t) => numPessoas >= Number(t.pax_min) && numPessoas <= Number(t.pax_max));
+  /* Escaloes sobrepostos (1-4, 1-6, 1-5): vale o de menor maximo que cobre o grupo, nao o primeiro
+     escrito. Espelhado em frontend/src/utils/precosUnidade.js (escalaoDoGrupo). */
+  const tier = tiers
+    .filter((t) => numPessoas >= Number(t.pax_min) && numPessoas <= Number(t.pax_max))
+    .sort((a, b) => Number(a.pax_max) - Number(b.pax_max) || Number(b.pax_min) - Number(a.pax_min))[0];
   if (tier) return Number(tier.price) || 0;
   return Number(unitMeta.price_private) || 0;
 }

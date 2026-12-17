@@ -193,6 +193,17 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       expect(screen.getByText('€150.00')).toBeInTheDocument();
     });
 
+    it('a pré-visualização desconta a percentagem da semana, como o servidor', () => {
+      const dia = (n) => { const d = new Date(`${AMANHA}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+      renderForm({ units: [{ ...QUARTO, base_price: 50, description: '{"discount_week":10}' }] });
+      preencher('Unidade', 'u1');
+      preencher('Check-in', AMANHA);
+      preencher('Check-out', dia(6));
+      expect(screen.getByText('€300.00')).toBeInTheDocument();
+      preencher('Check-out', dia(7));
+      expect(screen.getByText('€315.00')).toBeInTheDocument();
+    });
+
     it('os campos obrigatórios mostram o asterisco (o componente de campo não passa required ao elemento)', () => {
       renderForm();
       for (const e of ['Unidade', 'Check-in', 'Check-out', 'Cliente', 'Email']) {

@@ -728,35 +728,37 @@
         "subtitle": "{{n}} tour(s) disponível(is)",
         "newBtn": "Novo Tour",
         "editPrefix": "Editar tour",
-        "deleteMsg": "Eliminar o tour \"{{name}}\"? As reservas associadas serão mantidas mas o tour ficará indisponível."
+        "deleteMsg": "Eliminar o tour \"{{name}}\"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-o em vez de o eliminar."
       },
       "hotel": {
         "title": "Quartos & Alojamentos",
         "subtitle": "{{n}} unidade(s) registada(s)",
         "newBtn": "Nova Unidade",
         "editPrefix": "Editar",
-        "deleteMsg": "Eliminar a unidade \"{{name}}\"? As reservas associadas serão mantidas mas a unidade ficará indisponível."
+        "deleteMsg": "Eliminar a unidade \"{{name}}\"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-a em vez de a eliminar."
       },
       "rentacar": {
         "title": "Frota",
         "subtitle": "{{n}} viatura(s) registada(s)",
         "newBtn": "Nova Viatura",
         "editPrefix": "Editar",
-        "deleteMsg": "Eliminar a viatura \"{{name}}\"? As reservas associadas serão mantidas."
+        "deleteMsg": "Eliminar a viatura \"{{name}}\"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-a em vez de a eliminar."
       },
       "restaurant": {
         "title": "Mesas",
         "subtitle": "{{n}} mesa(s) registada(s)",
         "newBtn": "Nova Mesa",
         "editPrefix": "Editar",
-        "deleteMsg": "Eliminar a mesa \"{{name}}\"? As reservas associadas serão mantidas."
+        "deleteMsg": "Eliminar a mesa \"{{name}}\"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-a em vez de a eliminar."
       }
     },
     "statTotal": "Total",
     "statActive": "Activos",
     "statInactive": "Inactivos",
-    "incompleteOne": "unidade está sem categoria e/ou coordenadas — estes dados ajudam o SalDesk Conect a recomendar e a localizar os teus serviços. Edita cada unidade para os preencher.",
-    "incompleteMany": "unidades estão sem categoria e/ou coordenadas — estes dados ajudam o SalDesk Conect a recomendar e a localizar os teus serviços. Edita cada unidade para os preencher.",
+    "incompleteOne": "unidade está sem categoria e/ou coordenadas — estes dados ajudam o SalDesk Conect a recomendar e a localizar os seus serviços. Edite cada unidade para os preencher.",
+    "incompleteMany": "unidades estão sem categoria e/ou coordenadas — estes dados ajudam o SalDesk Conect a recomendar e a localizar os seus serviços. Edite cada unidade para os preencher.",
+    "loadError": "Não foi possível carregar os serviços.",
+    "retry": "Tentar novamente",
     "downloadQr": "Descarregar QR Code",
     "qrAlt": "QR code",
     "list": {
@@ -910,6 +912,9 @@
       "INVALID_TRIGGER": "Tipo de mensagem inválido.",
       "INVALID_TYPE": "Tipo de operador inválido.",
       "INVALID_VALUE": "Valor inválido.",
+      "UNIT_IN_USE": "Este serviço tem reservas ou pedidos e não pode ser eliminado. Desactive-o para deixar de aparecer.",
+      "OTA_PRODUCT_IN_USE": "Este código de produto já está ligado a outro serviço.",
+      "INVALID_CAPACITY": "A capacidade tem de ser um número inteiro maior que zero.",
       "INVALID_VOUCHER": "Código inválido.",
       "INVITE_REQUIRED": "Registo apenas por convite.",
       "IP_BLOCKED": "Acesso bloqueado.",
@@ -1598,6 +1603,7 @@
       "adults": "Adultos",
       "children": "Crianças",
       "seasonPrices": "Preços por época (€ / noite)",
+      "seasonNote": "Os preços por época ainda não entram no cálculo das reservas: é sempre cobrado o preço base.",
       "basePrice": "Preço base",
       "low": "Época baixa",
       "mid": "Época média",
@@ -1641,6 +1647,7 @@
       "kmExtra": "Custo km extra (€)",
       "discountWeek": "Desc. semana (%)",
       "discountMonth": "Desc. mês (%)",
+      "discountNote": "O desconto de semana aplica-se a reservas de 7 ou mais dias e o de mês a partir de 30 dias.",
       "driver": "Requisitos condutor",
       "minAge": "Idade mínima",
       "licenseYears": "Carta há (anos)",
@@ -4426,6 +4433,7 @@
     "disconnect": "Desligar",
     "configure": "Configurar",
     "webhookUrls": "URLs de webhook para configurar nas plataformas:",
+    "status": { "received": "Recebido", "processed": "Tratado", "failed": "Falhou" },
     "logsTitle": "Logs de integração",
     "events": "{{n}} evento(s)",
     "cols": {

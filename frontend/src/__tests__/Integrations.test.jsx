@@ -115,14 +115,26 @@ describe('Channel Manager: cartões dos canais', () => {
     expect(cartao('Viator')).not.toHaveTextContent('Supplier ID');
   });
 
-  it('getStatus_a_falhar_deixa_a_pagina_sem_canais_e_regista_console.error', async () => {
+  it('getStatus_a_falhar_mostra_o_erro_na_pagina', async () => {
     getStatus.mockRejectedValue(new Error('x'));
     render(<Integrations />);
-    expect(await screen.findByText('Logs de integração')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ocorreu um erro. Tente novamente.');
     expect(screen.queryByText('Viator', { selector: 'h2' })).not.toBeInTheDocument();
-    expect(screen.getByText('0 evento(s)')).toBeInTheDocument();
-    expect(spyErr).toHaveBeenCalled();
-    spyErr.mockClear();
+    getStatus.mockResolvedValue([VIATOR, GYG]);
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+    expect(await screen.findByText('Viator', { selector: 'h2' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('sincronizar_ou_desligar_com_erro_mostra_a_razao_do_servidor', async () => {
+    await montar();
+    syncManual.mockRejectedValue({ response: { data: { error: 'Nenhum canal activo encontrado' } } });
+    fireEvent.click(within(cartao('Viator')).getByRole('button', { name: 'Sincronizar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nenhum canal activo encontrado');
+    disconnectChannel.mockRejectedValue({ response: { data: { error: 'Falhou ao desligar' } } });
+    fireEvent.click(within(cartao('Viator')).getByRole('button', { name: 'Desligar' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Falhou ao desligar'));
+    expect(getStatus).toHaveBeenCalledTimes(1);
   });
 
   it('actualizar_recarrega', async () => {
@@ -249,9 +261,9 @@ describe('Channel Manager: webhooks e logs', () => {
     expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Data', 'Canal', 'Evento', 'Estado', 'Ref. OTA', 'Erro']);
     const linhas = screen.getAllByRole('row').slice(1);
     expect(linhas).toHaveLength(4);
-    expect(celulas(linhas[0]).map(norm)).toEqual([fmt('2026-11-05T10:30:00Z'), 'viator', 'booking.created', 'processed', 'BR-1', '—']);
-    expect(celulas(linhas[1]).slice(1)).toEqual(['getyourguide', 'booking.updated', 'received', '—', '—']);
-    expect(celulas(linhas[2]).slice(3)).toEqual(['failed', '—', 'Falhou X']);
+    expect(celulas(linhas[0]).map(norm)).toEqual([fmt('2026-11-05T10:30:00Z'), 'viator', 'booking.created', 'Tratado', 'BR-1', '—']);
+    expect(celulas(linhas[1]).slice(1)).toEqual(['getyourguide', 'booking.updated', 'Recebido', '—', '—']);
+    expect(celulas(linhas[2]).slice(3)).toEqual(['Falhou', '—', 'Falhou X']);
     expect(celulas(linhas[3]).slice(3, 4)).toEqual(['weird']);
   });
 

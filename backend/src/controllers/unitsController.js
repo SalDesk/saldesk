@@ -11,11 +11,58 @@ function getOperatorId(req) {
    do frontend), so procurar a categoria correspondente por label_pt.
    Sem correspondencia (ex: operador escreveu um tipo livre em "Outro") =
    category_id fica null, nunca inventa uma categoria. */
+/* Tipos do formulario de quarto sem categoria com o mesmo nome */
+const CATEGORIA_DO_QUARTO = { Single: 'Quarto Standard', Twin: 'Quarto Standard', Double: 'Quarto Double' };
+
 async function resolveCategoryId(unitType) {
   if (!unitType) return null;
   const { data } = await supabaseAdmin
-    .from('experience_categories').select('id').eq('label_pt', unitType).maybeSingle();
+    .from('experience_categories').select('id').eq('label_pt', CATEGORIA_DO_QUARTO[unitType] || unitType).maybeSingle();
   return data?.id || null;
+}
+
+const CANAIS_OTA = { viator: 'Viator', getyourguide: 'GetYourGuide' };
+
+/* Codigos de produto das OTA sem espacos; vazio = null; chaves desconhecidas nao se gravam */
+function limparCodigosOta(codigos) {
+  const limpos = {};
+  Object.keys(CANAIS_OTA).forEach((canal) => { limpos[canal] = String(codigos?.[canal] ?? '').trim() || null; });
+  return limpos;
+}
+
+/* O codigo do produto diz a que servico pertence uma reserva da OTA: repetido (mesmo noutro
+   operador) deixava os dois sem receber reservas. Devolve o nome do canal repetido, ou null. */
+async function canalComCodigoRepetido(codigos, unitId = null) {
+  for (const canal of Object.keys(CANAIS_OTA)) {
+    if (!codigos[canal]) continue;
+    let q = supabaseAdmin.from('units').select('id').contains('ota_product_ids', { [canal]: codigos[canal] });
+    if (unitId) q = q.neq('id', unitId);
+    const { data, error } = await q.limit(1);
+    if (error) throw error;
+    if (data?.length) return CANAIS_OTA[canal];
+  }
+  return null;
+}
+
+/* Valida so os campos presentes no pedido; null se servem, senao { error, code } */
+function validarCampos({ name, base_price, capacity }) {
+  if (name !== undefined && !String(name ?? '').trim()) {
+    return { error: 'O nome é obrigatório', code: 'MISSING_FIELDS' };
+  }
+  if (base_price !== undefined) {
+    const vazio = base_price === null || String(base_price).trim() === '';
+    if (vazio || !Number.isFinite(Number(base_price)) || Number(base_price) < 0) {
+      return { error: 'Preço base inválido', code: 'INVALID_PRICE' };
+    }
+  }
+  if (capacity !== undefined && !(Number.isInteger(Number(capacity)) && Number(capacity) > 0)) {
+    return { error: 'A capacidade tem de ser um número inteiro maior que zero', code: 'INVALID_CAPACITY' };
+  }
+  return null;
+}
+
+function codigoRepetido(res, canal) {
+  return res.status(409).json({ error: `Este código da ${canal} já está ligado a outro serviço`, code: 'OTA_PRODUCT_IN_USE' });
 }
 
 async function listUnits(req, res, next) {
@@ -49,9 +96,14 @@ async function createUnit(req, res, next) {
       return res.status(400).json({ error: 'Nome, tipo e preço base são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
-    if (isNaN(base_price) || Number(base_price) < 0) {
-      return res.status(400).json({ error: 'Preço base inválido', code: 'INVALID_PRICE' });
-    }
+    /* capacidade em branco (null ou '') = 1, como sempre foi */
+    const semCapacidade = capacity === undefined || capacity === null || capacity === '';
+    const invalido = validarCampos({ name, base_price, capacity: semCapacidade ? undefined : capacity });
+    if (invalido) return res.status(400).json(invalido);
+
+    const codigosOta = ota_product_ids ? limparCodigosOta(ota_product_ids) : {};
+    const repetido = await canalComCodigoRepetido(codigosOta);
+    if (repetido) return codigoRepetido(res, repetido);
 
     const { data, error } = await supabaseAdmin
       .from('units')
@@ -62,9 +114,9 @@ async function createUnit(req, res, next) {
         unit_type,
         base_price: Number(base_price),
         price_unit: price_unit || null,
-        capacity: capacity || 1,
+        capacity: semCapacidade ? 1 : Number(capacity),
         images: images || [],
-        ota_product_ids: ota_product_ids || {},
+        ota_product_ids: codigosOta,
         category_id: await resolveCategoryId(unit_type),
         duration_minutes: duration_minutes || null,
         languages_offered: languages_offered || [],
@@ -72,9 +124,12 @@ async function createUnit(req, res, next) {
         lng: lng || null,
         status: 'active'
       })
-      .select()
+      .select('*, pricing_rules(*)')
       .single();
 
+    if (error && error.code === '23514') {
+      return res.status(400).json({ error: 'Valor inválido', code: 'INVALID_VALUE' });
+    }
     if (error) throw error;
 
     return res.status(201).json({ data, message: 'Unidade criada com sucesso' });
@@ -118,6 +173,13 @@ async function updateUnit(req, res, next) {
       return res.status(400).json({ error: 'Estado inválido', code: 'INVALID_STATUS' });
     }
 
+    const invalido = validarCampos({ name, base_price, capacity });
+    if (invalido) return res.status(400).json(invalido);
+
+    const codigosOta = ota_product_ids === undefined ? null : limparCodigosOta(ota_product_ids);
+    const repetido = codigosOta && await canalComCodigoRepetido(codigosOta, req.params.id);
+    if (repetido) return codigoRepetido(res, repetido);
+
     const updates = {};
     if (name !== undefined) updates.name = name;
     if (description !== undefined) updates.description = description;
@@ -127,10 +189,10 @@ async function updateUnit(req, res, next) {
     }
     if (base_price !== undefined) updates.base_price = Number(base_price);
     if (price_unit !== undefined) updates.price_unit = price_unit || null;
-    if (capacity !== undefined) updates.capacity = capacity;
+    if (capacity !== undefined) updates.capacity = Number(capacity);
     if (images !== undefined) updates.images = images;
     if (status !== undefined) updates.status = status;
-    if (ota_product_ids !== undefined) updates.ota_product_ids = ota_product_ids;
+    if (codigosOta) updates.ota_product_ids = codigosOta;
     if (duration_minutes !== undefined) updates.duration_minutes = duration_minutes || null;
     if (languages_offered !== undefined) updates.languages_offered = languages_offered || [];
     if (lat !== undefined) updates.lat = lat || null;
@@ -142,7 +204,7 @@ async function updateUnit(req, res, next) {
       .update(updates)
       .eq('id', req.params.id)
       .eq('operator_id', req.operator.id)
-      .select()
+      .select('*, pricing_rules(*)')
       .single();
 
     /* PGRST116: nenhuma linha com este id para este operador */
@@ -173,6 +235,13 @@ async function deleteUnit(req, res, next) {
       .eq('id', req.params.id)
       .eq('operator_id', req.operator.id);
 
+    /* 23503: ha reservas ou pedidos deste servico, que nao se podem perder */
+    if (error && error.code === '23503') {
+      return res.status(409).json({
+        error: 'Este serviço tem reservas ou pedidos e não pode ser eliminado. Desactive-o para deixar de aparecer.',
+        code: 'UNIT_IN_USE',
+      });
+    }
     if (error) throw error;
 
     return res.json({ data: null, message: 'Unidade eliminada com sucesso' });
@@ -208,11 +277,18 @@ async function submeterParaConect(req, res, next) {
     const { data, error } = await supabaseAdmin
       .from('units').update({ conect_status, updated_at: new Date().toISOString() })
       .eq('id', req.params.id).eq('operator_id', req.operator.id)
-      .select().single();
+      .select('*, pricing_rules(*)').single();
     if (error) throw error;
 
     return res.json({ data, message: 'Estado Conect actualizado' });
   } catch (err) { next(err); }
+}
+
+/* As regras de preco so tem unit_id: confirma-se sempre que a unidade e deste operador */
+async function unidadeDoOperador(req) {
+  const { data } = await supabaseAdmin
+    .from('units').select('id').eq('id', req.params.id).eq('operator_id', req.operator.id).maybeSingle();
+  return !!data;
 }
 
 async function createPricingRule(req, res, next) {
@@ -231,14 +307,11 @@ async function createPricingRule(req, res, next) {
       return res.status(400).json({ error: 'Tipo de modificador inválido', code: 'INVALID_MODIFIER_TYPE' });
     }
 
-    const { data: unit } = await supabaseAdmin
-      .from('units')
-      .select('id')
-      .eq('id', req.params.id)
-      .eq('operator_id', req.operator.id)
-      .single();
+    if (price_modifier === null || !Number.isFinite(Number(price_modifier))) {
+      return res.status(400).json({ error: 'Valor inválido', code: 'INVALID_VALUE' });
+    }
 
-    if (!unit) {
+    if (!(await unidadeDoOperador(req))) {
       return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
     }
 
@@ -273,6 +346,16 @@ async function updatePricingRule(req, res, next) {
 
     const { name, price_modifier, modifier_type, start_date, end_date, days_of_week, active } = req.body;
 
+    if (modifier_type !== undefined && !['percentage', 'fixed'].includes(modifier_type)) {
+      return res.status(400).json({ error: 'Tipo de modificador inválido', code: 'INVALID_MODIFIER_TYPE' });
+    }
+    if (price_modifier !== undefined && (price_modifier === null || !Number.isFinite(Number(price_modifier)))) {
+      return res.status(400).json({ error: 'Valor inválido', code: 'INVALID_VALUE' });
+    }
+    if (!(await unidadeDoOperador(req))) {
+      return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
+    }
+
     const updates = {};
     if (name !== undefined) updates.name = name;
     if (price_modifier !== undefined) updates.price_modifier = Number(price_modifier);
@@ -304,6 +387,10 @@ async function deletePricingRule(req, res, next) {
   try {
     if (!req.operator) {
       return res.status(403).json({ error: 'Apenas operadores podem gerir unidades', code: 'OPERATOR_ONLY' });
+    }
+
+    if (!(await unidadeDoOperador(req))) {
+      return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
     }
 
     const { error } = await supabaseAdmin

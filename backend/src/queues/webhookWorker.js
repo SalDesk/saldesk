@@ -4,6 +4,11 @@ const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHel
 const { aoCancelarReservaDoVendedor } = require('../helpers/cancelamentoParceiro');
 const { frontendBase } = require('../utils/urls');
 
+const NOME_CANAL = { viator: 'Viator', getyourguide: 'GetYourGuide' };
+
+const ehAlteracao = (evento) => /amend|update|modif|change/i.test(String(evento || ''));
+const ehCancelamento = (evento) => /cancel/i.test(String(evento || ''));
+
 /* Normaliza payload Viator → estrutura interna */
 function normalizarViator(payload) {
   const b = payload.booking || payload;
@@ -38,11 +43,12 @@ function normalizarGyg(payload) {
     totalPrice:    Number(b.price?.amount || b.total || 0),
     currency:      b.price?.currency || 'EUR',
     productCode:   String(b.tour_id || b.activity_id || ''),
-    status:        mapGygStatus(b.status || payload.event),
+    status:        ehCancelamento(payload.event) || ehCancelamento(b.status) ? 'cancelled' : mapGygStatus(b.status || payload.event),
   };
 }
 
 function mapViatorStatus(event) {
+  if (ehCancelamento(event)) return 'cancelled';
   const map = {
     BOOKING_CONFIRMED: 'confirmed',
     BOOKING_AMENDED:   'confirmed',
@@ -78,7 +84,7 @@ async function encontrarUnidade(operatorId, channel, productCode) {
   }
 
   if (productCode) {
-    const match = activas.find((u) => u.ota_product_ids?.[channel] === productCode);
+    const match = activas.find((u) => String(u.ota_product_ids?.[channel] || '').trim() === String(productCode));
     if (match) return { unit: match, reason: null };
   }
 
@@ -90,8 +96,38 @@ async function encontrarUnidade(operatorId, channel, productCode) {
     unit: null,
     reason: productCode
       ? `Produto OTA "${productCode}" não está mapeado a nenhuma unidade (operador tem ${activas.length} unidades activas). Configure o ID do produto na unidade correspondente.`
-      : `Payload sem código de produto e o operador tem ${activas.length} unidades activas — impossivel determinar a unidade sem ambiguidade.`,
+      : `Payload sem código de produto e o operador tem ${activas.length} unidades activas — impossível determinar a unidade sem ambiguidade.`,
   };
+}
+
+/* Reserva ja importada com esta referencia. A nota pode ter texto a mais do operador e uma
+   referencia pode ser o inicio de outra (B1 / B12): compara-se a referencia inteira. */
+async function encontrarReserva(operatorId, channel, externalRef) {
+  if (!externalRef) return null;
+  const marca = `Ref. OTA: ${externalRef}`;
+  const { data, error } = await supabaseAdmin
+    .from('reservations')
+    .select('id, customer_name, status, notes')
+    .eq('operator_id', operatorId)
+    .eq('source', channel)
+    .like('notes', `%${marca}%`);
+  if (error) throw error;
+  const iguais = (data || []).filter((r) => {
+    const i = String(r.notes || '').indexOf(marca);
+    return i >= 0 && !/[\w-]/.test(r.notes[i + marca.length] || ' ');
+  });
+  return iguais.find((r) => r.status !== 'cancelled') || iguais[0] || null;
+}
+
+function notificar(operatorId, tipo, content, reservaId) {
+  supabaseAdmin.from('notifications').insert({
+    operator_id:       operatorId,
+    notification_type: tipo,
+    content,
+    link:              `/reservas/${reservaId}`,
+  }).then(({ error: notifErr }) => {
+    if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
+  });
 }
 
 async function processWebhookJob({ data }) {
@@ -107,18 +143,21 @@ async function processWebhookJob({ data }) {
 
   const { data: operatorRow } = await supabaseAdmin.from('operators').select('name').eq('id', operatorId).single();
   const operatorName = operatorRow?.name || 'o operador';
+  const canal = NOME_CANAL[channel] || channel;
+
+  const existente = await encontrarReserva(operatorId, channel, externalRef);
 
   /* Cancelamentos */
   if (normalizado.status === 'cancelled') {
-    if (externalRef) {
-      const { data: cancelada } = await supabaseAdmin
+    if (existente && existente.status !== 'cancelled') {
+      const { data: cancelada, error: errCancelar } = await supabaseAdmin
         .from('reservations')
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+        .eq('id', existente.id)
         .eq('operator_id', operatorId)
-        .eq('source', channel)
-        .like('notes', `%${externalRef}%`)
         .select('id, customer_name')
         .maybeSingle();
+      if (errCancelar) throw errCancelar; // a fila volta a tentar
 
       if (cancelada) {
         /* Servicos de parceiros juntos a esta reserva seguem a regra do vendedor. Em fundo:
@@ -126,21 +165,37 @@ async function processWebhookJob({ data }) {
         aoCancelarReservaDoVendedor({ id: operatorId, name: operatorRow?.name || 'Um parceiro' }, cancelada.id)
           .catch((err) => console.error('[Parceiros] Erro ao tratar servicos de parceiro da reserva cancelada via webhook:', err.message));
 
-        supabaseAdmin.from('notifications').insert({
-          operator_id:       operatorId,
-          notification_type: 'cancellation',
-          content:            `Reserva de ${cancelada.customer_name} cancelada via ${channel}`,
-          link:               `/reservas/${cancelada.id}`,
-        }).then(({ error: notifErr }) => {
-          if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
-        });
+        notificar(operatorId, 'cancellation', `Reserva de ${cancelada.customer_name} cancelada via ${canal}`, cancelada.id);
+        criarNotificacaoViajante(
+          normalizado.customerEmail, 'cancelled',
+          `A sua reserva com ${operatorName} foi cancelada.`,
+          `${frontendBase()}/viajante`,
+        ).catch(() => {});
       }
     }
-    criarNotificacaoViajante(
-      normalizado.customerEmail, 'cancelled',
-      `A sua reserva com ${operatorName} foi cancelada.`,
-      `${frontendBase()}/viajante`,
-    ).catch(() => {});
+    await actualizarLog(operatorId, channel, externalRef, 'processed', existente ? null : 'Nenhuma reserva com esta referência');
+    return;
+  }
+
+  const checkIn  = normalizado.checkIn  ? normalizado.checkIn.split('T')[0]  : null;
+  const checkOut = (normalizado.checkOut ? normalizado.checkOut.split('T')[0] : null) || checkIn;
+
+  if (existente && existente.status !== 'cancelled') {
+    /* Alteracao: muda a reserva que ja existe, nunca cria outra */
+    if (ehAlteracao(normalizado.eventType)) {
+      const { error: errAlterar } = await supabaseAdmin.from('reservations').update({
+        ...(checkIn ? { check_in: checkIn, check_out: checkOut } : {}),
+        guests: normalizado.guests,
+        ...(normalizado.totalPrice > 0 ? { total_price: normalizado.totalPrice } : {}),
+        updated_at: new Date().toISOString(),
+      }).eq('id', existente.id).eq('operator_id', operatorId);
+      if (errAlterar) {
+        await registarFalha(operatorId, channel, externalRef, `Erro ao alterar reserva: ${errAlterar.message}`, existente.customer_name);
+        return;
+      }
+      notificar(operatorId, 'new_booking', `Reserva de ${existente.customer_name} alterada via ${canal}`, existente.id);
+    }
+    /* Sem alteracao e a mesma reserva enviada outra vez: nada a fazer */
     await actualizarLog(operatorId, channel, externalRef, 'processed', null);
     return;
   }
@@ -169,10 +224,7 @@ async function processWebhookJob({ data }) {
 
   /* Criar reserva */
   try {
-    const checkIn  = normalizado.checkIn  ? normalizado.checkIn.split('T')[0]  : null;
-    const checkOut = normalizado.checkOut ? normalizado.checkOut.split('T')[0] : checkIn;
-
-    await supabaseAdmin.from('reservations').insert({
+    const { data: criada, error: errCriar } = await supabaseAdmin.from('reservations').insert({
       operator_id:    operatorId,
       unit_id:        unit.id,
       customer_id:    customer.id,
@@ -180,13 +232,16 @@ async function processWebhookJob({ data }) {
       customer_email: normalizado.customerEmail,
       customer_phone: normalizado.customerPhone,
       check_in:       checkIn,
-      check_out:      checkOut || checkIn,
+      check_out:      checkOut,
       guests:         normalizado.guests,
       total_price:    normalizado.totalPrice,
       status:         normalizado.status,
       source:         channel,
       notes: externalRef ? `Ref. OTA: ${externalRef}` : null,
-    });
+    }).select('id').single();
+    if (errCriar) throw errCriar;
+
+    notificar(operatorId, 'new_booking', `Nova reserva de ${normalizado.customerName} via ${canal} — ${unit.name}`, criada.id);
 
     criarNotificacaoViajante(
       normalizado.customerEmail, 'booking_confirmed',
@@ -220,11 +275,11 @@ async function registarFalha(operatorId, channel, externalRef, motivo, customerN
   await supabaseAdmin.from('notifications').insert({
     operator_id:       operatorId,
     notification_type: 'ota_import_failed',
-    content:            `Reserva${quem} via ${channel} falhou ao importar: ${motivo}`,
+    content:            `Reserva${quem} via ${NOME_CANAL[channel] || channel} falhou ao importar: ${motivo}`,
     link:               '/integracoes',
   }).then(({ error: notifErr }) => {
     if (notifErr) console.error('[Notificacao] Erro ao criar notificacao de falha OTA:', notifErr.message);
   });
 }
 
-module.exports = { processWebhookJob };
+module.exports = { processWebhookJob, ehAlteracao };

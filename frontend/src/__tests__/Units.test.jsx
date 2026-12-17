@@ -363,14 +363,17 @@ describe('Unidades (página e lista)', () => {
       expect(within(cartao('Quarto Mar')).getByRole('button', { name: 'Desactivar' })).toBeInTheDocument();
     });
 
-    it('se o serviço de estado falha o cartão fica como estava', async () => {
+    it('se o serviço de estado falha o cartão fica como estava e a página diz porquê', async () => {
       await renderPagina([tour()]);
-      toggleUnitStatus.mockReset().mockRejectedValue(new Error('falhou'));
-      esperaErros = true;
+      toggleUnitStatus.mockReset().mockRejectedValue({ response: { data: { error: 'Sem permissão' } } });
       fireEvent.click(within(cartao('Tour Pedra de Lume')).getByRole('button', { name: 'Desactivar' }));
       await waitFor(() => expect(toggleUnitStatus).toHaveBeenCalled());
-      await waitFor(() => expect(errSpy).toHaveBeenCalled());
+      expect(await screen.findByRole('alert')).toHaveTextContent('Sem permissão');
       expect(within(cartao('Tour Pedra de Lume')).getByText('Activo')).toBeInTheDocument();
+      /* a accao seguinte que corre bem limpa o aviso */
+      toggleUnitStatus.mockReset().mockResolvedValue(tour({ status: 'inactive' }));
+      fireEvent.click(within(cartao('Tour Pedra de Lume')).getByRole('button', { name: 'Desactivar' }));
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     });
   });
 
@@ -436,12 +439,11 @@ describe('Unidades (página e lista)', () => {
       expect(within(cartao('Mesa 3')).getByText('Não submetido')).toBeInTheDocument();
     });
 
-    it('se o serviço falha não rebenta e o estado fica como estava', async () => {
+    it('se o serviço falha mostra o erro e o estado fica como estava', async () => {
       await renderPagina([tour()]);
       updateConectStatus.mockReset().mockRejectedValue(new Error('falhou'));
-      esperaErros = true;
       fireEvent.click(within(cartao('Tour Pedra de Lume')).getByRole('button', { name: 'Submeter ao Conect' }));
-      await waitFor(() => expect(errSpy).toHaveBeenCalled());
+      expect(await screen.findByRole('alert')).toHaveTextContent('Ocorreu um erro. Tente novamente.');
       expect(within(cartao('Tour Pedra de Lume')).getByText('Não submetido')).toBeInTheDocument();
     });
   });
@@ -559,7 +561,7 @@ describe('Unidades (página e lista)', () => {
       fireEvent.click(within(cartao('Tour Pedra de Lume')).getByRole('button', { name: 'Eliminar' }));
       const d = dialogo();
       expect(within(d).getByRole('heading', { name: 'Confirmar' })).toBeInTheDocument();
-      expect(within(d).getByText('Eliminar o tour "Tour Pedra de Lume"? As reservas associadas serão mantidas mas o tour ficará indisponível.')).toBeInTheDocument();
+      expect(within(d).getByText('Eliminar o tour "Tour Pedra de Lume"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-o em vez de o eliminar.')).toBeInTheDocument();
       expect(deleteUnit).not.toHaveBeenCalled();
       fireEvent.click(within(d).getByRole('button', { name: 'Eliminar' }));
       await waitFor(() => expect(deleteUnit).toHaveBeenCalledWith('t1'));
@@ -579,9 +581,9 @@ describe('Unidades (página e lista)', () => {
 
     it('mensagens de cada tipo', async () => {
       const casos = [
-        ['hotel', 'Quarto Mar', 'Eliminar a unidade "Quarto Mar"? As reservas associadas serão mantidas mas a unidade ficará indisponível.'],
-        ['rentacar', 'Suzuki Jimny', 'Eliminar a viatura "Suzuki Jimny"? As reservas associadas serão mantidas.'],
-        ['restaurant', 'Mesa 3', 'Eliminar a mesa "Mesa 3"? As reservas associadas serão mantidas.'],
+        ['hotel', 'Quarto Mar', 'Eliminar a unidade "Quarto Mar"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-a em vez de a eliminar.'],
+        ['rentacar', 'Suzuki Jimny', 'Eliminar a viatura "Suzuki Jimny"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-a em vez de a eliminar.'],
+        ['restaurant', 'Mesa 3', 'Eliminar a mesa "Mesa 3"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-a em vez de a eliminar.'],
       ];
       for (const [tipo, nome, msg] of casos) {
         await renderPagina([TIPOS[tipo].unidade()], tipo);
@@ -591,15 +593,17 @@ describe('Unidades (página e lista)', () => {
       }
     });
 
-    it('se deleteUnit falha, fecha a confirmação e a unidade continua na lista', async () => {
+    it('se deleteUnit falha, a confirmação fica aberta com a razão e a unidade continua na lista', async () => {
       await renderPagina([tour()]);
-      deleteUnit.mockReset().mockRejectedValue(new Error('falhou'));
-      esperaErros = true;
+      deleteUnit.mockReset().mockRejectedValue({ response: { data: { error: 'Este serviço tem reservas', code: 'UNIT_IN_USE' } } });
       fireEvent.click(within(cartao('Tour Pedra de Lume')).getByRole('button', { name: 'Eliminar' }));
       fireEvent.click(within(dialogo()).getByRole('button', { name: 'Eliminar' }));
-      await waitFor(() => expect(errSpy).toHaveBeenCalled());
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(await within(dialogo()).findByRole('alert')).toHaveTextContent('Este serviço tem reservas');
+      fireEvent.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }));
       expect(screen.getByText('Tour Pedra de Lume')).toBeInTheDocument();
+      /* abrir outra vez nao mostra o erro antigo */
+      fireEvent.click(within(cartao('Tour Pedra de Lume')).getByRole('button', { name: 'Eliminar' }));
+      expect(within(dialogo()).queryByRole('alert')).not.toBeInTheDocument();
     });
   });
 
@@ -708,15 +712,18 @@ describe('Unidades (página e lista)', () => {
       });
     }
 
-    it('listUnits a falhar não rebenta: mostra o vazio e o cabeçalho', async () => {
+    it('listUnits a falhar mostra o erro e "Tentar novamente", nunca o vazio', async () => {
       defineOperador('activity');
       carregaServicos();
       listUnits.mockReset().mockRejectedValue(new Error('sem rede'));
-      esperaErros = true;
       render(<Units />);
-      expect(await screen.findByText('Sem resultados')).toBeInTheDocument();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os serviços.');
+      expect(screen.queryByText('Sem resultados')).not.toBeInTheDocument();
       expect(screen.getByRole('heading', { level: 1, name: 'Tours & Actividades' })).toBeInTheDocument();
-      expect(errSpy).toHaveBeenCalled();
+      listUnits.mockResolvedValue([tour()]);
+      fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+      expect(await screen.findByText('Tour Pedra de Lume')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('enquanto carrega não mostra a lista nem o vazio', async () => {
@@ -1090,7 +1097,7 @@ describe('Unidades em inglês', () => {
     await renderPagina([tour({ category_id: null })], 'activity');
     expect(screen.getByText(/unit is missing a category and\/or coordinates/)).toBeInTheDocument();
     fireEvent.click(within(cartao('Tour Pedra de Lume', 'Edit')).getByRole('button', { name: 'Delete' }));
-    expect(within(dialogo()).getByText('Delete the tour "Tour Pedra de Lume"? Its bookings will be kept but the tour will no longer be available.')).toBeInTheDocument();
+    expect(within(dialogo()).getByText('Delete the tour "Tour Pedra de Lume"? This cannot be undone. If it has bookings, deactivate it instead of deleting it.')).toBeInTheDocument();
     expect(portuguesNoEcra(DADOS)).toEqual([]);
   });
 

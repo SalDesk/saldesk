@@ -7,7 +7,7 @@ import { rotuloComodidade, rotuloTipoUnidade } from '../rotulosUnidades';
 import { useLingua } from '../../../utils/formatoLingua';
 import {
   AmenitiesPicker, IncludedItemsEditor,
-  SectionLabel, CAIXA_SECAO, OtaFields, ConectFields, buildOtaProductIds, UNIT_TYPES_BY_OPERATOR,
+  SectionLabel, CAIXA_SECAO, OtaFields, ConectFields, buildOtaProductIds, UNIT_TYPES_BY_OPERATOR, comTipoActual,
 } from './editors';
 
 const CAR_AMENS = ['AC', 'GPS', 'Bluetooth', 'USB', 'Cadeira bebe', '4x4', 'Teto solar', 'Camera re'];
@@ -126,7 +126,7 @@ export default function RentacarVehicleForm({ unit, onSave, onCancel, loading, e
           <Input label={t('unitForm.car.plate')} value={form.plate} onChange={set('plate')} placeholder="AA-00-AA" />
           <Input label={t('unitForm.car.colour')} value={form.color} onChange={set('color')} placeholder={t('unitForm.car.colourPh')} />
           <Select label={t('unitForm.car.category')} value={form.unit_type} onChange={set('unit_type')} required>
-            {UNIT_TYPES_BY_OPERATOR.rentacar.map(tp => <option key={tp} value={tp}>{rotuloTipoUnidade(tp, t, lang)}</option>)}
+            {comTipoActual(UNIT_TYPES_BY_OPERATOR.rentacar, unit?.unit_type).map(tp => <option key={tp} value={tp}>{rotuloTipoUnidade(tp, t, lang)}</option>)}
           </Select>
         </div>
       </div>
@@ -176,9 +176,10 @@ export default function RentacarVehicleForm({ unit, onSave, onCancel, loading, e
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <Input label={t('unitForm.car.kmExtra')} type="number" value={form.km_extra_cost} onChange={set('km_extra_cost')} min="0" step="0.01" placeholder="0.30" />
-          <Input label={t('unitForm.car.discountWeek')} type="number" value={form.discount_week} onChange={set('discount_week')} min="0" max="100" placeholder="10" />
-          <Input label={t('unitForm.car.discountMonth')} type="number" value={form.discount_month} onChange={set('discount_month')} min="0" max="100" placeholder="20" />
+          <Input label={t('unitForm.car.discountWeek')} type="number" value={form.discount_week} onChange={set('discount_week')} min="0" max="99" placeholder="10" />
+          <Input label={t('unitForm.car.discountMonth')} type="number" value={form.discount_month} onChange={set('discount_month')} min="0" max="99" placeholder="20" />
         </div>
+        <p className="text-xs font-body text-n-500 mt-2">{t('unitForm.car.discountNote')}</p>
       </div>
 
       <div className={CAIXA_SECAO}>

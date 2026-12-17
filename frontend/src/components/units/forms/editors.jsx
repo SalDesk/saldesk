@@ -136,7 +136,7 @@ export function StopsEditor({ stops, onChange }) {
             <RemoveRowButton label={t('unitForm.editors.removeStop', { n: i + 1 })} onClick={() => removeStop(i)} />
           </div>
           <Textarea
-            value={s.desc}
+            value={s.desc ?? ''}
             onChange={e => updateStop(i, { desc: e.target.value })}
             placeholder={t('unitForm.editors.stopDescPh')}
             rows={2}
@@ -144,13 +144,13 @@ export function StopsEditor({ stops, onChange }) {
           />
           <div className="grid grid-cols-2 gap-2">
             <Input
-              value={s.lat}
+              value={s.lat ?? ''}
               onChange={e => updateStop(i, { lat: e.target.value })}
               placeholder={t('unitForm.editors.latitudeOptional')}
               aria-label={t('unitForm.editors.stopLat', { n: i + 1 })}
             />
             <Input
-              value={s.lng}
+              value={s.lng ?? ''}
               onChange={e => updateStop(i, { lng: e.target.value })}
               placeholder={t('unitForm.editors.longitudeOptional')}
               aria-label={t('unitForm.editors.stopLng', { n: i + 1 })}
@@ -234,7 +234,7 @@ export function PriceTiersEditor({ tiers, onChange }) {
           <div className="w-24 shrink-0">
             <Input
               type="number"
-              min="1"
+              min={Math.max(1, Number(tier.pax_min) || 1)}
               value={tier.pax_max}
               onChange={e => updateTier(i, { pax_max: e.target.value })}
               placeholder={t('unitForm.editors.tierMaxPh')}
@@ -267,6 +267,12 @@ export const UNIT_TYPES_BY_OPERATOR = {
   rentacar:   ['Economico', 'Compacto', 'SUV', 'Pickup', 'Moto', 'Van', 'Executivo'],
   restaurant: ['Mesa Interior', 'Mesa Exterior', 'Mesa VIP', 'Terraco'],
 };
+
+/* Opcoes do tipo com o valor ja gravado, mesmo que nao esteja na lista (tipos antigos ou escritos a
+   mao): sem ele o campo mostrava outro tipo e o operador julgava estar a ve-lo escolhido. */
+export function comTipoActual(tipos, actual) {
+  return !actual || tipos.includes(actual) ? tipos : [actual, ...tipos];
+}
 
 export const LANGUAGES = ['PT', 'EN', 'DE', 'NL', 'FR', 'ES'];
 
@@ -309,8 +315,8 @@ export function OtaFields({ form, set }) {
 
 export function buildOtaProductIds(form) {
   return {
-    viator: form.ota_viator_id || null,
-    getyourguide: form.ota_gyg_id || null,
+    viator: form.ota_viator_id.trim() || null,
+    getyourguide: form.ota_gyg_id.trim() || null,
   };
 }
 

@@ -1,7 +1,8 @@
 const { supabaseAdmin } = require('../config/supabase');
-const { encrypt, decrypt } = require('../utils/encrypt');
+const { encrypt } = require('../utils/encrypt');
 const { verifyViatorSignature, verifyGygSignature } = require('../utils/webhookVerify');
 const { addWebhookJob, addSyncJob } = require('../queues/queueManager');
+const { ehAlteracao } = require('../queues/webhookWorker');
 
 /* ─── Auxiliares ─────────────────────────────────────────── */
 
@@ -17,16 +18,66 @@ async function registarLog(operatorId, channel, eventType, payload, status, erro
   });
 }
 
-async function verificarIdempotencia(externalRef, channel) {
-  if (!externalRef) return false;
+/* Repetido = o MESMO evento da mesma reserva ja tratado. Um cancelamento tem a referencia da
+   reserva ja importada e nao e repeticao; uma alteracao pode vir varias vezes e trata-se sempre. */
+async function verificarIdempotencia(externalRef, channel, evento) {
+  if (!externalRef || ehAlteracao(evento)) return false;
   const { data } = await supabaseAdmin
     .from('integration_logs')
     .select('id')
     .eq('external_ref', externalRef)
     .eq('channel', channel)
+    .eq('event_type', evento)
     .eq('status', 'processed')
+    .limit(1)
     .maybeSingle();
   return !!data;
+}
+
+/* De que operador e a reserva recebida: o dono do servico com aquele codigo de produto, senao o
+   dono do supplier ID, senao o unico operador ligado ao canal. null quando nao se sabe -- nunca
+   se entrega a reserva (nem os dados do cliente) a um operador ao acaso. */
+async function operadorDoWebhook(channel, { productCode, supplierId }) {
+  const { data: canais, error } = await supabaseAdmin
+    .from('operator_channels')
+    .select('operator_id, supplier_id')
+    .eq('channel', channel)
+    .eq('is_active', true);
+  if (error) throw error;
+  const ligados = canais || [];
+  if (!ligados.length) return null;
+
+  if (productCode) {
+    const { data: unidades, error: errUnidades } = await supabaseAdmin
+      .from('units')
+      .select('operator_id')
+      .contains('ota_product_ids', { [channel]: String(productCode) });
+    if (errUnidades) throw errUnidades;
+    const donos = [...new Set((unidades || []).map((u) => u.operator_id))];
+    if (donos.length) {
+      return donos.length === 1 && ligados.some((c) => c.operator_id === donos[0]) ? donos[0] : null;
+    }
+  }
+  if (supplierId) {
+    const doFornecedor = ligados.filter((c) => c.supplier_id === String(supplierId));
+    return doFornecedor.length === 1 ? doFornecedor[0].operator_id : null;
+  }
+  return ligados.length === 1 ? ligados[0].operator_id : null;
+}
+
+async function receberWebhook(channel, payload, { externalRef, productCode, supplierId }) {
+  const evento = payload?.event || 'booking_event';
+  if (await verificarIdempotencia(externalRef, channel, evento)) {
+    console.log(`[${channel}] Webhook duplicado ignorado: ${externalRef}`);
+    return;
+  }
+  const operatorId = await operadorDoWebhook(channel, { productCode, supplierId });
+  if (!operatorId) {
+    console.error(`[${channel}] Webhook sem operador identificado: ref ${externalRef}, produto ${productCode || '-'}`);
+    return;
+  }
+  await registarLog(operatorId, channel, evento, payload, 'received', null, externalRef);
+  await addWebhookJob({ channel, operatorId, payload, externalRef });
 }
 
 /* ─── Connect / Disconnect ───────────────────────────────── */
@@ -96,6 +147,9 @@ async function getStatus(req, res, next) {
         .eq('operator_id', req.operator.id),
     ]);
 
+    if (channelsRes.error) throw channelsRes.error;
+    if (logsRes.error) throw logsRes.error;
+
     const channels = (channelsRes.data || []).map((c) => {
       const logs = (logsRes.data || []).filter((l) => l.channel === c.channel);
       return {
@@ -123,12 +177,14 @@ async function syncManual(req, res, next) {
   try {
     const { channel } = req.body;
 
-    const { data: channels } = await supabaseAdmin
+    let consulta = supabaseAdmin
       .from('operator_channels')
-      .select('*')
+      .select('id, channel')
       .eq('operator_id', req.operator.id)
-      .eq('is_active', true)
-      .modify((q) => channel ? q.eq('channel', channel) : q);
+      .eq('is_active', true);
+    if (channel) consulta = consulta.eq('channel', channel);
+    const { data: channels, error } = await consulta;
+    if (error) throw error;
 
     if (!channels?.length) {
       return res.status(404).json({ error: 'Nenhum canal activo encontrado', code: 'NOT_FOUND' });
@@ -138,7 +194,7 @@ async function syncManual(req, res, next) {
       await addSyncJob({ channelId: ch.id, operatorId: req.operator.id, channel: ch.channel });
     }
 
-    return res.json({ data: null, message: `Sincronizacao iniciada para ${channels.length} canal(is)` });
+    return res.json({ data: null, message: `Sincronização iniciada para ${channels.length} canal(is)` });
   } catch (err) {
     next(err);
   }
@@ -148,14 +204,16 @@ async function syncManual(req, res, next) {
 
 async function getLogs(req, res, next) {
   try {
-    const { channel, status, limit = 50, offset = 0 } = req.query;
+    const { channel, status } = req.query;
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
     let q = supabaseAdmin
       .from('integration_logs')
       .select('*', { count: 'exact' })
       .eq('operator_id', req.operator.id)
       .order('created_at', { ascending: false })
-      .range(Number(offset), Number(offset) + Number(limit) - 1);
+      .range(offset, offset + limit - 1);
 
     if (channel) q = q.eq('channel', channel);
     if (status)  q = q.eq('status', status);
@@ -180,25 +238,13 @@ async function viatorWebhook(req, res, next) {
       return;
     }
 
-    const payload    = req.body;
-    const externalRef = payload?.booking?.bookingRef || payload?.bookingRef || null;
-
-    if (await verificarIdempotencia(externalRef, 'viator')) {
-      console.log(`[Viator] Webhook duplicado ignorado: ${externalRef}`);
-      return;
-    }
-
-    const { data: channel } = await supabaseAdmin
-      .from('operator_channels')
-      .select('operator_id')
-      .eq('channel', 'viator')
-      .eq('is_active', true)
-      .maybeSingle();
-
-    if (!channel) return;
-
-    await registarLog(channel.operator_id, 'viator', payload.event || 'booking_event', payload, 'received', null, externalRef);
-    await addWebhookJob({ channel: 'viator', operatorId: channel.operator_id, payload, externalRef });
+    const payload = req.body;
+    const b = payload?.booking || payload || {};
+    await receberWebhook('viator', payload, {
+      externalRef: b.bookingRef || payload?.bookingRef || null,
+      productCode: b.productCode || null,
+      supplierId:  b.supplierId || payload?.supplierId || null,
+    });
   } catch (err) {
     console.error('[Viator] Erro no webhook handler:', err.message);
   }
@@ -213,25 +259,14 @@ async function gygWebhook(req, res, next) {
       return;
     }
 
-    const payload     = req.body;
-    const externalRef = payload?.booking?.id || payload?.bookingId || null;
-
-    if (await verificarIdempotencia(externalRef, 'getyourguide')) {
-      console.log(`[GYG] Webhook duplicado ignorado: ${externalRef}`);
-      return;
-    }
-
-    const { data: channel } = await supabaseAdmin
-      .from('operator_channels')
-      .select('operator_id')
-      .eq('channel', 'getyourguide')
-      .eq('is_active', true)
-      .maybeSingle();
-
-    if (!channel) return;
-
-    await registarLog(channel.operator_id, 'getyourguide', payload.event || 'booking_event', payload, 'received', null, externalRef);
-    await addWebhookJob({ channel: 'getyourguide', operatorId: channel.operator_id, payload, externalRef });
+    const payload = req.body;
+    const b = payload?.booking || payload || {};
+    const ref = payload?.booking?.id || payload?.bookingId || null;
+    await receberWebhook('getyourguide', payload, {
+      externalRef: ref === null ? null : String(ref),
+      productCode: b.tour_id || b.activity_id || null,
+      supplierId:  null,
+    });
   } catch (err) {
     console.error('[GYG] Erro no webhook handler:', err.message);
   }
