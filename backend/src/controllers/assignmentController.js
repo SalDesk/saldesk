@@ -1,7 +1,14 @@
 const { supabaseAdmin } = require('../config/supabase');
-const { emitToOperator, emitToUser } = require('../services/socketService');
-const { notifyStaff, notifyOperator } = require('../services/pushService');
+const { emitToOperator } = require('../services/socketService');
+const { notifyStaff } = require('../services/pushService');
 
+/* O colaborador segue os passos (confirmar, iniciar, concluir); o operador, no quadro de tarefas, pode
+   saltar directamente para iniciar ou concluir. */
+const TRANSITIONS_OPERADOR = {
+  pending:     ['confirmed', 'in_progress', 'completed', 'cancelled'],
+  confirmed:   ['in_progress', 'completed', 'cancelled'],
+  in_progress: ['completed', 'cancelled'],
+};
 const TRANSITIONS = {
   pending:     ['confirmed','cancelled'],
   confirmed:   ['in_progress','cancelled'],
@@ -24,47 +31,92 @@ async function listar(req, res, next) {
     if (date_to)   q = q.lte('created_at', date_to);
     const { data, error } = await q;
     if (error) throw error;
-    return res.json({ data, message: 'Atribuicoes listadas' });
+    return res.json({ data, message: 'Atribuições listadas' });
   } catch (err) { next(err); }
+}
+
+/* Reserva, pessoas e viatura tem de ser deste operador e estar em condicoes. diaDoServico: e um trabalho no
+   dia da reserva (nao uma tarefa de preparacao), por isso conta a disponibilidade e nao se repete a pessoa. */
+async function prepararAtribuicao(operatorId, { reservationId, staffIds, vehicleId, diaDoServico }) {
+  const falha = (status, code, error) => ({ falha: { status, body: { error, code } } });
+  const { data: reserva, error: erroReserva } = await supabaseAdmin.from('reservations')
+    .select('id, status, check_in, check_out, customer_name, units(name)')
+    .eq('id', reservationId).eq('operator_id', operatorId).maybeSingle();
+  if (erroReserva) throw erroReserva;
+  if (!reserva) return falha(404, 'NOT_FOUND', 'Reserva não encontrada');
+  if (reserva.status === 'cancelled') return falha(400, 'RESERVATION_CANCELLED', 'Esta reserva está cancelada');
+
+  if (vehicleId) {
+    const { data: viatura, error: erroViatura } = await supabaseAdmin.from('fleet')
+      .select('id').eq('id', vehicleId).eq('operator_id', operatorId).maybeSingle();
+    if (erroViatura) throw erroViatura;
+    if (!viatura) return falha(404, 'NOT_FOUND', 'Viatura não encontrada');
+  }
+
+  const ids = [...new Set(staffIds.filter(Boolean))];
+  if (!ids.length) return { reserva, pessoas: [] };
+  const { data: pessoas, error } = await supabaseAdmin.from('staff').select('*').eq('operator_id', operatorId).in('id', ids);
+  if (error) throw error;
+  if ((pessoas || []).length !== ids.length) return falha(404, 'NOT_FOUND', 'Colaborador não encontrado');
+  const inactivo = pessoas.find((p) => p.status !== 'active');
+  if (inactivo) return falha(400, 'STAFF_INACTIVE', `${inactivo.name} está inactivo`);
+
+  if (diaDoServico) {
+    const [ocupados, repetidos] = await Promise.all([
+      supabaseAdmin.from('staff_availability').select('staff_id').eq('operator_id', operatorId)
+        .eq('date', reserva.check_in).eq('is_available', false).in('staff_id', ids),
+      supabaseAdmin.from('job_assignments').select('staff_id').eq('operator_id', operatorId)
+        .eq('reservation_id', reservationId).neq('status', 'cancelled').in('staff_id', ids),
+    ]);
+    if (ocupados.error || repetidos.error) throw ocupados.error || repetidos.error;
+    const nome = (linhas) => pessoas.find((p) => p.id === linhas[0].staff_id)?.name;
+    if (ocupados.data.length) {
+      return falha(409, 'STAFF_UNAVAILABLE', `${nome(ocupados.data)} não está disponível em ${reserva.check_in}`);
+    }
+    if (repetidos.data.length) return falha(409, 'ALREADY_ASSIGNED', `${nome(repetidos.data)} já está nesta reserva`);
+  }
+  return { reserva, pessoas };
+}
+
+/* O trabalho ja esta gravado: uma falha no aviso nunca o estraga */
+async function avisarPessoas(pessoas, reserva) {
+  await Promise.all(pessoas.map(async (p) => {
+    try {
+      await notifyStaff(p, {
+        title: 'Novo trabalho atribuído',
+        body:  `${reserva.units?.name || 'Reserva'} — ${reserva.customer_name} (${reserva.check_in})`,
+        tag:   'new_assignment',
+        url:   '/staff/jobs',
+      });
+    } catch (err) { console.error('[Assignments] Aviso não enviado:', err.message); }
+  }));
 }
 
 async function criar(req, res, next) {
   try {
     const { reservation_id, staff_id, earnings_amount, notes_manager } = req.body;
-    if (!reservation_id) return res.status(400).json({ error: 'reservation_id é obrigatório', code: 'MISSING_FIELDS' });
+    if (!reservation_id) return res.status(400).json({ error: 'Escolha a reserva', code: 'MISSING_FIELDS' });
+    const ganho = Number(earnings_amount || 0);
+    if (!(ganho >= 0)) return res.status(400).json({ error: 'Valor inválido', code: 'INVALID_AMOUNT' });
 
-    let staff = null;
-
-    const { data: reservation } = await supabaseAdmin.from('reservations').select('id, check_in, check_out, customer_name, units(name)').eq('id', reservation_id).eq('operator_id', req.operator.id).single();
-    if (!reservation) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
-
-    if (staff_id) {
-      const { data } = await supabaseAdmin.from('staff').select('*').eq('id', staff_id).eq('operator_id', req.operator.id).single();
-      if (!data) return res.status(404).json({ error: 'Colaborador não encontrado', code: 'NOT_FOUND' });
-      staff = data;
-    }
+    const { falha, reserva, pessoas } = await prepararAtribuicao(req.operator.id, {
+      reservationId: reservation_id, staffIds: [staff_id], diaDoServico: !notes_manager,
+    });
+    if (falha) return res.status(falha.status).json(falha.body);
 
     const { data, error } = await supabaseAdmin
       .from('job_assignments')
-      .insert({ reservation_id, staff_id: staff_id || null, operator_id: req.operator.id, earnings_amount: earnings_amount || 0, notes_manager: notes_manager || null })
+      .insert({
+        reservation_id, staff_id: staff_id || null, operator_id: req.operator.id, status: 'pending',
+        earnings_amount: ganho, notes_manager: notes_manager || null,
+      })
       .select('*, staff(name, role), reservations(check_in, check_out, customer_name, units(name))')
       .single();
     if (error) throw error;
 
-    /* Emitir via Socket.io */
     emitToOperator(req.operator.id, 'assignment:new', data);
-
-    /* Push notification ao colaborador, se atribuida */
-    if (staff) {
-      await notifyStaff(staff, {
-        title: 'Novo trabalho atribuido',
-        body:  `${reservation.units?.name} — ${reservation.customer_name} (${reservation.check_in})`,
-        tag:   'new_assignment',
-        url:   '/staff/jobs',
-      });
-    }
-
-    return res.status(201).json({ data, message: 'Atribuicao criada' });
+    await avisarPessoas(pessoas, reserva);
+    return res.status(201).json({ data, message: 'Atribuição criada' });
   } catch (err) { next(err); }
 }
 
@@ -81,8 +133,9 @@ async function mudarStatus(req, res, next) {
       return res.status(403).json({ error: 'Acesso não autorizado', code: 'FORBIDDEN' });
     }
 
-    if (!TRANSITIONS[current.status]?.includes(status)) {
-      return res.status(400).json({ error: `Transicao ${current.status} -> ${status} inválida`, code: 'INVALID_TRANSITION' });
+    const passos = isOwnerOperator ? TRANSITIONS_OPERADOR : TRANSITIONS;
+    if (!passos[current.status]?.includes(status)) {
+      return res.status(400).json({ error: `Transição ${current.status} -> ${status} inválida`, code: 'INVALID_TRANSITION' });
     }
 
     const updates = { status, updated_at: new Date().toISOString() };
@@ -90,17 +143,24 @@ async function mudarStatus(req, res, next) {
     if (notes_manager && isOwnerOperator) updates.notes_manager = notes_manager;
     if (status === 'confirmed')   updates.confirmed_at  = new Date().toISOString();
     if (status === 'in_progress') updates.started_at    = new Date().toISOString();
-    if (status === 'completed') {
-      updates.completed_at = new Date().toISOString();
-      await supabaseAdmin.from('staff').update({
-        total_jobs_completed: (current.staff?.total_jobs_completed || 0) + 1,
+    if (status === 'completed')   updates.completed_at  = new Date().toISOString();
+
+    /* So muda se o estado ainda for o que se leu: dois cliques seguidos nao contam o trabalho duas vezes */
+    const { data, error } = await supabaseAdmin
+      .from('job_assignments').update(updates).eq('id', req.params.id).eq('status', current.status)
+      .select('*, staff(name, role), reservations(check_in, check_out, customer_name, units(name))').maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(409).json({ error: 'O estado mudou entretanto. Actualize a página.', code: 'STATUS_CHANGED' });
+
+    if (status === 'completed' && current.staff_id) {
+      const { data: pessoa, error: erroPessoa } = await supabaseAdmin
+        .from('staff').select('total_jobs_completed').eq('id', current.staff_id).maybeSingle();
+      const { error: erroContador } = erroPessoa ? { error: erroPessoa } : await supabaseAdmin.from('staff').update({
+        total_jobs_completed: (pessoa?.total_jobs_completed || 0) + 1,
         updated_at: new Date().toISOString(),
       }).eq('id', current.staff_id);
+      if (erroContador) console.error('[Assignments] Contador de trabalhos não actualizado:', erroContador.message);
     }
-
-    const { data, error } = await supabaseAdmin
-      .from('job_assignments').update(updates).eq('id', req.params.id).select('*, staff(name, role), reservations(check_in, check_out, customer_name, units(name))').single();
-    if (error) throw error;
 
     emitToOperator(current.operator_id, 'assignment:updated', data);
     return res.json({ data, message: `Estado actualizado para ${status}` });
@@ -111,8 +171,12 @@ async function criarComposta(req, res, next) {
   try {
     const { reservation_id, vehicle_id, guide_id, driver_id } = req.body;
     if (!reservation_id || !guide_id || !driver_id) {
-      return res.status(400).json({ error: 'reservation_id, guide_id e driver_id são obrigatórios', code: 'MISSING_FIELDS' });
+      return res.status(400).json({ error: 'Escolha a reserva, o guia e o condutor', code: 'MISSING_FIELDS' });
     }
+    const { falha, reserva, pessoas } = await prepararAtribuicao(req.operator.id, {
+      reservationId: reservation_id, staffIds: [guide_id, driver_id], vehicleId: vehicle_id, diaDoServico: true,
+    });
+    if (falha) return res.status(falha.status).json(falha.body);
 
     const isCombined = guide_id === driver_id;
     const rows = [];
@@ -150,14 +214,17 @@ async function criarComposta(req, res, next) {
       .insert(rows)
       .select('*, staff(name, role), reservations(check_in, check_out, customer_name, units(name)), fleet(name, type)');
     if (error) throw error;
-    return res.status(201).json({ data, message: 'Atribuicao criada' });
+
+    (data || []).forEach((linha) => emitToOperator(req.operator.id, 'assignment:new', linha));
+    await avisarPessoas(pessoas, reserva);
+    return res.status(201).json({ data, message: 'Atribuição criada' });
   } catch (err) { next(err); }
 }
 
 async function actualizarNotas(req, res, next) {
   try {
     const { notes_staff } = req.body;
-    if (!notes_staff) return res.status(400).json({ error: 'notes_staff é obrigatório', code: 'MISSING_FIELDS' });
+    if (!notes_staff) return res.status(400).json({ error: 'Escreva a nota', code: 'MISSING_FIELDS' });
 
     const { data: current } = await supabaseAdmin
       .from('job_assignments').select('staff_id, operator_id').eq('id', req.params.id).single();
@@ -183,14 +250,18 @@ async function actualizarNotas(req, res, next) {
 async function getAvailableStaff(req, res, next) {
   try {
     const { date } = req.query;
-    const { data: allStaff } = await supabaseAdmin
+    const { data: allStaff, error: erroStaff } = await supabaseAdmin
       .from('staff').select('id, name, role, photo_url, average_rating')
       .eq('operator_id', req.operator.id).eq('status', 'active');
 
+    if (erroStaff) throw erroStaff;
+
     if (!date) return res.json({ data: allStaff || [], message: 'Staff listado' });
 
-    const { data: unavailable } = await supabaseAdmin
+    const { data: unavailable, error: erroDisp } = await supabaseAdmin
       .from('staff_availability').select('staff_id').eq('operator_id', req.operator.id).eq('date', date).eq('is_available', false);
+
+    if (erroDisp) throw erroDisp;
 
     const unavailableIds = new Set((unavailable || []).map((u) => u.staff_id));
     const available = (allStaff || []).filter((s) => !unavailableIds.has(s.id));

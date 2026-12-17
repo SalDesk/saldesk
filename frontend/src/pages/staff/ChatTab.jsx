@@ -21,6 +21,8 @@ import { StaffAvatar } from './shared';
 import { IconBtn, EDIT_HOVER } from '../../components/shared/IconBtn';
 import EmptyState from '../../components/ui/EmptyState';
 import { useT } from '../../i18n';
+import { useToast } from '../../store/toastStore';
+import { mensagemErro } from '../../utils/mensagemErro';
 import { localeDe, useLingua } from '../../utils/formatoLingua';
 
 /* ── Chat Message ── */
@@ -79,6 +81,7 @@ function MessageBubble({ msg, isOwn, staffList, pinnedIds, onPin, onReply, allMe
 /* ── Chat Tab ── */
 function ChatTab({ staffList }) {
   const t = useT();
+  const toast = useToast();
   const { operator }  = useAuthStore();
   const [groups,       setGroups]      = useState([]);
   const [messages,     setMessages]    = useState([]);
@@ -142,7 +145,7 @@ function ChatTab({ staffList }) {
         if (stored) { try { setPinnedIds(new Set(JSON.parse(stored))); } catch {} }
         endRef.current?.scrollIntoView({ behavior: 'smooth' });
       })
-      .catch(() => setMessages([]))
+      .catch(err => { setMessages([]); toast.error(mensagemErro(err, t, t('staff.chat.errorLoad'))); })
       .finally(() => setLoadMsgs(false));
   }, [conversation]);
 
@@ -179,7 +182,7 @@ function ChatTab({ staffList }) {
       setInput('');
       setReplyTo(null);
       endRef.current?.scrollIntoView({ behavior: 'smooth' });
-    } catch (err) { console.error(err); }
+    } catch (err) { toast.error(mensagemErro(err, t, t('staff.chat.errorSend'))); }
   }
 
   async function handleCreateGroup(e) {
@@ -190,7 +193,7 @@ function ChatTab({ staffList }) {
       setGroups(p => [...p, g]);
       setGroupModal(false);
       setGroupName('');
-    } catch (err) { console.error(err); }
+    } catch (err) { toast.error(mensagemErro(err, t, t('staff.chat.errorGroup'))); }
   }
 
   async function handleBroadcast(e) {
@@ -210,7 +213,7 @@ function ChatTab({ staffList }) {
       );
       setBroadcastText('');
       setBroadcast(false);
-    } catch (err) { console.error(err); }
+    } catch (err) { toast.error(mensagemErro(err, t, t('staff.chat.errorSend'))); }
     finally { setBroadcasting(false); }
   }
 

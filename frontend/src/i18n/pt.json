@@ -819,6 +819,21 @@
     "notFound": "Não encontrado.",
     "validation": "Verifique os campos e tente novamente.",
     "code": {
+      "STAFF_LIMIT": "O plano Starter permite até 2 colaboradores activos.",
+      "STAFF_EMAIL_LOCKED": "Este colaborador já tem conta de acesso com o email actual, por isso o email não pode ser alterado.",
+      "STAFF_HAS_HISTORY": "Este colaborador tem trabalhos, salários, comissões ou vendas registados. Para não perder esse histórico, edite a ficha e mude o estado para inactivo.",
+      "STAFF_INACTIVE": "Este colaborador está inactivo.",
+      "STAFF_UNAVAILABLE": "Este colaborador não está disponível nesse dia.",
+      "ALREADY_ASSIGNED": "Este colaborador já está nesta reserva.",
+      "RESERVATION_CANCELLED": "Esta reserva está cancelada.",
+      "STATUS_CHANGED": "O estado mudou entretanto. Actualize a página.",
+      "ON_LEAVE": "Um dos dias está dentro de férias ou ausência aprovada.",
+      "LEAVE_OVERLAP": "Já existe um pedido para alguns destes dias.",
+      "INVALID_LEAVE_TYPE": "Tipo de ausência inválido.",
+      "INVALID_DAYS": "O número de dias tem de estar entre 0 e 366.",
+      "INVALID_UNITS": "Um dos serviços escolhidos não existe.",
+      "INVALID_PHOTO": "A foto tem de ser uma imagem JPG, PNG ou WebP até 2 MB.",
+      "INVALID_FILE": "Ficheiro inválido.",
       "ACCOUNT_EXISTS": "Já existe uma conta para este colaborador.",
       "ACCOUNT_LOCKED": "Conta temporariamente bloqueada.",
       "ALREADY_EXISTS": "Já existe uma parceria com este operador.",
@@ -1719,6 +1734,8 @@
     }
   },
   "staff": {
+    "loadErrorTitle": "Não foi possível carregar os colaboradores",
+    "retry": "Tentar de novo",
     "title": "Colaboradores",
     "subtitleStarter": "{{active}} activo(s) · {{n}}/{{limit}} no plano Starter",
     "subtitle": "{{active}} activo(s) · {{n}} total",
@@ -1740,11 +1757,14 @@
       "chat": "Chat"
     },
     "toast": {
+      "accountNoEmail": "Conta criada, mas o email não foi enviado. Peça à pessoa para usar \"Esqueci-me da password\" na página de entrada.",
       "accountCreated": "Conta criada e email enviado ao colaborador",
       "createdWithAccount": "Colaborador criado e conta de acesso enviada por email",
       "accountFailed": "Colaborador criado, mas a conta de acesso falhou — tente novamente no cartão do colaborador"
     },
     "errors": {
+      "delete": "Erro ao eliminar o colaborador",
+      "loadTasks": "Não foi possível carregar as tarefas",
       "createAccount": "Erro ao criar conta",
       "save": "Erro ao guardar",
       "updateTask": "Erro ao actualizar tarefa",
@@ -1843,6 +1863,7 @@
       "jobs": "{{n}} trabalhos"
     },
     "seller": {
+      "noCommission": "Sem comissão definida",
       "confirmPay": "Registar pagamento de €{{amount}} ao vendedor {{name}}?",
       "noZone": "Sem zona definida",
       "commissionsMonth": "Comissões mês",
@@ -1851,6 +1872,8 @@
       "recordPayment": "Registar pagamento"
     },
     "form": {
+      "accessNeedsEmail": "Para criar a conta de acesso, preencha o email.",
+      "emailLocked": "É com este email que a pessoa entra, por isso não pode ser alterado.",
       "uploadPhoto": "Carregar foto",
       "profilePhoto": "Foto de perfil",
       "photoHint": "JPG, PNG até 2MB",
@@ -1914,6 +1937,9 @@
       "createTask": "Criar tarefa"
     },
     "chat": {
+      "errorLoad": "Não foi possível carregar as mensagens",
+      "errorSend": "Não foi possível enviar a mensagem",
+      "errorGroup": "Não foi possível criar o grupo",
       "system": "Sistema",
       "reply": "Responder",
       "unpin": "Desafixar",
@@ -1989,6 +2015,9 @@
     "staffHeading": "Colaboradores"
   },
   "staffDetail": {
+    "notFound": "Colaborador não encontrado",
+    "loadError": "Não foi possível carregar a ficha",
+    "confirmDelete": "Eliminar \"{{name}}\"? Esta acção não pode ser desfeita.",
     "fallbackName": "Colaborador",
     "tabs": {
       "leave": "Férias",
@@ -1997,6 +2026,9 @@
       "certifications": "Certificações"
     },
     "leave": {
+      "cancelApproved": "Anular ausência",
+      "cancelConfirm": "Anular a ausência de {{start}} a {{end}}? Os dias voltam a ficar disponíveis.",
+      "cancelled": "Ausência anulada",
       "errorLoad": "Erro ao carregar férias",
       "created": "Pedido de férias criado",
       "errorCreate": "Erro ao criar pedido",
@@ -2181,6 +2213,8 @@
       "cancelled": "Cancelado"
     },
     "jobs": {
+      "errorLoad": "Não foi possível carregar os trabalhos",
+      "retry": "Tentar de novo",
       "next": "Próximo trabalho",
       "noneScheduled": "Sem trabalhos agendados",
       "thisWeek": "{{n}} trabalho(s) esta semana",
@@ -2189,6 +2223,9 @@
       "recent": "Histórico recente"
     },
     "job": {
+      "due": "Prazo",
+      "errorUpdate": "Não foi possível actualizar o trabalho",
+      "errorReport": "Não foi possível enviar o problema",
       "notFound": "Trabalho não encontrado",
       "back": "Voltar",
       "customer": "Cliente",
@@ -2214,6 +2251,8 @@
       "next": "Mês seguinte"
     },
     "availability": {
+      "errorLoad": "Não foi possível carregar a disponibilidade",
+      "onLeave": "Férias ou ausência aprovada",
       "updated": "Disponibilidade actualizada",
       "errorUpdate": "Erro ao actualizar disponibilidade",
       "intro": "Toca num dia para marcar como indisponível. Os dias não marcados são considerados disponíveis.",
@@ -2223,6 +2262,7 @@
       "save": "Guardar"
     },
     "leave": {
+      "errorLoad": "Não foi possível carregar as férias",
       "sent": "Pedido enviado para aprovação",
       "errorRequest": "Erro ao pedir férias",
       "mine": "As minhas férias",

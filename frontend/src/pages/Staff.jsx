@@ -4,6 +4,7 @@ import usePlan from '../hooks/usePlan';
 import {
   Plus,
   Briefcase,
+  AlertTriangle,
 } from 'lucide-react';
 import { listStaff, createStaff, updateStaff, deleteStaff, createStaffAccount } from '../services/staffService';
 import { getUnreadCount } from '../services/messageService';
@@ -39,6 +40,7 @@ export default function Staff() {
   const [tab, setTab]               = useState('staff');
   const [staffList, setStaffList]   = useState([]);
   const [loading, setLoading]       = useState(true);
+  const [loadError, setLoadError]   = useState(false);
   const [modal, setModal]           = useState(null);
   const [formLoading, setFormLoad]  = useState(false);
   const [formError, setFormError]   = useState('');
@@ -49,10 +51,18 @@ export default function Staff() {
   const [showUpgrade, setShowUpgrade] = useState(false);
   const toast = useToast();
 
-  const atStarterLimit = plan === 'starter' && staffList.length >= STARTER_STAFF_LIMIT;
+  /* como no servidor: so os activos ocupam lugar */
+  const active = staffList.filter(s => s.status === 'active').length;
+  const atStarterLimit = plan === 'starter' && active >= STARTER_STAFF_LIMIT;
+
+  function carregar() {
+    setLoading(true);
+    setLoadError(false);
+    return listStaff().then(d => setStaffList(d || [])).catch(() => setLoadError(true)).finally(() => setLoading(false));
+  }
 
   useEffect(() => {
-    listStaff().then(setStaffList).finally(() => setLoading(false));
+    carregar();
     getUnreadCount().then(setUnread).catch(() => {});
   }, []);
 
@@ -61,7 +71,8 @@ export default function Staff() {
     try {
       const acc = await createStaffAccount(member.id);
       setStaffList(p => p.map(s => s.id === member.id ? { ...s, user_id: acc.user_id } : s));
-      toast.success(t('staff.toast.accountCreated'));
+      if (acc.email_sent === false) toast.error(t('staff.toast.accountNoEmail'));
+      else toast.success(t('staff.toast.accountCreated'));
     } catch (err) {
       toast.error(mensagemErro(err, t, t('staff.errors.createAccount')));
     } finally {
@@ -70,7 +81,7 @@ export default function Staff() {
   }
 
   async function handleSave(dados) {
-    if (modal === 'create' && plan === 'starter' && staffList.length >= STARTER_STAFF_LIMIT) {
+    if (modal === 'create' && atStarterLimit) {
       setModal(null);
       setShowUpgrade(true);
       return;
@@ -83,7 +94,8 @@ export default function Staff() {
           try {
             const acc = await createStaffAccount(m.id);
             m.user_id = acc.user_id;
-            toast.success(t('staff.toast.createdWithAccount'));
+            if (acc.email_sent === false) toast.error(t('staff.toast.accountNoEmail'));
+            else toast.success(t('staff.toast.createdWithAccount'));
           } catch {
             toast.error(t('staff.toast.accountFailed'));
           }
@@ -103,10 +115,11 @@ export default function Staff() {
     try {
       await deleteStaff(deleteTarget.id);
       setStaffList(p => p.filter(s => s.id !== deleteTarget.id));
+    } catch (err) {
+      toast.error(mensagemErro(err, t, t('staff.errors.delete')));
     } finally { setDelTarget(null); }
   }
 
-  const active    = staffList.filter(s => s.status === 'active').length;
   /* o cargo procura-se pelo valor gravado e pelo rotulo na lingua do painel */
   const q = search.toLowerCase();
   const filtered  = search
@@ -173,7 +186,14 @@ export default function Staff() {
 
           {loading ? (
             <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>
-          ) : filtered.length === 0 && !search ? (
+          ) : loadError ? (
+            <Card padding="p-0">
+              <EmptyState icon={AlertTriangle} title={t('staff.loadErrorTitle')}
+                action={<Button size="sm" variant="secondary" className="min-h-11 md:min-h-0" onClick={carregar}>{t('staff.retry')}</Button>} />
+            </Card>
+          ) : filtered.length === 0 && search ? (
+            <Card padding="p-0"><EmptyState icon={Briefcase} title={t('common.noResults')} /></Card>
+          ) : filtered.length === 0 ? (
             <Card padding="p-0">
               <EmptyState icon={Briefcase} title={t('staff.emptyTitle')}
                 description={t('staff.emptyDesc')} />

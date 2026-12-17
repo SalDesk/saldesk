@@ -155,7 +155,7 @@ describe('Colaboradores: lista', () => {
     expect(within(seccao).getByText('Espargos')).toBeInTheDocument();
     expect(within(seccao).getByText('Sem zona definida')).toBeInTheDocument();
     expect(within(seccao).getByText('12% comissão')).toBeInTheDocument();
-    expect(within(seccao).getByText('10% comissão')).toBeInTheDocument(); /* por omissao */
+    expect(within(seccao).getByText('Sem comissão definida')).toBeInTheDocument();
     await waitFor(() => expect(listSellerCommissions).toHaveBeenCalledTimes(2));
     expect(within(seccao).getAllByText('€0')).toHaveLength(4); /* mes e por pagar, dois vendedores */
     expect(within(seccao).queryByText('Registar pagamento')).toBeNull();

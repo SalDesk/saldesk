@@ -233,19 +233,17 @@ describe('Staff: criar colaborador com conta de acesso', () => {
     expect(within(cartao('Novo Guia')).getByText('Criar conta')).toBeInTheDocument(); /* sem user_id */
   });
 
-  it('sem_email_o_interruptor_nao_cria_conta', async () => {
-    createStaff.mockResolvedValue({ id: 's9', name: 'Novo Guia', role: 'Guia', status: 'active' });
+  it('sem_email_o_interruptor_pede_o_email_e_nao_cria_nada', async () => {
     await abrirFormulario(null);
     fireEvent.click(screen.getByRole('button', { name: 'Criar colaborador' }));
-    await waitFor(() => expect(createStaff).toHaveBeenCalledWith(expect.objectContaining({ create_access: true })));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await within(screen.getByRole('dialog')).findByText('Para criar a conta de acesso, preencha o email.')).toBeInTheDocument();
+    expect(createStaff).not.toHaveBeenCalled();
     expect(createStaffAccount).not.toHaveBeenCalled();
-    expect(toasts()).toEqual([]);
   });
 
   it('erro_do_servidor_aparece_no_formulario_que_fica_aberto', async () => {
     createStaff.mockRejectedValueOnce({ response: { data: { error: 'Nome duplicado' } } });
-    await abrirFormulario(null);
+    await abrirFormulario('novo@x.cv');
     fireEvent.click(screen.getByRole('button', { name: 'Criar colaborador' }));
     expect(await within(screen.getByRole('dialog')).findByText('Nome duplicado')).toBeInTheDocument();
     createStaff.mockRejectedValueOnce(new Error('x'));

@@ -1,4 +1,5 @@
 const { supabaseAdmin } = require('../config/supabase');
+const { emailJaRegistado } = require('../helpers/erroContaExistente');
 const https = require('https');
 const {
   addFailedLogin, MAX_LOGIN_ATTEMPTS,
@@ -70,7 +71,7 @@ async function register(req, res, next) {
     });
 
     if (error) {
-      if (error.message.includes('already registered')) {
+      if (emailJaRegistado(error)) {
         return res.status(409).json({ error: 'Email já registado', code: 'EMAIL_EXISTS' });
       }
       return res.status(400).json({ error: error.message, code: 'REGISTER_ERROR' });

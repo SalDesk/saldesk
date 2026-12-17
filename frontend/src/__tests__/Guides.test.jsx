@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Guides from '../pages/Guides';
+import useToastStore from '../store/toastStore';
 import useAuthStore from '../store/authStore';
 import useUiStore from '../store/uiStore';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 import {
-  listStaff, createStaff, updateStaff, deleteStaff, getStaffJobs, setAvailability,
+  listStaff, createStaff, updateStaff, deleteStaff, getStaffJobs, getAvailability, setAvailability,
 } from '../services/staffService';
 import { listUnits } from '../services/unitsService';
 import { listReservations } from '../services/reservationsService';
@@ -20,6 +21,7 @@ vi.mock('../services/staffService', () => ({
   updateStaff: vi.fn(),
   deleteStaff: vi.fn(),
   getStaffJobs: vi.fn(),
+  getAvailability: vi.fn(),
   setAvailability: vi.fn(),
 }));
 vi.mock('../services/unitsService', () => ({ listUnits: vi.fn() }));
@@ -87,7 +89,7 @@ function defineOperador(tipo) {
 }
 
 /* Os servicos rejeitam formas de argumentos que a pagina nunca envia */
-function carregaServicos({ equipa = EQUIPA(), unidades = UNIDADES, reservas = RESERVAS } = {}) {
+function carregaServicos({ equipa = EQUIPA(), unidades = UNIDADES, reservas = RESERVAS, gravados = {} } = {}) {
   listStaff.mockReset().mockImplementation(async (...args) => {
     if (args.length) throw new Error('listStaff: argumentos inesperados');
     return equipa;
@@ -116,11 +118,13 @@ function carregaServicos({ equipa = EQUIPA(), unidades = UNIDADES, reservas = RE
     return [];
   });
   setAvailability.mockReset().mockImplementation(async (id, dados) => {
-    if (typeof id !== 'string' || !dados || !ISO.test(dados.date) || typeof dados.is_available !== 'boolean') {
+    const [d, ...mais] = dados?.dates || []; /* o servidor so aceita a lista dates */
+    if (typeof id !== 'string' || !d || mais.length || !ISO.test(d.date) || typeof d.is_available !== 'boolean') {
       throw new Error('setAvailability: argumentos inesperados');
     }
     return { ok: true };
   });
+  getAvailability.mockReset().mockImplementation(async (id) => gravados[id] || []);
   createAssignment.mockReset().mockImplementation(async (dados) => {
     if (!dados || typeof dados.staff_id !== 'string' || typeof dados.reservation_id !== 'string') throw new Error('createAssignment: argumentos inesperados');
     return { id: 'a1' };
@@ -883,16 +887,14 @@ describe('Guias', () => {
       expect(screen.getByText('1 disponível(is) · 3 total')).toBeInTheDocument();
     });
 
-    it('serviço a falhar regista o erro, fecha o modal e o guia continua na lista', async () => {
-      esperaErros = true;
+    it('serviço a falhar avisa, fecha o modal e o guia continua na lista', async () => {
       await renderPagina();
       deleteStaff.mockReset().mockRejectedValue(new Error('rede'));
       abrirEliminar('Sara Dias');
       fireEvent.click(botaoDoDialogo('Eliminar'));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(screen.getByText('Sara Dias')).toBeInTheDocument();
-      expect(errSpy).toHaveBeenCalledTimes(1);
-      expect(errSpy.mock.calls[0][0].message).toBe('rede');
+      expect(useToastStore.getState().toasts.map(x => x.message)).toContain('Erro ao eliminar o colaborador');
     });
   });
 
@@ -1135,6 +1137,7 @@ describe('Guias', () => {
       vi.setSystemTime(new Date(2026, 5, 17, 12, 0, 0));
       await renderPagina(opcoes);
       fireEvent.click(separador('Disponibilidade'));
+      await act(async () => {}); /* dias ja gravados */
     }
 
     function linha(primeiroNome) {
@@ -1208,7 +1211,7 @@ describe('Guias', () => {
       fireEvent.click(botao);
       await waitFor(() => expect(botao).toHaveAttribute('title', 'Indisponível — clicar para marcar disponível'));
       expect(setAvailability).toHaveBeenCalledTimes(1);
-      expect(setAvailability).toHaveBeenCalledWith('g1', { date: SEMANA[2], is_available: false });
+      expect(setAvailability).toHaveBeenCalledWith('g1', { dates: [{ date: SEMANA[2], is_available: false }] });
       /* os outros dias e os outros guias nao mudam */
       expect(celulas('Ana')[1]).toHaveAttribute('title', 'Disponível — clicar para marcar indisponível');
       expect(celulas('Rui')[2]).toHaveAttribute('title', 'Disponível — clicar para marcar indisponível');
@@ -1216,7 +1219,7 @@ describe('Guias', () => {
       fireEvent.click(botao);
       await waitFor(() => expect(botao).toHaveAttribute('title', 'Disponível — clicar para marcar indisponível'));
       expect(setAvailability).toHaveBeenCalledTimes(2);
-      expect(setAvailability).toHaveBeenLastCalledWith('g1', { date: SEMANA[2], is_available: true });
+      expect(setAvailability).toHaveBeenLastCalledWith('g1', { dates: [{ date: SEMANA[2], is_available: true }] });
     });
 
     it('cada coluna corresponde ao dia certo da semana', async () => {
@@ -1225,7 +1228,7 @@ describe('Guias', () => {
       for (let i = 0; i < 7; i += 1) fireEvent.click(botoes[i]);
       await waitFor(() => expect(setAvailability).toHaveBeenCalledTimes(7));
       expect(setAvailability.mock.calls).toStrictEqual(
-        SEMANA.map((data) => ['g2', { date: data, is_available: false }]),
+        SEMANA.map((data) => ['g2', { dates: [{ date: data, is_available: false }] }]),
       );
     });
 
@@ -1243,13 +1246,26 @@ describe('Guias', () => {
       expect(botao).toHaveAttribute('title', 'Indisponível — clicar para marcar disponível');
     });
 
-    it('serviço a falhar e silencioso: o botão volta a ficar livre e o estado não muda', async () => {
+    it('mostra os dias já gravados e não deixa mudar os de férias aprovadas', async () => {
+      await renderComSemana({ gravados: { g1: [
+        { date: SEMANA[1], is_available: false, on_leave: false },
+        { date: SEMANA[2], is_available: false, on_leave: true },
+      ] } });
+      expect(getAvailability).toHaveBeenCalledWith('g1', { from: SEMANA[0], to: SEMANA[6] });
+      await waitFor(() => expect(celulas('Ana')[1]).toHaveAttribute('title', 'Indisponível — clicar para marcar disponível'));
+      expect(celulas('Ana')[1]).not.toBeDisabled();
+      expect(celulas('Ana')[2]).toBeDisabled();
+      expect(celulas('Ana')[2]).toHaveAttribute('title', 'Férias ou ausência aprovada');
+    });
+
+    it('serviço a falhar avisa: o botão volta a ficar livre e o estado não muda', async () => {
       await renderComSemana();
       setAvailability.mockReset().mockRejectedValue(new Error('rede'));
       const botao = celulas('Ana')[0];
       fireEvent.click(botao);
       await waitFor(() => expect(setAvailability).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(botao).not.toBeDisabled());
+      expect(useToastStore.getState().toasts.map(x => x.message)).toContain('Erro ao actualizar disponibilidade');
       expect(botao).toHaveAttribute('title', 'Disponível — clicar para marcar indisponível');
     });
 
@@ -1264,14 +1280,15 @@ describe('Guias', () => {
       expect(screen.getByText('Sem guias para mostrar disponibilidade')).toBeInTheDocument();
     });
 
-    it('trocar de separador e voltar perde as marcacoes locais (como hoje)', async () => {
+    it('trocar de separador e voltar mostra o que ficou gravado', async () => {
       await renderComSemana();
+      getAvailability.mockImplementation(async (id) => (id === 'g1' ? [{ date: SEMANA[0], is_available: false, on_leave: false }] : []));
       const botao = celulas('Ana')[0];
       fireEvent.click(botao);
       await waitFor(() => expect(botao).toHaveAttribute('title', 'Indisponível — clicar para marcar disponível'));
       fireEvent.click(separador('Guias'));
       fireEvent.click(separador('Disponibilidade'));
-      expect(celulas('Ana')[0]).toHaveAttribute('title', 'Disponível — clicar para marcar indisponível');
+      await waitFor(() => expect(celulas('Ana')[0]).toHaveAttribute('title', 'Indisponível — clicar para marcar disponível'));
     });
 
     it('a semana acompanha o dia de hoje: numa segunda-feira comeca nesse dia, num domingo acaba nele', async () => {

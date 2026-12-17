@@ -1,5 +1,6 @@
 const crypto             = require('crypto');
 const { supabaseAdmin }  = require('../config/supabase');
+const { emailJaRegistado } = require('../helpers/erroContaExistente');
 const { ehFundador }     = require('../config/fundador');
 const { enviarEmail }    = require('../helpers/emailHelper');
 const { passwordResetEmail, operatorFirstAccessEmail } = require('../helpers/emailTemplates');
@@ -658,7 +659,7 @@ async function convertLead(req, res, next) {
       user_metadata: { name: lead.nome_negocio || lead.nome },
     });
     if (authErr) {
-      if (authErr.message?.includes('already registered')) {
+      if (emailJaRegistado(authErr)) {
         return res.status(409).json({ error: 'Já existe uma conta com este email', code: 'EMAIL_EXISTS' });
       }
       throw authErr;

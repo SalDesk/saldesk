@@ -18,6 +18,9 @@ import { useT } from '../../i18n';
 import { mensagemErro } from '../../utils/mensagemErro';
 import { formatarData, useLingua } from '../../utils/formatoLingua';
 
+/* O prazo e um dia: so esta atrasada a partir do dia seguinte (dia local, nao UTC) */
+const prazoPassou = (due) => !!due && String(due).slice(0, 10) < new Date().toLocaleDateString('en-CA');
+
 /* ── Kanban Task Card ── */
 function TaskCard({ task, staffList, onMove, onOpen }) {
   const t = useT();
@@ -27,7 +30,7 @@ function TaskCard({ task, staffList, onMove, onOpen }) {
   const prio  = meta?.priority || 'medium';
   const staffMember = staffList.find(s => s.id === task.staff_id);
   const dueDate = meta?.due ? new Date(meta.due) : null;
-  const isOverdue = dueDate && dueDate < new Date() && !['completed', 'cancelled'].includes(task.status);
+  const isOverdue = prazoPassou(meta?.due) && !['completed', 'cancelled'].includes(task.status);
 
   const nextStatus = {
     pending: 'in_progress', in_progress: 'completed',
@@ -97,7 +100,9 @@ function KanbanBoard({ staffList }) {
   const [filterStaff, setFilter]  = useState('');
 
   useEffect(() => {
-    listAssignments().then(setTasks).finally(() => setLoading(false));
+    listAssignments().then(setTasks)
+      .catch(err => toast.error(mensagemErro(err, t, t('staff.errors.loadTasks'))))
+      .finally(() => setLoading(false));
     /* Tarefas sao sempre job_assignments (reservation_id obrigatorio na BD)
        -- precisamos da lista de reservas para o operador escolher a que a
        tarefa pertence, nunca so titulo/prazo soltos. */
@@ -171,7 +176,7 @@ function KanbanBoard({ staffList }) {
       {/* Overdue alert */}
       {filtered.some(x => {
         const m = tryParseNotes(x.notes_manager);
-        return m?.due && new Date(m.due) < new Date() && !['completed','cancelled'].includes(x.status);
+        return prazoPassou(m?.due) && !['completed','cancelled'].includes(x.status);
       }) && (
         <div className="flex items-center gap-2 mb-4 px-3 py-2 bg-[var(--error-light)] border border-[var(--error)] rounded-[14px] text-xs font-body text-[var(--error)]">
           <AlertTriangle size={14} strokeWidth={1.75} />
@@ -250,7 +255,7 @@ function KanbanBoard({ staffList }) {
                     {t('staff.tasks.complete')}
                   </Button>
                 )}
-                {selected.status !== 'cancelled' && (
+                {!['completed', 'cancelled'].includes(selected.status) && (
                   <Button size="sm" variant="danger" onClick={() => { moveTask(selected, 'cancelled'); setSelected(null); }}>
                     {t('staff.tasks.block')}
                   </Button>

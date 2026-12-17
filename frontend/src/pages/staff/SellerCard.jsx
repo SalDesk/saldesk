@@ -78,7 +78,8 @@ export default function SellerCard({ seller }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-body text-n-600 pt-3 border-t border-n-100">
-          <span className={NUM}>{t('staff.seller.commissionPct', { pct: seller.commission_pct || 10 })}</span>
+          <span className={NUM}>{seller.commission_pct === null || seller.commission_pct === undefined || seller.commission_pct === ''
+            ? t('staff.seller.noCommission') : t('staff.seller.commissionPct', { pct: seller.commission_pct })}</span>
           {totalPending > 0 && (
             <button
               type="button"

@@ -819,6 +819,21 @@
     "notFound": "Not found.",
     "validation": "Please check the fields and try again.",
     "code": {
+      "STAFF_LIMIT": "The Starter plan allows up to 2 active staff members.",
+      "STAFF_EMAIL_LOCKED": "This staff member already has an access account with the current email, so the email cannot be changed.",
+      "STAFF_HAS_HISTORY": "This staff member has jobs, salaries, commissions or sales on record. To keep that history, edit the profile and set the status to inactive.",
+      "STAFF_INACTIVE": "This staff member is inactive.",
+      "STAFF_UNAVAILABLE": "This staff member is not available on that day.",
+      "ALREADY_ASSIGNED": "This staff member is already assigned to this booking.",
+      "RESERVATION_CANCELLED": "This booking is cancelled.",
+      "STATUS_CHANGED": "The status changed in the meantime. Refresh the page.",
+      "ON_LEAVE": "One of the days falls within approved leave.",
+      "LEAVE_OVERLAP": "There is already a request for some of these days.",
+      "INVALID_LEAVE_TYPE": "Invalid leave type.",
+      "INVALID_DAYS": "The number of days must be between 0 and 366.",
+      "INVALID_UNITS": "One of the selected services does not exist.",
+      "INVALID_PHOTO": "The photo must be a JPG, PNG or WebP image up to 2 MB.",
+      "INVALID_FILE": "Invalid file.",
       "ACCOUNT_EXISTS": "An account already exists for this staff member.",
       "ACCOUNT_LOCKED": "Account temporarily locked after too many failed attempts.",
       "ALREADY_EXISTS": "A partnership with this operator already exists.",
@@ -1719,6 +1734,8 @@
     }
   },
   "staff": {
+    "loadErrorTitle": "Could not load the staff",
+    "retry": "Try again",
     "title": "Staff",
     "subtitleStarter": "{{active}} active · {{n}}/{{limit}} on the Starter plan",
     "subtitle": "{{active}} active · {{n}} total",
@@ -1740,11 +1757,14 @@
       "chat": "Chat"
     },
     "toast": {
+      "accountNoEmail": "Account created, but the email was not sent. Ask the person to use \"Forgot password\" on the sign-in page.",
       "accountCreated": "Account created and email sent to the staff member",
       "createdWithAccount": "Staff member created and access account sent by email",
       "accountFailed": "Staff member created, but the access account failed — try again from the staff member's card"
     },
     "errors": {
+      "delete": "Could not delete the staff member",
+      "loadTasks": "Could not load the tasks",
       "createAccount": "Could not create the account",
       "save": "Could not save",
       "updateTask": "Could not update the task",
@@ -1843,6 +1863,7 @@
       "jobs": "{{n}} jobs"
     },
     "seller": {
+      "noCommission": "No commission set",
       "confirmPay": "Record a payment of €{{amount}} to seller {{name}}?",
       "noZone": "No zone set",
       "commissionsMonth": "Commissions this month",
@@ -1851,6 +1872,8 @@
       "recordPayment": "Record payment"
     },
     "form": {
+      "accessNeedsEmail": "Enter an email to create the access account.",
+      "emailLocked": "This is the email the person signs in with, so it cannot be changed.",
       "uploadPhoto": "Upload photo",
       "profilePhoto": "Profile photo",
       "photoHint": "JPG, PNG up to 2MB",
@@ -1914,6 +1937,9 @@
       "createTask": "Create task"
     },
     "chat": {
+      "errorLoad": "Could not load the messages",
+      "errorSend": "Could not send the message",
+      "errorGroup": "Could not create the group",
       "system": "System",
       "reply": "Reply",
       "unpin": "Unpin",
@@ -1989,6 +2015,9 @@
     "staffHeading": "Staff"
   },
   "staffDetail": {
+    "notFound": "Staff member not found",
+    "loadError": "Could not load the profile",
+    "confirmDelete": "Delete \"{{name}}\"? This cannot be undone.",
     "fallbackName": "Staff member",
     "tabs": {
       "leave": "Leave",
@@ -1997,6 +2026,9 @@
       "certifications": "Certifications"
     },
     "leave": {
+      "cancelApproved": "Cancel leave",
+      "cancelConfirm": "Cancel the leave from {{start}} to {{end}}? The days become available again.",
+      "cancelled": "Leave cancelled",
       "errorLoad": "Could not load leave",
       "created": "Leave request created",
       "errorCreate": "Could not create the request",
@@ -2181,6 +2213,8 @@
       "cancelled": "Cancelled"
     },
     "jobs": {
+      "errorLoad": "Could not load the jobs",
+      "retry": "Try again",
       "next": "Next job",
       "noneScheduled": "No jobs scheduled",
       "thisWeek": "{{n}} job(s) this week",
@@ -2189,6 +2223,9 @@
       "recent": "Recent history"
     },
     "job": {
+      "due": "Due",
+      "errorUpdate": "Could not update the job",
+      "errorReport": "Could not send the report",
       "notFound": "Job not found",
       "back": "Back",
       "customer": "Customer",
@@ -2214,6 +2251,8 @@
       "next": "Next month"
     },
     "availability": {
+      "errorLoad": "Could not load your availability",
+      "onLeave": "Approved leave",
       "updated": "Availability updated",
       "errorUpdate": "Could not update availability",
       "intro": "Tap a day to mark it as unavailable. Days not marked are treated as available.",
@@ -2223,6 +2262,7 @@
       "save": "Save"
     },
     "leave": {
+      "errorLoad": "Could not load your leave",
       "sent": "Request sent for approval",
       "errorRequest": "Could not request leave",
       "mine": "My leave",
