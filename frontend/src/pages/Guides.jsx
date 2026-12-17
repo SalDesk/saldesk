@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import {
   listStaff, createStaff, updateStaff, deleteStaff,
-  getStaffJobs, setAvailability,
+  getStaffJobs, getAvailability, setAvailability,
 } from '../services/staffService';
 import { listUnits } from '../services/unitsService';
 import { listReservations } from '../services/reservationsService';
@@ -27,6 +27,7 @@ import LoadingSpinner from '../components/shared/LoadingSpinner';
 import MareStat from '../components/shared/MareStat';
 import { useT } from '../i18n';
 import { mensagemErro } from '../utils/mensagemErro';
+import { useToast } from '../store/toastStore';
 import { formatarData, useLingua } from '../utils/formatoLingua';
 import { DAYS, CARGO_VENDEDOR, rotuloCargo, rotuloDia } from './staff/shared';
 import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../components/shared/IconBtn';
@@ -521,6 +522,7 @@ function AssignModal({ guide, reservations, onClose, onDone }) {
 /* ───────── Weekly Availability View ───────── */
 function AvailabilityTab({ guides }) {
   const t = useT();
+  const toast = useToast();
   const lang = useLingua();
   const [savingId, setSavingId] = useState(null);
 
@@ -532,17 +534,31 @@ function AvailabilityTab({ guides }) {
     return d.toISOString().split('T')[0];
   });
 
-  const [avail, setAvail] = useState({});
+  const [avail, setAvail] = useState({});   /* guia_dia -> disponivel */
+  const [ausente, setAusente] = useState({}); /* guia_dia -> ferias ou ausencia aprovada */
+
+  const idsGuias = guides.map(g => g.id).join(',');
+  useEffect(() => {
+    if (!idsGuias) return;
+    const periodo = { from: weekDates[0], to: weekDates[6] };
+    Promise.all(idsGuias.split(',').map(id => getAvailability(id, periodo).then(dias => (dias || []).map(d => [`${id}_${d.date}`, d]))))
+      .then(listas => {
+        const dias = listas.flat();
+        setAvail(p => ({ ...Object.fromEntries(dias.map(([k, d]) => [k, d.is_available])), ...p }));
+        setAusente(Object.fromEntries(dias.filter(([, d]) => d.on_leave)));
+      })
+      .catch(err => toast.error(mensagemErro(err, t, t('staffPortal.availability.errorLoad'))));
+  }, [idsGuias]);
 
   async function toggle(guideId, dateStr) {
     const key = `${guideId}_${dateStr}`;
     const cur = avail[key] ?? true;
     setSavingId(key);
     try {
-      await setAvailability(guideId, { date: dateStr, is_available: !cur });
+      await setAvailability(guideId, { dates: [{ date: dateStr, is_available: !cur }] });
       setAvail(p => ({ ...p, [key]: !cur }));
-    } catch {
-      // silent
+    } catch (err) {
+      toast.error(mensagemErro(err, t, t('staffPortal.availability.errorUpdate')));
     } finally {
       setSavingId(null);
     }
@@ -596,13 +612,13 @@ function AvailabilityTab({ guides }) {
           return (
             <button
               onClick={() => toggle(g.id, d)}
-              disabled={isSaving}
-              title={isAv ? t('guides.availability.availableTitle') : t('guides.availability.unavailableTitle')}
+              disabled={isSaving || !!ausente[key]}
+              title={ausente[key] ? t('staffPortal.availability.onLeave') : isAv ? t('guides.availability.availableTitle') : t('guides.availability.unavailableTitle')}
               className={`w-11 h-11 md:w-8 md:h-8 mx-auto rounded-sm flex items-center justify-center transition-colors ${
                 isAv
                   ? 'bg-[var(--success-light)] text-[var(--success)] hover:brightness-95'
                   : 'bg-n-100 text-n-400 hover:bg-n-200'
-              } ${isSaving ? 'opacity-50' : ''}`}
+              } ${isSaving || ausente[key] ? 'opacity-50' : ''}`}
             >
               <span className={`w-2.5 h-2.5 rounded-full ${isAv ? 'bg-[var(--success)]' : 'bg-n-300'}`} />
             </button>
@@ -635,6 +651,7 @@ function AvailabilityTab({ guides }) {
 /* ───────── Main Page ───────── */
 export default function Guides() {
   const t = useT();
+  const toast = useToast();
   const lang = useLingua();
   const { operator } = useAuthStore();
   const [tab,          setTab]          = useState('lista');
@@ -682,7 +699,7 @@ export default function Guides() {
     try {
       await deleteStaff(deleteTarget.id);
       setGuides(p => p.filter(x => x.id !== deleteTarget.id));
-    } catch (err) { console.error(err); }
+    } catch (err) { toast.error(mensagemErro(err, t, t('staff.errors.delete'))); }
     finally { setDeleteTarget(null); }
   }
 

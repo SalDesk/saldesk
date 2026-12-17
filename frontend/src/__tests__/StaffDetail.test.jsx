@@ -82,6 +82,8 @@ function abrir(rotulo) {
   const el = screen.getAllByText(rotulo).find(e => e.closest('button, [role="tab"]'));
   fireEvent.click(el.closest('button, [role="tab"]'));
 }
+/* eliminar pede confirmacao */
+const confirmarEliminar = () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Eliminar' }));
 const eur2 = (n) => `€${Number(n).toFixed(2)}`;
 const linha = (texto) => screen.getByText(texto, { exact: false }).closest('div.justify-between');
 
@@ -449,6 +451,7 @@ describe('Detalhe do colaborador: Documentos', () => {
     await waitFor(() => expect(toasts()).toContain('error:Erro ao guardar documento'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fechar' }));
     fireEvent.click(within(linhaDe('Contrato 2026')).getByRole('button'));
+    confirmarEliminar();
     await waitFor(() => expect(toasts()).toContain('error:Erro ao eliminar'));
     cleanup();
     listDocuments.mockRejectedValue(new Error('x'));
@@ -460,6 +463,7 @@ describe('Detalhe do colaborador: Documentos', () => {
   it('eliminar_chama_deleteDocument_e_avisa', async () => {
     await abrirDocumentos();
     fireEvent.click(within(linhaDe('Contrato 2026')).getByRole('button'));
+    confirmarEliminar();
     await waitFor(() => expect(deleteDocument).toHaveBeenCalledWith('s1', 'd1'));
     await waitFor(() => expect(toasts()).toContain('success:Documento eliminado'));
   });
@@ -514,10 +518,12 @@ describe('Detalhe do colaborador: Certificações', () => {
   it('eliminar_chama_deleteCertification_e_falhas_mostram_os_toasts', async () => {
     await abrirCerts();
     fireEvent.click(within(linhaDe('PADI Open Water')).getByRole('button'));
+    confirmarEliminar();
     await waitFor(() => expect(deleteCertification).toHaveBeenCalledWith('s1', 'c1'));
     await waitFor(() => expect(toasts()).toContain('success:Certificação eliminada'));
     deleteCertification.mockRejectedValueOnce(new Error('x'));
     fireEvent.click(within(linhaDe('Primeiros socorros')).getByRole('button'));
+    confirmarEliminar();
     await waitFor(() => expect(toasts()).toContain('error:Erro ao eliminar'));
     createCertification.mockRejectedValue(new Error('x'));
     fireEvent.click(botaoAdicionar());

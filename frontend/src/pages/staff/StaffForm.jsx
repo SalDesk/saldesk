@@ -11,6 +11,7 @@ import { SELLER_ZONES, DAYS, CARGO_VENDEDOR, rotuloCargo, rotuloZona, rotuloDia 
 import Toggle from '../../components/ui/Toggle';
 import { useT } from '../../i18n';
 import { useLingua } from '../../utils/formatoLingua';
+import { lerFotoPerfil } from '../../utils/fotoPerfil';
 
 /* Estilo Mare: caixa interior calma que agrupa uma secao do formulario; botoes de 44 px no telemovel */
 const CAIXA = 'bg-mare-head rounded-[14px] p-4';
@@ -31,7 +32,7 @@ function StaffForm({ member, onSave, onCancel, loading, error, roles }) {
     photo_url:      member?.photo_url     || '',
     hire_date:      member?.hire_date     || '',
     status:         member?.status        || 'active',
-    commission_pct: member?.commission_pct || '',
+    commission_pct: member?.commission_pct ?? '', /* 0% e um valor */
     seller_zone:    member?.seller_zone    || '',
   });
   const [sellerTourIds, setSellerTourIds] = useState(member?.seller_tour_ids || []);
@@ -43,6 +44,8 @@ function StaffForm({ member, onSave, onCancel, loading, error, roles }) {
   const [skills,  setSkills]   = useState(() => (Array.isArray(member?.skills) ? member.skills : []));
   const [schedule, setSchedule] = useState(() => (Array.isArray(member?.schedule) ? member.schedule : []));
   const fileRef = useRef(null);
+  const [erroLocal, setErroLocal] = useState('');
+  const temConta = !!member?.user_id;
 
   const set = f => e => setForm(p => ({ ...p, [f]: e.target.value }));
 
@@ -55,12 +58,14 @@ function StaffForm({ member, onSave, onCancel, loading, error, roles }) {
   function handleFile(e) {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPhotoPreview(reader.result);
-      setForm(p => ({ ...p, photo_url: reader.result }));
-    };
-    reader.readAsDataURL(file);
+    e.target.value = '';
+    setErroLocal('');
+    lerFotoPerfil(file)
+      .then(foto => {
+        setPhotoPreview(foto);
+        setForm(p => ({ ...p, photo_url: foto }));
+      })
+      .catch(() => setErroLocal(t('errors.code.INVALID_PHOTO')));
   }
 
   function addSkill(e) {
@@ -77,13 +82,17 @@ function StaffForm({ member, onSave, onCancel, loading, error, roles }) {
 
   function handleSubmit(e) {
     e.preventDefault();
+    setErroLocal('');
+    if (createAccess && !form.email.trim()) { setErroLocal(t('staff.form.accessNeedsEmail')); return; }
+    /* uma competencia escrita mas sem Enter tambem conta */
+    const porJuntar = skillInput.trim();
     onSave({
       ...form,
-      skills,
+      skills: porJuntar && !skills.includes(porJuntar) ? [...skills, porJuntar] : skills,
       schedule,
       create_access:  createAccess,
       seller_tour_ids: sellerTourIds,
-      commission_pct:  form.commission_pct ? Number(form.commission_pct) : null,
+      commission_pct:  form.commission_pct === '' ? null : Number(form.commission_pct),
     });
   }
 
@@ -128,7 +137,8 @@ function StaffForm({ member, onSave, onCancel, loading, error, roles }) {
 
       <Input label={t('staff.form.phone')} aria-label={t('staff.form.phone')} value={form.phone} onChange={set('phone')} type="tel" placeholder="+238 900 0000" />
       <div className="grid grid-cols-2 gap-3">
-        <Input label={t('staff.form.email')} aria-label={t('staff.form.email')} value={form.email} onChange={set('email')} type="email" placeholder={t('staff.form.emailPlaceholder')} />
+        <Input label={t('staff.form.email')} aria-label={t('staff.form.email')} value={form.email} onChange={set('email')} type="email" placeholder={t('staff.form.emailPlaceholder')}
+          disabled={temConta} hint={temConta ? t('staff.form.emailLocked') : undefined} />
         <Input label={t('staff.form.whatsapp')} aria-label={t('staff.form.whatsapp')} value={form.whatsapp} onChange={set('whatsapp')} type="tel" placeholder="+238 900 0000" />
       </div>
       <Input
@@ -236,8 +246,8 @@ function StaffForm({ member, onSave, onCancel, loading, error, roles }) {
         </section>
       )}
 
-      {error && (
-        <p className="text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">{error}</p>
+      {(erroLocal || error) && (
+        <p role="alert" className="text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">{erroLocal || error}</p>
       )}
 
       <div className="flex gap-3 pt-1">

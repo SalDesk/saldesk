@@ -1,6 +1,6 @@
 const express = require('express');
 const router  = express.Router();
-const { listar, obter, criar, actualizar, eliminar, getJobs, getEarnings, setAvailability, savePushSubscription, createAccount, obterPerfilProprio, actualizarPerfilProprio } = require('../controllers/staffController');
+const { listar, obter, criar, actualizar, eliminar, getJobs, getEarnings, getAvailability, setAvailability, savePushSubscription, createAccount, obterPerfilProprio, actualizarPerfilProprio } = require('../controllers/staffController');
 const {
   listarFerias, criarFerias, actualizarEstadoFerias, obterSaldoFerias, actualizarSaldoFerias,
   listarDocumentos, criarDocumento, eliminarDocumento,
@@ -28,6 +28,7 @@ router.put('/:id',                     reqOp, actualizar);
 router.delete('/:id',                  reqOp, eliminar);
 router.get('/:id/jobs',                reqOpOrStaff, getJobs);
 router.get('/:id/earnings',            reqOpOrStaff, getEarnings);
+router.get('/:id/availability',        reqOpOrStaff, getAvailability);
 router.put('/:id/availability',        reqOpOrStaff, setAvailability);
 router.post('/:id/push-subscription',  reqOp, savePushSubscription);
 router.post('/:id/create-account',     reqOp, createAccount);

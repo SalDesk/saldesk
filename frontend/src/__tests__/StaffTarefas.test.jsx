@@ -173,7 +173,7 @@ describe('Tarefas: detalhe', () => {
     expect(accoes('Briefing')).toEqual(['Iniciar', 'Concluir', 'Bloquear']);
     expect(accoes('Levar equipamento')).toEqual(['Concluir', 'Bloquear']);
     expect(accoes('Texto simples sem JSON')).toEqual(['Concluir', 'Bloquear']); /* confirmed */
-    expect(accoes('Tarefa feita')).toEqual(['Bloquear']);
+    expect(accoes('Tarefa feita')).toEqual([]); /* o servidor nao deixa bloquear uma concluida */
     expect(accoes('Tarefa bloqueada')).toEqual([]);
   });
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
-  ArrowLeft, Plus, Trash2, Check, X, FileText, Award, Upload, Loader2,
+  ArrowLeft, Plus, Trash2, Check, X, FileText, Award, Upload, Loader2, UserX,
 } from 'lucide-react';
 import {
   getStaff, listLeave, createLeave, updateLeaveStatus, getLeaveBalance, setLeaveBalance,
@@ -53,6 +53,22 @@ function daysBetween(a, b) {
   return Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
 }
 
+/* Confirmacao de uma accao que nao se desfaz: alvo null = fechada */
+function Confirmar({ alvo, texto, accao, onFechar, onConfirmar }) {
+  const t = useT();
+  return (
+    <Modal open={!!alvo} onClose={onFechar} title={t('common.confirm')} size="sm"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onFechar}>{t('common.cancel')}</Button>
+          <Button variant="danger" onClick={() => { onConfirmar(alvo); onFechar(); }}>{accao}</Button>
+        </>
+      }>
+      <p className="text-sm font-body text-n-700 break-words">{alvo ? texto(alvo) : ''}</p>
+    </Modal>
+  );
+}
+
 /* ══════════════════════════════════════════
    FERIAS
 ══════════════════════════════════════════ */
@@ -68,6 +84,7 @@ function FeriasTab({ staffId }) {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ type: 'vacation', start_date: '', end_date: '', notes: '' });
   const [entitledInput, setEntitledInput] = useState('');
+  const [anular, setAnular] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,13 +119,13 @@ function FeriasTab({ staffId }) {
     }
   }
 
-  async function changeStatus(leaveId, status) {
+  async function changeStatus(leaveId, status, aviso) {
     try {
       await updateLeaveStatus(staffId, leaveId, status);
-      toast.success(status === 'approved' ? t('hr.requestApproved') : t('hr.requestRejected'));
+      toast.success(aviso || (status === 'approved' ? t('hr.requestApproved') : t('hr.requestRejected')));
       load();
-    } catch {
-      toast.error(t('hr.errorUpdate'));
+    } catch (err) {
+      toast.error(mensagemErro(err, t, t('hr.errorUpdate')));
     }
   }
 
@@ -120,8 +137,8 @@ function FeriasTab({ staffId }) {
       toast.success(t('staffDetail.leave.balanceUpdated'));
       setShowBalanceForm(false);
       load();
-    } catch {
-      toast.error(t('staffDetail.leave.errorBalance'));
+    } catch (err) {
+      toast.error(mensagemErro(err, t, t('staffDetail.leave.errorBalance')));
     } finally {
       setSaving(false);
     }
@@ -189,11 +206,18 @@ function FeriasTab({ staffId }) {
                   <IconBtn icon={X} label={t('hr.reject')} onClick={() => changeStatus(l.id, 'rejected')} hover={DELETE_HOVER} />
                 </>
               )}
+              {l.status === 'approved' && (
+                <IconBtn icon={X} label={t('staffDetail.leave.cancelApproved')} title={t('staffDetail.leave.cancelApproved')} onClick={() => setAnular(l)} hover={DELETE_HOVER} />
+              )}
             </div>
           </div>
           </div>
         ))}
       </div>
+
+      <Confirmar alvo={anular} accao={t('staffDetail.leave.cancelApproved')} onFechar={() => setAnular(null)}
+        texto={l => t('staffDetail.leave.cancelConfirm', { start: l.start_date, end: l.end_date })}
+        onConfirmar={l => changeStatus(l.id, 'rejected', t('staffDetail.leave.cancelled'))} />
 
       <Modal open={showForm} onClose={() => setShowForm(false)} title={t('staffDetail.leave.newTitle')}>
         <form onSubmit={submitLeave} className="space-y-4">
@@ -268,6 +292,7 @@ function DocumentosTab({ staffId }) {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ type: 'contract', name: '', file_url: '', expiry_date: '' });
+  const [apagar, setApagar] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -289,8 +314,8 @@ function DocumentosTab({ staffId }) {
       setShowForm(false);
       setForm({ type: 'contract', name: '', file_url: '', expiry_date: '' });
       load();
-    } catch {
-      toast.error(t('staffDetail.docs.errorSave'));
+    } catch (err) {
+      toast.error(mensagemErro(err, t, t('staffDetail.docs.errorSave')));
     } finally {
       setSaving(false);
     }
@@ -298,7 +323,7 @@ function DocumentosTab({ staffId }) {
 
   async function remove(docId) {
     try { await deleteDocument(staffId, docId); toast.success(t('staffDetail.docs.deleted')); load(); }
-    catch { toast.error(t('staffDetail.docs.errorDelete')); }
+    catch (err) { toast.error(mensagemErro(err, t, t('staffDetail.docs.errorDelete'))); }
   }
 
   if (loading) return <div className="py-12 flex justify-center"><LoadingSpinner /></div>;
@@ -323,11 +348,14 @@ function DocumentosTab({ staffId }) {
                 <ExpiryBadge date={d.expiry_date} />
               </div>
             </div>
-            <IconBtn icon={Trash2} label={t('staffDetail.docs.deleteAria', { name: d.name })} onClick={() => remove(d.id)} hover={DELETE_HOVER} />
+            <IconBtn icon={Trash2} label={t('staffDetail.docs.deleteAria', { name: d.name })} onClick={() => setApagar(d)} hover={DELETE_HOVER} />
           </div>
           </div>
         ))}
       </div>
+
+      <Confirmar alvo={apagar} accao={t('common.delete')} onFechar={() => setApagar(null)}
+        texto={d => t('staffDetail.confirmDelete', { name: d.name })} onConfirmar={d => remove(d.id)} />
 
       <Modal open={showForm} onClose={() => setShowForm(false)} title={t('staffDetail.docs.newTitle')}>
         <form onSubmit={submit} className="space-y-4">
@@ -359,6 +387,7 @@ function CertificacoesTab({ staffId }) {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: '', issuer: '', issued_date: '', expiry_date: '', file_url: '' });
+  const [apagar, setApagar] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -380,8 +409,8 @@ function CertificacoesTab({ staffId }) {
       setShowForm(false);
       setForm({ name: '', issuer: '', issued_date: '', expiry_date: '', file_url: '' });
       load();
-    } catch {
-      toast.error(t('staffDetail.certs.errorSave'));
+    } catch (err) {
+      toast.error(mensagemErro(err, t, t('staffDetail.certs.errorSave')));
     } finally {
       setSaving(false);
     }
@@ -389,7 +418,7 @@ function CertificacoesTab({ staffId }) {
 
   async function remove(certId) {
     try { await deleteCertification(staffId, certId); toast.success(t('staffDetail.certs.deleted')); load(); }
-    catch { toast.error(t('staffDetail.docs.errorDelete')); }
+    catch (err) { toast.error(mensagemErro(err, t, t('staffDetail.docs.errorDelete'))); }
   }
 
   if (loading) return <div className="py-12 flex justify-center"><LoadingSpinner /></div>;
@@ -410,15 +439,23 @@ function CertificacoesTab({ staffId }) {
             <div className="flex items-center gap-3 min-w-0">
               <Award size={18} strokeWidth={1.75} className="text-sand-600 shrink-0" />
               <div className="min-w-0">
-                <p className="font-body font-semibold text-sm text-n-900 truncate">{c.name}{c.issuer && <span className="text-n-600 font-normal"> · {c.issuer}</span>}</p>
+                <p className="font-body font-semibold text-sm text-n-900 truncate">
+                  {c.file_url
+                    ? <a href={c.file_url} target="_blank" rel="noopener noreferrer" className="hover:text-ocean-700 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500 rounded-sm">{c.name}</a>
+                    : c.name}
+                  {c.issuer && <span className="text-n-600 font-normal"> · {c.issuer}</span>}
+                </p>
                 <ExpiryBadge date={c.expiry_date} />
               </div>
             </div>
-            <IconBtn icon={Trash2} label={t('staffDetail.certs.deleteAria', { name: c.name })} onClick={() => remove(c.id)} hover={DELETE_HOVER} />
+            <IconBtn icon={Trash2} label={t('staffDetail.certs.deleteAria', { name: c.name })} onClick={() => setApagar(c)} hover={DELETE_HOVER} />
           </div>
           </div>
         ))}
       </div>
+
+      <Confirmar alvo={apagar} accao={t('common.delete')} onFechar={() => setApagar(null)}
+        texto={c => t('staffDetail.confirmDelete', { name: c.name })} onConfirmar={c => remove(c.id)} />
 
       <Modal open={showForm} onClose={() => setShowForm(false)} title={t('staffDetail.certs.newTitle')}>
         <form onSubmit={submit} className="space-y-4">
@@ -540,9 +577,14 @@ export default function StaffDetail() {
   const navigate = useNavigate();
   const [staff, setStaff] = useState(null);
   const [activeTab, setActiveTab] = useState('ferias');
+  const [falha, setFalha] = useState(''); /* '' | 'notFound' | 'loadError' */
 
   useEffect(() => {
-    getStaff(staffId).then(setStaff).catch(() => setStaff(null));
+    setFalha('');
+    getStaff(staffId).then(setStaff).catch(err => {
+      setStaff(null);
+      setFalha(err?.response?.status === 404 ? 'notFound' : 'loadError');
+    });
   }, [staffId]);
 
   return (
@@ -552,6 +594,9 @@ export default function StaffDetail() {
       </button>
       <PageHeader eyebrow={t('nav.sections.gestao')} title={staff?.name || t('staffDetail.fallbackName')} subtitle={rotuloCargo(staff?.role, t, lang)} />
 
+      {falha ? (
+        <div className={SEM_DADOS}><EmptyState icon={UserX} title={t(`staffDetail.${falha}`)} /></div>
+      ) : (<>
       <div className="mb-5">
         <Tabs tabs={TABS.map(x => ({ id: x.id, label: t(x.rotulo) }))} value={activeTab} onChange={setActiveTab} />
       </div>
@@ -560,6 +605,7 @@ export default function StaffDetail() {
       {activeTab === 'salario' && <SalarioTab staffId={staffId} />}
       {activeTab === 'documentos' && <DocumentosTab staffId={staffId} />}
       {activeTab === 'certificacoes' && <CertificacoesTab staffId={staffId} />}
+      </>)}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, Route, Routes, NavLink } from 'react-router-dom';
 import {
   Briefcase, Euro, LogOut, CheckCircle, PlayCircle, Clock, MapPin, User, ChevronRight, ChevronLeft, Car, AlertTriangle,
@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import {
-  getMyProfile, updateMyProfile, setAvailability,
+  getMyProfile, updateMyProfile, getAvailability, setAvailability,
   listLeave, createLeave, getLeaveBalance, listDocuments, listCertifications,
 } from '../services/staffService';
 import ExpiryBadge from '../components/shared/ExpiryBadge';
@@ -22,8 +22,9 @@ import WhatsAppSend from '../components/messaging/WhatsAppSend';
 import { useT } from '../i18n';
 import { mensagemErro } from '../utils/mensagemErro';
 import { formatarData, useLingua } from '../utils/formatoLingua';
+import { lerFotoPerfil } from '../utils/fotoPerfil';
 import LanguageToggle from '../components/shared/LanguageToggle';
-import { rotuloCargo, rotuloDia, rotuloMes, rotuloTipoFerias, rotuloEstadoFerias, TIPOS_FERIAS } from './staff/shared';
+import { rotuloCargo, rotuloDia, rotuloMes, rotuloTipoFerias, rotuloEstadoFerias, TIPOS_FERIAS, tryParseNotes } from './staff/shared';
 
 /* O portal fica fora da moldura do painel: tem a sua propria troca de lingua no cabecalho */
 const STATUS_CFG = {
@@ -149,9 +150,32 @@ function JobsList({ jobs, loading }) {
   );
 }
 
-/* ─── Vista: Detalhe de trabalho ─── */
-function JobDetail({ staffId }) {
+/* Notas do gestor: as tarefas criadas no quadro vem em JSON (titulo, descricao, prazo, lista); o resto e texto */
+function NotasGestor({ notas }) {
   const t = useT();
+  const lang = useLingua();
+  const tarefa = tryParseNotes(notas);
+  const ehTarefa = tarefa && typeof tarefa === 'object' && !Array.isArray(tarefa);
+  const lista = ehTarefa && Array.isArray(tarefa.checklist) ? tarefa.checklist.filter(Boolean) : [];
+  return (
+    <div className="bg-n-50 rounded-xl px-3 py-2">
+      <p className="text-xs font-mono font-bold uppercase tracking-wide text-n-500 mb-1">{t('staffPortal.job.managerNotes')}</p>
+      {!ehTarefa ? <p className="text-sm font-body text-n-700 break-words">{notas}</p> : (
+        <div className="space-y-1 text-sm font-body text-n-700 break-words">
+          {tarefa.title && <p className="font-semibold">{tarefa.title}</p>}
+          {tarefa.desc && <p>{tarefa.desc}</p>}
+          {tarefa.due && <p className="text-xs text-n-500">{t('staffPortal.job.due')}: {formatDate(String(tarefa.due).slice(0, 10), lang)}</p>}
+          {lista.length > 0 && <ul className="list-disc pl-5">{lista.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── Vista: Detalhe de trabalho ─── */
+function JobDetail({ staffId, onMudou }) {
+  const t = useT();
+  const toast = useToast();
   const lang = useLingua();
   const { jobId } = useParams();
   const navigate  = useNavigate();
@@ -167,14 +191,18 @@ function JobDetail({ staffId }) {
     api.get(`/staff/${staffId}/jobs`).then(r => {
       const found = (r.data.data || []).find(j => j.id === jobId);
       setJob(found || null);
-    }).finally(() => setLoading(false));
+    }).catch(err => toast.error(mensagemErro(err, t, t('staffPortal.jobs.errorLoad'))))
+      .finally(() => setLoading(false));
   }, [staffId, jobId]);
 
   async function updateStatus(action, notes = '') {
     setActing(true);
     try {
       await api.put(`/assignments/${jobId}/${action}`, { notes_staff: notes });
+      onMudou?.();
       navigate('/staff/jobs');
+    } catch (err) {
+      toast.error(mensagemErro(err, t, t('staffPortal.job.errorUpdate')));
     } finally { setActing(false); }
   }
 
@@ -185,6 +213,9 @@ function JobDetail({ staffId }) {
       await api.put(`/assignments/${jobId}/notes`, { notes_staff: reportText });
       setReportDone(true);
       setShowReport(false);
+      setReportText('');
+    } catch (err) {
+      toast.error(mensagemErro(err, t, t('staffPortal.job.errorReport')));
     } finally { setReporting(false); }
   }
 
@@ -215,12 +246,7 @@ function JobDetail({ staffId }) {
 
         <WhatsAppSend reservationId={job.reservation_id} status={r?.status} />
 
-        {job.notes_manager && (
-          <div className="bg-n-50 rounded-xl px-3 py-2">
-            <p className="text-xs font-mono font-bold uppercase tracking-wide text-n-500 mb-1">{t('staffPortal.job.managerNotes')}</p>
-            <p className="text-sm font-body text-n-700">{job.notes_manager}</p>
-          </div>
-        )}
+        {job.notes_manager && <NotasGestor notas={job.notes_manager} />}
 
         <div className="space-y-2 pt-2">
           {job.status === 'pending' && (
@@ -419,11 +445,24 @@ function StaffAvailability({ staffId }) {
     const d = new Date();
     return { year: d.getFullYear(), month: d.getMonth() };
   });
-  const [avail,  setAvail]  = useState({});
+  const [gravados, setGravados] = useState({}); /* dia -> o que esta no servidor */
+  const [avail,  setAvail]  = useState({});     /* dia -> alteracoes por guardar */
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    getAvailability(staffId, { from: TODAY })
+      .then(d => setGravados(Object.fromEntries((d || []).map(x => [x.date, x]))))
+      .catch(err => toast.error(mensagemErro(err, t, t('staffPortal.availability.errorLoad'))));
+  }, [staffId]);
+
+  const gravado = (d) => gravados[d]?.is_available ?? true;
+
   function toggle(dateStr) {
-    setAvail(prev => ({ ...prev, [dateStr]: !(prev[dateStr] ?? true) }));
+    setAvail(prev => {
+      const novo = !(prev[dateStr] ?? gravado(dateStr));
+      const { [dateStr]: _antes, ...resto } = prev;
+      return novo === gravado(dateStr) ? resto : { ...resto, [dateStr]: novo };
+    });
   }
 
   async function handleSave() {
@@ -433,6 +472,7 @@ function StaffAvailability({ staffId }) {
     try {
       await setAvailability(staffId, { dates });
       toast.success(t('staffPortal.availability.updated'));
+      setGravados(prev => ({ ...prev, ...Object.fromEntries(dates.map(d => [d.date, d])) }));
       setAvail({});
     } catch (err) {
       toast.error(mensagemErro(err, t, t('staffPortal.availability.errorUpdate')));
@@ -493,17 +533,22 @@ function StaffAvailability({ staffId }) {
                 if (!d) return <div key={di} />;
                 const isPast = d < TODAY;
                 const isT    = d === TODAY;
-                const isAvailable = avail[d] ?? true;
+                const isAvailable = avail[d] ?? gravado(d);
+                const ausente = !!gravados[d]?.on_leave;
                 const dayNum = Number(d.slice(8, 10));
                 return (
                   <button
                     key={d}
                     type="button"
-                    disabled={isPast}
+                    disabled={isPast || ausente}
+                    aria-pressed={!isAvailable}
+                    title={ausente ? t('staffPortal.availability.onLeave') : undefined}
                     onClick={() => toggle(d)}
                     className={`aspect-square rounded-xl flex items-center justify-center text-sm font-body font-semibold transition-all active:scale-95 ${
                       isPast
                         ? 'text-n-300 cursor-not-allowed'
+                        : ausente
+                        ? 'text-n-600 bg-n-200 cursor-not-allowed'
                         : isAvailable
                         ? `text-turquoise-700 bg-turquoise-50 ${isT ? 'border-2 border-turquoise-400' : ''}`
                         : 'text-error bg-red-50'
@@ -521,6 +566,9 @@ function StaffAvailability({ staffId }) {
       <div className="flex items-center gap-4 text-xs font-body text-n-500">
         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-md bg-turquoise-50 border border-turquoise-200" />{t('staffPortal.availability.available')}</span>
         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-md bg-red-50 border border-red-200" />{t('staffPortal.availability.unavailable')}</span>
+        {Object.values(gravados).some(g => g.on_leave) && (
+          <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-md bg-n-200" />{t('staffPortal.availability.onLeave')}</span>
+        )}
       </div>
 
       <button
@@ -554,7 +602,7 @@ function MyLeaveSection({ staffId }) {
     if (!staffId) return;
     Promise.all([listLeave(staffId), getLeaveBalance(staffId, new Date().getFullYear())])
       .then(([l, b]) => { setLeave(l); setBalance(b); })
-      .catch(() => {})
+      .catch(err => toast.error(mensagemErro(err, t, t('staffPortal.leave.errorLoad'))))
       .finally(() => setLoading(false));
   }, [staffId]);
 
@@ -710,9 +758,8 @@ function StaffProfile() {
   function handleFile(e) {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => setPhotoPreview(reader.result);
-    reader.readAsDataURL(file);
+    e.target.value = '';
+    lerFotoPerfil(file).then(setPhotoPreview).catch(() => toast.error(t('errors.code.INVALID_PHOTO')));
   }
 
   async function handleSave() {
@@ -847,14 +894,26 @@ export default function StaffPortal() {
 
   const [jobs, setJobs]           = useState([]);
   const [jobsLoading, setJobsLoading] = useState(false);
+  const [jobsErro, setJobsErro]       = useState(false);
 
-  useEffect(() => {
+  const carregarTrabalhos = useCallback(() => {
     if (!staffId) return;
     setJobsLoading(true);
+    setJobsErro(false);
     api.get(`/staff/${staffId}/jobs`)
       .then(r => setJobs(r.data.data || []))
+      .catch(() => setJobsErro(true))
       .finally(() => setJobsLoading(false));
   }, [staffId]);
+
+  useEffect(() => { carregarTrabalhos(); }, [carregarTrabalhos]);
+
+  const listaTrabalhos = jobsErro ? (
+    <div role="alert" className="px-4 py-16 text-center">
+      <p className="text-sm font-body text-n-700 mb-3">{t('staffPortal.jobs.errorLoad')}</p>
+      <Button size="sm" variant="secondary" className="min-h-11" onClick={carregarTrabalhos}>{t('staffPortal.jobs.retry')}</Button>
+    </div>
+  ) : <JobsList jobs={jobs} loading={jobsLoading} />;
 
   if (!staffId) {
     navigate('/login');
@@ -893,9 +952,9 @@ export default function StaffPortal() {
       {/* Conteudo */}
       <div className="flex-1 overflow-y-auto pb-20">
         <Routes>
-          <Route index element={<JobsList jobs={jobs} loading={jobsLoading}/>}/>
-          <Route path="jobs"        element={<JobsList jobs={jobs} loading={jobsLoading}/>}/>
-          <Route path="jobs/:jobId" element={<JobDetail staffId={staffId}/>}/>
+          <Route index element={listaTrabalhos}/>
+          <Route path="jobs"        element={listaTrabalhos}/>
+          <Route path="jobs/:jobId" element={<JobDetail staffId={staffId} onMudou={carregarTrabalhos}/>}/>
           <Route path="calendario"       element={<StaffCalendar jobs={jobs} loading={jobsLoading}/>}/>
           <Route path="disponibilidade"  element={<StaffAvailability staffId={staffId}/>}/>
           <Route path="chat"             element={<StaffChat staffId={staffId}/>}/>

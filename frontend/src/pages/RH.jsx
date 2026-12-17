@@ -9,6 +9,7 @@ import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../components/shared/IconBtn'
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import ExpiryBadge from '../components/shared/ExpiryBadge';
 import { useT } from '../i18n';
+import { mensagemErro } from '../utils/mensagemErro';
 import { useLingua } from '../utils/formatoLingua';
 import { rotuloCargo, rotuloTipoFerias } from './staff/shared';
 
@@ -49,8 +50,8 @@ export default function RH() {
       await updateLeaveStatus(staffId, leaveId, status);
       toast.success(status === 'approved' ? t('hr.requestApproved') : t('hr.requestRejected'));
       load();
-    } catch {
-      toast.error(t('hr.errorUpdate'));
+    } catch (err) {
+      toast.error(mensagemErro(err, t, t('hr.errorUpdate')));
     }
   }
 

@@ -207,6 +207,7 @@ describe('StaffForm', () => {
     fireEvent.click(interruptor());
     expect(screen.getByText(/Será criada uma conta de acesso/)).toBeInTheDocument();
     fireEvent.change(nome(), { target: { value: 'X' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'x@x.cv' } });
     submeter();
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ create_access: true }));
     fireEvent.click(interruptor());

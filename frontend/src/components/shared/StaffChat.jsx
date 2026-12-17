@@ -5,6 +5,8 @@ import { listStaff, getMyProfile } from '../../services/staffService';
 import { listGroups, listMessages, sendMessage } from '../../services/messageService';
 import useAuthStore from '../../store/authStore';
 import { useT } from '../../i18n';
+import { useToast } from '../../store/toastStore';
+import { mensagemErro } from '../../utils/mensagemErro';
 import { useLingua } from '../../utils/formatoLingua';
 import { rotuloCargo } from '../../pages/staff/shared';
 import LoadingSpinner from './LoadingSpinner';
@@ -19,6 +21,7 @@ const AVATAR_BG = ['bg-turquoise-100 text-turquoise-700', 'bg-sand-100 text-sand
 export default function StaffChat({ staffId, height = 'calc(100vh - 13rem)' }) {
   const t = useT();
   const lang = useLingua();
+  const toast = useToast();
   const { token } = useAuthStore();
   const [view,            setView]      = useState('list'); // 'list' | 'conversation'
   const [selectedContact, setSelected]  = useState(null);  // { id, name, type:'group'|'dm', ... }
@@ -48,7 +51,7 @@ export default function StaffChat({ staffId, height = 'calc(100vh - 13rem)' }) {
           setManager({ id: profile.operator_id, name: profile.operator_name || t('staffChat.manager') });
         }
       })
-      .catch(() => {})
+      .catch(err => toast.error(mensagemErro(err, t, t('staff.chat.errorLoad'))))
       .finally(() => setLoading(false));
   }, [staffId]);
 
@@ -88,6 +91,8 @@ export default function StaffChat({ staffId, height = 'calc(100vh - 13rem)' }) {
       const result = await listMessages(params);
       setMessages(result?.data || []);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'auto' }), 50);
+    } catch (err) {
+      toast.error(mensagemErro(err, t, t('staff.chat.errorLoad')));
     } finally {
       setLoadingMsgs(false);
     }
@@ -109,8 +114,9 @@ export default function StaffChat({ staffId, height = 'calc(100vh - 13rem)' }) {
         setMessages(prev => prev.find(m => m.id === msg.id) ? prev : [...prev, msg]);
         setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
       }
-    } catch {
+    } catch (err) {
       setText(content);
+      toast.error(mensagemErro(err, t, t('staff.chat.errorSend')));
     }
   }
 

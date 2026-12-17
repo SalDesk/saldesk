@@ -12,6 +12,7 @@ import { useToast } from '../store/toastStore';
 import Logo from '../components/shared/Logo';
 import { useT } from '../i18n';
 import { mensagemErro } from '../utils/mensagemErro';
+import { lerFotoPerfil } from '../utils/fotoPerfil';
 import LanguageToggle from '../components/shared/LanguageToggle';
 import { useLingua } from '../utils/formatoLingua';
 import { rotuloZona } from './staff/shared';
@@ -52,9 +53,8 @@ export default function VendedorPerfil() {
   function handleFile(e) {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => setPhotoPreview(reader.result);
-    reader.readAsDataURL(file);
+    e.target.value = '';
+    lerFotoPerfil(file).then(setPhotoPreview).catch(() => toast.error(t('errors.code.INVALID_PHOTO')));
   }
 
   async function handleSave() {

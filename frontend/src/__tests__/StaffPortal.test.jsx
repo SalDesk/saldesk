@@ -15,7 +15,7 @@ import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 /* Sem rede: a api, os servicos do pessoal e o chat sao simulados */
 vi.mock('../services/api', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }));
 vi.mock('../services/staffService', () => ({
-  getMyProfile: vi.fn(), updateMyProfile: vi.fn(), setAvailability: vi.fn(),
+  getMyProfile: vi.fn(), updateMyProfile: vi.fn(), getAvailability: vi.fn(() => Promise.resolve([])), setAvailability: vi.fn(),
   listLeave: vi.fn(), createLeave: vi.fn(), getLeaveBalance: vi.fn(), listDocuments: vi.fn(), listCertifications: vi.fn(),
 }));
 vi.mock('../services/authService', () => ({ forgotPassword: vi.fn() }));

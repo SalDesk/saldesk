@@ -18,7 +18,7 @@ import { localeDe, useLingua } from '../../utils/formatoLingua';
 function ChecklistTab() {
   const t = useT();
   const lang = useLingua();
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = new Date().toLocaleDateString('en-CA'); /* dia local, nao UTC */
 
   function load() {
     try { return JSON.parse(localStorage.getItem(CHECKLIST_KEY) || '{}'); } catch { return {}; }
@@ -58,8 +58,14 @@ function ChecklistTab() {
 
   function removeTask(idx) {
     const updated = tasks.filter((_, i) => i !== idx);
+    /* os vistos guardam-se pela posicao: as tarefas seguintes sobem um lugar */
+    const vistos = Object.fromEntries(Object.entries(completions).map(([data, feitas]) => [data,
+      Object.fromEntries(Object.entries(feitas)
+        .filter(([i]) => Number(i) !== idx)
+        .map(([i, v]) => [Number(i) > idx ? Number(i) - 1 : i, v]))]));
     setTasks(updated);
-    save({ tasks: updated, completions });
+    setCompletions(vistos);
+    save({ tasks: updated, completions: vistos });
   }
 
   const incomplete = tasks.length - doneCount;

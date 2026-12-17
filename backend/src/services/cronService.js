@@ -163,7 +163,7 @@ async function processarAlertasExpiracaoRH() {
   const hoje = new Date().toISOString().split('T')[0];
   const em7Dias = addDias(hoje, 7);
 
-  const [{ data: docs }, { data: certs }, { data: jaEnviados }] = await Promise.all([
+  const [{ data: docs, error: erroDocs }, { data: certs, error: erroCerts }, { data: jaEnviados, error: erroEnviados }] = await Promise.all([
     supabaseAdmin.from('staff_documents')
       .select('id, name, expiry_date, operator_id, staff(name)')
       .not('expiry_date', 'is', null).lte('expiry_date', em7Dias),
@@ -172,6 +172,10 @@ async function processarAlertasExpiracaoRH() {
       .not('expiry_date', 'is', null).lte('expiry_date', em7Dias),
     supabaseAdmin.from('staff_hr_alerts').select('kind, item_id, expiry_date'),
   ]);
+
+  /* sem a lista do que ja foi avisado, os mesmos emails seguiam outra vez */
+  const erro = erroDocs || erroCerts || erroEnviados;
+  if (erro) { console.error('[Cron] Erro ao carregar alertas de RH:', erro.message); return; }
 
   const enviadoSet = new Set((jaEnviados || []).map((a) => `${a.kind}:${a.item_id}:${a.expiry_date}`));
   const items = [
@@ -187,8 +191,9 @@ async function processarAlertasExpiracaoRH() {
   }
 
   const operatorIds = Object.keys(porOperador);
-  const { data: operators } = await supabaseAdmin
+  const { data: operators, error: erroOperadores } = await supabaseAdmin
     .from('operators').select('id, name, email, language').in('id', operatorIds);
+  if (erroOperadores) { console.error('[Cron] Erro ao carregar operadores para alertas de RH:', erroOperadores.message); return; }
   const operatorById = Object.fromEntries((operators || []).map((o) => [o.id, o]));
 
   for (const operatorId of operatorIds) {
@@ -199,7 +204,8 @@ async function processarAlertasExpiracaoRH() {
       const logs = porOperador[operatorId].map((i) => ({
         operator_id: operatorId, kind: i.kind, item_id: i.id, expiry_date: i.expiry_date,
       }));
-      await supabaseAdmin.from('staff_hr_alerts').insert(logs);
+      const { error: erroLogs } = await supabaseAdmin.from('staff_hr_alerts').insert(logs);
+      if (erroLogs) throw erroLogs;
     } catch (err) {
       console.error(`[Cron] Falha ao enviar alerta de RH para operador ${operatorId}:`, err.message);
     }
@@ -222,7 +228,7 @@ async function enviarAlertaRH(operator, items, hoje) {
 
   const subject = idioma === 'en'
     ? `SalDesk RH: ${items.length} document(s)/certification(s) expiring soon`
-    : `SalDesk RH: ${items.length} documento(s)/certificacao(oes) a expirar`;
+    : `SalDesk RH: ${items.length} documento(s)/certificação(ões) a expirar`;
 
   const text = idioma === 'en'
     ? `Hello ${operator.name},\n\nThe following staff documents/certifications are expiring soon or already expired:\n\n${linhas}\n\nRenew them from the RH section of your SalDesk dashboard.`
