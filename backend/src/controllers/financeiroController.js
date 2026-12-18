@@ -9,37 +9,52 @@ const PDFDocument = require('pdfkit');
 
 const arred = (n) => Math.round(n * 100) / 100;
 
+/* Le todas as linhas de uma consulta por paginas de 1000 (o limite por pedido do PostgREST), para os
+   totais nunca ficarem cortados. `consulta()` devolve uma consulta nova (ordenada por id) a cada pagina.
+   Uma falha da BD lanca o erro: nunca se mostra receita 0 por engano. */
+const PAGINA = 1000;
+async function todasAsLinhas(consulta) {
+  const linhas = [];
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await consulta().range(de, de + PAGINA - 1);
+    if (error) throw error;
+    linhas.push(...(data || []));
+    if (!data || data.length < PAGINA) break;
+  }
+  return linhas;
+}
+
 /* Reservas que tocam o periodo: as que comecam ate ao fim e acabam no inicio ou depois. O "gte"
    (e nao "gt") inclui os passeios do proprio dia no 1.o dia do periodo (check_in = check_out = inicio).
    O que conta como receita filtra-se depois com contaComoReceita (pela data do servico). */
-async function fetchReservas(operatorId, inicio, fim) {
-  const { data } = await supabaseAdmin
+function fetchReservas(operatorId, inicio, fim) {
+  return todasAsLinhas(() => supabaseAdmin
     .from('reservations')
     .select('id, unit_id, total_price, status, check_in, check_out, source, customer_id, customer_name, customer_email')
     .eq('operator_id', operatorId)
     .lte('check_in', fim)
-    .gte('check_out', inicio);
-  return data || [];
+    .gte('check_out', inicio)
+    .order('id'));
 }
 
-async function fetchReceitasManuais(operatorId, inicio, fim) {
-  const { data } = await supabaseAdmin
+function fetchReceitasManuais(operatorId, inicio, fim) {
+  return todasAsLinhas(() => supabaseAdmin
     .from('manual_revenues')
     .select('amount, currency, date, category, notes')
     .eq('operator_id', operatorId)
     .gte('date', inicio)
-    .lte('date', fim);
-  return data || [];
+    .lte('date', fim)
+    .order('id'));
 }
 
-async function fetchDespesas(operatorId, inicio, fim) {
-  const { data } = await supabaseAdmin
+function fetchDespesas(operatorId, inicio, fim) {
+  return todasAsLinhas(() => supabaseAdmin
     .from('expenses')
     .select('amount, currency, date, category, notes')
     .eq('operator_id', operatorId)
     .gte('date', inicio)
-    .lte('date', fim);
-  return data || [];
+    .lte('date', fim)
+    .order('id'));
 }
 
 async function resumo(req, res, next) {
@@ -59,6 +74,7 @@ async function resumo(req, res, next) {
       fetchReceitasManuais(req.operator.id, prev.inicio, prev.fim),
     ]);
 
+    if (unidadesRes.error) throw unidadesRes.error;
     /* pratos e menus de degustacao nao sao mesas: nao contam na taxa de ocupacao */
     const numUnidades = semItensDoMenu(unidadesRes.data).length;
     const atual    = calcularMetricas(reservasAtual,   numUnidades, inicio,     fim);
@@ -167,6 +183,7 @@ async function unidades(req, res, next) {
       supabaseAdmin.from('units').select('id, name, unit_type').eq('operator_id', req.operator.id).eq('status', 'active'),
       fetchReservas(req.operator.id, inicio, fim),
     ]);
+    if (unidadesRes.error) throw unidadesRes.error;
 
     return res.json({ data: porUnidade(semItensDoMenu(unidadesRes.data), reservasRes, inicio, fim), message: 'Performance por unidade' });
   } catch (err) {

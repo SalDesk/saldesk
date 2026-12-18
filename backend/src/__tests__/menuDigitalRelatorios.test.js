@@ -22,6 +22,7 @@ jest.mock('../config/supabase', () => {
     b.gt = (k, v) => { filtros.push((r) => r[k] > v); return b; };
     b.lt = (k, v) => { filtros.push((r) => r[k] < v); return b; };
     b.order = () => b;
+    b.range = () => b; /* financeiro le por paginas de 1000 */
     b.limit = () => b;
     const resolver = () => ({ data: (mockBD[tabela] || []).filter((r) => filtros.every((f) => f(r))), error: null });
     b.single = async () => ({ data: resolver().data[0] || null, error: null });

@@ -2,7 +2,7 @@ const express = require('express');
 const multer  = require('multer');
 const router = express.Router();
 const {
-  listar, obter, criar, actualizar, segmentos, exportCsv, importarCsv, enviarEmailCliente,
+  listar, obter, criar, actualizar, segmentos, origens, exportCsv, importarCsv, enviarEmailCliente,
 } = require('../controllers/customersController');
 const { emailClienteLimiter } = require('../middleware/rateLimiters');
 const authMiddleware = require('../middleware/auth');
@@ -27,6 +27,7 @@ router.use(requirePlanActive);
 
 /* Rotas literais primeiro -- "/:id" abaixo apanharia "/import" etc. */
 router.get('/segments', segmentos);
+router.get('/origins',  origens);
 router.get('/export',   exportCsv);
 router.post('/import',  upload.single('file'), importarCsv);
 

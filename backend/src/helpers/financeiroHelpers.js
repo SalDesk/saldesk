@@ -51,9 +51,11 @@ function contaComoReceita(r, inicio, fim) {
 }
 
 /* Um passeio, mesa ou actividade (entrada e saida no mesmo dia) ocupa esse dia; uma estadia ocupa
-   as noites (do check_in ao dia antes do check_out). */
+   as noites (do check_in ao dia antes do check_out). So ocupam as reservas que contam como receita
+   (verificacao das Analises, 2026-12-18): uma pendente -- incluindo o lugar retido de um pagamento
+   abandonado -- nao entra na receita e tambem nao entra na ocupacao. */
 function ocupaDia(r, dia) {
-  if (r.status === 'cancelled' || r.status === 'no_show') return false;
+  if (!ESTADOS_RECEITA.includes(r.status)) return false;
   if (r.check_out <= r.check_in) return r.check_in === dia;
   return r.check_in <= dia && r.check_out > dia;
 }

@@ -1,14 +1,13 @@
 import { useState, useEffect } from 'react';
 import {
-  Activity, TrendingUp, Star,
+  TrendingUp, Star,
   Users, Globe, BarChart2, RefreshCw, Mail,
-  MousePointerClick, Building2, Edit2, Check,
+  MousePointerClick, Building2, Edit2, Check, AlertCircle,
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
-import { getAnalyticsStats, getReviewsStats, getMarketingStats } from '../services/analyticsService';
-import { listCustomers } from '../services/customersService';
+import { getReviewsStats, getMarketingStats, getCustomerOrigins } from '../services/analyticsService';
 import { getResumo, getUnidades } from '../services/financeiroService';
 import { listUnits } from '../services/unitsService';
 import { semItensDoMenu } from '../utils/tiposMenu';
@@ -23,28 +22,47 @@ import { IconBtn, EDIT_HOVER } from '../components/shared/IconBtn';
 import DicaGrafico from '../components/financial/DicaGrafico';
 import { useT } from '../i18n';
 import { formatarData, formatarNumero, useLingua } from '../utils/formatoLingua';
+import { hojeCaboVerde } from '../utils/hojeCaboVerde';
+import { eurosDuasCasas } from '../utils/formatoEuros';
+import { eurosInteiros } from './reservations/shared';
+import { mensagemErro } from '../utils/mensagemErro';
 
 const COMP_KEY = 'saldesk_competition_v1';
 function loadComp() { try { return JSON.parse(localStorage.getItem(COMP_KEY) || '{}'); } catch { return {}; } }
 function saveComp(c) { localStorage.setItem(COMP_KEY, JSON.stringify(c)); }
 
 /* ── helpers ── */
+/* Os ultimos 30 dias (hoje incluido) pelos dias de Cabo Verde, nao pelo UTC nem pelo fuso do navegador */
 function ultimos30() {
-  const fim    = new Date();
-  const inicio = new Date(); inicio.setDate(inicio.getDate() - 29);
-  const fmt = d => d.toISOString().slice(0, 10);
-  return { inicio: fmt(inicio), fim: fmt(fim) };
+  const fim = hojeCaboVerde();
+  const inicio = new Date(`${fim}T12:00:00Z`);
+  inicio.setUTCDate(inicio.getUTCDate() - 29);
+  return { inicio: inicio.toISOString().slice(0, 10), fim };
 }
 
-/* GET /reviews/stats devolve { total, average, distribution }; "average_rating" nunca existiu no endpoint
-   (antes o rating ficava sempre vazio e o score usava o valor por omissao). */
+/* GET /reviews/stats devolve { total, average, distribution } com a media de sempre; sem avaliacoes
+   nao ha rating (null, nunca 0) */
 function ratingDe(stats) {
-  const n = Number(stats?.average ?? stats?.average_rating ?? 0);
-  return Number.isFinite(n) ? n : 0;
+  if (!stats || !(Number(stats.total) > 0)) return null;
+  const n = Number(stats.average);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/* Variacao em % face ao periodo anterior; sem nada no periodo anterior nao ha percentagem (null) */
+function variacaoPct(atual, anterior) {
+  const a = Number(anterior);
+  if (!(a > 0)) return null;
+  return ((Number(atual || 0) - a) / a) * 100;
 }
 
 function fmtMoney(v) {
-  return `€${formatarNumero(Math.round(Number(v || 0)))}`;
+  return eurosInteiros(v);
+}
+
+/* Precos: inteiros sem casas (€60), com centimos as duas casas (€45.50) */
+function fmtPreco(v) {
+  const n = Number(v || 0);
+  return Number.isInteger(n) ? eurosInteiros(n) : eurosDuasCasas(n);
 }
 
 /* Paises com nome em analytics.countries; um codigo fora da lista mostra-se tal e qual */
@@ -62,55 +80,62 @@ const NUM = 'font-mono tabular-nums';
 function corDaOrigem(i) { return i === 0 ? 'var(--sand-500)' : 'var(--ocean-500)'; }
 const TICK_GRAFICO = { fontSize: 12, fontFamily: 'DM Mono', fill: 'var(--n500)' };
 
-/* ── Health Score computation ── */
-function computeHealthScore(resumo, reviewsStats, stats) {
-  if (stats?.health_score != null) {
-    return {
-      score: Math.round(stats.health_score),
-      components: stats.health_components || {},
-    };
-  }
+/* ── Health Score: so com dados reais ──
+   Cada componente vale ate 25 pontos. Um componente sem dados fica DE FORA (nunca vale pontos
+   inventados) e o score e reescalado a 100 sobre os que existem. Com menos de dois componentes, ou
+   sem o resumo financeiro, nao ha score (null -> "Sem dados").
+   - crescimento: receita destes 30 dias face aos 30 anteriores (sem receita antes, nao conta);
+   - ocupacao: taxa de ocupacao do resumo;
+   - avaliacoes: avaliacao global (media de sempre);
+   - fidelizacao: % dos clientes com visitas que voltaram (2 ou mais). */
+function pontosCrescimento(v) {
+  if (v > 20) return 25;
+  if (v > 10) return 20;
+  if (v > 0) return 15;
+  if (v > -10) return 8;
+  return 3;
+}
+function pontosOcupacao(o) {
+  if (o > 80) return 25;
+  if (o > 60) return 20;
+  if (o > 40) return 14;
+  if (o > 20) return 8;
+  return 3;
+}
+function pontosAvaliacao(r) {
+  if (r >= 4.8) return 25;
+  if (r >= 4.5) return 21;
+  if (r >= 4.0) return 16;
+  if (r >= 3.5) return 10;
+  return 5;
+}
+function pontosFidelizacao(p) {
+  if (p >= 40) return 25;
+  if (p >= 25) return 20;
+  if (p >= 15) return 14;
+  if (p >= 5) return 8;
+  return 3;
+}
 
-  const components = { crescimento: 0, ocupacao: 0, avaliacoes: 0, fidelizacao: 15 };
+function computeHealthScore(resumo, reviewsStats, origens) {
+  const components = { crescimento: null, ocupacao: null, avaliacoes: null, fidelizacao: null };
 
-  const varRec = resumo?.variacao?.receita;
-  if (varRec != null) {
-    if      (varRec > 20)  components.crescimento = 25;
-    else if (varRec > 10)  components.crescimento = 20;
-    else if (varRec > 0)   components.crescimento = 15;
-    else if (varRec > -10) components.crescimento = 8;
-    else                   components.crescimento = 3;
-  } else {
-    components.crescimento = 12;
-  }
+  const crescimento = resumo ? variacaoPct(resumo.atual?.receita, resumo.anterior?.receita) : null;
+  if (crescimento != null) components.crescimento = pontosCrescimento(crescimento);
 
-  const occ = resumo?.atual?.taxa_ocupacao;
-  if (occ != null) {
-    if      (occ > 80) components.ocupacao = 25;
-    else if (occ > 60) components.ocupacao = 20;
-    else if (occ > 40) components.ocupacao = 14;
-    else if (occ > 20) components.ocupacao = 8;
-    else               components.ocupacao = 3;
-  } else {
-    components.ocupacao = 12;
-  }
+  const occ = Number(resumo?.atual?.taxa_ocupacao);
+  if (resumo && Number.isFinite(occ)) components.ocupacao = pontosOcupacao(occ);
 
   const rating = ratingDe(reviewsStats);
-  if (rating > 0) {
-    if      (rating >= 4.8) components.avaliacoes = 25;
-    else if (rating >= 4.5) components.avaliacoes = 21;
-    else if (rating >= 4.0) components.avaliacoes = 16;
-    else if (rating >= 3.5) components.avaliacoes = 10;
-    else                    components.avaliacoes = 5;
-  } else {
-    components.avaliacoes = 12;
-  }
+  if (rating != null) components.avaliacoes = pontosAvaliacao(rating);
 
-  const score = Math.min(100, Math.round(
-    components.crescimento + components.ocupacao + components.avaliacoes + components.fidelizacao,
-  ));
+  const voltaram = origens?.repeat_pct;
+  if (voltaram != null && Number.isFinite(Number(voltaram))) components.fidelizacao = pontosFidelizacao(Number(voltaram));
 
-  return { score, components };
+  const presentes = Object.values(components).filter(v => v != null);
+  if (!resumo || presentes.length < 2) return { score: null, components };
+  const soma = presentes.reduce((a, b) => a + b, 0);
+  return { score: Math.round((soma / (presentes.length * 25)) * 100), components };
 }
 
 /* ── HealthGauge SVG ── */
@@ -159,12 +184,17 @@ function HealthGauge({ score }) {
 
 /* ── ScoreBar ── */
 function ScoreBar({ label, value, max = 25, color = 'var(--ocean-700)' }) {
-  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+  const t = useT();
+  const pct = value != null && max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
     <div>
       <div className="flex justify-between items-center mb-1">
         <span className="text-xs font-body text-n-600">{label}</span>
-        <span className={`text-xs ${NUM} font-semibold text-n-800`}>{value}<span className="text-n-500">/{max}</span></span>
+        {value != null ? (
+          <span className={`text-xs ${NUM} font-semibold text-n-800`}>{value}<span className="text-n-500">/{max}</span></span>
+        ) : (
+          <span className="text-xs font-body text-n-500">{t('analytics.noData')}</span>
+        )}
       </div>
       <div className="h-1.5 bg-n-100 rounded-full overflow-hidden">
         <div
@@ -202,7 +232,8 @@ function FunnelRow({ label, value, max, color, pct }) {
 function competitionPosition(ownPrice, compPrice, t) {
   if (!(ownPrice > 0 && compPrice > 0)) return { position: null, label: '—', color: 'text-n-500' };
   const diff = ((ownPrice - compPrice) / compPrice) * 100;
-  const n = Math.round(diff);
+  /* o texto ja diz acima/abaixo: o numero vai sem sinal de menos ("12% abaixo") */
+  const n = Math.abs(Math.round(diff));
   if (diff > 20)  return { position: 'high',   label: t('analytics.above', { n }), color: 'text-[var(--error)]' };
   if (diff > 5)   return { position: 'slight', label: t('analytics.above', { n }), color: 'text-[var(--warning)]' };
   if (diff < -20) return { position: 'low',    label: t('analytics.below', { n }), color: 'text-[var(--success)]' };
@@ -231,84 +262,86 @@ export default function Analytics() {
   const t = useT();
   useLingua();
   const [loading, setLoading] = useState(true);
+  const [erro,    setErro]    = useState(null);
   const [resumo,  setResumo]  = useState(null);
   const [reviews, setReviews] = useState(null);
-  const [stats,   setStats]   = useState(null);
   const [mktg,    setMktg]    = useState(null);
-  const [origins, setOrigins] = useState([]);
+  const [origens, setOrigens] = useState(null);
   const [units,   setUnits]   = useState([]);
   const [desempenho, setDesempenho] = useState([]);
   const [comp,    setComp]    = useState(loadComp);
   const [editComp, setEditComp] = useState(null);
   const [compDraft, setCompDraft] = useState({});
 
+  /* Cada pedido que falha fica registado: a pagina mostra o erro com "Tentar de novo" e o que falhou
+     fica sem numeros (nunca zeros nem um score inventado) */
   const carregar = async () => {
     setLoading(true);
+    const erros = [];
+    const seguro = (pedido, semDados) => pedido.catch((e) => { erros.push(e); return semDados; });
     try {
       const p = ultimos30();
-      const [r, rv, st, mk, customers, un, des] = await Promise.all([
-        getResumo(p.inicio, p.fim).catch(() => null),
-        getReviewsStats().catch(() => null),
-        getAnalyticsStats().catch(() => null),
-        getMarketingStats().catch(() => null),
-        listCustomers({}).catch(() => []),
-        listUnits().catch(() => []),
-        getUnidades(p.inicio, p.fim).catch(() => []),
+      const [r, rv, mk, og, un, des] = await Promise.all([
+        seguro(getResumo(p.inicio, p.fim), null),
+        seguro(getReviewsStats(), null),
+        seguro(getMarketingStats(), null),
+        seguro(getCustomerOrigins(), null),
+        seguro(listUnits(), []),
+        seguro(getUnidades(p.inicio, p.fim), []),
       ]);
       setResumo(r);
       setReviews(rv);
-      setStats(st);
       setMktg(mk);
+      setOrigens(og);
       /* comparacao de precos: so servicos activos, sem os pratos e menus do restaurante */
-      setUnits(semItensDoMenu(un).filter(u => u.status !== 'inactive'));
+      setUnits(semItensDoMenu(Array.isArray(un) ? un : []).filter(u => u.status !== 'inactive'));
       setDesempenho(Array.isArray(des) ? des : []);
-
-      const source = st?.customer_origins || buildOrigins(customers);
-      setOrigins(source);
     } finally {
+      setErro(erros[0] || null);
       setLoading(false);
     }
   };
 
   useEffect(() => { carregar(); }, []);
 
-  function buildOrigins(customers) {
-    const map = {};
-    (customers || []).forEach(c => {
-      if (c.country_code) map[c.country_code] = (map[c.country_code] || 0) + 1;
-    });
-    const total = Object.values(map).reduce((s, n) => s + n, 0) || 1;
-    return Object.entries(map)
-      .map(([code, count]) => ({ country_code: code, count, pct: (count / total) * 100 }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10);
-  }
+  /* Origens por pais (GET /customers/origins, sobre todos os clientes): percentagem sobre os clientes
+     com pais; os 10 primeiros */
+  const listaOrigens = Array.isArray(origens?.origins) ? origens.origins : [];
+  const totalComPais = listaOrigens.reduce((soma, o) => soma + Number(o.count || 0), 0);
+  const origins = totalComPais > 0
+    ? listaOrigens.slice(0, 10).map(o => ({ ...o, pct: (Number(o.count || 0) / totalComPais) * 100 }))
+    : [];
 
-  const { score, components } = computeHealthScore(resumo, reviews, stats);
+  const { score, components } = computeHealthScore(resumo, reviews, origens);
 
-  const funnel = stats?.conversion_funnel || mktg?.funnel || null;
+  /* Funil real: visitas a pagina publica -> reservas feitas nela (GET /marketing/stats, ultimos 30 dias).
+     Sem estas estatisticas o cartao nao aparece. */
+  const visitas = mktg && Number.isFinite(Number(mktg.profile_views)) ? Number(mktg.profile_views) : null;
+  const reservasPagina = mktg && Number.isFinite(Number(mktg.bookings_direct)) ? Number(mktg.bookings_direct) : null;
+  const temFunil = visitas != null && reservasPagina != null;
 
-  /* Popularidade por tour: reservas dos ultimos 30 dias (GET /financial/unidades) relativas ao tour mais
-     reservado, que fica a 100%. Antes era um indice inventado com Math.random(). */
+  /* Popularidade por servico: reservas dos ultimos 30 dias (GET /financial/unidades) relativas ao
+     servico mais reservado, que fica a 100%. */
   const maisReservados = [...desempenho]
     .sort((a, b) => Number(b.num_reservas || 0) - Number(a.num_reservas || 0))
     .slice(0, 5);
   const maxReservas = Number(maisReservados[0]?.num_reservas || 0);
 
-  const weekly = stats?.weekly_summary || {
-    revenue:       resumo?.atual?.receita       || null,
-    reservas:      resumo?.atual?.num_reservas  || null,
-    novos_clientes: null,
-    rating_medio:  ratingDe(reviews) || null,
+  /* Resumo dos 30 dias: um 0 real mostra-se 0; so uma falha (ou falta de dados) mostra "—" */
+  const numeroOuNulo = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+  const weekly = {
+    revenue:        resumo ? numeroOuNulo(resumo.atual?.receita) ?? 0 : null,
+    reservas:       resumo ? numeroOuNulo(resumo.atual?.num_reservas) ?? 0 : null,
+    novos_clientes: origens ? numeroOuNulo(origens.new_last_30_days) : null,
   };
 
   const ratingNum = ratingDe(reviews);
 
   const SCORE_COMPONENTS = [
-    { label: t('analytics.components.growth'),    value: components.crescimento ?? 0, max: 25, color: 'var(--ocean-700)' },
-    { label: t('analytics.components.occupancy'), value: components.ocupacao    ?? 0, max: 25, color: 'var(--ocean-500)' },
-    { label: t('analytics.components.reviews'),   value: components.avaliacoes  ?? 0, max: 25, color: 'var(--sand-500)' },
-    { label: t('analytics.components.loyalty'),   value: components.fidelizacao ?? 0, max: 25, color: 'var(--ocean-400)' },
+    { label: t('analytics.components.growth'),    value: components.crescimento, max: 25, color: 'var(--ocean-700)' },
+    { label: t('analytics.components.occupancy'), value: components.ocupacao,    max: 25, color: 'var(--ocean-500)' },
+    { label: t('analytics.components.reviews'),   value: components.avaliacoes,  max: 25, color: 'var(--sand-500)' },
+    { label: t('analytics.components.loyalty'),   value: components.fidelizacao, max: 25, color: 'var(--ocean-400)' },
   ];
 
   /* Concorrencia: o preco do concorrente edita-se na propria celula */
@@ -327,7 +360,7 @@ export default function Analytics() {
       key: 'own', label: t('analytics.ownPrice'),
       render: u => (
         <span className={`${NUM} font-bold text-ocean-900`}>
-          {Number(u.base_price || 0) > 0 ? `€${Number(u.base_price || 0)}` : '—'}
+          {Number(u.base_price || 0) > 0 ? fmtPreco(u.base_price) : '—'}
         </span>
       ),
     },
@@ -353,7 +386,7 @@ export default function Analytics() {
         }
         return (
           <span className={`${NUM} text-n-700`}>
-            {compPrice > 0 ? `€${compPrice}` : <span className="text-n-500 text-xs">{t('analytics.notSet')}</span>}
+            {compPrice > 0 ? fmtPreco(compPrice) : <span className="text-n-500 text-xs">{t('analytics.notSet')}</span>}
           </span>
         );
       },
@@ -397,17 +430,28 @@ export default function Analytics() {
     },
   ];
 
-  /* Variacao do resumo: sinal e valor em texto (nunca so a cor); sem variacao nao ha pista */
-  function pistaVariacao(delta) {
+  /* Variacao do resumo: sinal e valor em texto (nunca so a cor). A percentagem calcula-se aqui com os
+     valores dos dois periodos (o servidor manda a diferenca absoluta das reservas). Sem nada no periodo
+     anterior nao ha percentagem: "novo" se agora ha alguma coisa, senao nada. */
+  function variacaoDe(campo) {
+    if (!resumo) return { delta: null, novo: false };
+    const atual = Number(resumo.atual?.[campo] || 0);
+    const pct = variacaoPct(atual, resumo.anterior?.[campo]);
+    if (pct == null) return { delta: null, novo: atual > 0 };
+    return { delta: Math.round(pct), novo: false };
+  }
+  function pistaVariacao({ delta, novo }) {
+    if (novo) return t('analytics.variationNew');
     if (delta == null) return undefined;
     return `${delta > 0 ? '+' : ''}${delta}%`;
   }
-  function tomVariacao(delta) {
+  function tomVariacao({ delta, novo }) {
+    if (novo) return 'bom';
     if (delta == null || delta === 0) return 'default';
     return delta > 0 ? 'bom' : 'aviso';
   }
-  const varReceita  = resumo?.variacao?.receita != null ? Math.round(resumo.variacao.receita) : null;
-  const varReservas = resumo?.variacao?.num_reservas != null ? Math.round(resumo.variacao.num_reservas) : null;
+  const varReceita  = variacaoDe('receita');
+  const varReservas = variacaoDe('num_reservas');
 
   return (
     <div>
@@ -427,15 +471,25 @@ export default function Analytics() {
       ) : (
         <div className="space-y-5">
 
+          {erro && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 px-4 py-3 bg-[var(--error-light)] border border-[var(--error)] rounded-[14px]">
+              <AlertCircle size={16} strokeWidth={1.75} className="text-[var(--error)] shrink-0" aria-hidden="true" />
+              <p className="flex-1 min-w-0 text-sm font-body text-[var(--error)]">
+                {mensagemErro(erro, t, t('analytics.loadError'))}
+              </p>
+              <Button variant="secondary" size="sm" icon={RefreshCw} className="min-h-11 md:min-h-0" onClick={carregar}>
+                {t('analytics.retry')}
+              </Button>
+            </div>
+          )}
+
           {/* Score de Saude + componentes */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <section className={CARTAO}>
               <h3 className={`${TITULO} mb-5`}>{t('analytics.healthScoreTitle')}</h3>
               <HealthGauge score={score} />
               {score == null && (
-                <p className="text-center text-xs font-body text-n-500 mt-3">
-                  {t('analytics.configureBefore')}<span className="font-mono">/financial/stats</span>{t('analytics.configureAfter')}
-                </p>
+                <p className="text-center text-xs font-body text-n-500 mt-3">{t('analytics.scoreNoData')}</p>
               )}
             </section>
 
@@ -447,10 +501,7 @@ export default function Analytics() {
                 ))}
               </div>
               <div className="mt-4 pt-4 border-t border-mare-card">
-                <p className="text-xs font-body text-n-500">
-                  {t('analytics.scoreNote')}
-                  {resumo == null && t('analytics.scoreNoteNoData')}
-                </p>
+                <p className="text-xs font-body text-n-500">{t('analytics.scoreNote')}</p>
               </div>
             </section>
           </div>
@@ -469,12 +520,12 @@ export default function Analytics() {
               <MareStat
                 icon={BarChart2}
                 label={t('analytics.bookings')}
-                value={weekly.reservas ?? '—'}
+                value={weekly.reservas != null ? formatarNumero(weekly.reservas) : '—'}
                 hint={pistaVariacao(varReservas)}
                 tone={tomVariacao(varReservas)}
               />
-              <MareStat icon={Users} label={t('analytics.newCustomers')} value={weekly.novos_clientes ?? '—'} />
-              <MareStat icon={Star} label={t('analytics.avgRating')} value={ratingNum > 0 ? ratingNum.toFixed(1) : '—'} />
+              <MareStat icon={Users} label={t('analytics.newCustomers')} value={weekly.novos_clientes != null ? formatarNumero(weekly.novos_clientes) : '—'} />
+              <MareStat icon={Star} label={t('analytics.avgRating')} value={ratingNum != null ? ratingNum.toFixed(1) : '—'} />
             </div>
           </div>
 
@@ -530,44 +581,31 @@ export default function Analytics() {
             </section>
           </div>
 
-          {/* Funil de conversao */}
-          <section className={CARTAO}>
-            <h3 className={`${TITULO} mb-5`}>{t('analytics.funnelTitle')}</h3>
-            {!funnel ? (
-              <EmptyState
-                icon={Activity}
-                title={t('analytics.funnelUnavailable')}
-                description={<>{t('analytics.funnelHintA')}<span className="font-mono">/marketing/stats</span>{t('analytics.funnelHintB')}<span className="font-mono">funnel</span>{t('analytics.funnelHintC')}</>}
-              />
-            ) : (
+          {/* Funil de conversao: so com as estatisticas reais da pagina publica */}
+          {temFunil && (
+            <section className={CARTAO}>
+              <h3 className={`${TITULO} mb-5`}>{t('analytics.funnelTitle')}</h3>
               <div className="space-y-3 max-w-2xl">
-                {[
-                  { label: t('analytics.funnelSteps.pageViews'),        key: 'page_views',          color: 'var(--ocean-500)' },
-                  { label: t('analytics.funnelSteps.bookingStarted'),   key: 'booking_started',     color: 'var(--ocean-500)' },
-                  { label: t('analytics.funnelSteps.bookingCompleted'), key: 'booking_completed',   color: 'var(--ocean-500)' },
-                  { label: t('analytics.funnelSteps.paymentConfirmed'), key: 'payment_confirmed',   color: 'var(--sand-500)' },
-                ].map((step, i, arr) => {
-                  const value = funnel[step.key] || 0;
-                  const max   = funnel[arr[0].key] || 1;
-                  const prev  = i > 0 ? (funnel[arr[i - 1].key] || 0) : null;
-                  const pct   = prev != null && prev > 0 ? (value / prev) * 100 : null;
-                  return (
-                    <FunnelRow
-                      key={step.key}
-                      label={step.label}
-                      value={value}
-                      max={max}
-                      color={step.color}
-                      pct={pct}
-                    />
-                  );
-                })}
+                <FunnelRow
+                  label={t('analytics.funnelSteps.pageViews')}
+                  value={visitas}
+                  max={Math.max(visitas, reservasPagina, 1)}
+                  color="var(--ocean-500)"
+                  pct={null}
+                />
+                <FunnelRow
+                  label={t('analytics.funnelSteps.directBookings')}
+                  value={reservasPagina}
+                  max={Math.max(visitas, reservasPagina, 1)}
+                  color="var(--sand-500)"
+                  pct={visitas > 0 ? (reservasPagina / visitas) * 100 : null}
+                />
                 <p className="text-xs font-body text-n-500 pt-1">{t('analytics.funnelNote')}</p>
               </div>
-            )}
-          </section>
+            </section>
+          )}
 
-          {/* Relatorio semanal */}
+          {/* Relatorio dos ultimos 30 dias */}
           <section className={CARTAO}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
@@ -586,8 +624,8 @@ export default function Analytics() {
                   const body = encodeURIComponent(
                     `${t('analytics.email.healthScore', { v: score ?? '—' })}\n` +
                     `${t('analytics.email.revenue', { v: weekly.revenue != null ? fmtMoney(weekly.revenue) : '—' })}\n` +
-                    `${t('analytics.email.bookings', { v: weekly.reservas ?? '—' })}\n` +
-                    `${t('analytics.email.avgRating', { v: ratingNum > 0 ? ratingNum.toFixed(1) : '—' })}\n\n` +
+                    `${t('analytics.email.bookings', { v: weekly.reservas != null ? formatarNumero(weekly.reservas) : '—' })}\n` +
+                    `${t('analytics.email.avgRating', { v: ratingNum != null ? ratingNum.toFixed(1) : '—' })}\n\n` +
                     t('analytics.email.generated', { date: formatarData(new Date()) }),
                   );
                   window.open(`mailto:?subject=${subject}&body=${body}`);
@@ -604,8 +642,8 @@ export default function Analytics() {
                 tone={score == null ? 'default' : score >= 70 ? 'bom' : score < 50 ? 'mau' : 'aviso'}
               />
               <MareStat label={t('analytics.revenue')} value={weekly.revenue != null ? fmtMoney(weekly.revenue) : '—'} />
-              <MareStat label={t('analytics.bookings')} value={weekly.reservas != null ? String(weekly.reservas) : '—'} />
-              <MareStat label={t('analytics.rating')} value={ratingNum > 0 ? `${ratingNum.toFixed(1)} / 5.0` : '—'} />
+              <MareStat label={t('analytics.bookings')} value={weekly.reservas != null ? formatarNumero(weekly.reservas) : '—'} />
+              <MareStat label={t('analytics.avgRating')} value={ratingNum != null ? `${ratingNum.toFixed(1)} / 5.0` : '—'} />
             </div>
           </section>
 
@@ -613,14 +651,16 @@ export default function Analytics() {
           <section className={CARTAO}>
             <h3 className={`${TITULO} mb-4`}>{t('analytics.abandonmentTitle')}</h3>
             {(() => {
-              const views    = mktg?.profile_views || stats?.profile_views || 0;
-              const bookings = resumo?.atual?.num_reservas || 0;
-              const abandonment = views > 0 ? Math.round(((views - bookings) / views) * 100) : null;
+              /* visitas a pagina publica contra as reservas feitas NELA (mesma janela de 30 dias); as
+                 reservas dos outros canais nao entram. Fica sempre entre 0 e 100. */
+              const abandonment = visitas != null && reservasPagina != null && visitas > 0
+                ? Math.min(100, Math.max(0, Math.round(((visitas - reservasPagina) / visitas) * 100)))
+                : null;
               return (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
-                    <MareStat label={t('analytics.profileVisits')} value={views > 0 ? formatarNumero(views) : '—'} />
-                    <MareStat label={t('analytics.completedBookings')} value={bookings > 0 ? String(bookings) : '—'} />
+                    <MareStat label={t('analytics.profileVisits')} value={visitas != null ? formatarNumero(visitas) : '—'} />
+                    <MareStat label={t('analytics.funnelSteps.directBookings')} value={reservasPagina != null ? formatarNumero(reservasPagina) : '—'} />
                     <MareStat
                       label={t('analytics.abandonmentRate')}
                       value={abandonment != null ? `${abandonment}%` : '—'}

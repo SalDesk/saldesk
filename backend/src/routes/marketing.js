@@ -5,12 +5,19 @@ const { encrypt, decrypt } = require('../utils/encrypt');
 const auth  = require('../middleware/auth');
 const reqOp = require('../middleware/requireOperator');
 const requirePlanActive = require('../middleware/requirePlanActive');
+const requirePlano = require('../middleware/requirePlano');
 const { frontendBase } = require('../utils/urls');
 const { metodosDisponiveis } = require('../helpers/metodosPagamento');
 
 router.use(auth);
 router.use(reqOp);
 router.use(requirePlanActive);
+
+/* Marketing e Analises sao do plano Business (FEATURE_PLAN em frontend/src/hooks/usePlan.js). So as
+   rotas dessas paginas ficam bloqueadas: o link de reserva, os QR codes, o codigo do widget e as
+   credenciais de pagamento sao usados por ecras de todos os planos (Menu digital, Servicos,
+   Afiliados, Definicoes) e continuam abertos. */
+const soBusiness = requirePlano('business');
 
 /* Link de reserva */
 router.get('/booking-link', (req, res) => {
@@ -139,7 +146,7 @@ router.get('/payment-settings', async (req, res, next) => {
    profile_views/clicks vem da instrumentacao real de page_views (ver
    trackView em publicController.js); bookings_direct/sources ja existiam
    nas reservas, sem precisar de nenhuma instrumentacao nova. */
-router.get('/stats', async (req, res, next) => {
+router.get('/stats', soBusiness, async (req, res, next) => {
   try {
     const desde = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -194,7 +201,7 @@ router.get('/stats', async (req, res, next) => {
    este operador, para ele acompanhar o proprio progresso -- a recompensa
    em si (ex. 1 mes gratis) continua manual do lado do fundador por agora,
    sem facturacao automatica montada ainda. */
-router.get('/referrals', async (req, res, next) => {
+router.get('/referrals', soBusiness, async (req, res, next) => {
   try {
     const base = 'https://saldesk.cv';
     const referralLink = `${base}/operadores.html?ref=${req.operator.slug}`;

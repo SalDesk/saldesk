@@ -66,11 +66,6 @@ export async function getForecast() {
   return data.data;
 }
 
-export async function getStats() {
-  const { data } = await api.get('/financial/stats');
-  return data.data;
-}
-
 export async function getReceitasManuais() {
   const { data } = await api.get('/financial/receitas-manuais');
   return data.data;

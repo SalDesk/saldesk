@@ -24,6 +24,7 @@ jest.mock('../config/supabase', () => {
     b.gt = (k, v) => { filtros.push((r) => r[k] > v); return b; };
     b.lt = (k, v) => { filtros.push((r) => r[k] < v); return b; };
     b.order = () => b;
+    b.range = () => b; /* financeiro le por paginas de 1000 */
     b.limit = () => b;
     b.insert = (linha) => { inserir = linha; return b; };
     const resolver = () => {
