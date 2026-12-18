@@ -45,10 +45,6 @@ export default function HotelRoomForm({ unit, onSave, onCancel, loading, error }
     capacity:      unit?.capacity      != null ? String(unit.capacity) : '2',
     capacity_kids: meta.capacity_kids  != null ? String(meta.capacity_kids) : '0',
     base_price:    unit?.base_price    != null ? String(unit.base_price) : '',
-    price_low:     meta.price_low      != null ? String(meta.price_low) : '',
-    price_mid:     meta.price_mid      != null ? String(meta.price_mid) : '',
-    price_high:    meta.price_high     != null ? String(meta.price_high) : '',
-    price_peak:    meta.price_peak     != null ? String(meta.price_peak) : '',
     amenities:     meta.amenities      || [],
     included_items: meta.included_items || [],
     important_info: meta.important_info || '',
@@ -84,10 +80,6 @@ export default function HotelRoomForm({ unit, onSave, onCancel, loading, error }
       included_items: form.included_items.filter(it => it.label.trim()),
       important_info: form.important_info || null,
       description:   form.description   || null,
-      price_low:     form.price_low     ? Number(form.price_low)  : null,
-      price_mid:     form.price_mid     ? Number(form.price_mid)  : null,
-      price_high:    form.price_high    ? Number(form.price_high) : null,
-      price_peak:    form.price_peak    ? Number(form.price_peak) : null,
     };
     const displayName = form.number ? `${form.number} — ${form.name}` : form.name;
     onSave({
@@ -141,17 +133,11 @@ export default function HotelRoomForm({ unit, onSave, onCancel, loading, error }
       </div>
 
       <div className={CAIXA_SECAO}>
-        <SectionLabel>{t('unitForm.hotel.seasonPrices')}</SectionLabel>
-        <div className="grid grid-cols-2 gap-3 mb-3">
+        {/* precos por epoca retirados (2026-12-18): nunca entravam no calculo das reservas */}
+        <SectionLabel>{t('unitForm.hotel.nightPrice')}</SectionLabel>
+        <div className="grid grid-cols-2 gap-3">
           <Input label={t('unitForm.hotel.basePrice')} type="number" value={form.base_price} onChange={set('base_price')} min="0" step="0.01" required placeholder="0.00" />
-          <Input label={t('unitForm.hotel.low')} type="number" value={form.price_low}  onChange={set('price_low')}  min="0" step="0.01" placeholder="0.00" />
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <Input label={t('unitForm.hotel.mid')} type="number" value={form.price_mid}  onChange={set('price_mid')}  min="0" step="0.01" placeholder="0.00" />
-          <Input label={t('unitForm.hotel.high')} type="number" value={form.price_high} onChange={set('price_high')} min="0" step="0.01" placeholder="0.00" />
-          <Input label={t('unitForm.hotel.peak')} type="number" value={form.price_peak} onChange={set('price_peak')} min="0" step="0.01" placeholder="0.00" />
-        </div>
-        <p className="text-xs font-body text-n-500 mt-2">{t('unitForm.hotel.seasonNote')}</p>
       </div>
 
       <div className={CAIXA_SECAO}>
