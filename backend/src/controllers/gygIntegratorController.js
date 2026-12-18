@@ -147,6 +147,7 @@
 const axios = require('axios');
 const { avisarNovaReserva } = require('../helpers/avisosReserva');
 const { supabaseAdmin } = require('../config/supabase');
+const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 const {
   verificarDisponibilidade, calcularPreco, parseUnitMeta,
   normalizarHora, ocupacaoSlotsEmLote, diasBloqueadosEmLote,
@@ -700,6 +701,10 @@ async function createBooking(req, res, next) {
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
         .eq('id', holdAntigo.reservation_id);
       antigaCancelada = !errCancelarAntiga;
+      if (antigaCancelada) {
+        cancelarAtribuicoesDaReserva(hold.operator_id, holdAntigo.reservation_id)
+          .catch((e) => console.error('[GYG] Erro ao cancelar atribuicoes da reserva substituida:', e.message));
+      }
       await supabaseAdmin.from('ota_reservation_holds')
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
         .eq('id', holdAntigo.id);
@@ -823,6 +828,9 @@ async function cancelBooking(req, res, next) {
 
     notifyAvailabilityChanged(data.unit_id).catch(() => {});
     cancelarServicosDeParceiroEmFundo(data.operator_id, data.id);
+    /* Guia e condutor deixam de ver o servico */
+    cancelarAtribuicoesDaReserva(data.operator_id, data.id)
+      .catch((e) => console.error('[GYG] Erro ao cancelar atribuicoes da reserva:', e.message));
     supabaseAdmin.from('notifications').insert({
       operator_id:       data.operator_id,
       notification_type: 'cancellation',
