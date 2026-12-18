@@ -21,6 +21,7 @@ import { erroDoServidor } from '../utils/mensagemErro';
 import {
   parseMenuMeta, MENU_CATEGORY_LABELS, MENU_ALLERGEN_LABELS, MENU_DIET_LABELS, ZONE_LABELS,
   fmtMoney, MenuCartPicker, RestaurantReservationSection,
+  nomeNoIdioma, pratosDoMenuNoIdioma, unidadeDoPrecoMenu, destaquesPrimeiro, EtiquetaDestaque,
 } from '../components/restaurant/RestaurantReservationWidget';
 
 const API     = import.meta.env.VITE_API_URL || 'http://localhost:3001/api/v1';
@@ -1286,6 +1287,7 @@ function RestaurantMenuSection({ units, lang, opCurrency, currency, slug }) {
     byCategory[cat].push({ unit: d, meta });
   });
   const categoryOrder = Object.keys(MENU_CATEGORY_LABELS).filter(c => byCategory[c]?.length);
+  Object.keys(byCategory).forEach(c => { byCategory[c] = destaquesPrimeiro(byCategory[c]); });
 
   return (
     <section id="menu" className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
@@ -1324,6 +1326,7 @@ function RestaurantMenuSection({ units, lang, opCurrency, currency, slug }) {
                     )}
                   </div>
                   <div className="p-4 flex-1 flex flex-col">
+                    {meta.featured && <EtiquetaDestaque lang={lang} className="self-start mb-1.5" />}
                     <p className="font-display font-bold text-n-900 text-[15px] mb-1.5 tracking-tight">{name}</p>
                     {desc && <p className="text-xs font-body text-n-500 leading-relaxed mb-3 line-clamp-2">{desc}</p>}
                     <div className="flex-1" />
@@ -1343,7 +1346,7 @@ function RestaurantMenuSection({ units, lang, opCurrency, currency, slug }) {
                     )}
                     <div className="flex items-center justify-between gap-3">
                       <span className="font-mono font-bold text-base text-brand-700">
-                        {fmtPrice(unit.base_price, 'person', opCurrency, currency, lang)}
+                        {fmtPrice(unit.base_price, unidadeDoPrecoMenu(unit), opCurrency, currency, lang)}
                       </span>
                       <button onClick={() => navigate(`/book/${slug}/servico/${unit.id}`)}
                         className="flex items-center gap-1.5 bg-brand-700 text-white text-xs font-body font-bold px-3.5 py-2 rounded-lg hover:bg-brand-600 transition-colors shrink-0">
@@ -1372,14 +1375,14 @@ function RestaurantMenuSection({ units, lang, opCurrency, currency, slug }) {
               return (
                 <div key={t.id} className="bg-white rounded-xl border border-n-100 p-4">
                   <div className="flex items-baseline justify-between gap-3">
-                    <p className="font-display font-bold text-n-900">{t.name}</p>
+                    <p className="font-display font-bold text-n-900">{nomeNoIdioma(t, meta, lang)}</p>
                     <span className="font-display font-bold text-brand-700">
-                      {fmtPrice(t.base_price, 'person', opCurrency, currency, lang)}
+                      {fmtPrice(t.base_price, unidadeDoPrecoMenu(t), opCurrency, currency, lang)}
                     </span>
                   </div>
                   {desc && <p className="text-xs font-body text-n-500 mt-1">{desc}</p>}
                   {items.length > 0 && (
-                    <p className="text-xs font-body text-n-400 mt-1.5">{items.map(i => i.name_pt).join(' · ')}</p>
+                    <p className="text-xs font-body text-n-400 mt-1.5">{pratosDoMenuNoIdioma(items, lang)}</p>
                   )}
                   <button onClick={() => navigate(`/book/${slug}/servico/${t.id}`)}
                     className="mt-2 text-xs font-body font-semibold text-brand-700 hover:underline">
@@ -1503,13 +1506,13 @@ function RestaurantOrderSection({ slug, table, units, lang, opCurrency, currency
             <div className="space-y-1">
               {cartEntries.map(([id, qty]) => (
                 <div key={id} className="flex items-center justify-between text-sm font-body">
-                  <span>{qty}x {unitById[id]?.name}</span>
+                  <span>{qty}x {nomeNoIdioma(unitById[id], parseMenuMeta(unitById[id]), lang)}</span>
                   <span className="text-white/70">{fmtMoney(Number(unitById[id]?.base_price || 0) * qty, opCurrency, currency)}</span>
                 </div>
               ))}
             </div>
             <textarea
-              value={orderNotes} onChange={e => setOrderNotes(e.target.value)} rows={2}
+              value={orderNotes} onChange={e => setOrderNotes(e.target.value)} rows={2} maxLength={500}
               placeholder={lang === 'en' ? 'General notes for the order (optional)' : 'Notas gerais do pedido (opcional)'}
               className="w-full bg-white/10 border border-white/20 text-white placeholder-white/40 rounded-lg px-3 py-2 text-sm font-body focus:outline-none focus:border-sand-400"
             />

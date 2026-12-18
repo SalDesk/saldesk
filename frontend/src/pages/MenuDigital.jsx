@@ -4,6 +4,7 @@ import {
   QrCode, Link, CheckCircle, Copy,
 } from 'lucide-react';
 import { listUnits, createUnit, updateUnit, deleteUnit, updateConectStatus } from '../services/unitsService';
+import { getBookingLink } from '../services/marketingService';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import PageHeader from '../components/layout/PageHeader';
@@ -50,6 +51,14 @@ function parseDishMeta(unit) {
   try { return JSON.parse(unit?.description || '{}'); } catch { return {}; }
 }
 
+/* Um prato ou menu a 0 aparecia "sob consulta" mas podia ser encomendado: o servidor tambem recusa */
+function precoValido(preco) {
+  return Number(preco) > 0;
+}
+
+/* Limite do nome igual ao do servidor */
+const MAX_NOME = 120;
+
 function buildDishPayload(form) {
   const meta = {
     name_en:       form.name_en      || null,
@@ -77,6 +86,7 @@ function buildDishPayload(form) {
 function DishForm({ dish, onSave, onCancel, loading, error }) {
   const t = useT();
   const meta = parseDishMeta(dish);
+  const [erroLocal, setErroLocal] = useState('');
 
   const [form, setForm] = useState({
     name_pt:      dish?.name          || '',
@@ -113,16 +123,19 @@ function DishForm({ dish, onSave, onCancel, loading, error }) {
 
   function handleSubmit(e) {
     e.preventDefault();
+    if (!precoValido(form.price)) { setErroLocal(t('menuDigital.pricePositive')); return; }
+    setErroLocal('');
     onSave(buildDishPayload(form));
   }
+  const erroVisivel = erroLocal || error;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
 
       {/* Nome */}
       <div className="grid grid-cols-2 gap-3">
-        <Input label={t('menuDigital.namePt')} value={form.name_pt} onChange={set('name_pt')} required autoFocus placeholder={t('menuDigital.namePtPlaceholder')} />
-        <Input label={t('menuDigital.nameEn')} value={form.name_en} onChange={set('name_en')} placeholder={t('menuDigital.nameEnPlaceholder')} />
+        <Input label={t('menuDigital.namePt')} value={form.name_pt} onChange={set('name_pt')} required autoFocus maxLength={MAX_NOME} placeholder={t('menuDigital.namePtPlaceholder')} />
+        <Input label={t('menuDigital.nameEn')} value={form.name_en} onChange={set('name_en')} maxLength={MAX_NOME} placeholder={t('menuDigital.nameEnPlaceholder')} />
       </div>
 
       {/* Descricao */}
@@ -136,7 +149,7 @@ function DishForm({ dish, onSave, onCancel, loading, error }) {
         <Select label={t('menuDigital.category')} value={form.category} onChange={set('category')} required>
           {CATEGORIES.map(c => <option key={c.key} value={c.key}>{t(`menuDigital.categories.${c.key}`)}</option>)}
         </Select>
-        <Input label={t('menuDigital.price')} type="number" value={form.price} onChange={set('price')} min="0" step="0.01" required placeholder="0.00" />
+        <Input label={t('menuDigital.price')} type="number" value={form.price} onChange={set('price')} min="0.01" step="0.01" required placeholder="0.00" />
       </div>
 
       {/* Foto */}
@@ -205,7 +218,7 @@ function DishForm({ dish, onSave, onCancel, loading, error }) {
         </div>
       </div>
 
-      {error && <p className="text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">{error}</p>}
+      {erroVisivel && <p className="text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">{erroVisivel}</p>}
 
       <div className="flex gap-3 pt-1">
         <Button type="button" variant="secondary" onClick={onCancel} className="flex-1">{t('menuDigital.cancel')}</Button>
@@ -217,15 +230,17 @@ function DishForm({ dish, onSave, onCancel, loading, error }) {
   );
 }
 
-function TastingMenuForm({ menu, onSave, onCancel, loading }) {
+function TastingMenuForm({ menu, onSave, onCancel, loading, error }) {
   const t = useT();
   const meta = menu ? parseDishMeta(menu) : {};
+  const [erroLocal, setErroLocal] = useState('');
   const [form, setForm] = useState({
     name:       menu?.name        || '',
+    name_en:    meta.name_en      || '',
     price:      menu?.base_price  != null ? String(menu.base_price) : '',
     desc_pt:    meta.desc_pt      || '',
     desc_en:    meta.desc_en      || '',
-    items:      meta.items        || [{ name_pt: '', price: '' }],
+    items:      (meta.items || [{ name_pt: '', price: '' }]).map(it => ({ ...it, name_en: it.name_en || '' })),
     available:  menu ? menu.status !== 'inactive' : true,
   });
 
@@ -238,15 +253,19 @@ function TastingMenuForm({ menu, onSave, onCancel, loading }) {
       return { ...f, items };
     });
   }
-  function addItem()     { setForm(f => ({ ...f, items: [...f.items, { name_pt: '', price: '' }] })); }
+  function addItem()     { setForm(f => ({ ...f, items: [...f.items, { name_pt: '', name_en: '', price: '' }] })); }
   function removeItem(i) { setForm(f => ({ ...f, items: f.items.filter((_, idx) => idx !== i) })); }
 
   function handleSubmit(e) {
     e.preventDefault();
+    if (!precoValido(form.price)) { setErroLocal(t('menuDigital.pricePositive')); return; }
+    setErroLocal('');
+    /* nome e pratos em ingles: o cliente ingles ve-os na pagina publica (sem traducao, o portugues) */
     const meta2 = {
+      name_en:  form.name_en.trim() || null,
       desc_pt:  form.desc_pt  || null,
       desc_en:  form.desc_en  || null,
-      items:    form.items.filter(it => it.name_pt),
+      items:    form.items.filter(it => it.name_pt).map(it => ({ ...it, name_en: (it.name_en || '').trim() || null })),
     };
     onSave({
       name:        form.name || 'Menu Degustação',
@@ -263,9 +282,10 @@ function TastingMenuForm({ menu, onSave, onCancel, loading }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <Input label={t('menuDigital.menuName')} value={form.name} onChange={set('name')} required placeholder={t('menuDigital.menuNamePlaceholder')} autoFocus />
-        <Input label={t('menuDigital.pricePerPerson')} type="number" value={form.price} onChange={set('price')} min="0" step="0.01" required placeholder="0.00" />
+        <Input label={t('menuDigital.menuName')} value={form.name} onChange={set('name')} required maxLength={MAX_NOME} placeholder={t('menuDigital.menuNamePlaceholder')} autoFocus />
+        <Input label={t('menuDigital.menuNameEn')} value={form.name_en} onChange={set('name_en')} maxLength={MAX_NOME} />
       </div>
+      <Input label={t('menuDigital.pricePerPerson')} type="number" value={form.price} onChange={set('price')} min="0.01" step="0.01" required placeholder="0.00" />
       <div className="grid grid-cols-2 gap-3">
         <Textarea label={t('menuDigital.descPt')} value={form.desc_pt} onChange={set('desc_pt')} rows={2} />
         <Textarea label={t('menuDigital.descEn')} value={form.desc_en} onChange={set('desc_en')} rows={2} />
@@ -281,8 +301,9 @@ function TastingMenuForm({ menu, onSave, onCancel, loading }) {
         <div className="space-y-2">
           {form.items.map((item, i) => (
             <div key={i} className="flex gap-2 items-center">
-              <div className="flex-1">
+              <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <Input type="text" value={item.name_pt} onChange={e => setItem(i, 'name_pt', e.target.value)} placeholder={t('menuDigital.dishNamePlaceholder')} />
+                <Input type="text" value={item.name_en} onChange={e => setItem(i, 'name_en', e.target.value)} placeholder={t('menuDigital.dishNameEnPlaceholder')} />
               </div>
               <IconBtn icon={X} label={t('menuDigital.removeDish')} hover={DELETE_HOVER} onClick={() => removeItem(i)} />
             </div>
@@ -294,6 +315,8 @@ function TastingMenuForm({ menu, onSave, onCancel, loading }) {
         <input type="checkbox" checked={form.available} onChange={e => setForm(f => ({ ...f, available: e.target.checked }))} className="w-4 h-4 accent-ocean-700" />
         <span className="text-sm font-body text-n-700">{t('menuDigital.menuAvailable')}</span>
       </label>
+
+      {(erroLocal || error) && <p className="text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">{erroLocal || error}</p>}
 
       <div className="flex gap-3 pt-1">
         <Button type="button" variant="secondary" onClick={onCancel} className="flex-1">{t('menuDigital.cancel')}</Button>
@@ -378,17 +401,51 @@ export default function MenuDigital() {
   const [formLoading, setFormLoading] = useState(false);
   const [formError,   setFormError]   = useState('');
   const [deleteTarget,setDeleteTarget]= useState(null);
+  const [deleteError, setDeleteError] = useState('');
   const [activeTab,   setActiveTab]   = useState('all');
   const [copied,      setCopied]      = useState(false);
+  const [loadError,   setLoadError]   = useState('');
+  const [pageError,   setPageError]   = useState('');
+  const [bookingLink, setBookingLink] = useState('');
 
   async function carregar() {
+    setLoading(true);
+    setLoadError('');
     try {
       const data = await listUnits();
-      setUnits(data.filter(u => u.unit_type === 'menu_item' || u.unit_type === 'tasting_menu') || []);
-    } catch {}
+      setUnits((data || []).filter(u => u.unit_type === 'menu_item' || u.unit_type === 'tasting_menu'));
+    } catch (err) {
+      /* sem a lista, "nenhum prato" seria mentira: mostra-se o erro e um botao para tentar de novo */
+      setLoadError(mensagemErro(err, t, t('menuDigital.loadError')));
+    }
     finally { setLoading(false); }
   }
-  useEffect(() => { carregar(); }, []);
+  useEffect(() => {
+    carregar();
+    /* a ligacao do menu e a da app (a mesma do Marketing), nunca a do site saldesk.cv */
+    getBookingLink()
+      .then(d => setBookingLink(d?.url || (typeof d === 'string' ? d : '')))
+      .catch(() => setBookingLink(''));
+  }, []);
+
+  /* Abrir um formulario ou o aviso de eliminar comeca sempre sem o erro do anterior */
+  function abrirModal(tipo, valor) {
+    setFormError('');
+    setModalType(tipo);
+    setModal(valor);
+  }
+  function fecharModal() {
+    setFormError('');
+    setModal(null);
+  }
+  function abrirEliminar(unit) {
+    setDeleteError('');
+    setDeleteTarget(unit);
+  }
+  function fecharEliminar() {
+    setDeleteError('');
+    setDeleteTarget(null);
+  }
 
   const dishes  = units.filter(u => u.unit_type === 'menu_item');
   const tastings = units.filter(u => u.unit_type === 'tasting_menu');
@@ -411,45 +468,54 @@ export default function MenuDigital() {
         const u = await updateUnit(modal.id, dados);
         setUnits(prev => prev.map(x => x.id === u.id ? u : x));
       }
-      setModal(null);
+      fecharModal();
     } catch (err) { setFormError(mensagemErro(err, t, t('menuDigital.saveError'))); }
     finally { setFormLoading(false); }
   }
 
   async function handleSubmitConect(unit) {
     const next = ['published', 'paused'].includes(unit.conect_status) ? 'draft' : 'pending_review';
+    setPageError('');
     try {
       const updated = await updateConectStatus(unit.id, next);
       setUnits(prev => prev.map(u => (u.id === updated.id ? updated : u)));
-    } catch (err) { console.error(err); }
+    } catch (err) { setPageError(mensagemErro(err, t, t('menuDigital.conectError'))); }
   }
 
+  /* Um prato ja pedido nao se elimina (409 UNIT_IN_USE): o motivo fica no aviso, que nao fecha */
   async function handleDelete() {
     if (!deleteTarget) return;
+    setDeleteError('');
     try {
       await deleteUnit(deleteTarget.id);
       setUnits(prev => prev.filter(u => u.id !== deleteTarget.id));
-    } catch {}
-    finally { setDeleteTarget(null); }
+      fecharEliminar();
+    } catch (err) {
+      setDeleteError(mensagemErro(err, t, t('menuDigital.deleteError')));
+    }
   }
 
   async function handleToggleAvailable(dish) {
     const nextStatus = dish.status === 'inactive' ? 'active' : 'inactive';
+    setPageError('');
     try {
       const u = await updateUnit(dish.id, { status: nextStatus, is_active: nextStatus === 'active' });
       setUnits(prev => prev.map(x => x.id === u.id ? u : x));
-    } catch {}
+    } catch (err) { setPageError(mensagemErro(err, t, t('menuDigital.toggleError'))); }
   }
 
+  const menuUrl = slug ? (bookingLink || `${window.location.origin}/book/${slug}`) : null;
+
   function copyMenuUrl() {
-    if (!slug) return;
-    navigator.clipboard.writeText(`https://saldesk.cv/book/${slug}`).then(() => {
+    if (!menuUrl) return;
+    navigator.clipboard.writeText(menuUrl).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    });
+    }).catch(() => {});
   }
 
   async function downloadQrCode() {
+    setPageError('');
     try {
       const { data } = await api.get('/marketing/qrcode', { responseType: 'blob' });
       const url = URL.createObjectURL(data);
@@ -458,10 +524,8 @@ export default function MenuDigital() {
       a.download = 'qrcode-menu.png';
       a.click();
       URL.revokeObjectURL(url);
-    } catch {}
+    } catch (err) { setPageError(mensagemErro(err, t, t('menuDigital.qrError'))); }
   }
-
-  const menuUrl = slug ? `https://saldesk.cv/book/${slug}` : null;
 
   return (
     <div>
@@ -471,15 +535,22 @@ export default function MenuDigital() {
         subtitle={t('menuDigital.subtitle', { dishes: dishes.length, menus: tastings.length })}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" icon={ChefHat} onClick={() => { setModalType('tasting'); setModal('tasting_create'); }}>
+            <Button variant="secondary" icon={ChefHat} onClick={() => abrirModal('tasting', 'tasting_create')}>
               {t('menuDigital.tastingMenuButton')}
             </Button>
-            <Button icon={Plus} onClick={() => { setModalType('dish'); setModal('create'); }}>
+            <Button icon={Plus} onClick={() => abrirModal('dish', 'create')}>
               {t('menuDigital.newDish')}
             </Button>
           </div>
         }
       />
+
+      {pageError && (
+        <div role="alert" className="mb-4 flex items-start justify-between gap-3 text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">
+          <span>{pageError}</span>
+          <IconBtn icon={X} label={t('common.close')} hover={DELETE_HOVER} onClick={() => setPageError('')} />
+        </div>
+      )}
 
       {/* Category tabs */}
       <div className="mb-6">
@@ -502,12 +573,17 @@ export default function MenuDigital() {
       {/* Dishes grid */}
       {loading ? (
         <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>
+      ) : loadError ? (
+        <div role="alert" className="rounded-[18px] border border-mare-card bg-white mb-8 p-6 flex flex-col items-center gap-3 text-center">
+          <p className="text-sm font-body text-[var(--error)]">{loadError}</p>
+          <Button variant="secondary" onClick={carregar}>{t('menuDigital.retry')}</Button>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-[18px] border border-mare-card bg-white mb-8">
           <EmptyState
             icon={ChefHat}
             title={t('menuDigital.emptyCategory')}
-            action={<Button icon={Plus} onClick={() => { setModalType('dish'); setModal('create'); }}>{t('menuDigital.addDish')}</Button>}
+            action={<Button icon={Plus} onClick={() => abrirModal('dish', 'create')}>{t('menuDigital.addDish')}</Button>}
           />
         </div>
       ) : (
@@ -516,8 +592,8 @@ export default function MenuDigital() {
             <DishCard
               key={dish.id}
               dish={dish}
-              onEdit={d => { setModalType('dish'); setModal(d); }}
-              onDelete={setDeleteTarget}
+              onEdit={d => abrirModal('dish', d)}
+              onDelete={abrirEliminar}
               onToggleAvailable={handleToggleAvailable}
               onSubmitConect={handleSubmitConect}
             />
@@ -541,6 +617,7 @@ export default function MenuDigital() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline gap-2">
                       <p className="font-display font-semibold text-sm text-n-900">{menu.name}</p>
+                      {meta.name_en && <span className="text-xs font-body text-n-400">{meta.name_en}</span>}
                       <span className="font-mono tabular-nums font-bold text-sm text-ocean-700">{eurosDuasCasas(menu.base_price || 0)}</span>
                       {menu.status === 'inactive' && (
                         <Badge variant="default">{t('menuDigital.inactive')}</Badge>
@@ -553,8 +630,8 @@ export default function MenuDigital() {
                     <ConectRow unit={menu} onSubmitConect={handleSubmitConect} />
                   </div>
                   <div className="flex gap-1 shrink-0">
-                    <IconBtn icon={Pencil} label={t('menuDigital.editMenu')} hover={EDIT_HOVER} onClick={() => { setModalType('tasting'); setModal(menu); }} />
-                    <IconBtn icon={Trash2} label={t('menuDigital.deleteMenu')} hover={DELETE_HOVER} onClick={() => setDeleteTarget(menu)} />
+                    <IconBtn icon={Pencil} label={t('menuDigital.editMenu')} hover={EDIT_HOVER} onClick={() => abrirModal('tasting', menu)} />
+                    <IconBtn icon={Trash2} label={t('menuDigital.deleteMenu')} hover={DELETE_HOVER} onClick={() => abrirEliminar(menu)} />
                   </div>
                 </div>
               );
@@ -591,7 +668,7 @@ export default function MenuDigital() {
       {/* Dish modal */}
       <Modal
         open={!!modal && modalType === 'dish'}
-        onClose={() => setModal(null)}
+        onClose={fecharModal}
         title={modal === 'create' ? t('menuDigital.newDish') : t('menuDigital.editDish')}
         size="lg"
         footer={null}
@@ -600,7 +677,7 @@ export default function MenuDigital() {
           <DishForm
             dish={modal !== 'create' ? modal : null}
             onSave={handleSave}
-            onCancel={() => setModal(null)}
+            onCancel={fecharModal}
             loading={formLoading}
             error={formError}
           />
@@ -610,7 +687,7 @@ export default function MenuDigital() {
       {/* Tasting menu modal */}
       <Modal
         open={!!modal && modalType === 'tasting'}
-        onClose={() => setModal(null)}
+        onClose={fecharModal}
         title={modal === 'tasting_create' ? t('menuDigital.newTastingMenu') : t('menuDigital.editMenuTitle')}
         size="md"
         footer={null}
@@ -619,8 +696,9 @@ export default function MenuDigital() {
           <TastingMenuForm
             menu={modal === 'tasting_create' ? null : modal}
             onSave={handleSave}
-            onCancel={() => setModal(null)}
+            onCancel={fecharModal}
             loading={formLoading}
+            error={formError}
           />
         )}
       </Modal>
@@ -628,12 +706,12 @@ export default function MenuDigital() {
       {/* Delete confirm */}
       <Modal
         open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
+        onClose={fecharEliminar}
         title={t('menuDigital.confirmDeleteTitle')}
         size="sm"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>{t('menuDigital.cancel')}</Button>
+            <Button variant="secondary" onClick={fecharEliminar}>{t('menuDigital.cancel')}</Button>
             <Button variant="danger" onClick={handleDelete}>{t('menuDigital.delete')}</Button>
           </>
         }
@@ -641,6 +719,9 @@ export default function MenuDigital() {
         <p className="text-sm font-body text-n-700">
           {t('menuDigital.deleteBefore')} <strong>{deleteTarget?.name}</strong>{t('menuDigital.deleteAfter')}
         </p>
+        {deleteError && (
+          <p role="alert" className="mt-3 text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">{deleteError}</p>
+        )}
       </Modal>
     </div>
   );

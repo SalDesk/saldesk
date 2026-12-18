@@ -12,6 +12,7 @@ const { lerFiltrosDeData, aplicarFiltrosDeData } = require('../helpers/reservati
 const { aoCancelarReservaDoVendedor, aoCancelarReservaDoPrestador } = require('../helpers/cancelamentoParceiro');
 const { verificarViatura } = require('../helpers/viaturaReserva');
 const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
+const { cancelarPrePedidosDaReserva } = require('../helpers/prePedidosReserva');
 
 const STATUS_NOTIFICACAO = {
   confirmed:   (opName) => `A sua reserva com ${opName} foi confirmada.`,
@@ -834,6 +835,12 @@ async function mudarStatus(req, res, next) {
       // Mensagens de WhatsApp ainda por enviar desta reserva deixam de fazer sentido
       cancelarMensagensDaReserva(getOperatorId(req), req.params.id)
         .catch((err) => console.error('[Messaging] Falha a cancelar mensagens da reserva:', err.message));
+    }
+
+    // Restaurante: os pre-pedidos de uma reserva cancelada ou que faltou nao vao para a cozinha
+    if (status === 'cancelled' || status === 'no_show') {
+      await cancelarPrePedidosDaReserva(getOperatorId(req), req.params.id)
+        .catch((err) => console.error('[Pedidos] Erro ao cancelar pre-pedidos da reserva:', err.message));
     }
 
     // Reserva de parceiro: o cliente e o operador vendedor, sem notificacao de viajante

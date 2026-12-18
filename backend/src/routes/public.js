@@ -40,7 +40,7 @@ const { publicInitSisp, publicPaypalClientId, publicCreatePaypalIntent, publicCo
 const { validarVoucherPublico } = require('../controllers/vouchersController');
 const { portalLogin: affiliatePortalLogin } = require('../controllers/affiliatesController');
 const { frontendBase } = require('../utils/urls');
-const { publicLimiter, authLimiter, chatLimiter } = require('../middleware/rateLimiters');
+const { publicLimiter, authLimiter, chatLimiter, pedidoMesaLimiter } = require('../middleware/rateLimiters');
 
 /* ─── Relatório de impacto público ─── */
 router.get('/impact',              getImpact);
@@ -82,7 +82,7 @@ router.get('/:slug/units/:unitId/quote', cotarActividade);
 router.get('/:slug/units/:unitId/quote-stay', cotarEstadia);
 router.post('/:slug/units/:unitId/reviews/:reviewId/helpful', publicLimiter, marcarReviewUtil);
 router.post('/:slug/units/:unitId/call-waiter', publicLimiter, callWaiter);
-router.post('/:slug/units/:unitId/orders', publicLimiter, createOrder);
+router.post('/:slug/units/:unitId/orders', pedidoMesaLimiter, createOrder);
 
 /* ─── Operador individual ─── */
 router.get('/:slug',               getOperador);

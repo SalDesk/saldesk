@@ -11,6 +11,7 @@ import { getAnalyticsStats, getReviewsStats, getMarketingStats } from '../servic
 import { listCustomers } from '../services/customersService';
 import { getResumo, getUnidades } from '../services/financeiroService';
 import { listUnits } from '../services/unitsService';
+import { semItensDoMenu } from '../utils/tiposMenu';
 import PageHeader from '../components/layout/PageHeader';
 import Button from '../components/ui/Button';
 import Table from '../components/ui/Table';
@@ -258,7 +259,8 @@ export default function Analytics() {
       setReviews(rv);
       setStats(st);
       setMktg(mk);
-      setUnits(un || []);
+      /* comparacao de precos: so servicos activos, sem os pratos e menus do restaurante */
+      setUnits(semItensDoMenu(un).filter(u => u.status !== 'inactive'));
       setDesempenho(Array.isArray(des) ? des : []);
 
       const source = st?.customer_origins || buildOrigins(customers);
