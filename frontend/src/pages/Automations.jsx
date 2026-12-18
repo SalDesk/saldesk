@@ -20,6 +20,7 @@ import { useT } from '../i18n';
 import { formatarData } from '../utils/formatoLingua';
 import { mensagemErro } from '../utils/mensagemErro';
 import useAuthStore from '../store/authStore';
+import { tipoPodeAbrir } from '../components/layout/navConfig';
 
 /* Estilo Mare: cartao de pagina, titulo de cartao e figuras */
 const CARTAO = 'bg-white rounded-[18px] border border-mare-card min-w-0';
@@ -519,6 +520,7 @@ function LogsTab({ logs, loading, erro }) {
 
 /* ─────────────────────── Main ─────────────────────── */
 export default function Automations() {
+  const tipoOperador = useAuthStore((st) => st.operator?.operator_type);
   const t = useT();
   const [activeTab,    setActiveTab]    = useState('sequencias');
   const [automations,  setAutomations]  = useState([]);
@@ -574,10 +576,13 @@ export default function Automations() {
           <span className="font-semibold">{t('automations.varsAvailable')}</span>{' '}
           <span className="font-mono break-words">{VARS.map(v => v.key).join(' · ')}</span>
         </p>
-        <p className="text-xs font-body text-ocean-800 mt-1.5">
-          {t('automations.reviewNote')}{' '}
-          <a href="/feedback" className={`font-semibold underline rounded-sm ${FOCO}`}>{t('automations.reviewNoteLink')}</a>.
-        </p>
+        {/* a pagina Feedback (pedido de avaliacao depois do tour) so existe para actividades */}
+        {tipoPodeAbrir('/feedback', tipoOperador) && (
+          <p className="text-xs font-body text-ocean-800 mt-1.5">
+            {t('automations.reviewNote')}{' '}
+            <a href="/feedback" className={`font-semibold underline rounded-sm ${FOCO}`}>{t('automations.reviewNoteLink')}</a>.
+          </p>
+        )}
       </div>
 
       {/* Tabs */}

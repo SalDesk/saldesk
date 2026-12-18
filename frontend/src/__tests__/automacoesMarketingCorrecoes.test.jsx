@@ -84,6 +84,8 @@ describe('Automações', () => {
   });
 
   it('o_antigo_pedido_de_avaliacao_sai_e_ha_um_aviso_para_a_pagina_Feedback', async () => {
+    /* a pagina Feedback e das actividades: so ai aparece o aviso */
+    useAuthStore.setState({ operator: { id: 'op1', slug: 'mar-azul', name: 'Mar Azul', operator_type: 'activity' } });
     montarAutomacoes();
     await screen.findByText(T_EMAIL);
     expect(screen.queryByText('D+1 — Pedido de avaliação')).toBeNull();
