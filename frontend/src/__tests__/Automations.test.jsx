@@ -6,6 +6,7 @@ import {
 } from '../services/automationsService';
 
 import useUiStore from '../store/uiStore';
+import useAuthStore from '../store/authStore';
 import AutomationCard from '../components/automations/AutomationCard';
 import AutomationForm from '../components/automations/AutomationForm';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
@@ -34,6 +35,8 @@ let spyErr; let spyWarn;
 beforeEach(() => {
   spyErr = vi.spyOn(console, 'error').mockImplementation(() => {});
   spyWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  /* a nota do pedido de avaliacao (pagina Feedback) e das actividades */
+  useAuthStore.setState({ operator: { id: 'op1', operator_type: 'activity' } });
   listAutomations.mockReset().mockResolvedValue([A1, A2, A3, A9]);
   getLogsAll.mockReset().mockResolvedValue([]);
   [createAutomation, updateAutomation, toggleAutomation].forEach(f => f.mockReset());
@@ -79,6 +82,14 @@ describe('Automações: lista de sequências', () => {
     expect(screen.getByText('Variáveis disponíveis:').parentElement.textContent).toContain('{nome_cliente} · {nome_tour} · {data} · {hora} · {guia} · {ponto_encontro} · {link_reserva}');
     const aviso = screen.getByText(/O pedido de avaliação depois do tour é enviado/);
     expect(within(aviso).getByRole('link', { name: 'Feedback' })).toHaveAttribute('href', '/feedback');
+  });
+
+  it('noutros tipos de operador nao mostra a nota nem o link para a pagina Feedback (so existe para actividades)', async () => {
+    useAuthStore.setState({ operator: { id: 'op1', operator_type: 'hotel' } });
+    await montar();
+    expect(screen.getByText('Variáveis disponíveis:')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Feedback' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/pedido de avaliação depois do tour/)).not.toBeInTheDocument();
   });
 
   it('encontra_a_automacao_por_tipo_canal_e_dias', async () => {
