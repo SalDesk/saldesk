@@ -951,9 +951,11 @@ it('mesa: o máximo de pessoas não pode ser menor que o mínimo', () => {
   expect(onSave).not.toHaveBeenCalled();
 });
 
-it('quarto: avisa que os preços por época ainda não entram nas reservas', () => {
+it('quarto: sem preços por época (retirados por decisão do dono; nunca entravam nas reservas)', () => {
   renderForm('hotel');
-  expect(screen.getByText(/ainda não entram no cálculo das reservas/)).toBeInTheDocument();
+  expect(screen.getByText('Preço por noite')).toBeInTheDocument();
+  ['Época baixa', 'Época média', 'Época alta', 'Pico'].forEach((e) => expect(screen.queryByLabelText(e)).toBeNull());
+  expect(screen.queryByText(/ainda não entram no cálculo das reservas/)).toBeNull();
 });
 
 /* ---------- Quarto de hotel ---------- */
@@ -962,7 +964,6 @@ describe('HotelRoomForm', () => {
   const META_QUARTO_VAZIA = {
     number: null, name: 'Ocean View', floor: null, view: 'Mar', capacity_kids: 0,
     amenities: [], included_items: [], important_info: null, description: null,
-    price_low: null, price_mid: null, price_high: null, price_peak: null,
   };
 
   it('mínimo válido: nome e preço base; capacidade 2 e 0 crianças por omissao', () => {
@@ -1031,10 +1032,6 @@ describe('HotelRoomForm', () => {
     fireEvent.click(screen.getByLabelText('TV'));
     fireEvent.click(screen.getByLabelText('TV'));
     escrever(campo('Preço base'), '95.5');
-    escrever(campo('Época baixa'), '70');
-    escrever(campo('Época média'), '85');
-    escrever(campo('Época alta'), '110');
-    escrever(campo('Pico'), '150.25');
     escrever(porPlaceholder('Descrição do quarto...'), 'Quarto com varanda');
     fireEvent.click(botao('Adicionar item incluído'));
     fireEvent.click(botao('Adicionar item não incluído'));
@@ -1059,10 +1056,6 @@ describe('HotelRoomForm', () => {
         included_items: [{ label: 'Pequeno-almoço', included: true }],
         important_info: 'Check-in 14h',
         description: 'Quarto com varanda',
-        price_low: 70,
-        price_mid: 85,
-        price_high: 110,
-        price_peak: 150.25,
       }),
       unit_type: 'Suite',
       base_price: 95.5,
@@ -1076,16 +1069,16 @@ describe('HotelRoomForm', () => {
     });
   });
 
-  it('crianças vazio grava 0, preço "0" grava 0 e preço vazio grava null', () => {
+  it('crianças vazio grava 0 e preço "0" grava 0', () => {
     const { onSave } = renderForm('hotel');
     escrever(campo('Nome'), 'Quarto');
     escrever(campo('Preço base'), '0');
     escrever(campo('Crianças'), '');
-    escrever(campo('Época baixa'), '0');
     fireEvent.click(botao('Criar quarto'));
     const r = guardar(onSave);
     expect(r.base_price).toBe(0);
-    expect(JSON.parse(r.description)).toMatchObject({ capacity_kids: 0, price_low: 0, price_mid: null });
+    expect(JSON.parse(r.description)).toMatchObject({ capacity_kids: 0 });
+    expect(JSON.parse(r.description)).not.toHaveProperty('price_low');
   });
 
   it('sem número o nome fica só o nome', () => {
@@ -1143,10 +1136,6 @@ describe('HotelRoomForm', () => {
       expect(screen.getByLabelText('Cofre').checked).toBe(true);
       expect(screen.getByLabelText('TV').checked).toBe(false);
       expect(campo('Preço base').value).toBe('55');
-      expect(campo('Época baixa').value).toBe('50');
-      expect(campo('Época média').value).toBe('60');
-      expect(campo('Época alta').value).toBe('70');
-      expect(campo('Pico').value).toBe('0');
       expect(porPlaceholder('Descrição do quarto...').value).toBe('Quarto amplo');
       expect(porPlaceholder('Ex: Pequeno-almoço').value).toBe('Wifi');
       expect(porPlaceholder('Ex: Check-in a partir das 14h, check-out até às 12h.').value).toBe('Check-in 14h');
@@ -1174,10 +1163,6 @@ describe('HotelRoomForm', () => {
           included_items: [{ label: 'Wifi', included: true }],
           important_info: 'Check-in 14h',
           description: 'Quarto amplo',
-          price_low: 50,
-          price_mid: 60,
-          price_high: 70,
-          price_peak: 0,
         }),
         unit_type: 'Suite',
         base_price: 55,
@@ -2135,8 +2120,8 @@ describe('HotelRoomForm com o design system', () => {
   it('os campos tem a etiqueta por cima', () => {
     renderForm('hotel');
     temEtiquetaPorCima([
-      'Número', 'Nome', 'Tipo', 'Andar', 'Vista', 'Adultos', 'Crianças', 'Preço base', 'Época baixa',
-      'Época média', 'Época alta', 'Pico', 'ID produto GetYourGuide',
+      'Número', 'Nome', 'Tipo', 'Andar', 'Vista', 'Adultos', 'Crianças', 'Preço base',
+      'ID produto GetYourGuide',
     ]);
   });
 
@@ -2144,7 +2129,6 @@ describe('HotelRoomForm com o design system', () => {
     const { onSave } = renderForm('hotel');
     escrever(campo('Nome'), 'Suite');
     escrever(campo('Preço base'), '90');
-    escrever(campo('Época alta'), '120');
     fireEvent.click(botao('Adicionar item incluído'));
     fireEvent.click(botao('Adicionar item incluído'));
     escrever(screen.getByLabelText('Item 1'), 'Pequeno-almoço');
@@ -2158,7 +2142,7 @@ describe('HotelRoomForm com o design system', () => {
     const meta = JSON.parse(gravado.description);
     expect(meta.included_items).toEqual([{ label: 'Pequeno-almoço', included: true }]);
     expect(meta.amenities).toEqual(['Jacuzzi', 'WiFi']);
-    expect(meta.price_high).toBe(120);
+    expect(meta).not.toHaveProperty('price_high');
     expect(gravado.base_price).toBe(90);
   });
 });
@@ -2288,9 +2272,9 @@ describe('formulários de unidade em inglês', () => {
 
   it('quarto: etiquetas, listas e botões em inglês, sem português nem chaves cruas', () => {
     renderForm('hotel', { unit: { id: 'u1', name: '101 — Suite', unit_type: 'Suite', status: 'active', capacity: 2, base_price: 50, description: '{}' } });
-    ['Number', 'Name', 'Type', 'Floor', 'View', 'Adults', 'Children', 'Base price', 'Low season', 'Mid season', 'High season', 'Peak']
+    ['Number', 'Name', 'Type', 'Floor', 'View', 'Adults', 'Children', 'Base price']
       .forEach(texto => expect(campo(texto)).toBeInTheDocument());
-    ['Identification', 'Capacity', 'Amenities', 'Prices by season (€ / night)', 'Description', "What's included", 'Important information (optional)', 'Status']
+    ['Identification', 'Capacity', 'Amenities', 'Price per night', 'Description', "What's included", 'Important information (optional)', 'Status']
       .forEach(texto => expect(screen.getByText(texto)).toBeInTheDocument());
     expect(screen.getAllByText('Photos').length).toBeGreaterThanOrEqual(1);
     expect(opcoes(campo('View')).map(o => o[1])).toEqual(['Sea', 'Garden', 'Pool', 'City', 'No view']);
