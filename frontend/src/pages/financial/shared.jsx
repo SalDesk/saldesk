@@ -50,6 +50,7 @@ export function rotuloEstadoPagamento(estado, t) {
 export function rotuloCanal(canal, t) {
   if (canal === 'direct' || canal === 'public') return t('financial.sources.direct');
   if (canal === 'manual') return t('financial.sources.manual');
+  if (canal === 'table_orders') return t('financial.sources.tableOrders');
   return MARCAS_CANAL[canal] || canal || '—';
 }
 

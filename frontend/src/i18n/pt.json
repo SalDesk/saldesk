@@ -2753,9 +2753,11 @@
     },
     "sources": {
       "direct": "Directa",
-      "manual": "Manual"
+      "manual": "Manual",
+      "tableOrders": "Pedidos à mesa"
     },
     "bookingsCount": "{{n}} reserva(s)",
+    "ordersCount": "{{n}} pedido(s)",
     "noData": "Sem dados",
     "noDataPeriod": "Sem dados para o período seleccionado",
     "noServiceData": "Sem dados de serviços",

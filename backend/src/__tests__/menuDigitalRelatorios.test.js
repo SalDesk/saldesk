@@ -3,7 +3,7 @@
    taxa de ocupacao ou na lista "por servico" do Financeiro. */
 jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 
-const mockBD = { units: [], reservations: [], manual_revenues: [], blocked_dates: [], operators: [] };
+const mockBD = { units: [], reservations: [], manual_revenues: [], blocked_dates: [], operators: [], orders: [] };
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     const filtros = [];
@@ -12,6 +12,7 @@ jest.mock('../config/supabase', () => {
     b.eq = (k, v) => { filtros.push((r) => r[k] === v); return b; };
     b.neq = (k, v) => { filtros.push((r) => r[k] !== v); return b; };
     b.in = (k, vs) => { filtros.push((r) => vs.includes(r[k])); return b; };
+    b.is = (k, v) => { filtros.push((r) => (r[k] ?? null) === v); return b; };
     b.not = (k, op, lista) => {
       const vs = String(lista).replace(/[()]/g, '').split(',');
       filtros.push((r) => !vs.includes(r[k]));

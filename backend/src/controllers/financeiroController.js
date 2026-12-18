@@ -47,6 +47,35 @@ function fetchReceitasManuais(operatorId, inicio, fim) {
     .order('id'));
 }
 
+/* Pedidos feitos a mesa pelo menu digital (decisao do dono, 2026-12-18): contam como receita os
+   entregues sem reserva, no dia de Cabo Verde (UTC-1) em que foram feitos. Os pre-pedidos de uma
+   reserva (reservation_id) ja estao no total da reserva e nunca contam outra vez. So os restaurantes
+   tem pedidos: nos outros tipos nem se le a tabela. */
+const CANAL_PEDIDOS_MESA = 'table_orders';
+function diaSeguinte(dia) {
+  const d = new Date(`${dia}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+/* Dia de Cabo Verde (AAAA-MM-DD) de um instante */
+function diaCaboVerde(instante) {
+  return new Date(Date.parse(instante) - 3600000).toISOString().slice(0, 10);
+}
+async function fetchPedidosMesa(operatorId, inicio, fim, tipoOperador) {
+  if (tipoOperador !== 'restaurant') return [];
+  const linhas = await todasAsLinhas(() => supabaseAdmin
+    .from('orders')
+    .select('id, unit_id, total_price, created_at')
+    .eq('operator_id', operatorId)
+    .eq('status', 'delivered')
+    .is('reservation_id', null)
+    .gte('created_at', `${inicio}T00:00:00-01:00`)
+    .lt('created_at', `${diaSeguinte(fim)}T00:00:00-01:00`)
+    .order('id'));
+  return linhas.map((p) => ({ ...p, dia: diaCaboVerde(p.created_at) }));
+}
+const somaPedidos = (pedidos) => arred(pedidos.reduce((s, p) => s + Number(p.total_price || 0), 0));
+
 function fetchDespesas(operatorId, inicio, fim) {
   return todasAsLinhas(() => supabaseAdmin
     .from('expenses')
@@ -66,12 +95,15 @@ async function resumo(req, res, next) {
 
     const prev = calcularPeriodoAnterior(inicio, fim);
 
-    const [unidadesRes, reservasAtual, reservasAnterior, manuaisAtual, manuaisAnterior] = await Promise.all([
+    const tipo = req.operator.operator_type;
+    const [unidadesRes, reservasAtual, reservasAnterior, manuaisAtual, manuaisAnterior, pedidosAtual, pedidosAnterior] = await Promise.all([
       supabaseAdmin.from('units').select('id, unit_type, capacity').eq('operator_id', req.operator.id).eq('status', 'active'),
       fetchReservas(req.operator.id, inicio, fim),
       fetchReservas(req.operator.id, prev.inicio, prev.fim),
       fetchReceitasManuais(req.operator.id, inicio, fim),
       fetchReceitasManuais(req.operator.id, prev.inicio, prev.fim),
+      fetchPedidosMesa(req.operator.id, inicio, fim, tipo),
+      fetchPedidosMesa(req.operator.id, prev.inicio, prev.fim, tipo),
     ]);
 
     if (unidadesRes.error) throw unidadesRes.error;
@@ -90,8 +122,11 @@ async function resumo(req, res, next) {
        -- essas metricas sao calculadas so a partir de reservas reais. */
     atual.receita_manual    = arred(manuaisAtual.reduce((s, r) => s + emEur(r.amount, r.currency), 0));
     anterior.receita_manual = arred(manuaisAnterior.reduce((s, r) => s + emEur(r.amount, r.currency), 0));
-    atual.receita    = arred(atual.receita    + atual.receita_manual);
-    anterior.receita = arred(anterior.receita + anterior.receita_manual);
+    /* Pedidos a mesa: tambem so no total (nao sao reservas nem ocupam a mesa) */
+    atual.receita_pedidos    = somaPedidos(pedidosAtual);
+    anterior.receita_pedidos = somaPedidos(pedidosAnterior);
+    atual.receita    = arred(atual.receita    + atual.receita_manual    + atual.receita_pedidos);
+    anterior.receita = arred(anterior.receita + anterior.receita_manual + anterior.receita_pedidos);
 
     const directasLista = reservasAtual.filter((r) => contaComoReceita(r, inicio, fim) && CANAIS_DIRECTOS.includes(r.source));
     const directas = directasLista.length;
@@ -127,20 +162,21 @@ async function receita(req, res, next) {
       return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
-    const [{ data: reservas }, manuais] = await Promise.all([
-      supabaseAdmin
+    const [reservas, manuais, pedidos] = await Promise.all([
+      todasAsLinhas(() => supabaseAdmin
         .from('reservations')
         .select('check_in, total_price')
         .eq('operator_id', req.operator.id)
         .in('status', ESTADOS_RECEITA)
         .gte('check_in', inicio)
         .lte('check_in', fim)
-        .order('check_in'),
+        .order('id')),
       fetchReceitasManuais(req.operator.id, inicio, fim),
+      fetchPedidosMesa(req.operator.id, inicio, fim, req.operator.operator_type),
     ]);
 
     const grupos = {};
-    for (const r of reservas || []) {
+    for (const r of reservas) {
       const chave = bucketKey(r.check_in, granularidade);
       if (!grupos[chave]) grupos[chave] = { periodo: chave, receita: 0, num_reservas: 0 };
       grupos[chave].receita += Number(r.total_price || 0);
@@ -150,6 +186,12 @@ async function receita(req, res, next) {
       const chave = bucketKey(m.date, granularidade);
       if (!grupos[chave]) grupos[chave] = { periodo: chave, receita: 0, num_reservas: 0 };
       grupos[chave].receita += emEur(m.amount, m.currency);
+    }
+    /* pedidos a mesa: so receita, nao sao reservas */
+    for (const p of pedidos) {
+      const chave = bucketKey(p.dia, granularidade);
+      if (!grupos[chave]) grupos[chave] = { periodo: chave, receita: 0, num_reservas: 0 };
+      grupos[chave].receita += Number(p.total_price || 0);
     }
 
     const resultado = Object.values(grupos)
@@ -163,8 +205,9 @@ async function receita(req, res, next) {
 }
 
 /* Receita, reservas e ocupacao de cada unidade activa no periodo (as mesmas regras do resumo;
-   nas actividades a ocupacao pesa as pessoas pela capacidade da unidade) */
-function porUnidade(unidadesLista, reservas, inicio, fim, tipoOperador) {
+   nas actividades a ocupacao pesa as pessoas pela capacidade da unidade). Os pedidos a mesa somam-se a
+   receita da mesa, sem contar como reservas nem ocupar a mesa. */
+function porUnidade(unidadesLista, reservas, inicio, fim, tipoOperador, pedidos = []) {
   const dias = diasDoPeriodo(inicio, fim);
   return unidadesLista.map((unit) => {
     const reservasUnit = reservas.filter((r) => r.unit_id === unit.id);
@@ -172,10 +215,11 @@ function porUnidade(unidadesLista, reservas, inicio, fim, tipoOperador) {
     const diasOcupados = dias.reduce(
       (s, d) => s + fracaoOcupada(reservasUnit, d, { tipoOperador, capacidade: unit.capacity }), 0,
     );
+    const receitaPedidos = somaPedidos(pedidos.filter((p) => p.unit_id === unit.id));
     return {
       id: unit.id, name: unit.name, unit_type: unit.unit_type,
       num_reservas: contadas.length,
-      receita: arred(contadas.reduce((s, r) => s + Number(r.total_price || 0), 0)),
+      receita: arred(contadas.reduce((s, r) => s + Number(r.total_price || 0), 0) + receitaPedidos),
       taxa_ocupacao: dias.length ? Math.min(100, Math.round((diasOcupados / dias.length) * 100)) : 0,
     };
   }).sort((a, b) => b.receita - a.receita);
@@ -188,13 +232,15 @@ async function unidades(req, res, next) {
       return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
-    const [unidadesRes, reservasRes] = await Promise.all([
+    const tipo = req.operator.operator_type;
+    const [unidadesRes, reservasRes, pedidos] = await Promise.all([
       supabaseAdmin.from('units').select('id, name, unit_type, capacity').eq('operator_id', req.operator.id).eq('status', 'active'),
       fetchReservas(req.operator.id, inicio, fim),
+      fetchPedidosMesa(req.operator.id, inicio, fim, tipo),
     ]);
     if (unidadesRes.error) throw unidadesRes.error;
 
-    return res.json({ data: porUnidade(semItensDoMenu(unidadesRes.data), reservasRes, inicio, fim, req.operator.operator_type), message: 'Performance por unidade' });
+    return res.json({ data: porUnidade(semItensDoMenu(unidadesRes.data), reservasRes, inicio, fim, tipo, pedidos), message: 'Performance por unidade' });
   } catch (err) {
     next(err);
   }
@@ -250,7 +296,10 @@ async function canais(req, res, next) {
       return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
-    const reservas = await fetchReservas(req.operator.id, inicio, fim);
+    const [reservas, pedidos] = await Promise.all([
+      fetchReservas(req.operator.id, inicio, fim),
+      fetchPedidosMesa(req.operator.id, inicio, fim, req.operator.operator_type),
+    ]);
     const contadas = reservas.filter((r) => contaComoReceita(r, inicio, fim));
 
     const mapa = {};
@@ -265,6 +314,13 @@ async function canais(req, res, next) {
       .map((c) => ({ ...c, receita: arred(c.receita) }))
       .sort((a, b) => b.num_reservas - a.num_reservas);
 
+    /* Pedidos a mesa: uma entrada propria, com 0 reservas (a quota de directas e o donut "de onde
+       vem as reservas" contam so reservas) e o numero de pedidos a parte */
+    const receitaPedidos = somaPedidos(pedidos);
+    if (receitaPedidos > 0) {
+      resultado.push({ source: CANAL_PEDIDOS_MESA, num_reservas: 0, num_pedidos: pedidos.length, receita: receitaPedidos });
+    }
+
     return res.json({ data: resultado, message: 'Distribuicao por canal' });
   } catch (err) {
     next(err);
@@ -272,9 +328,9 @@ async function canais(req, res, next) {
 }
 
 /* Tudo o que o Excel e o PDF mostram, com as mesmas regras do ecra: reservas com servico no periodo
-   (a lista mostra todas; os totais so as que contam), receitas manuais e despesas em euros. */
+   (a lista mostra todas; os totais so as que contam), receitas manuais, pedidos a mesa e despesas em euros. */
 async function dadosRelatorio(operatorId, inicio, fim, tipoOperador) {
-  const [reservasRes, unidadesRes, manuais, despesasLista] = await Promise.all([
+  const [reservasRes, unidadesRes, manuais, despesasLista, pedidos] = await Promise.all([
     supabaseAdmin
       .from('reservations')
       .select('*, units(name, unit_type)')
@@ -289,12 +345,14 @@ async function dadosRelatorio(operatorId, inicio, fim, tipoOperador) {
       .eq('status', 'active'),
     fetchReceitasManuais(operatorId, inicio, fim),
     fetchDespesas(operatorId, inicio, fim),
+    fetchPedidosMesa(operatorId, inicio, fim, tipoOperador),
   ]);
 
   const reservas = reservasRes.data || [];
   const reservasContadas = reservas.filter((r) => contaComoReceita(r, inicio, fim));
   const receitaReservas = arred(reservasContadas.reduce((s, r) => s + Number(r.total_price || 0), 0));
   const receitaManual = arred(manuais.reduce((s, m) => s + emEur(m.amount, m.currency), 0));
+  const receitaPedidos = somaPedidos(pedidos);
   const despesas = arred(despesasLista.reduce((s, d) => s + emEur(d.amount, d.currency), 0));
 
   return {
@@ -302,10 +360,11 @@ async function dadosRelatorio(operatorId, inicio, fim, tipoOperador) {
     reservasContadas,
     receitaReservas,
     receitaManual,
-    receitaTotal: arred(receitaReservas + receitaManual),
+    receitaPedidos,
+    receitaTotal: arred(receitaReservas + receitaManual + receitaPedidos),
     despesas,
     directas: reservasContadas.filter((r) => CANAIS_DIRECTOS.includes(r.source)).length,
-    porUnidade: porUnidade(semItensDoMenu(unidadesRes.data), reservas, inicio, fim, tipoOperador),
+    porUnidade: porUnidade(semItensDoMenu(unidadesRes.data), reservas, inicio, fim, tipoOperador, pedidos),
     manuais,
     despesasLista,
   };
@@ -403,6 +462,7 @@ async function exportExcel(req, res, next) {
       { metrica: 'Reservas confirmadas', valor: d.reservasContadas.length },
       { metrica: 'Receita de reservas (€)', valor: d.receitaReservas },
       { metrica: 'Receitas manuais (€)', valor: d.receitaManual },
+      ...(req.operator.operator_type === 'restaurant' ? [{ metrica: 'Pedidos à mesa (€)', valor: d.receitaPedidos }] : []),
       { metrica: 'Receita total (€)', valor: d.receitaTotal },
       { metrica: 'Despesas (€)', valor: d.despesas },
       { metrica: 'Reservas directas', valor: d.directas },
@@ -448,6 +508,7 @@ async function exportPdf(req, res, next) {
     const summary = [
       ['Receita de reservas (confirmadas)', eur(d.receitaReservas)],
       ['Receitas manuais', eur(d.receitaManual)],
+      ...(req.operator.operator_type === 'restaurant' ? [['Pedidos à mesa', eur(d.receitaPedidos)]] : []),
       ['Receita total', eur(d.receitaTotal)],
       ['Despesas', eur(d.despesas)],
       ['Reservas confirmadas', String(d.reservasContadas.length)],

@@ -1390,9 +1390,11 @@
     },
     "sources": {
       "direct": "Direkt",
-      "manual": "Manuell"
+      "manual": "Manuell",
+      "tableOrders": "Bestellungen am Tisch"
     },
     "bookingsCount": "{{n}} Buchung(en)",
+    "ordersCount": "{{n}} Bestellung(en)",
     "noData": "Keine Daten",
     "noDataPeriod": "Keine Daten für den gewählten Zeitraum",
     "noServiceData": "Keine Leistungsdaten",
