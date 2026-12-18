@@ -5,6 +5,7 @@ const {
   parseUnitMeta, hojeEHoraCaboVerde, slotJaComecou, normalizarHora,
 } = require('./bookingHelpers');
 const { padraoEmail, mesmoEmail } = require('./emailPadrao');
+const { criarAviso, textoAviso } = require('./textosAvisos');
 
 const MINUTOS_RETENCAO = 30;
 
@@ -71,15 +72,16 @@ async function expirarReservasNaoPagas(supabase, agora = new Date()) {
     .eq('payment_status', 'pending')
     .in('payment_method', ['paypal', 'sisp'])
     .lt('hold_expires_at', agora.toISOString())
-    .select('id, operator_id, customer_name, units(name)');
+    .select('id, operator_id, customer_name, units(name), operators(language)');
   if (error) throw error;
 
   const expiradas = data || [];
   for (const r of expiradas) {
-    const { error: errNotif } = await supabase.from('notifications').insert({
-      operator_id: r.operator_id,
-      notification_type: 'payment_not_completed',
-      content: `Pagamento não concluído — ${r.customer_name} — ${r.units?.name || ''}`,
+    const { error: errNotif } = await criarAviso(supabase, {
+      operador: { id: r.operator_id, language: r.operators?.language },
+      tipo: 'payment_not_completed',
+      chave: 'pagamento_nao_concluido',
+      params: { cliente: r.customer_name, unidade: r.units?.name || '' },
       link: `/reservas/${r.id}`,
     });
     if (errNotif) console.error('[LugarRetido] Falha ao criar notificação:', errNotif.message);
@@ -211,7 +213,7 @@ async function decidirPagamento(supabase, reservationId, agora, podeRepetir) {
    porque entrou dinheiro novo. Nunca lanca. */
 async function registarPagoSemLugar(supabase, reservationId, { metodo, valor, campos = {} } = {}) {
   try {
-    const colunas = '*, units(name), operators(name, email)';
+    const colunas = '*, units(name), operators(name, email, language)';
     let { data: reserva, error } = await supabase
       .from('reservations')
       .update({
@@ -233,11 +235,14 @@ async function registarPagoSemLugar(supabase, reservationId, { metodo, valor, ca
       return;
     }
 
-    const texto = `Pagamento recebido mas o lugar já foi ocupado — reembolsar ou remarcar — ${reserva.customer_name} — ${reserva.units?.name || ''}`;
-    const { error: errNotif } = await supabase.from('notifications').insert({
-      operator_id: reserva.operator_id,
-      notification_type: 'paid_after_expiry',
-      content: texto,
+    // A notificacao vai na lingua do operador; o email continua em portugues
+    const paramsAviso = { cliente: reserva.customer_name, unidade: reserva.units?.name || '' };
+    const texto = textoAviso('pago_sem_lugar', paramsAviso, 'pt');
+    const { error: errNotif } = await criarAviso(supabase, {
+      operador: { id: reserva.operator_id, language: reserva.operators?.language },
+      tipo: 'paid_after_expiry',
+      chave: 'pago_sem_lugar',
+      params: paramsAviso,
       link: `/reservas/${reserva.id}`,
     });
     if (errNotif) console.error('[LugarRetido] Falha ao criar notificação:', errNotif.message);
@@ -265,7 +270,7 @@ async function registarPagamentoDuplicado(supabase, reservationId, { metodo, val
   try {
     const { data: reserva, error } = await supabase
       .from('reservations')
-      .select('*, units(name), operators(name, email)')
+      .select('*, units(name), operators(name, email, language)')
       .eq('id', reservationId)
       .maybeSingle();
     if (error) throw error;
@@ -275,10 +280,11 @@ async function registarPagamentoDuplicado(supabase, reservationId, { metodo, val
     }
 
     const assunto = 'Pagamento em duplicado recebido — reembolsar';
-    const { error: errNotif } = await supabase.from('notifications').insert({
-      operator_id: reserva.operator_id,
-      notification_type: 'duplicate_payment',
-      content: `${assunto} — ${reserva.customer_name} — ${reserva.units?.name || ''} (${referencia})`,
+    const { error: errNotif } = await criarAviso(supabase, {
+      operador: { id: reserva.operator_id, language: reserva.operators?.language },
+      tipo: 'duplicate_payment',
+      chave: 'pagamento_duplicado',
+      params: { cliente: reserva.customer_name, unidade: reserva.units?.name || '', referencia },
       link: `/reservas/${reserva.id}`,
     });
     if (errNotif) console.error('[LugarRetido] Falha ao criar notificação:', errNotif.message);

@@ -12,7 +12,8 @@ const { lerFiltrosDeData, aplicarFiltrosDeData } = require('../helpers/reservati
 const { aoCancelarReservaDoVendedor, aoCancelarReservaDoPrestador } = require('../helpers/cancelamentoParceiro');
 const { verificarViatura } = require('../helpers/viaturaReserva');
 const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
-const { cancelarPrePedidosDaReserva } = require('../helpers/prePedidosReserva');
+const { cancelarPrePedidosDaReserva, entregarPrePedidosDaReserva } = require('../helpers/prePedidosReserva');
+const { criarAviso } = require('../helpers/textosAvisos');
 
 const STATUS_NOTIFICACAO = {
   confirmed:   (opName) => `A sua reserva com ${opName} foi confirmada.`,
@@ -294,16 +295,6 @@ async function criar(req, res, next) {
       });
     }
 
-    // Notificacao para o operador
-    supabaseAdmin.from('notifications').insert({
-      operator_id:        getOperatorId(req),
-      notification_type:  'new_booking',
-      content:             `Nova reserva de ${customer_name} — ${unit.name}`,
-      link:                `/reservas/${data.id}`,
-    }).then(({ error: notifErr }) => {
-      if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
-    });
-
     // Disponibilidade mudou -- avisa os canais OTA ja, nao esperar pelo cron
     dispararSyncImediato(getOperatorId(req));
 
@@ -316,6 +307,17 @@ async function criar(req, res, next) {
 
     const idioma = operatorData?.language || 'pt';
     const currency = operatorData?.currency || 'EUR';
+
+    // Notificacao para o operador, na lingua dele (sem lingua fica em portugues)
+    criarAviso(supabaseAdmin, {
+      operador: { id: getOperatorId(req), language: idioma },
+      tipo: 'new_booking',
+      chave: 'nova_reserva',
+      params: { cliente: customer_name, unidade: unit.name },
+      link: `/reservas/${data.id}`,
+    }).then(({ error: notifErr }) => {
+      if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
+    });
 
     /* Local/hora de recolha -- so faz sentido para actividades (passeios com
        recolha no alojamento), e so quando o hotel foi mesmo recolhido (ex.
@@ -841,6 +843,11 @@ async function mudarStatus(req, res, next) {
     if (status === 'cancelled' || status === 'no_show') {
       await cancelarPrePedidosDaReserva(getOperatorId(req), req.params.id)
         .catch((err) => console.error('[Pedidos] Erro ao cancelar pre-pedidos da reserva:', err.message));
+    }
+    // ...e os de uma reserva terminada que ficaram por acabar passam a entregues (nunca trava o check-out)
+    if (status === 'checked_out') {
+      await entregarPrePedidosDaReserva(getOperatorId(req), req.params.id)
+        .catch((err) => console.error('[Pedidos] Erro ao entregar pre-pedidos da reserva:', err.message));
     }
 
     // Reserva de parceiro: o cliente e o operador vendedor, sem notificacao de viajante

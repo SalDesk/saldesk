@@ -240,6 +240,17 @@ describe('envio publico pelo link (POST /reviews/submit)', () => {
     expect(res.body.data).toEqual({ rating: 1, comment: null });
     expect(de('notifications', 'insert')[0].linha.content).toBe('Nova avaliação de 1 estrela recebida');
   });
+
+  it('a_notificacao_vem_na_lingua_do_operador', async () => {
+    estado.responder = (q) => {
+      if (q.tabela === 'reviews' && q.op === 'select') return { data: linhaDoToken, error: null };
+      if (q.tabela === 'reviews' && q.op === 'update') return { data: { id: 'rv1', operator_id: 'op1', staff_id: null, customer_id: 'c1', rating: 4, comment: null }, error: null };
+      if (q.tabela === 'operators') return { data: { language: 'en' }, error: null };
+      return { data: null, error: null };
+    };
+    await chamar(reviews.submitReview, { body: { token: TOKEN, rating: 4 } });
+    expect(de('notifications', 'insert')[0].linha.content).toBe('New 4-star review received');
+  });
 });
 
 describe('resposta do operador (PUT /reviews/:id/reply)', () => {
@@ -326,6 +337,18 @@ describe('avaliacao pela area do viajante', () => {
     expect(de('reviews', 'insert')[0].linha).toMatchObject({ customer_id: 'c1', rating: 4, comment: 'Bom' });
     expect(de('notifications', 'insert')[0].linha).toMatchObject({ operator_id: 'op1', notification_type: 'new_review', link: '/avaliacoes' });
     expect(res.body.data).toEqual({ rating: 4, comment: 'Bom' });
+  });
+
+  it('a_notificacao_ao_operador_vem_na_lingua_dele', async () => {
+    estado.responder = (q) => {
+      if (q.tabela === 'reservations') return { data: reserva, error: null };
+      if (q.tabela === 'reviews' && q.op === 'select') return { data: null, error: null };
+      if (q.tabela === 'reviews' && q.op === 'insert') return { data: { id: 'rv9', operator_id: 'op1', reservation_id: 'r1', ...q.linha }, error: null };
+      if (q.tabela === 'operators') return { data: { language: 'nl' }, error: null };
+      return { data: null, error: null };
+    };
+    await chamar(traveler.submitReview, pedido());
+    expect(de('notifications', 'insert')[0].linha.content).toBe('Nieuwe beoordeling van 4 sterren ontvangen');
   });
 
   it('dois_envios_ao_mesmo_tempo_dao_409_e_nao_500', async () => {

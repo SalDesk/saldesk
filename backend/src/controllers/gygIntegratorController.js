@@ -156,6 +156,7 @@ const { obterOuCriarCliente } = require('../helpers/customerHelper');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { aoCancelarReservaDoVendedor } = require('../helpers/cancelamentoParceiro');
 const { frontendBase } = require('../utils/urls');
+const { criarAviso } = require('../helpers/textosAvisos');
 
 const HOLD_MINUTES = 60;
 
@@ -831,11 +832,13 @@ async function cancelBooking(req, res, next) {
     /* Guia e condutor deixam de ver o servico */
     cancelarAtribuicoesDaReserva(data.operator_id, data.id)
       .catch((e) => console.error('[GYG] Erro ao cancelar atribuicoes da reserva:', e.message));
-    supabaseAdmin.from('notifications').insert({
-      operator_id:       data.operator_id,
-      notification_type: 'cancellation',
-      content:           `Reserva de ${data.customer_name} para ${data.check_in} cancelada na GetYourGuide`,
-      link:              `/reservas/${data.id}`,
+    /* na lingua do operador (uma consulta leve; falha = portugues) */
+    criarAviso(supabaseAdmin, {
+      operador: data.operator_id,
+      tipo: 'cancellation',
+      chave: 'reserva_cancelada_gyg',
+      params: { cliente: data.customer_name, data: data.check_in },
+      link: `/reservas/${data.id}`,
     }).then(({ error: notifErr }) => {
       if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
     });

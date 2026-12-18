@@ -179,6 +179,17 @@ describe('RentacarDashboard (Hoje)', () => {
     expect(screen.queryByText('Tudo em ordem')).not.toBeInTheDocument();
   });
 
+  it('viatura inactiva não gera alertas de documentos', async () => {
+    carregaServicos({
+      units: [
+        viatura({ plate: 'I-00-NA', seguro_expiry: dataEmDias(-1), next_revision_km: 100, current_km: 900 }, { id: 'v9', status: 'inactive' }),
+      ],
+    });
+    renderRentacar();
+    expect(await screen.findByText('Tudo em ordem')).toBeInTheDocument();
+    expect(screen.queryByText(/I-00-NA: /)).not.toBeInTheDocument();
+  });
+
   it('documento a mais de 30 dias não gera alerta', async () => {
     carregaServicos({
       units: [viatura({ plate: 'F-44-GH', seguro_expiry: dataEmDias(90) })],

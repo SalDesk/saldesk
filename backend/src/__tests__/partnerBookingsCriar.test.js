@@ -158,6 +158,17 @@ describe('criar reserva de parceiro', () => {
     expect(text).toContain('Logan reservou Buggy para 4 pessoas a 20/12 às 09:00');
   });
 
+  it('a notificacao vem na lingua do prestador; o email fica como estava', async () => {
+    estado.tabelas.operators[1] = { ...PRESTADOR, language: 'en' };
+    await reservar();
+    await esvaziar();
+    expect(notificacoes()[0].content).toBe('Logan booked Buggy for 4 people on 20/12 at 09:00');
+    expect(enviarEmail).toHaveBeenCalledWith(expect.objectContaining({
+      to: 'buggy@exemplo.cv', subject: 'Nova reserva de parceiro: Buggy, 20/12',
+    }));
+    expect(enviarEmail.mock.calls[0][0].text).toContain('Logan reservou Buggy para 4 pessoas a 20/12 às 09:00');
+  });
+
   it('nao contacta o turista', async () => {
     await reservar();
     await esvaziar();

@@ -60,6 +60,19 @@ function ocupaDia(r, dia) {
   return r.check_in <= dia && r.check_out > dia;
 }
 
+/* Parte (0 a 1) de um dia ocupada numa unidade, dadas as reservas dessa unidade.
+   Actividade com capacidade: as pessoas das reservas que ocupam o dia sobre a capacidade, no maximo 1
+   (uma reserva de 2 pessoas num barco de 10 lugares nao enche o dia). Sem capacidade, e em hoteis,
+   rent-a-car e restaurantes: o dia conta inteiro com uma so reserva, como sempre. */
+function fracaoOcupada(reservasDaUnidade, dia, { tipoOperador, capacidade } = {}) {
+  const doDia = reservasDaUnidade.filter((r) => ocupaDia(r, dia));
+  if (!doDia.length) return 0;
+  const lugares = Number(capacidade) || 0;
+  if (tipoOperador !== 'activity' || lugares <= 0) return 1;
+  const pessoas = doDia.reduce((s, r) => s + (Number(r.guests) > 0 ? Number(r.guests) : 1), 0);
+  return Math.min(1, pessoas / lugares);
+}
+
 function diasDoPeriodo(inicio, fim) {
   const dias = [];
   const cur = new Date(inicio + 'T00:00:00Z');
@@ -73,7 +86,8 @@ function diasDoPeriodo(inicio, fim) {
 
 const arred = (n) => Math.round(n * 100) / 100;
 
-function calcularMetricas(reservas, numUnidades, inicio, fim) {
+/* opcoes: { tipoOperador, capacidades: { unit_id: capacity } } -- so pesam nas actividades */
+function calcularMetricas(reservas, numUnidades, inicio, fim, { tipoOperador, capacidades } = {}) {
   const contadas = reservas.filter((r) => contaComoReceita(r, inicio, fim));
   const receita = contadas.reduce((sum, r) => sum + Number(r.total_price || 0), 0);
   const valorMedio = contadas.length > 0 ? receita / contadas.length : 0;
@@ -81,9 +95,15 @@ function calcularMetricas(reservas, numUnidades, inicio, fim) {
   const dias = diasDoPeriodo(inicio, fim);
   let diasOcupados = 0;
   for (const dia of dias) {
-    const unidadesOcupadas = new Set();
-    for (const r of reservas) if (ocupaDia(r, dia)) unidadesOcupadas.add(r.unit_id);
-    diasOcupados += unidadesOcupadas.size;
+    const porUnidade = new Map();
+    for (const r of reservas) {
+      if (!ocupaDia(r, dia)) continue;
+      if (!porUnidade.has(r.unit_id)) porUnidade.set(r.unit_id, []);
+      porUnidade.get(r.unit_id).push(r);
+    }
+    for (const [unitId, lista] of porUnidade) {
+      diasOcupados += fracaoOcupada(lista, dia, { tipoOperador, capacidade: capacidades?.[unitId] });
+    }
   }
 
   return {
@@ -114,4 +134,4 @@ function erroValorMoeda(amount, currency) {
 }
 
 module.exports = {
-  MOEDAS, erroValorMoeda, CVE_POR_EUR, emEur, ESTADOS_RECEITA, CANAIS_DIRECTOS, contaComoReceita, ocupaDia, diasDoPeriodo, percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey };
+  MOEDAS, erroValorMoeda, CVE_POR_EUR, emEur, ESTADOS_RECEITA, CANAIS_DIRECTOS, contaComoReceita, ocupaDia, fracaoOcupada, diasDoPeriodo, percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey };

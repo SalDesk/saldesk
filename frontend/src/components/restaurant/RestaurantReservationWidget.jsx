@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Check, X, ArrowRight } from 'lucide-react';
 import { EUR_CVE } from '../../utils/cambio';
-import { hojeCaboVerde } from '../../utils/hojeCaboVerde';
+import { hojeCaboVerde, diaSemanaCaboVerde } from '../../utils/hojeCaboVerde';
 import { erroDoServidor } from '../../utils/mensagemErro';
 
 /* Extraído de PublicBooking.jsx para ser reutilizado também pela ficha
@@ -112,7 +112,7 @@ export function fmtMoney(amount, opCurrency, viewCurrency) {
    Grelha de pratos/menus de degustação com stepper de quantidade + nota por
    item. Estado do carrinho (cart/itemNotes/setQty) vive sempre no chamador. ── */
 export function MenuCartPicker({ units, lang, opCurrency, currency, cart, setQty, itemNotes, setItemNotes, dark = false }) {
-  const today = String(new Date().getDay());
+  const today = String(diaSemanaCaboVerde());
   const dishes   = units.filter(u => u.unit_type === 'menu_item' && u.status !== 'inactive');
   const tastings = units.filter(u => u.unit_type === 'tasting_menu' && u.status !== 'inactive');
 

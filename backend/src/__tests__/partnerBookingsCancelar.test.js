@@ -292,6 +292,15 @@ describe('prestador cancela a reserva de parceiro', () => {
     expect(email.text).toContain('nada a pagar por este serviço');
   });
 
+  it('aviso ao vendedor na lingua dele', async () => {
+    estado.tabelas.operators[0].language = 'de';
+    estado.tabelas.reservations[0].status = 'cancelled';
+    await cancelarReserva(PRESTADOR, 'r2');
+    const [aviso] = notificacoes();
+    expect(aviso.content).toBe('Sal Buggy hat Buggy am 20/12 um 09:00 storniert (4 Personen). Die Buchung des Kunden war nicht mehr aktiv; für diese Leistung ist nichts zu zahlen.');
+    expect(enviarEmail.mock.calls[0][0].text).toContain('nada a pagar por este serviço');
+  });
+
   it('sem ligacao activa segue a actualizacao normal', async () => {
     estado.tabelas.partner_bookings[0].status = 'cancelled_by_seller';
     const { res } = await cancelarReserva(PRESTADOR, 'r2');

@@ -18,7 +18,7 @@ jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }
 jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViajante: jest.fn(() => Promise.resolve()) }));
 jest.mock('../utils/urls', () => ({ frontendBase: jest.fn(() => 'https://app.saldesk.cv') }));
 
-const estado = { unidade: null, inseridas: [] };
+const estado = { unidade: null, inseridas: [], notificacoes: [], lingua: 'pt' };
 
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
@@ -27,11 +27,12 @@ jest.mock('../config/supabase', () => {
     b.insert = jest.fn((linha) => {
       b.linha = linha;
       if (tabela === 'reservations') estado.inseridas.push(linha);
+      if (tabela === 'notifications') estado.notificacoes.push(linha);
       return b;
     });
     const resolver = () => {
       if (tabela === 'units') return { data: estado.unidade, error: null };
-      if (tabela === 'operators') return { data: { name: 'Sal Aventura', email: 'op@exemplo.cv', currency: 'EUR', language: 'pt' }, error: null };
+      if (tabela === 'operators') return { data: { name: 'Sal Aventura', email: 'op@exemplo.cv', currency: 'EUR', language: estado.lingua }, error: null };
       if (tabela === 'reservations') return b.linha ? { data: { id: 'r1', ...b.linha }, error: null } : { data: [], error: null };
       return { data: null, error: null };
     };
@@ -90,6 +91,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   estado.unidade = unidade(META);
   estado.inseridas = [];
+  estado.notificacoes = [];
+  estado.lingua = 'pt';
 });
 
 describe('reserva do operador com opcoes', () => {
@@ -150,6 +153,15 @@ describe('reserva do operador com opcoes', () => {
   it('o email ao operador leva as notas com a opcao', async () => {
     await reservar({ guests: 5, option_id: 'o3' });
     expect(notificacaoOperadorEmail).toHaveBeenCalledWith(expect.objectContaining({ notes: 'Opção: Buggy 2h | Veículos: 3' }));
+  });
+
+  it('a notificacao do sino vem na lingua do operador', async () => {
+    await reservar({ guests: 2, option_id: 'o1' });
+    expect(estado.notificacoes[0].content).toBe('Nova reserva de Ana — Volta a ilha');
+    estado.notificacoes = [];
+    estado.lingua = 'en';
+    await reservar({ guests: 2, option_id: 'o1' });
+    expect(estado.notificacoes[0].content).toBe('New booking from Ana — Volta a ilha');
   });
 
   it('total_amount enviado continua a mandar', async () => {

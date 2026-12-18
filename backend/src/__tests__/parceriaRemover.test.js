@@ -42,6 +42,12 @@ describe('eliminar parceria', () => {
     } }]);
   });
 
+  it('o aviso de fim de parceria vem na lingua do outro operador', async () => {
+    estado.linha = { status: 'accepted', partnership_group_id: 'g1', partner_operator_id: 'op2', language: 'de' };
+    await chamar();
+    expect(estado.inserts[0].row.content).toBe('Teste A hat die Partnerschaft beendet');
+  });
+
   it('remover parceria recusada so apaga a propria linha', async () => {
     estado.linha = { status: 'declined', partnership_group_id: 'g1', partner_operator_id: 'op2' };
     await chamar();

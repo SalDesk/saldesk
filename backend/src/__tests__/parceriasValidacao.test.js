@@ -1,6 +1,6 @@
 /* Verificacao das Parcerias (2026-12-03): delta negativo aceite, API sem plano Pro nem limite de
    comissao, notificacao do pedido cancelado ficava, textos misturavam "seu" e "teu". */
-const mockEstado = { linha: null, parceiro: null, deletes: [], inserts: [], updates: [] };
+const mockEstado = { linha: null, parceiro: null, deletes: [], inserts: [], updates: [], lingua: undefined };
 
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
@@ -10,6 +10,7 @@ jest.mock('../config/supabase', () => {
     const b = {};
     ['select', 'order', 'or', 'in', 'neq', 'ilike', 'limit'].forEach((m) => { b[m] = jest.fn(() => b); });
     b.eq = jest.fn((c, v) => { eqs.push([c, v]); return b; });
+    b.in = jest.fn((c, v) => { eqs.push([`in:${c}`, v]); return b; });
     b.delete = jest.fn(() => { op = 'delete'; return b; });
     b.update = jest.fn((row) => { op = 'update'; mockEstado.updates.push({ tabela, row }); return b; });
     b.insert = jest.fn((row) => { op = 'insert'; linhas = row; mockEstado.inserts.push({ tabela, row }); return b; });
@@ -17,7 +18,7 @@ jest.mock('../config/supabase', () => {
       if (op === 'delete') { mockEstado.deletes.push({ tabela, eqs }); return { error: null }; }
       if (op === 'insert') return { data: Array.isArray(linhas) ? linhas : { id: 'novo', ...linhas }, error: null };
       if (op === 'update') return { data: { id: 'p1', ...mockEstado.updates.at(-1).row }, error: null };
-      if (tabela === 'operators') return { data: { id: 'op2', name: 'Operador B', operator_type: 'activity' }, error: null };
+      if (tabela === 'operators') return { data: { id: 'op2', name: 'Operador B', operator_type: 'activity', language: mockEstado.lingua }, error: null };
       if (tabela === 'partners') return { data: mockEstado.linha, error: null };
       return { data: [], error: null };
     };
@@ -40,6 +41,7 @@ async function chamar(fn, { body = {}, params = { id: 'p1' }, operator = { id: '
 
 beforeEach(() => {
   mockEstado.linha = null;
+  mockEstado.lingua = undefined;
   mockEstado.deletes.length = 0;
   mockEstado.inserts.length = 0;
   mockEstado.updates.length = 0;
@@ -100,9 +102,18 @@ describe('notificacoes', () => {
     mockEstado.linha = { status: 'pending', partnership_group_id: 'g1', partner_operator_id: 'op2', requested_by_operator_id: 'op1', name: 'Operador B' };
     await chamar(ctrl.eliminar);
     const apagaNotif = mockEstado.deletes.find((d) => d.tabela === 'notifications');
+    /* a notificacao pode ter sido escrita em qualquer lingua do outro operador */
     expect(apagaNotif.eqs).toEqual(expect.arrayContaining([
-      ['operator_id', 'op2'], ['notification_type', 'partnership_request'], ['content', 'Operador A quer ser seu parceiro'],
+      ['operator_id', 'op2'], ['notification_type', 'partnership_request'],
+      ['in:content', ['Operador A quer ser seu parceiro', 'Operador A wants to be your partner', 'Operador A möchte Ihr Partner werden', 'Operador A wil uw partner worden']],
     ]));
+  });
+
+  it('os avisos de parceria vem na lingua do outro operador', async () => {
+    mockEstado.lingua = 'en';
+    mockEstado.linha = { id: 'p1', status: 'pending', partnership_group_id: 'g1', partner_operator_id: 'op2', requested_by_operator_id: 'op2' };
+    await chamar(ctrl.responderPedidoParceria, { body: { status: 'rejected' } });
+    expect(mockEstado.inserts.find((i) => i.tabela === 'notifications').row.content).toBe('Operador A declined your partnership request');
   });
 
   it('resposta ao pedido trata por voce ("o seu pedido")', async () => {

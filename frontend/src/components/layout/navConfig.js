@@ -99,6 +99,17 @@ export function getNavSections(opType, t = getT('pt')) {
     .filter((section) => section.items.length > 0);
 }
 
+/* A pagina do caminho pode abrir para este tipo de operador? Usa os types do item do menu
+   (a mesma fonte da navegacao); o item e o do 1.o segmento (/frota/x segue /frota). Paginas de todos
+   os tipos ou fora do menu abrem sempre. Tipo desconhecido ou em falta conta como hotel, como no menu. */
+export function tipoPodeAbrir(pathname, opType) {
+  const segmento = String(pathname || '/').split('/')[1] || '';
+  const item = NAV_ITEMS.find((i) => i.to === `/${segmento}`);
+  if (!item) return true;
+  const tipo = ALL.includes(opType) ? opType : 'hotel';
+  return item.types.includes(tipo);
+}
+
 /* Item bloqueado pelo plano do operador */
 export function isLocked(item, canAccess) {
   return !!item.requiredPlan && !canAccess(item.feature || item.requiredPlan);

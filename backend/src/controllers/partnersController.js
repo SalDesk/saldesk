@@ -1,12 +1,14 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { randomUUID } = require('crypto');
+const { criarAviso, textosEmTodasAsLinguas } = require('../helpers/textosAvisos');
 
 function getOperatorId(req) {
   return req.operator?.id || req.staff?.operator_id;
 }
 
-function notificarOperador(operatorId, notification_type, content, link) {
-  return supabaseAdmin.from('notifications').insert({ operator_id: operatorId, notification_type, content, link })
+/* Na lingua do operador avisado (sem lingua, portugues). Nunca lanca. */
+function notificarOperador(operador, tipo, chave, params, link) {
+  return criarAviso(supabaseAdmin, { operador, tipo, chave, params, link })
     .then(({ error }) => { if (error) console.error('[Parcerias] Erro ao notificar:', error.message); });
 }
 
@@ -123,7 +125,7 @@ async function eliminar(req, res, next) {
       const { error } = await supabaseAdmin.from('partners').delete().eq('partnership_group_id', linha.partnership_group_id);
       if (error) throw error;
       if (linha.status === 'accepted') {
-        notificarOperador(linha.partner_operator_id, 'partnership_ended', `${req.operator.name} terminou a parceria`, '/parcerias');
+        await notificarOperador(linha.partner_operator_id, 'partnership_ended', 'parceria_terminada', { nome: req.operator.name }, '/parcerias');
       } else {
         /* Pedido cancelado: a notificacao "quer ser seu parceiro" deixa de fazer sentido */
         const pediEu = linha.requested_by_operator_id === operatorId;
@@ -132,7 +134,7 @@ async function eliminar(req, res, next) {
         const { error: errNotif } = await supabaseAdmin.from('notifications').delete()
           .eq('operator_id', destinatario)
           .eq('notification_type', 'partnership_request')
-          .eq('content', `${requerente} quer ser seu parceiro`);
+          .in('content', textosEmTodasAsLinguas('parceria_pedido', { nome: requerente }));
         if (errNotif) console.error('[Parcerias] Erro ao apagar notificacao:', errNotif.message);
       }
     } else {
@@ -212,7 +214,7 @@ async function criarPedidoParceria(req, res, next) {
     }
 
     const { data: alvo } = await supabaseAdmin
-      .from('operators').select('id, name, operator_type').eq('id', partner_operator_id).eq('onboarding_complete', true).eq('is_demo', false).maybeSingle();
+      .from('operators').select('id, name, operator_type, language').eq('id', partner_operator_id).eq('onboarding_complete', true).eq('is_demo', false).maybeSingle();
     if (!alvo) return res.status(404).json({ error: 'Operador não encontrado', code: 'NOT_FOUND' });
 
     /* Este par tem sempre DUAS linhas (uma por lado) quando ja existe uma
@@ -247,7 +249,7 @@ async function criarPedidoParceria(req, res, next) {
     ]).select();
     if (error) throw error;
 
-    notificarOperador(alvo.id, 'partnership_request', `${proprio.name} quer ser seu parceiro`, '/parcerias?tab=pedidos');
+    await notificarOperador(alvo, 'partnership_request', 'parceria_pedido', { nome: proprio.name }, '/parcerias?tab=pedidos');
 
     return res.status(201).json({ data: data.find(r => r.operator_id === operatorId), message: 'Pedido de parceria enviado' });
   } catch (err) { next(err); }
@@ -283,10 +285,8 @@ async function responderPedidoParceria(req, res, next) {
 
     const proprio = req.operator;
     const tipo = status === 'accepted' ? 'partnership_accepted' : 'partnership_rejected';
-    const texto = status === 'accepted'
-      ? `${proprio.name} aceitou o seu pedido de parceria`
-      : `${proprio.name} recusou o seu pedido de parceria`;
-    notificarOperador(linha.partner_operator_id, tipo, texto, '/parcerias');
+    const chave = status === 'accepted' ? 'parceria_aceite' : 'parceria_recusada';
+    await notificarOperador(linha.partner_operator_id, tipo, chave, { nome: proprio.name }, '/parcerias');
 
     return res.json({ data: data.find(r => r.operator_id === operatorId), message: `Pedido ${status === 'accepted' ? 'aceite' : 'recusado'}` });
   } catch (err) { next(err); }

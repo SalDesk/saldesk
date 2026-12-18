@@ -1,9 +1,10 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import useAuthStore from './store/authStore';
 import Layout from './components/layout/Layout';
 import PlanGuard from './components/PlanGuard';
 import { isVendedor, isStaff, isFounder } from './utils/userRoles';
+import { tipoPodeAbrir } from './components/layout/navConfig';
 import TravelerProtectedRoute from './components/traveler/TravelerProtectedRoute';
 import { useT } from './i18n';
 
@@ -125,6 +126,15 @@ function OnboardingGuard({ children }) {
   return children;
 }
 
+/* Paginas proprias de um tipo de operador (ex.: /frota so para actividades): aberta pelo endereco
+   por outro tipo, volta ao painel. Os tipos de cada pagina vem do navConfig (os mesmos do menu). */
+export function TipoGuard({ children }) {
+  const { pathname } = useLocation();
+  const tipo = useAuthStore((s) => s.operator?.operator_type);
+  if (!tipoPodeAbrir(pathname, tipo)) return <Navigate to="/" replace />;
+  return children;
+}
+
 function BeachSellerGuard({ children }) {
   const { token, user } = useAuthStore();
   if (!token) return <Navigate to="/login" replace />;
@@ -152,7 +162,7 @@ export default function App() {
         <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
 
         {/* Dashboard do gestor */}
-        <Route path="/" element={<OnboardingGuard><Layout /></OnboardingGuard>}>
+        <Route path="/" element={<OnboardingGuard><TipoGuard><Layout /></TipoGuard></OnboardingGuard>}>
           <Route index                element={<Dashboard />} />
           <Route path="dashboard"     element={<Dashboard />} />
           <Route path="unidades"      element={<Units />} />

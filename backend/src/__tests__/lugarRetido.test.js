@@ -75,7 +75,7 @@ describe('expirarReservasNaoPagas', () => {
     ]);
     expect(reg.update).toMatchObject({ status: 'cancelled', cancel_reason: 'payment_not_completed' });
     expect(reg.update.updated_at).toBeDefined();
-    expect(reg.selectUpdate).toBe('id, operator_id, customer_name, units(name)');
+    expect(reg.selectUpdate).toBe('id, operator_id, customer_name, units(name), operators(language)');
   });
 
   test('cria uma notificacao por reserva expirada', async () => {
@@ -94,6 +94,16 @@ describe('expirarReservasNaoPagas', () => {
       content: 'Pagamento não concluído — Ana — Volta à ilha',
       link: '/reservas/r1',
     });
+  });
+});
+
+describe('expirarReservasNaoPagas: lingua do operador', () => {
+  test('a notificacao vem na lingua do operador', async () => {
+    const { sb, reg } = mockSupabase({
+      expiradas: [{ id: 'r1', operator_id: 'op1', customer_name: 'Ana', units: { name: 'Volta à ilha' }, operators: { language: 'en' } }],
+    });
+    await expirarReservasNaoPagas(sb, new Date('2026-12-01T10:00:00Z'));
+    expect(reg.notificacoes[0].content).toBe('Payment not completed — Ana — Volta à ilha');
   });
 });
 
