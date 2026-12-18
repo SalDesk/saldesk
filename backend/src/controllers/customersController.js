@@ -3,6 +3,7 @@ const { detectarIdioma } = require('../helpers/languageHelper');
 const { parse } = require('csv-parse/sync');
 const { filtroOrIlike } = require('../helpers/pesquisaTexto');
 const { enviarEmail } = require('../helpers/emailHelper');
+const { hojeCaboVerde } = require('../helpers/pedidoAvaliacao');
 
 function getOperatorId(req) {
   return req.operator?.id || req.staff?.operator_id;
@@ -184,6 +185,58 @@ async function actualizar(req, res, next) {
     }
 
     return res.json({ data, message: 'Cliente actualizado' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/* GET /customers/origins -- numeros dos clientes para as Analises, sobre TODOS os clientes do operador
+   (lidos por paginas de 1000, so as colunas precisas):
+   - origins: clientes por pais (codigo em maiusculas), do mais frequente para o menos;
+   - new_last_30_days: clientes criados nos ultimos 30 dias (hoje incluido, dias de Cabo Verde);
+   - repeat_pct: % dos clientes com pelo menos uma visita que voltaram (2 ou mais); null sem visitas. */
+async function origens(req, res, next) {
+  try {
+    if (!req.operator) {
+      return res.status(403).json({ error: 'Apenas operadores podem gerir clientes', code: 'OPERATOR_ONLY' });
+    }
+
+    const todos = [];
+    for (let de = 0; ; de += 1000) {
+      const { data, error } = await supabaseAdmin
+        .from('customers')
+        .select('id, country_code, total_visits, created_at')
+        .eq('operator_id', getOperatorId(req))
+        .order('id')
+        .range(de, de + 999);
+      if (error) throw error;
+      todos.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+
+    const porPais = new Map();
+    for (const c of todos) {
+      const codigo = String(c.country_code || '').trim().toUpperCase();
+      if (codigo) porPais.set(codigo, (porPais.get(codigo) || 0) + 1);
+    }
+    const origins = [...porPais.entries()]
+      .map(([country_code, count]) => ({ country_code, count }))
+      .sort((a, b) => b.count - a.count);
+
+    /* inicio do 1.o dos 30 dias em Cabo Verde (UTC-1): meia-noite local = 01:00 UTC */
+    const primeiroDia = new Date(`${hojeCaboVerde()}T12:00:00Z`);
+    primeiroDia.setUTCDate(primeiroDia.getUTCDate() - 29);
+    const desde = new Date(`${primeiroDia.toISOString().slice(0, 10)}T01:00:00Z`).getTime();
+    const novos = todos.filter((c) => c.created_at && new Date(c.created_at).getTime() >= desde).length;
+
+    const comVisita = todos.filter((c) => Number(c.total_visits) >= 1).length;
+    const voltaram = todos.filter((c) => Number(c.total_visits) >= 2).length;
+    const repeatPct = comVisita > 0 ? Math.round((voltaram / comVisita) * 1000) / 10 : null;
+
+    return res.json({
+      data: { origins, new_last_30_days: novos, repeat_pct: repeatPct, total: todos.length },
+      message: 'Origens dos clientes',
+    });
   } catch (err) {
     next(err);
   }
@@ -425,4 +478,5 @@ async function enviarEmailCliente(req, res, next) {
   }
 }
 
-module.exports = { listar, obter, criar, actualizar, segmentos, exportCsv, importarCsv, enviarEmailCliente };
+module.exports = {
+  origens, listar, obter, criar, actualizar, segmentos, exportCsv, importarCsv, enviarEmailCliente };
