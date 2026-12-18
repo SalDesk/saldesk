@@ -389,6 +389,8 @@
       "return": "Return",
       "vehicleAvailable": "Vehicle available.",
       "noVehiclesRegistered": "No vehicles registered.",
+      "expiresToday": "{{label}}: {{name}} expires today",
+      "service": "Service",
       "expired": "{{label}}: {{name}} expired",
       "expiresIn": "{{label}}: {{name}} expires in {{days}}d",
       "revisionOverdue": "{{label}}: Service overdue ({{km}}km)",
@@ -2430,6 +2432,8 @@
     }
   },
   "maintenance": {
+    "loadError": "Could not load the vehicles.",
+    "retry": "Try again",
     "stats": {
       "vehicles": "Vehicles",
       "urgent": "Urgent alerts",
@@ -2455,6 +2459,7 @@
       "revisao": "Service"
     },
     "alert": {
+      "expiresToday": "{{name}} — expires today",
       "expiredAgo": "{{name}} — expired {{n}} days ago",
       "expiresIn": "{{name}} — expires in {{n}} days ({{date}})",
       "kmOverdue": "{{name}} — overdue {{km}}km",
@@ -2469,12 +2474,18 @@
       "overdueKm": "Overdue {{km}}km"
     },
     "history": {
+      "delete": "Delete entry",
+      "confirmDelete": "Delete this entry from the history? This cannot be undone.",
+      "deleteButton": "Delete",
+      "deleteError": "Could not delete the entry.",
       "title": "Maintenance history",
       "total": "Total:",
       "empty": "No maintenance recorded.",
       "next": "Next: {{date}}"
     },
     "form": {
+      "negative": "Mileage and cost cannot be negative.",
+      "saveError": "Could not record the service.",
       "vehicle": "Vehicle",
       "selectVehicle": "Select vehicle...",
       "type": "Type",

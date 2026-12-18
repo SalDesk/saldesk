@@ -4,10 +4,11 @@ const { eTipoMenu } = require('../helpers/tiposMenu');
 const UNIT_STATUSES = ['active', 'inactive'];
 
 /* Limites de tamanho: a descricao guarda o JSON de metadados de varios tipos de unidade
-   (horarios, opcoes, pratos do menu...), por isso o limite e largo (o maior gravado em
-   2026-12-18 tinha ~5600 caracteres). */
+   (horarios, opcoes, pratos do menu e o historico de manutencao das viaturas, que cresce
+   a cada intervencao), por isso o limite e largo (o maior gravado em 2026-12-18 tinha
+   ~5600 caracteres; cada intervencao ocupa cerca de 300). */
 const MAX_NOME = 120;
-const MAX_DESCRICAO = 20000;
+const MAX_DESCRICAO = 100000;
 const MAX_IMAGENS = 10;
 
 function getOperatorId(req) {

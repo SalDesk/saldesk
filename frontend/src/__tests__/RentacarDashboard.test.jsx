@@ -118,6 +118,22 @@ describe('RentacarDashboard (Hoje)', () => {
     warnSpy.mockRestore();
   });
 
+  it('documento que expira hoje diz "expira hoje" e a data da revisão também avisa', async () => {
+    const { hojeCaboVerde } = await import('../utils/hojeCaboVerde');
+    const hoje = hojeCaboVerde();
+    const [a, m, d] = hoje.split('-').map(Number);
+    const daqui5 = new Date(Date.UTC(a, m - 1, d + 5)).toISOString().slice(0, 10);
+    carregaServicos({
+      units: [
+        viatura({ plate: 'H-00-OJ', seguro_expiry: hoje }, { id: 'v1' }),
+        viatura({ plate: 'R-55-EV', revisao_expiry: daqui5 }, { id: 'v2' }),
+      ],
+    });
+    renderRentacar();
+    expect(await screen.findByText('H-00-OJ: Seguro expira hoje')).toBeInTheDocument();
+    expect(screen.getByText('R-55-EV: Revisão expira em 5d')).toBeInTheDocument();
+  });
+
   it('documento expirado aparece como crítico', async () => {
     carregaServicos({
       units: [

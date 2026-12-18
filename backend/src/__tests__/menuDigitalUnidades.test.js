@@ -115,10 +115,15 @@ describe('limites de tamanho', () => {
     expect(res.status).toHaveBeenCalledWith(201);
   });
 
-  test('descricao com mais de 20000 caracteres e recusada (criar e editar)', async () => {
-    const r1 = await chamar(createUnit, { ...PRATO, description: 'x'.repeat(20001) });
+  test('descricao com historico de manutencao longo (30000 caracteres) continua a gravar', async () => {
+    const res = await chamar(updateUnit, { description: 'x'.repeat(30000) }, { id: 'u1' });
+    expect(codigo(res)).not.toBe('DESCRIPTION_TOO_LONG');
+  });
+
+  test('descricao com mais de 100000 caracteres e recusada (criar e editar)', async () => {
+    const r1 = await chamar(createUnit, { ...PRATO, description: 'x'.repeat(100001) });
     expect(codigo(r1)).toBe('DESCRIPTION_TOO_LONG');
-    const r2 = await chamar(updateUnit, { description: 'x'.repeat(20001) }, { id: 'u1' });
+    const r2 = await chamar(updateUnit, { description: 'x'.repeat(100001) }, { id: 'u1' });
     expect(codigo(r2)).toBe('DESCRIPTION_TOO_LONG');
     expect(estado.inserts).toHaveLength(0);
     expect(estado.updates).toHaveLength(0);
