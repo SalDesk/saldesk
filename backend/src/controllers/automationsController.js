@@ -6,14 +6,14 @@ const TRIGGERS_VALIDOS = [
 ];
 const TRIGGERS_COM_DIAS = ['days_before_checkin', 'days_after_checkout'];
 const CANAIS = ['email', 'whatsapp'];
-const MAX = { name: 120, subject: 200, message_pt: 5000, message_en: 5000 };
+const MAX = { name: 120, subject: 200, subject_en: 200, message_pt: 5000, message_en: 5000 };
 
 const erro400 = (res, code, error) => res.status(400).json({ error, code });
 
 /* Valida os campos enviados (no actualizar so os que vierem). Devolve { campos } ou { falha: [code, msg] }. */
 function validar(body, triggerType, { parcial = false } = {}) {
   const campos = {};
-  for (const chave of ['name', 'subject', 'message_pt', 'message_en']) {
+  for (const chave of ['name', 'subject', 'subject_en', 'message_pt', 'message_en']) {
     if (body[chave] === undefined) continue;
     if (body[chave] !== null && typeof body[chave] !== 'string') return { falha: ['INVALID_VALUE', `Valor inválido: ${chave}`] };
     const v = (body[chave] || '').trim();
@@ -84,6 +84,7 @@ async function criar(req, res, next) {
         trigger_days: campos.trigger_days,
         channel: campos.channel,
         subject: campos.subject || null,
+        subject_en: campos.subject_en || null,
         message_pt: campos.message_pt,
         message_en: campos.message_en,
         active: campos.active ?? true,

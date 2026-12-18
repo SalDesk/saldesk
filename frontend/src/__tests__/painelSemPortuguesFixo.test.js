@@ -116,6 +116,7 @@ export const PERMITIDOS = {
     { valor: 'Instruções finais para o seu tour — {nome_tour}', motivo: MOTIVO_TEXTO_CLIENTE },
     { valor: 'Olá {nome_cliente},\\n\\nO seu tour {nome_tour} é em apenas 3 dias!\\n\\n- Data: {data} às {hora}\\n- Ponto de encontro: {ponto_encontro}\\n- Guia: {guia}\\n\\nEm caso de cancelamento por mau tempo, entraremos em contacto com 24h de antecedência.\\n\\nAté breve!', motivo: MOTIVO_TEXTO_CLIENTE },
     { valor: 'Olá {nome_cliente}! Lembrete: o seu tour *{nome_tour}* é amanhã em {data} às {hora}. Ponto de encontro: {ponto_encontro}. Guia: {guia}. Até amanhã!', motivo: MOTIVO_TEXTO_CLIENTE },
+    { valor: 'Convite para voltar D+7', motivo: MOTIVO_NOME_AUTOMACAO },
     { valor: 'Obrigado por ter vindo — {nome_tour}', motivo: MOTIVO_TEXTO_CLIENTE },
     { valor: 'Olá {nome_cliente},\\n\\nObrigado por ter escolhido {nome_tour}!\\n\\nEsperamos voltar a vê-lo em breve. Veja as nossas outras experiências e reserve directamente em:\\n{link_reserva}\\n\\nAté breve!', motivo: MOTIVO_TEXTO_CLIENTE },
     { valor: 'Novidades e novos tours para si', motivo: MOTIVO_TEXTO_CLIENTE },
