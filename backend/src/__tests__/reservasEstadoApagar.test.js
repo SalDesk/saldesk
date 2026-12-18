@@ -8,7 +8,6 @@ jest.mock('../helpers/bookingHelpers', () => ({
 jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(), actualizarStatsCheckout: jest.fn() }));
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn() }));
 jest.mock('../helpers/emailTemplates', () => ({}));
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViajante: jest.fn(() => Promise.resolve()) }));
 jest.mock('../utils/urls', () => ({ frontendBase: jest.fn(() => 'https://app') }));
 jest.mock('../helpers/cancelamentoParceiro', () => ({ aoCancelarReservaDoVendedor: jest.fn(), aoCancelarReservaDoPrestador: jest.fn() }));

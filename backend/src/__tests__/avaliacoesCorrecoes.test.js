@@ -8,7 +8,6 @@ jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn() }
 jest.mock('../helpers/emailTemplates', () => ({}));
 jest.mock('../controllers/vouchersController', () => ({}));
 jest.mock('../controllers/affiliatesController', () => ({}));
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 jest.mock('../services/discoverCatalogService', () => ({ getDiscoverCatalog: jest.fn() }));
 jest.mock('../services/pushService', () => ({ notifyOperator: jest.fn() }));
 jest.mock('../services/socketService', () => ({ emitToOperator: jest.fn() }));

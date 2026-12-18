@@ -3,7 +3,6 @@
    operadores mostravam as duas opcoes sem as ter: a reserva ficava criada, o lugar preso 30 minutos
    e so depois o cliente via o erro. */
 jest.mock('../controllers/affiliatesController', () => ({}));
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 jest.mock('../services/discoverCatalogService', () => ({ getDiscoverCatalog: jest.fn() }));
 jest.mock('../services/pushService', () => ({ notifyOperator: jest.fn() }));
 jest.mock('../services/socketService', () => ({ emitToOperator: jest.fn() }));

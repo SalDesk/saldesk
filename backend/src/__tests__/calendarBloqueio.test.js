@@ -1,7 +1,6 @@
 /* Verificacao 2026-12-04: bloquear dias com reservas activas nao avisava. Agora o servidor
    responde 409 BLOCK_HAS_BOOKINGS com o numero de reservas, e so bloqueia com confirmar: true
    (o bloqueio nao cancela as reservas). */
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 
 const mockEstado = {};
 jest.mock('../config/supabase', () => {

@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  Server, Database, Cpu, HardDrive, Clock, Wifi,
+  Server, Database, Cpu, HardDrive, Clock,
   Shield, AlertTriangle, XCircle, Circle,
   RefreshCw, Trash2, Ban, Save, RotateCcw,
-  Archive, Zap, Settings, Activity, Lock, FileText,
+  Archive, Settings, Activity, Lock, FileText,
   Terminal, X,
 } from 'lucide-react';
 import {
@@ -144,7 +144,7 @@ function MonitorTab({ stats, loading }) {
 }
 
 /* ─── Tab 2: Serviços ───────────────────────────────────────── */
-const SERVICE_ICONS = { api: Server, database: Database, redis: Wifi, sendgrid: Activity, pm2: Terminal };
+const SERVICE_ICONS = { api: Server, database: Database, sendgrid: Activity, pm2: Terminal };
 
 function ServicesTab({ stats, loading }) {
   if (loading && !stats) return <div className="flex justify-center py-16"><LoadingSpinner size={28} /></div>;
@@ -544,7 +544,7 @@ function SettingsTab() {
 /* ─── Tab 6: Manutenção ─────────────────────────────────────── */
 function MaintenanceTab() {
   const [backups,  setBackups]  = useState([]);
-  const [loading,  setLoading]  = useState({ backup: false, cache: false, restart: false });
+  const [loading,  setLoading]  = useState({ backup: false, restart: false });
   const [msgs,     setMsgs]     = useState({});
   const [confirm,  setConfirm]  = useState(false);
 
@@ -572,15 +572,6 @@ function MaintenanceTab() {
     finally { setLoading1('backup', false); }
   };
 
-  const doFlush = async () => {
-    setLoading1('cache', true); setMsg('cache', '');
-    try {
-      const { data } = await api.post('/admin/system/flush-cache');
-      setMsg('cache', data.message || 'Cache limpo');
-    } catch (e) { setMsg('cache', e.response?.data?.error || 'Erro'); }
-    finally { setLoading1('cache', false); }
-  };
-
   const doRestart = async () => {
     setConfirm(false);
     setLoading1('restart', true); setMsg('restart', '');
@@ -593,7 +584,7 @@ function MaintenanceTab() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <SectionCard title="Backup da base de dados" icon={Archive}>
           <p className="text-xs text-n-400 mb-4">Regista um ponto de restauro. Para backup real configure pg_dump no servidor.</p>
           <button className={BTN_PRIMARY} onClick={doBackup} disabled={loading.backup}>
@@ -601,15 +592,6 @@ function MaintenanceTab() {
             {loading.backup ? 'A registar...' : 'Backup manual'}
           </button>
           {msgs.backup && <p className={`text-xs mt-2 ${msgs.backup.startsWith('Erro') ? 'text-[var(--error)]' : 'text-[var(--success)]'}`}>{msgs.backup}</p>}
-        </SectionCard>
-
-        <SectionCard title="Cache Redis" icon={Zap}>
-          <p className="text-xs text-n-400 mb-4">Limpa todas as chaves do Redis. Filas de jobs serão reiniciadas.</p>
-          <button className={`${BTN_GHOST} w-full justify-center`} onClick={doFlush} disabled={loading.cache}>
-            <Zap {...ICON_SM} />
-            {loading.cache ? 'A limpar...' : 'Limpar cache'}
-          </button>
-          {msgs.cache && <p className={`text-xs mt-2 ${msgs.cache.startsWith('Erro') ? 'text-[var(--error)]' : 'text-[var(--success)]'}`}>{msgs.cache}</p>}
         </SectionCard>
 
         <SectionCard title="Reiniciar API" icon={RotateCcw}>

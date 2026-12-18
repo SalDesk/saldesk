@@ -45,14 +45,12 @@ jest.mock('../config/supabase', () => {
 });
 
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn(() => Promise.resolve()) }));
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn(() => Promise.resolve()) }));
 jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViajante: jest.fn(() => Promise.resolve()) }));
 jest.mock('../messaging/outbox', () => ({ cancelarPorReserva: jest.fn(() => Promise.resolve()) }));
 
 const { cancelar } = require('../controllers/partnerBookingsController');
 const { mudarStatus } = require('../controllers/reservationsController');
 const { enviarEmail } = require('../helpers/emailHelper');
-const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 
 const VENDEDOR = { id: 'op1', name: 'Logan', email: 'logan@exemplo.cv' };
 const PRESTADOR = { id: 'op2', name: 'Sal Buggy', email: 'buggy@exemplo.cv' };
@@ -134,7 +132,6 @@ describe('POST /partner-bookings/:id/cancel (vendedor remove o servico)', () => 
     expect(res.json).toHaveBeenCalledWith({ data: { id: 'pb1', status: 'cancelled_by_seller' } });
 
     expect(estado.rpcs).toEqual([rpcCancelar('cancelled_by_seller', true, true)]);
-    expect(dispararSyncImediato).toHaveBeenCalledWith('op2');
     // a reserva do vendedor continua activa
     expect(reserva('r1').status).toBe('confirmed');
 
@@ -154,7 +151,6 @@ describe('POST /partner-bookings/:id/cancel (vendedor remove o servico)', () => 
     });
     expect(estado.rpcs).toHaveLength(0);
     expect(notificacoes()).toHaveLength(0);
-    expect(dispararSyncImediato).not.toHaveBeenCalled();
   });
 
   it('remover servico ja cancelado da 409', async () => {
@@ -212,7 +208,6 @@ describe('vendedor cancela a sua reserva', () => {
     expect(reserva('r1').status).toBe('cancelled');
     expect(reserva('r2').status).toBe('cancelled');
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ id: 'r1', status: 'cancelled' }) }));
-    expect(dispararSyncImediato).toHaveBeenCalledWith('op2');
 
     expect(notificacoes()).toEqual([{
       operator_id: 'op2', notification_type: 'partner_booking_cancelled', content: TEXTO_CANCELADO, link: '/reservas',
@@ -262,7 +257,6 @@ describe('prestador cancela a reserva de parceiro', () => {
     // a rpc ja cancelou: a reserva e relida, nao actualizada outra vez
     expect(estado.actualizados.filter((a) => a.tabela === 'reservations')).toHaveLength(0);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ id: 'r2', status: 'cancelled' }) }));
-    expect(dispararSyncImediato).toHaveBeenCalledWith('op2');
 
     expect(notificacoes()).toEqual([{
       operator_id: 'op1', notification_type: 'partner_booking_provider_cancelled', content: TEXTO_PRESTADOR, link: '/reservas',

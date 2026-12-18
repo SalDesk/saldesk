@@ -1856,7 +1856,6 @@ async function checkSendgridReal() {
 
 async function getSystemStats(req, res, next) {
   try {
-    const { isRedisAvailable } = require('../queues/queueManager');
     const { getCpuPercent: cpuPct, getCpuHistory: cpuHist } = require('../services/cpuSampler');
     const mem = process.memoryUsage();
     const desde24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -1894,7 +1893,6 @@ async function getSystemStats(req, res, next) {
         services: {
           api:      { ok: true,        label: 'API' },
           database: { ok: !dbErr,      label: 'Supabase', error: dbErr?.message },
-          redis:    { ok: isRedisAvailable(), label: 'Redis' },
           sendgrid: { ok: sendgridOk, label: 'SendGrid', error: sendgridError },
           pm2:      { ...getPm2Status(), label: 'PM2' },
         },
@@ -2063,18 +2061,6 @@ async function triggerBackup(req, res, next) {
       { onConflict: 'key' }
     );
     return res.json({ data: entry, message: 'Backup registado com sucesso' });
-  } catch (err) { next(err); }
-}
-
-async function flushRedisCache(req, res, next) {
-  try {
-    const { isRedisAvailable } = require('../queues/queueManager');
-    if (!isRedisAvailable()) return res.status(503).json({ error: 'Redis não disponível' });
-    const Redis    = require('ioredis');
-    const client   = new Redis(process.env.REDIS_URL || 'redis://localhost:6379', { enableOfflineQueue: false, connectTimeout: 3000 });
-    await client.flushdb();
-    await client.quit();
-    return res.json({ message: 'Cache Redis limpo com sucesso' });
   } catch (err) { next(err); }
 }
 
@@ -2549,6 +2535,6 @@ module.exports = {
   getSystemStats, getApiLogs, deleteApiLogs,
   getSystemSecurity, blockIp, unblockIp,
   getSystemSettings, updateSystemSettings,
-  triggerBackup, flushRedisCache, restartApi,
+  triggerBackup, restartApi,
   listarPendentesConect, aprovarConect, rejeitarConect,
 };

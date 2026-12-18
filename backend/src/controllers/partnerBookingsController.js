@@ -6,7 +6,6 @@ const {
   parseUnitMeta, verificarDisponibilidadeSlot, hojeEHoraCaboVerde, slotJaComecou,
 } = require('../helpers/bookingHelpers');
 const { obterOuCriarCliente } = require('../helpers/customerHelper');
-const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 const { saoParceiros, prazoCancelamento, totalParceiro } = require('../helpers/parceiros');
 const { avisarOperador, dataCurta, horaCurta } = require('../helpers/avisosParceiro');
 const { avisarPrestadorCancelado, passouPrazo, ligacaoJaCancelada } = require('../helpers/cancelamentoParceiro');
@@ -169,9 +168,6 @@ async function criar(req, res, next) {
       throw rpcErr;
     }
 
-    // 13. Disponibilidade do prestador mudou: avisa os canais OTA ja
-    dispararSyncImediato(prestador.id);
-
     // 14. Aviso ao prestador (painel + email); nunca ao turista. Nao se espera: um email lento
     // atrasaria o 201 e o vendedor podia confirmar outra vez. avisarOperador nunca lanca.
     const dia = dataCurta(service_date);
@@ -261,8 +257,6 @@ async function cancelar(req, res, next) {
       throw rpcErr;
     }
 
-    // Vaga libertada no prestador: avisa os canais OTA ja
-    dispararSyncImediato(ligacao.provider_operator_id);
     // A reserva do prestador caiu: os guias dele deixam de ter o servico (uma falha so se regista)
     if (ligacao.provider_reservation_id) {
       await cancelarAtribuicoesDaReserva(ligacao.provider_operator_id, ligacao.provider_reservation_id)

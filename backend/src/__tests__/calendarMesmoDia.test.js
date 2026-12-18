@@ -1,5 +1,4 @@
 /* getCalendar: reservas de um so dia (check_in === check_out) tem de aparecer no primeiro dia do periodo. */
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 
 const estado = { selects: [], unidades: [] };
 

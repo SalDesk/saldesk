@@ -5,7 +5,6 @@ const { opcoesDaActividade, opcaoEscolhida, opcaoMaisBarata, linhasNotasOpcao } 
 const { obterOuCriarCliente, actualizarStatsCheckout } = require('../helpers/customerHelper');
 const { enviarEmail } = require('../helpers/emailHelper');
 const { confirmacaoClienteEmail, notificacaoOperadorEmail } = require('../helpers/emailTemplates');
-const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { frontendBase } = require('../utils/urls');
 const { lerFiltrosDeData, aplicarFiltrosDeData } = require('../helpers/reservationFilters');
@@ -294,9 +293,6 @@ async function criar(req, res, next) {
         if (commErr) console.error('[Comissao] Erro ao criar comissao:', commErr.message);
       });
     }
-
-    // Disponibilidade mudou -- avisa os canais OTA ja, nao esperar pelo cron
-    dispararSyncImediato(getOperatorId(req));
 
     // Buscar dados do operador para os emails (idioma, moeda, nome, email)
     const { data: operatorData } = await supabaseAdmin
@@ -683,8 +679,6 @@ async function actualizar(req, res, next) {
         .catch((e) => console.error('[Comissao] Erro ao acertar comissao:', e.message));
     }
 
-    if (plano.updates.check_in || plano.updates.unit_id || plano.updates.guests) dispararSyncImediato(getOperatorId(req));
-
     return res.json({ data, preco: plano.preco, message: 'Reserva actualizada' });
   } catch (err) {
     next(err);
@@ -826,9 +820,8 @@ async function mudarStatus(req, res, next) {
       await actualizarStatsCheckout(getOperatorId(req), reserva.customer_id, reserva.total_price, reserva.source, req.params.id);
     }
 
-    // Cancelar liberta a unidade nas datas -- disponibilidade mudou
+    // Reserva cancelada: comissoes, atribuicoes e mensagens pendentes caem com ela
     if (status === 'cancelled') {
-      dispararSyncImediato(getOperatorId(req));
       await cancelarComissoes(getOperatorId(req), req.params.id)
         .catch((err) => console.error('[Comissao] Erro ao cancelar comissao:', err.message));
       // Guias e condutores atribuidos deixam de ter o servico (uma falha nao desfaz o cancelamento)
@@ -920,8 +913,6 @@ async function eliminar(req, res, next) {
           .eq('operator_id', getOperatorId(req));
       }
     }
-
-    dispararSyncImediato(getOperatorId(req));
 
     return res.json({ data: null, message: 'Reserva eliminada' });
   } catch (err) {

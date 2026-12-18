@@ -22,23 +22,15 @@ jest.mock('../config/supabase', () => {
   }
   return { supabaseAdmin: { from: jest.fn((t) => construir(t)) } };
 });
-jest.mock('../queues/queueManager', () => ({ addWebhookJob: jest.fn(() => Promise.resolve()), addSyncJob: jest.fn(() => Promise.resolve()) }));
-jest.mock('../utils/webhookVerify', () => ({ verifyViatorSignature: () => true, verifyGygSignature: () => true }));
-jest.mock('../utils/encrypt', () => ({ encrypt: (v) => v, decrypt: () => 'chave' }));
 jest.mock('axios', () => ({ post: jest.fn(() => Promise.resolve({})), put: jest.fn(() => Promise.resolve({})) }));
 jest.mock('../helpers/cancelamentoParceiro', () => ({ aoCancelarReservaDoVendedor: jest.fn(() => Promise.resolve()) }));
 jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViajante: jest.fn(() => Promise.resolve()) }));
 jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(() => Promise.resolve({ id: 'cli1' })) }));
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn(() => Promise.resolve()) }));
 
-const axios = require('axios');
 const { enviarEmail } = require('../helpers/emailHelper');
-const { addSyncJob, addWebhookJob } = require('../queues/queueManager');
 const units = require('../controllers/unitsController');
-const canais = require('../controllers/integrationController');
 const { createBooking, cancelBooking } = require('../controllers/gygIntegratorController');
-const { processSyncJob } = require('../queues/syncWorker');
-const { processWebhookJob } = require('../queues/webhookWorker');
 const { calcularPreco, calcularPrecoPrivado } = require('../helpers/bookingHelpers');
 
 const esvaziar = async () => { for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r)); };
@@ -176,154 +168,6 @@ describe('reserva recebida da GetYourGuide', () => {
     estado.consultas = [];
     await chamar(createBooking, pedido);
     expect(estado.consultas.find((c) => c.tabela === 'notifications').row.content).toBe('Neue Buchung von Ana Lima über GetYourGuide — Tour Sal (bereits bestätigt)');
-  });
-});
-
-describe('canais: sincronizar', () => {
-  test('o botao Sincronizar poe o canal pedido na fila', async () => {
-    estado.responder = () => ({ data: [{ id: 'c1', channel: 'viator' }], error: null });
-    const { codigo, next } = await chamar(canais.syncManual, { body: { channel: 'viator' } });
-    expect(next).not.toHaveBeenCalled();
-    expect(codigo).toBe(200);
-    expect(addSyncJob).toHaveBeenCalledWith({ channelId: 'c1', operatorId: 'op1', channel: 'viator' });
-    expect(filtro(estado.consultas[0], 'eq', 'channel')).toBe('viator');
-  });
-
-  function prepararSync(unidades) {
-    estado.responder = (c) => {
-      if (c.tabela === 'operator_channels' && c.op === 'select') return { data: { id: 'c1', is_active: true, supplier_id: 'S1', api_key_enc: 'x' }, error: null };
-      if (c.tabela === 'units') return { data: unidades, error: null };
-      if (c.op === 'select') return { data: [], error: null };
-      return undefined;
-    };
-  }
-  const job = { data: { channelId: 'c1', operatorId: 'op1', channel: 'viator' } };
-  const ultimoEstado = () => estado.consultas.filter((c) => c.tabela === 'operator_channels' && c.op === 'update').pop().row;
-
-  test('sem nada enviado nao regista sucesso nem data de sincronizacao', async () => {
-    process.env.VIATOR_API_BASE_URL = 'https://v';
-    prepararSync([{ id: 'u1', name: 'A', ota_product_ids: {} }]);
-    await processSyncJob(job);
-    expect(axios.post).not.toHaveBeenCalled();
-    expect(ultimoEstado().sync_error).toMatch(/código/);
-    expect(ultimoEstado()).not.toHaveProperty('last_sync_at');
-    expect(estado.consultas.some((c) => c.tabela === 'integration_logs' && c.row?.status === 'processed')).toBe(false);
-  });
-
-  test('envia so os servicos ligados, com o codigo do produto, mesmo sem dias ocupados', async () => {
-    process.env.VIATOR_API_BASE_URL = 'https://v';
-    prepararSync([{ id: 'u1', name: 'A', ota_product_ids: { viator: 'V1' } }, { id: 'u2', name: 'B', ota_product_ids: {} }]);
-    await processSyncJob(job);
-    expect(axios.post).toHaveBeenCalledTimes(1);
-    expect(axios.post.mock.calls[0][1]).toEqual({ supplierId: 'S1', productCode: 'V1', blocked: [] });
-    expect(ultimoEstado()).toMatchObject({ sync_error: null, last_sync_at: expect.any(String) });
-  });
-});
-
-describe('canais: webhook', () => {
-  const pedir = (payload) => chamar(canais.viatorWebhook, { body: payload });
-
-  test('com varios operadores ligados entrega ao dono do produto, nunca a outro', async () => {
-    estado.responder = (c) => {
-      if (c.tabela === 'integration_logs') return { data: null, error: null };
-      if (c.tabela === 'units') return { data: [{ operator_id: 'op2' }], error: null };
-      if (c.tabela === 'operator_channels') return { data: [{ operator_id: 'op1' }, { operator_id: 'op2' }], error: null };
-      return undefined;
-    };
-    await pedir({ event: 'BOOKING_CONFIRMED', booking: { bookingRef: 'B1', productCode: 'V1' } });
-    expect(addWebhookJob).toHaveBeenCalledWith(expect.objectContaining({ operatorId: 'op2', externalRef: 'B1' }));
-  });
-
-  test('sem forma de saber de quem e, nao entrega a ninguem', async () => {
-    estado.responder = (c) => {
-      if (c.tabela === 'operator_channels') return { data: [{ operator_id: 'op1' }, { operator_id: 'op2' }], error: null };
-      if (c.tabela === 'units') return { data: [], error: null };
-      return undefined;
-    };
-    await pedir({ event: 'BOOKING_CONFIRMED', booking: { bookingRef: 'B1', productCode: 'V1' } });
-    expect(addWebhookJob).not.toHaveBeenCalled();
-  });
-
-  test('um cancelamento nao e tomado por repeticao da reserva ja importada', async () => {
-    estado.responder = (c) => {
-      if (c.tabela === 'integration_logs' && c.op === 'select') {
-        return { data: filtro(c, 'eq', 'event_type') === 'BOOKING_CANCELLED' ? null : { id: 'l1' }, error: null };
-      }
-      if (c.tabela === 'operator_channels') return { data: [{ operator_id: 'op1' }], error: null };
-      if (c.tabela === 'units') return { data: [], error: null };
-      return undefined;
-    };
-    await pedir({ event: 'BOOKING_CANCELLED', booking: { bookingRef: 'B1' } });
-    expect(addWebhookJob).toHaveBeenCalledTimes(1);
-  });
-
-  test('se a BD recusar a reserva, fica falhada e o operador e avisado', async () => {
-    estado.responder = (c) => {
-      if (c.tabela === 'units') return { data: [{ id: 'u1', ota_product_ids: { viator: 'V1' } }], error: null };
-      if (c.tabela === 'reservations' && c.op === 'insert') return { data: null, error: { message: 'sobreposicao' } };
-      if (c.tabela === 'operators') return { data: { name: 'Logan' }, error: null };
-      return undefined;
-    };
-    await processWebhookJob({ data: { channel: 'viator', operatorId: 'op1', externalRef: 'B1', payload: { event: 'BOOKING_CONFIRMED', booking: { bookingRef: 'B1', productCode: 'V1', travelDate: '2027-01-10', leadTraveller: { name: 'Ana', email: 'a@x.cv' } } } } });
-    expect(estado.consultas.find((c) => c.tabela === 'integration_logs').row.status).toBe('failed');
-    expect(estado.consultas.find((c) => c.tabela === 'notifications').row.notification_type).toBe('ota_import_failed');
-  });
-
-  test('o aviso de importacao falhada vem na lingua do operador', async () => {
-    estado.responder = (c) => {
-      if (c.tabela === 'units') return { data: [{ id: 'u1', ota_product_ids: { viator: 'V1' } }], error: null };
-      if (c.tabela === 'reservations' && c.op === 'insert') return { data: null, error: { message: 'sobreposicao' } };
-      if (c.tabela === 'operators') return { data: { name: 'Logan', language: 'en' }, error: null };
-      return undefined;
-    };
-    await processWebhookJob({ data: { channel: 'viator', operatorId: 'op1', externalRef: 'B1', payload: { event: 'BOOKING_CONFIRMED', booking: { bookingRef: 'B1', productCode: 'V1', travelDate: '2027-01-10', leadTraveller: { name: 'Ana', email: 'a@x.cv' } } } } });
-    expect(estado.consultas.find((c) => c.tabela === 'notifications').row.content)
-      .toBe('Booking from Ana via Viator failed to import: Erro ao criar reserva: sobreposicao');
-  });
-});
-
-describe('canais: reserva que ja existe', () => {
-  const reserva = (over) => ({ id: 'r1', customer_name: 'Ana', status: 'confirmed', notes: 'Ref. OTA: B1 | janela', ...over });
-  const correr = async (evento, existentes, channel = 'viator', booking = { bookingRef: 'B1', travelDate: '2027-02-02', numTravellers: 3 }, lingua = undefined) => {
-    estado.responder = (c) => {
-      if (c.tabela === 'reservations' && c.op === 'select') return { data: existentes, error: null };
-      if (c.tabela === 'reservations' && c.op === 'update') return { data: { id: 'r1', customer_name: 'Ana' }, error: null };
-      if (c.tabela === 'operators') return { data: { name: 'Logan', language: lingua }, error: null };
-      return undefined;
-    };
-    await processWebhookJob({ data: { channel, operatorId: 'op1', externalRef: 'B1', payload: { event: evento, booking } } });
-    await esvaziar();
-    return estado.consultas.filter((c) => c.tabela === 'reservations' && c.op !== 'select');
-  };
-
-  test('uma alteracao muda a reserva e nunca cria outra', async () => {
-    const escritas = await correr('BOOKING_AMENDED', [reserva()]);
-    expect(escritas).toHaveLength(1);
-    expect(escritas[0].op).toBe('update');
-    expect(escritas[0].row).toMatchObject({ check_in: '2027-02-02', check_out: '2027-02-02', guests: 3 });
-    expect(escritas[0].row).not.toHaveProperty('total_price');
-    expect(filtro(escritas[0], 'eq', 'id')).toBe('r1');
-  });
-
-  test('os avisos de alteracao e cancelamento vem na lingua do operador', async () => {
-    await correr('BOOKING_AMENDED', [reserva()], 'viator', undefined, 'en');
-    expect(estado.consultas.find((c) => c.tabela === 'notifications').row.content).toBe('Booking from Ana changed via Viator');
-    estado.consultas = [];
-    await correr('BOOKING_CANCELLED', [reserva()], 'viator', undefined, 'nl');
-    expect(estado.consultas.find((c) => c.tabela === 'notifications').row.content).toBe('Boeking van Ana geannuleerd via Viator');
-  });
-
-  test('a mesma reserva enviada outra vez nao cria nada', async () => {
-    expect(await correr('BOOKING_CONFIRMED', [reserva()])).toEqual([]);
-  });
-
-  test('cancelar B1 nunca cancela B12', async () => {
-    expect(await correr('BOOKING_CANCELLED', [reserva({ notes: 'Ref. OTA: B12' })])).toEqual([]);
-  });
-
-  test('um cancelamento da GetYourGuide sem estado cancela em vez de criar', async () => {
-    const escritas = await correr('booking_cancelled', [reserva()], 'getyourguide', { id: 'B1' });
-    expect(escritas.map((c) => [c.op, c.row.status])).toEqual([['update', 'cancelled']]);
   });
 });
 

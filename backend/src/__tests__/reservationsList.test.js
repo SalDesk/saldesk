@@ -4,7 +4,6 @@ jest.mock('../helpers/bookingHelpers', () => ({}));
 jest.mock('../helpers/customerHelper', () => ({}));
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn() }));
 jest.mock('../helpers/emailTemplates', () => ({}));
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViajante: jest.fn() }));
 jest.mock('../utils/urls', () => ({ frontendBase: jest.fn() }));
 

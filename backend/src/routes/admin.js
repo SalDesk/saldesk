@@ -25,7 +25,7 @@ const {
   getSystemStats, getApiLogs, deleteApiLogs,
   getSystemSecurity, blockIp, unblockIp,
   getSystemSettings, updateSystemSettings,
-  triggerBackup, flushRedisCache, restartApi,
+  triggerBackup, restartApi,
   listarPendentesConect, aprovarConect, rejeitarConect,
 } = require('../controllers/adminController');
 const auth           = require('../middleware/auth');
@@ -147,7 +147,6 @@ router.post('/system/unblock-ip',    unblockIp);
 router.get('/system/settings',       getSystemSettings);
 router.put('/system/settings',       updateSystemSettings);
 router.post('/system/backup',        triggerBackup);
-router.post('/system/flush-cache',   flushRedisCache);
 router.post('/system/restart',       restartApi);
 
 /* Analytics */

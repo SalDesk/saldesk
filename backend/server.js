@@ -18,7 +18,6 @@ const customersRoutes    = require('./src/routes/customers');
 const automationsRoutes  = require('./src/routes/automations');
 const financeiroRoutes   = require('./src/routes/financeiro');
 const publicRoutes       = require('./src/routes/public');
-const integrationRoutes  = require('./src/routes/integrations');
 const gygIntegratorRoutes = require('./src/routes/gygIntegrator');
 const staffRoutes        = require('./src/routes/staff');
 const sellerCommissionsRoutes = require('./src/routes/sellerCommissions');
@@ -51,7 +50,6 @@ const billingRoutes      = require('./src/routes/billing');
 const wandrSyncRoutes    = require('./src/routes/wandrSync');
 const messagingRoutes    = require('./src/routes/messaging');
 const { iniciarCron }    = require('./src/services/cronService');
-const { initQueues }     = require('./src/queues/queueManager');
 const { initSocket }     = require('./src/services/socketService');
 const ipBlockStore       = require('./src/services/ipBlockStore');
 const blockedIpMiddleware = require('./src/middleware/blockedIp');
@@ -123,7 +121,6 @@ app.use('/api/v1/financial',     financeiroRoutes);
    proprio limiter directamente em routes/public.js; leitura de catalogo
    fica sem limite (mesmo padrao de qualquer storefront publico real). */
 app.use('/api/v1/public',        publicRoutes);
-app.use('/api/v1/integrations',  integrationRoutes);
 app.use('/api/v1/gyg-integrator', gygIntegratorRoutes);
 app.use('/api/v1/staff',         staffRoutes);
 app.use('/api/v1/seller-commissions', sellerCommissionsRoutes);
@@ -174,7 +171,6 @@ server.listen(PORT, async () => {
   await ipBlockStore.refresh().catch((err) => console.error('[IPBlock] Falha ao carregar lista:', err.message));
   if (process.env.NODE_ENV !== 'test') {
     initSocket(server);
-    await initQueues();
     iniciarCron();
   }
 });
