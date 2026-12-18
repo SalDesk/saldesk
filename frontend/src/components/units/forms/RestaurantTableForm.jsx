@@ -44,8 +44,7 @@ export default function RestaurantTableForm({ unit, onSave, onCancel, loading, e
     included_items: meta.included_items || [],
     important_info: meta.important_info || '',
     status:       unit?.status      || 'active',
-    ota_viator_id: unit?.ota_product_ids?.viator       || '',
-    ota_gyg_id:    unit?.ota_product_ids?.getyourguide || '',
+    ota_gyg_id: unit?.ota_product_ids?.getyourguide || '',
     lat: unit?.lat ?? '',
     lng: unit?.lng ?? '',
   });

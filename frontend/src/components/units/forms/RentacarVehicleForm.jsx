@@ -52,8 +52,7 @@ export default function RentacarVehicleForm({ unit, onSave, onCancel, loading, e
     next_revision_km:meta.next_revision_km!= null ? String(meta.next_revision_km) : '',
     status:          unit?.status       || 'active',
     images:          unit?.images       || [],
-    ota_viator_id: unit?.ota_product_ids?.viator       || '',
-    ota_gyg_id:    unit?.ota_product_ids?.getyourguide || '',
+    ota_gyg_id: unit?.ota_product_ids?.getyourguide || '',
     lat: unit?.lat ?? '',
     lng: unit?.lng ?? '',
   });
