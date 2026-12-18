@@ -187,3 +187,23 @@ describe('relatorio (Excel e PDF)', () => {
     expect(mockTabelasLidas).not.toContain('orders');
   });
 });
+
+describe('relatorio (Excel/PDF): reservas lidas por inteiro e erros nao escondidos', () => {
+  test('mais de 1000 reservas no periodo entram todas no total do relatorio', async () => {
+    mockBD.reservations = Array.from({ length: 1205 }, (_, i) => ({
+      id: `r${i}`, operator_id: 'op1', unit_id: 'mesa2', total_price: 10, status: 'confirmed', source: 'public',
+      check_in: '2026-12-10', check_out: '2026-12-10',
+    }));
+    const d = await financeiro.dadosRelatorio('op1', PERIODO.inicio, PERIODO.fim, 'hotel');
+    expect(d.reservasContadas).toHaveLength(1205);
+    expect(d.receitaReservas).toBe(12050);
+  });
+
+  test('falha da BD nas reservas ou nas unidades da erro em vez de um relatorio a zeros', async () => {
+    mockErros.reservations = { message: 'falha' };
+    await expect(financeiro.dadosRelatorio('op1', PERIODO.inicio, PERIODO.fim, 'hotel')).rejects.toEqual({ message: 'falha' });
+    delete mockErros.reservations;
+    mockErros.units = { message: 'falha unidades' };
+    await expect(financeiro.dadosRelatorio('op1', PERIODO.inicio, PERIODO.fim, 'hotel')).rejects.toEqual({ message: 'falha unidades' });
+  });
+});

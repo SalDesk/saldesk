@@ -330,14 +330,17 @@ async function canais(req, res, next) {
 /* Tudo o que o Excel e o PDF mostram, com as mesmas regras do ecra: reservas com servico no periodo
    (a lista mostra todas; os totais so as que contam), receitas manuais, pedidos a mesa e despesas em euros. */
 async function dadosRelatorio(operatorId, inicio, fim, tipoOperador) {
-  const [reservasRes, unidadesRes, manuais, despesasLista, pedidos] = await Promise.all([
-    supabaseAdmin
+  /* por paginas (o PostgREST devolve no maximo 1000 linhas) e com erro verificado: um relatorio
+     cortado ou a zeros por uma falha da BD parecia verdadeiro */
+  const [reservas, unidadesRes, manuais, despesasLista, pedidos] = await Promise.all([
+    todasAsLinhas(() => supabaseAdmin
       .from('reservations')
       .select('*, units(name, unit_type)')
       .eq('operator_id', operatorId)
       .gte('check_in', inicio)
       .lte('check_in', fim)
-      .order('check_in'),
+      .order('check_in')
+      .order('id')),
     supabaseAdmin
       .from('units')
       .select('id, name, unit_type, capacity')
@@ -348,7 +351,7 @@ async function dadosRelatorio(operatorId, inicio, fim, tipoOperador) {
     fetchPedidosMesa(operatorId, inicio, fim, tipoOperador),
   ]);
 
-  const reservas = reservasRes.data || [];
+  if (unidadesRes.error) throw unidadesRes.error;
   const reservasContadas = reservas.filter((r) => contaComoReceita(r, inicio, fim));
   const receitaReservas = arred(reservasContadas.reduce((s, r) => s + Number(r.total_price || 0), 0));
   const receitaManual = arred(manuais.reduce((s, m) => s + emEur(m.amount, m.currency), 0));
