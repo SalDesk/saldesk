@@ -141,6 +141,18 @@ describe('envio das automacoes (cron)', () => {
     expect(enfileirarAutomacao).toHaveBeenCalledWith(expect.objectContaining({ to: '+2389911111' }));
   });
 
+  it('o_cliente_estrangeiro_recebe_o_assunto_em_ingles', async () => {
+    bd({ automacoes: [auto({ subject_en: 'Reminder {nome_tour}' })], reservas: [{ ...RESERVA, customer_country: 'GB' }] });
+    await processarAutomacoes();
+    expect(enviarEmail.mock.calls[0][0].subject).toBe('Reminder Volta a Ilha');
+  });
+
+  it('sem_assunto_em_ingles_usa_o_portugues', async () => {
+    bd({ reservas: [{ ...RESERVA, customer_country: 'GB' }] });
+    await processarAutomacoes();
+    expect(enviarEmail.mock.calls[0][0].subject).toBe('Lembrete Volta a Ilha');
+  });
+
   it('sem_lingua_na_ficha_usa_o_pais_da_reserva', async () => {
     bd({ reservas: [{ ...RESERVA, customer_country: 'GB' }] });
     await processarAutomacoes();
@@ -180,6 +192,19 @@ describe('automacoes no painel', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code }));
     expect(de('automations', 'insert')).toHaveLength(0);
+  });
+
+  it('criar_e_actualizar_gravam_o_assunto_em_ingles', async () => {
+    estado.responder = (q) => (q.op === 'select' ? { data: [], error: null } : { data: { id: 'a1' }, error: null });
+    await autos.criar(req({ body: { ...BASE, subject_en: '  Subject  ' } }), criarRes(), jest.fn());
+    expect(de('automations', 'insert')[0].linha.subject_en).toBe('Subject');
+    estado.consultas = [];
+    estado.responder = (q) => (q.op === 'select' ? { data: { id: 'a1', trigger_type: 'days_before_checkin', channel: 'email', subject: 'Assunto' }, error: null } : { data: { id: 'a1' }, error: null });
+    await autos.actualizar(req({ params: { id: 'a1' }, body: { subject_en: 'Other' } }), criarRes(), jest.fn());
+    expect(de('automations', 'update')[0].linha.subject_en).toBe('Other');
+    const res = criarRes();
+    await autos.actualizar(req({ params: { id: 'a1' }, body: { subject_en: 'x'.repeat(201) } }), res, jest.fn());
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'TOO_LONG' }));
   });
 
   it('criar_a_mesma_automacao_duas_vezes_da_409', async () => {

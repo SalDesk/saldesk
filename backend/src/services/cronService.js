@@ -146,7 +146,7 @@ async function enviarMensagem(auto, reserva) {
   try {
     if (auto.channel === 'email') {
       const subject = renderTemplate(idioma === 'en'
-        ? (auto.subject?.replace('(PT)', '').trim() || 'Message from SalDesk')
+        ? (auto.subject_en || auto.subject?.replace('(PT)', '').trim() || 'Message from SalDesk')
         : (auto.subject || 'Mensagem SalDesk'), dados);
 
       /* sai com o nome do operador e as respostas do cliente vao para ele */

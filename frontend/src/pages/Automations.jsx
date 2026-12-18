@@ -96,7 +96,7 @@ const SEQUENCES = [
     trigger_type: 'days_after_checkout', trigger_days: 7, channel: 'email',
     Icon: Gift, iconColor: 'text-[var(--success)]', iconBg: 'bg-[var(--success-light)]',
     defaults: {
-      name: 'Desconto fidelidade D+7',
+      name: 'Convite para voltar D+7',
       subject_pt: 'Obrigado por ter vindo — {nome_tour}',
       subject_en: 'Thank you for joining us — {nome_tour}',
       message_pt: 'Olá {nome_cliente},\n\nObrigado por ter escolhido {nome_tour}!\n\nEsperamos voltar a vê-lo em breve. Veja as nossas outras experiências e reserve directamente em:\n{link_reserva}\n\nAté breve!',
