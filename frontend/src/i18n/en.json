@@ -2753,9 +2753,11 @@
     },
     "sources": {
       "direct": "Direct",
-      "manual": "Manual"
+      "manual": "Manual",
+      "tableOrders": "Table orders"
     },
     "bookingsCount": "{{n}} booking(s)",
+    "ordersCount": "{{n}} order(s)",
     "noData": "No data",
     "noDataPeriod": "No data for the selected period",
     "noServiceData": "No service data",

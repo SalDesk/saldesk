@@ -1390,9 +1390,11 @@
     },
     "sources": {
       "direct": "Direct",
-      "manual": "Handmatig"
+      "manual": "Handmatig",
+      "tableOrders": "Bestellingen aan tafel"
     },
     "bookingsCount": "{{n}} boeking(en)",
+    "ordersCount": "{{n}} bestelling(en)",
     "noData": "Geen gegevens",
     "noDataPeriod": "Geen gegevens voor de gekozen periode",
     "noServiceData": "Geen dienstgegevens",
