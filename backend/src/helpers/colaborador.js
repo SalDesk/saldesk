@@ -56,8 +56,22 @@ async function camposColaborador(body, operatorId, { criar = false } = {}) {
       c[campo] = [...new Set((Array.isArray(body[campo]) ? body[campo] : []).map(texto).filter(Boolean))];
     }
   }
-  if (body.seller_tour_ids !== undefined) {
-    const ids = [...new Set((Array.isArray(body.seller_tour_ids) ? body.seller_tour_ids : []).map(String))];
+  /* Guia: idiomas que fala e apresentacao (aparecem no cartao da pagina Guias) */
+  if (body.languages !== undefined) {
+    const l = body.languages === null ? [] : body.languages;
+    if (!Array.isArray(l) || l.length > 20 || l.some((x) => typeof x !== 'string' || x.trim().length > 30)) {
+      return { falha: erro(400, 'INVALID_VALUE', 'Idiomas inválidos') };
+    }
+    c.languages = [...new Set(l.map(texto).filter(Boolean))];
+  }
+  if (body.bio !== undefined) {
+    c.bio = texto(body.bio) || null;
+    if (c.bio && c.bio.length > 1000) return { falha: erro(400, 'TOO_LONG', 'Apresentação demasiado longa') };
+  }
+  /* Servicos que vende (vendedor) e tours que faz (guia): so servicos do proprio operador */
+  for (const campo of ['seller_tour_ids', 'tour_ids']) {
+    if (body[campo] === undefined) continue;
+    const ids = [...new Set((Array.isArray(body[campo]) ? body[campo] : []).map(String))];
     if (ids.length) {
       const { data, error } = await supabaseAdmin.from('units').select('id').eq('operator_id', operatorId).in('id', ids);
       if (error) throw error;
@@ -65,7 +79,7 @@ async function camposColaborador(body, operatorId, { criar = false } = {}) {
         return { falha: erro(400, 'INVALID_UNITS', 'Um dos serviços escolhidos não existe.') };
       }
     }
-    c.seller_tour_ids = ids;
+    c[campo] = ids;
   }
   return { campos: c };
 }
