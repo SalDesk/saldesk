@@ -825,6 +825,7 @@
       "STAFF_INACTIVE": "This staff member is inactive.",
       "STAFF_UNAVAILABLE": "This staff member is not available on that day.",
       "ALREADY_ASSIGNED": "This staff member is already assigned to this booking.",
+      "STAFF_DOUBLE_BOOKED": "This person is already on another service at that time.",
       "RESERVATION_CANCELLED": "This booking is cancelled.",
       "STATUS_CHANGED": "The status changed in the meantime. Refresh the page.",
       "ON_LEAVE": "One of the days falls within approved leave.",
@@ -839,7 +840,7 @@
       "ALREADY_EXISTS": "A partnership with this operator already exists.",
       "ALREADY_PAID": "This booking has already been paid. No new charge was made.",
       "ALREADY_RESPONDED": "This request has already been answered.",
-      "ALREADY_REVIEWED": "This booking has already been reviewed.", "AUTOMATION_EXISTS": "This automation already exists.", "BOOKING_NOT_ENDED": "The booking has not ended yet.",
+      "ALREADY_REVIEWED": "This booking has already been reviewed.", "INVALID_UNIT": "Invalid tour.", "FLEET_IN_USE": "This vehicle has upcoming jobs or bookings. Set its status to \"Retired\" instead of deleting it.", "INVALID_FLEET": "Invalid vehicle.", "FLEET_UNAVAILABLE": "This vehicle is already taken on that day.", "AUTOMATION_EXISTS": "This automation already exists.", "BOOKING_NOT_ENDED": "The booking has not ended yet.",
       "BAD_ENCRYPTION_KEY": "Server configuration error (encryption key).",
       "BAD_SECRET_FORMAT": "A stored credential has an unknown format.",
       "CAPACITY_EXCEEDED": "This group exceeds this activity's capacity.",
@@ -2123,7 +2124,7 @@
     "stats": {
       "total": "Guides on the team",
       "active": "Available now",
-      "busy": "On duty"
+      "inactive": "Inactive"
     },
     "title": "Guides",
     "subtitle": "{{active}} available · {{n}} total",
@@ -2132,6 +2133,7 @@
     "all": "All",
     "emptyTitle": "No guides yet",
     "emptyDesc": "Add your team's guides and link them to the tours they lead",
+    "loadError": "Could not load the guides.",
     "newTitle": "New guide",
     "editTitle": "Edit: {{name}}",
     "deleteBefore": "Delete guide ",
@@ -2142,8 +2144,6 @@
     },
     "status": {
       "active": "Available",
-      "busy": "Busy",
-      "dayOff": "Day off",
       "inactive": "Inactive"
     },
     "certs": {
@@ -2168,7 +2168,7 @@
       "days": "Available days",
       "bio": "Short bio",
       "bioPlaceholder": "Experience, speciality...",
-      "accessHint": "An access account to the /staff portal will be created with an email and a temporary password. The guide will receive the credentials by WhatsApp."
+      "accessHint": "An access account to the /staff portal will be created and the guide will receive an email with a link to set their password. An email address is required."
     },
     "history": {
       "title": "History — {{name}}",
@@ -2385,11 +2385,14 @@
     "empty": "No fleet items yet",
     "seats": "{{n}} seats",
     "maintNext": "Maintenance: {{date}}",
-    "maintOverdue": "Maintenance overdue: {{date}} (overdue)",
+    "maintOverdue": "Maintenance overdue: {{date}}",
     "editTitle": "Edit: {{name}}",
     "deleteBefore": "Delete ",
     "deleteAfter": "?",
     "errorSave": "Could not save",
+    "errorDelete": "Could not delete.",
+    "loadError": "Could not load the fleet.",
+    "retry": "Try again",
     "types": {
       "vehicle": "Vehicle",
       "equipment": "Equipment",
@@ -2407,6 +2410,7 @@
       "plate": "Plate",
       "type": "Type",
       "status": "Status",
+      "statusHint": "The status is changed by hand: bookings do not change it.",
       "capacity": "Capacity (seats)",
       "unit": "Linked tour",
       "noUnit": "None (generic)",
@@ -2414,11 +2418,13 @@
       "lastMaint": "Last maintenance",
       "nextMaint": "Next maintenance",
       "photo": "Vehicle photo",
+      "photoUploading": "Uploading the photo...",
+      "photoError": "Could not upload the photo.",
       "create": "Create item"
     },
     "selector": {
-      "checking": "Checking buggy availability...",
-      "choose": "Choose the buggy",
+      "checking": "Checking which vehicles are free...",
+      "choose": "Choose the vehicle",
       "free": "Available",
       "taken": "Taken"
     }

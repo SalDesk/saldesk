@@ -4,6 +4,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { dispararSyncImediato } = require('./otaSyncHelper');
 const { avisarOperador, dataCurta, horaCurta } = require('./avisosParceiro');
+const { cancelarAtribuicoesDaReserva } = require('./atribuicoesReserva');
 
 const ESTADOS_TERMINADOS = ['cancelled', 'no_show', 'checked_out'];
 
@@ -69,7 +70,7 @@ function avisarVendedorCanceladoPeloPrestador(nomePrestador, ligacao, ajustouTot
 async function aoCancelarReservaDoVendedor(sellerOperator, sellerReservationId) {
   const { data: ligacoes, error } = await supabaseAdmin
     .from('partner_bookings')
-    .select('id, seller_operator_id, provider_operator_id, unit_name, service_date, start_time, guests, cancel_deadline, status')
+    .select('id, seller_operator_id, provider_operator_id, provider_reservation_id, unit_name, service_date, start_time, guests, cancel_deadline, status')
     .eq('seller_operator_id', sellerOperator.id)
     .eq('seller_reservation_id', sellerReservationId)
     .eq('status', 'active');
@@ -87,6 +88,11 @@ async function aoCancelarReservaDoVendedor(sellerOperator, sellerReservationId) 
       throw rpcErr;
     }
     dispararSyncImediato(ligacao.provider_operator_id);
+    // A reserva do prestador caiu: os guias dele deixam de ter o servico (uma falha so se regista)
+    if (ligacao.provider_reservation_id) {
+      await cancelarAtribuicoesDaReserva(ligacao.provider_operator_id, ligacao.provider_reservation_id)
+        .catch((err) => console.error('[Atribuicoes] Erro ao cancelar atribuicoes da reserva do prestador:', err.message));
+    }
     avisarPrestadorCancelado(sellerOperator.name, ligacao);
   }
 

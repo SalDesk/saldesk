@@ -10,6 +10,9 @@ export const ROLES_BY_TYPE = {
   restaurant: ['Garcom', 'Cozinheiro/Chef', 'Sub-chef', 'Bartender', 'Caixa', 'Empregado de Limpeza', 'Administracao', 'Gestor/Supervisor'],
 };
 export const ROLES_DEFAULT = ['Administracao', 'Gestor/Supervisor'];
+/* Funcoes que vao a servico (pagina de Guias e escolha de guia/condutor): as funcoes de guia e o condutor.
+   Administracao, gestao e vendedores de praia nao sao guias. */
+export const FUNCOES_GUIA = ['Guia', 'Instrutor', 'Guia-Instrutor', 'Assistente', 'Outro', 'Condutor'];
 export const SELLER_ZONES = ['Santa Maria Norte', 'Santa Maria Sul', 'Praia de Santa Maria', 'Aeroporto', 'Espargos', 'Outro'];
 export const DAYS  = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab', 'Dom'];
 

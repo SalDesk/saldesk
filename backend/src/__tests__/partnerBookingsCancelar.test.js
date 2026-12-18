@@ -115,6 +115,10 @@ beforeEach(() => {
     ],
     partner_bookings: [{ ...LIGACAO }],
     notifications: [],
+    job_assignments: [
+      { id: 'jV', operator_id: 'op1', reservation_id: 'r1', status: 'pending' },
+      { id: 'jP', operator_id: 'op2', reservation_id: 'r2', status: 'confirmed' },
+    ],
   };
 });
 afterEach(() => {
@@ -176,6 +180,27 @@ describe('POST /partner-bookings/:id/cancel (vendedor remove o servico)', () => 
     const inexistente = await remover('pb9');
     expect(inexistente.res.status).toHaveBeenCalledWith(404);
     expect(estado.rpcs).toHaveLength(0);
+  });
+});
+
+describe('atribuicoes (guias) das reservas que caem', () => {
+  const estadoAtrib = () => Object.fromEntries(estado.tabelas.job_assignments.map((j) => [j.id, j.status]));
+  it('remover o servico cancela as atribuicoes da reserva do prestador', async () => {
+    await remover();
+    expect(estadoAtrib()).toEqual({ jV: 'pending', jP: 'cancelled' });
+  });
+  it('o vendedor cancela antes do prazo: caem as dele e as do prestador', async () => {
+    await cancelarReserva(VENDEDOR, 'r1');
+    expect(estadoAtrib()).toEqual({ jV: 'cancelled', jP: 'cancelled' });
+  });
+  it('depois do prazo a reserva do prestador mantem-se e as atribuicoes dele tambem', async () => {
+    jest.setSystemTime(DEPOIS_DO_PRAZO);
+    await cancelarReserva(VENDEDOR, 'r1');
+    expect(estadoAtrib()).toEqual({ jV: 'cancelled', jP: 'confirmed' });
+  });
+  it('o prestador cancela: caem as atribuicoes dele', async () => {
+    await cancelarReserva(PRESTADOR, 'r2');
+    expect(estadoAtrib()).toEqual({ jV: 'pending', jP: 'cancelled' });
   });
 });
 

@@ -10,6 +10,8 @@ const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHel
 const { frontendBase } = require('../utils/urls');
 const { lerFiltrosDeData, aplicarFiltrosDeData } = require('../helpers/reservationFilters');
 const { aoCancelarReservaDoVendedor, aoCancelarReservaDoPrestador } = require('../helpers/cancelamentoParceiro');
+const { verificarViatura } = require('../helpers/viaturaReserva');
+const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 
 const STATUS_NOTIFICACAO = {
   confirmed:   (opName) => `A sua reserva com ${opName} foi confirmada.`,
@@ -218,6 +220,10 @@ async function criar(req, res, next) {
     const finalSource = source || 'admin';
     // Opcao e veiculos escritos pelo servidor, a seguir as notas do operador (mesmo formato da reserva publica)
     const finalNotes = [notes, ...linhasNotasOpcao(precoOpcao)].filter(Boolean).join(' | ') || null;
+
+    /* A viatura tem de ser do operador e estar livre nesse dia */
+    const falhaViatura = await verificarViatura({ operatorId: getOperatorId(req), fleetId: fleet_id, checkIn: check_in });
+    if (falhaViatura) return res.status(falhaViatura.status).json({ error: falhaViatura.error, code: falhaViatura.code });
 
     // Criar ou obter cliente CRM
     const customer = await obterOuCriarCliente(getOperatorId(req), {
@@ -635,6 +641,22 @@ async function actualizar(req, res, next) {
     if (notes_guest !== undefined) updates.notes_guest = notes_guest;
     if (fleet_id !== undefined) updates.fleet_id = fleet_id || null;
 
+    /* Viatura nova ou data nova: a viatura tem de ser do operador e estar livre nesse dia */
+    if (fleet_id || (updates.check_in && fleet_id !== null)) {
+      const { data: actual, error: erroActual } = await supabaseAdmin
+        .from('reservations').select('check_in, fleet_id')
+        .eq('id', req.params.id).eq('operator_id', getOperatorId(req)).maybeSingle();
+      if (erroActual && erroActual.code !== '22P02') throw erroActual;
+      const viatura = fleet_id || actual?.fleet_id;
+      if (actual && viatura) {
+        const falhaViatura = await verificarViatura({
+          operatorId: getOperatorId(req), fleetId: viatura,
+          checkIn: updates.check_in || actual.check_in, ignorarReservaId: req.params.id,
+        });
+        if (falhaViatura) return res.status(falhaViatura.status).json({ error: falhaViatura.error, code: falhaViatura.code });
+      }
+    }
+
     const { data, error } = await supabaseAdmin
       .from('reservations')
       .update(updates)
@@ -806,6 +828,9 @@ async function mudarStatus(req, res, next) {
       dispararSyncImediato(getOperatorId(req));
       await cancelarComissoes(getOperatorId(req), req.params.id)
         .catch((err) => console.error('[Comissao] Erro ao cancelar comissao:', err.message));
+      // Guias e condutores atribuidos deixam de ter o servico (uma falha nao desfaz o cancelamento)
+      await cancelarAtribuicoesDaReserva(getOperatorId(req), req.params.id)
+        .catch((err) => console.error('[Atribuicoes] Erro ao cancelar atribuicoes da reserva:', err.message));
       // Mensagens de WhatsApp ainda por enviar desta reserva deixam de fazer sentido
       cancelarMensagensDaReserva(getOperatorId(req), req.params.id)
         .catch((err) => console.error('[Messaging] Falha a cancelar mensagens da reserva:', err.message));

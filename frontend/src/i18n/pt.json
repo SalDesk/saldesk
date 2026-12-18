@@ -825,6 +825,7 @@
       "STAFF_INACTIVE": "Este colaborador está inactivo.",
       "STAFF_UNAVAILABLE": "Este colaborador não está disponível nesse dia.",
       "ALREADY_ASSIGNED": "Este colaborador já está nesta reserva.",
+      "STAFF_DOUBLE_BOOKED": "Esta pessoa já está noutro serviço a essa hora.",
       "RESERVATION_CANCELLED": "Esta reserva está cancelada.",
       "STATUS_CHANGED": "O estado mudou entretanto. Actualize a página.",
       "ON_LEAVE": "Um dos dias está dentro de férias ou ausência aprovada.",
@@ -839,7 +840,7 @@
       "ALREADY_EXISTS": "Já existe uma parceria com este operador.",
       "ALREADY_PAID": "Esta reserva já está paga.",
       "ALREADY_RESPONDED": "Este pedido já foi respondido.",
-      "ALREADY_REVIEWED": "Esta reserva já foi avaliada.", "AUTOMATION_EXISTS": "Esta automação já existe.", "BOOKING_NOT_ENDED": "A reserva ainda não terminou.",
+      "ALREADY_REVIEWED": "Esta reserva já foi avaliada.", "INVALID_UNIT": "Tour inválido.", "FLEET_IN_USE": "Esta viatura tem trabalhos ou reservas por fazer. Mude o estado para \"Retirado\" em vez de a eliminar.", "INVALID_FLEET": "Viatura inválida.", "FLEET_UNAVAILABLE": "Esta viatura já está ocupada nesse dia.", "AUTOMATION_EXISTS": "Esta automação já existe.", "BOOKING_NOT_ENDED": "A reserva ainda não terminou.",
       "BAD_ENCRYPTION_KEY": "Erro de configuração do servidor.",
       "BAD_SECRET_FORMAT": "Formato de segredo desconhecido.",
       "CAPACITY_EXCEEDED": "Lotação excedida.",
@@ -2123,7 +2124,7 @@
     "stats": {
       "total": "Guias na equipa",
       "active": "Disponíveis agora",
-      "busy": "Em serviço"
+      "inactive": "Inactivos"
     },
     "title": "Guias",
     "subtitle": "{{active}} disponível(is) · {{n}} total",
@@ -2132,6 +2133,7 @@
     "all": "Todos",
     "emptyTitle": "Sem guias registados",
     "emptyDesc": "Adicione os guias da sua equipa e associe-os aos tours que conduzem",
+    "loadError": "Não foi possível carregar os guias.",
     "newTitle": "Novo guia",
     "editTitle": "Editar: {{name}}",
     "deleteBefore": "Eliminar o guia ",
@@ -2142,8 +2144,6 @@
     },
     "status": {
       "active": "Disponível",
-      "busy": "Ocupado",
-      "dayOff": "Folga",
       "inactive": "Inactivo"
     },
     "certs": {
@@ -2168,7 +2168,7 @@
       "days": "Dias disponíveis",
       "bio": "Bio curta",
       "bioPlaceholder": "Experiência, especialidade...",
-      "accessHint": "Será criada uma conta de acesso ao portal /staff com email e password temporária. O guia receberá as credenciais por WhatsApp."
+      "accessHint": "Será criada uma conta de acesso ao portal /staff e enviado um email ao guia com um link para definir a sua password. É preciso preencher o email."
     },
     "history": {
       "title": "Historial — {{name}}",
@@ -2385,11 +2385,14 @@
     "empty": "Sem itens de frota registados",
     "seats": "{{n}} lugares",
     "maintNext": "Manutenção: {{date}}",
-    "maintOverdue": "Manutenção atrasada: {{date}} (atrasada)",
+    "maintOverdue": "Manutenção atrasada: {{date}}",
     "editTitle": "Editar: {{name}}",
     "deleteBefore": "Eliminar ",
     "deleteAfter": "?",
     "errorSave": "Erro ao guardar",
+    "errorDelete": "Não foi possível eliminar.",
+    "loadError": "Não foi possível carregar a frota.",
+    "retry": "Tentar de novo",
     "types": {
       "vehicle": "Viatura",
       "equipment": "Equipamento",
@@ -2404,9 +2407,10 @@
     "form": {
       "name": "Nome",
       "namePlaceholder": "Ex: Kia Sportage, Prancha Kite 12m",
-      "plate": "Matricula",
+      "plate": "Matrícula",
       "type": "Tipo",
       "status": "Estado",
+      "statusHint": "O estado muda-se à mão: as reservas não o mudam.",
       "capacity": "Capacidade (lugares)",
       "unit": "Tour associado",
       "noUnit": "Nenhum (genérico)",
@@ -2414,11 +2418,13 @@
       "lastMaint": "Última manutenção",
       "nextMaint": "Próxima manutenção",
       "photo": "Foto da viatura",
+      "photoUploading": "A enviar a foto...",
+      "photoError": "Não foi possível enviar a foto.",
       "create": "Criar item"
     },
     "selector": {
-      "checking": "A verificar disponibilidade de buggys...",
-      "choose": "Escolha o buggy",
+      "checking": "A verificar as viaturas livres...",
+      "choose": "Escolha a viatura",
       "free": "Livre",
       "taken": "Ocupado"
     }

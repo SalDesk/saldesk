@@ -26,6 +26,7 @@ jest.mock('../config/supabase', () => {
 });
 
 jest.mock('../helpers/cancelamentoParceiro', () => ({ aoCancelarReservaDoVendedor: jest.fn(() => Promise.resolve()) }));
+jest.mock('../helpers/atribuicoesReserva', () => ({ cancelarAtribuicoesDaReserva: jest.fn(() => Promise.resolve()) }));
 jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViajante: jest.fn(() => Promise.resolve()) }));
 jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(() => Promise.resolve({ id: 'cli1' })) }));
 jest.mock('../utils/urls', () => ({ frontendBase: jest.fn(() => 'https://app') }));
@@ -33,6 +34,7 @@ jest.mock('../utils/urls', () => ({ frontendBase: jest.fn(() => 'https://app') }
 const { processWebhookJob } = require('../queues/webhookWorker');
 const { cancelBooking, createBooking } = require('../controllers/gygIntegratorController');
 const { aoCancelarReservaDoVendedor } = require('../helpers/cancelamentoParceiro');
+const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 
 /* O tratamento dos servicos de parceiros corre em fundo: deixa correr o que ficou pendente */
 const esvaziar = () => new Promise((r) => setImmediate(r));
@@ -73,6 +75,12 @@ describe('webhook OTA de cancelamento', () => {
     expect(aoCancelarReservaDoVendedor).toHaveBeenCalledWith(OPERADOR, 'r1');
   });
 
+  it('cancelamento por webhook cancela as atribuicoes de guia e condutor', async () => {
+    await processWebhookJob(job);
+    await esvaziar();
+    expect(cancelarAtribuicoesDaReserva).toHaveBeenCalledWith('op1', 'r1');
+  });
+
   it('sem reserva cancelada nao chama a regra do vendedor', async () => {
     estado.respostas['reservations.update'] = { data: null, error: null };
     await processWebhookJob(job);
@@ -106,6 +114,7 @@ describe('GYG cancel-booking', () => {
     expect(next).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith({ data: {} });
     expect(aoCancelarReservaDoVendedor).toHaveBeenCalledWith(OPERADOR, 'r1');
+    expect(cancelarAtribuicoesDaReserva).toHaveBeenCalledWith('op1', 'r1');
   });
 
   it('falha da regra do vendedor nao muda a resposta a GYG', async () => {

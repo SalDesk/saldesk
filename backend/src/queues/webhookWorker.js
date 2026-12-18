@@ -2,6 +2,7 @@ const { supabaseAdmin } = require('../config/supabase');
 const { obterOuCriarCliente } = require('../helpers/customerHelper');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { aoCancelarReservaDoVendedor } = require('../helpers/cancelamentoParceiro');
+const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 const { frontendBase } = require('../utils/urls');
 
 const NOME_CANAL = { viator: 'Viator', getyourguide: 'GetYourGuide' };
@@ -160,6 +161,9 @@ async function processWebhookJob({ data }) {
       if (errCancelar) throw errCancelar; // a fila volta a tentar
 
       if (cancelada) {
+        /* Guia e condutor deixam de ver o servico. Em fundo, como o resto. */
+        cancelarAtribuicoesDaReserva(operatorId, cancelada.id)
+          .catch((err) => console.error('[Atribuicoes] Erro ao cancelar atribuicoes da reserva cancelada via webhook:', err.message));
         /* Servicos de parceiros juntos a esta reserva seguem a regra do vendedor. Em fundo:
            nunca atrasa nem faz falhar o webhook. */
         aoCancelarReservaDoVendedor({ id: operatorId, name: operatorRow?.name || 'Um parceiro' }, cancelada.id)

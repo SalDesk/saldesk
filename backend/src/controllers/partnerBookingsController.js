@@ -11,6 +11,7 @@ const { saoParceiros, prazoCancelamento, totalParceiro } = require('../helpers/p
 const { avisarOperador, dataCurta, horaCurta } = require('../helpers/avisosParceiro');
 const { avisarPrestadorCancelado, passouPrazo, ligacaoJaCancelada } = require('../helpers/cancelamentoParceiro');
 const { retencaoActiva } = require('../helpers/lugarRetido');
+const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 
 const SEM_VAGAS = { error: 'O parceiro não tem vagas suficientes neste horário', code: 'PARTNER_UNAVAILABLE' };
 const RESERVA_NAO_ELEGIVEL = { error: 'Só pode juntar serviços de parceiros a reservas pendentes ou confirmadas, de hoje em diante', code: 'PARTNER_RESERVATION_NOT_ELIGIBLE' };
@@ -239,7 +240,7 @@ async function cancelar(req, res, next) {
     const me = getOperatorId(req);
     const { data: ligacao, error } = await supabaseAdmin
       .from('partner_bookings')
-      .select('id, seller_operator_id, provider_operator_id, unit_name, service_date, start_time, guests, cancel_deadline, status')
+      .select('id, seller_operator_id, provider_operator_id, provider_reservation_id, unit_name, service_date, start_time, guests, cancel_deadline, status')
       .eq('id', req.params.id).eq('seller_operator_id', me).maybeSingle();
     if (error) throw error;
     if (!ligacao) return res.status(404).json({ error: 'Não encontrado', code: 'NOT_FOUND' });
@@ -261,6 +262,11 @@ async function cancelar(req, res, next) {
 
     // Vaga libertada no prestador: avisa os canais OTA ja
     dispararSyncImediato(ligacao.provider_operator_id);
+    // A reserva do prestador caiu: os guias dele deixam de ter o servico (uma falha so se regista)
+    if (ligacao.provider_reservation_id) {
+      await cancelarAtribuicoesDaReserva(ligacao.provider_operator_id, ligacao.provider_reservation_id)
+        .catch((e) => console.error('[Atribuicoes] Erro ao cancelar atribuicoes da reserva do prestador:', e.message));
+    }
     // Aviso ao prestador sem esperar pelo email
     avisarPrestadorCancelado(req.operator.name, ligacao);
 
