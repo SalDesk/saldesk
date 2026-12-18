@@ -59,6 +59,20 @@ describe('Manutencao: correcoes', () => {
     expect(screen.getByText('IUC — expira em 2 dias (2026-12-20)')).toBeInTheDocument();
   });
 
+  it('viatura inactiva nao gera alertas; continua na tabela de documentos', async () => {
+    listUnits.mockResolvedValue([
+      viatura({ seguro_expiry: '2026-12-10' }),
+      { id: 'v2', name: 'Hilux', unit_type: 'SUV', status: 'inactive',
+        description: JSON.stringify({ plate: 'ZZ-99-ZZ', seguro_expiry: '2026-12-10', next_revision_km: 100, current_km: 900 }) },
+    ]);
+    abrir();
+    expect(await screen.findAllByText('Seguro — expirado há 8 dias')).toHaveLength(1);
+    expect(screen.queryByText(/Revisão — atrasada/)).not.toBeInTheDocument();
+    expect(screen.getByText('2 viatura(s) · 1 alerta(s)')).toBeInTheDocument();
+    /* a tabela de documentos continua a mostrar a viatura parada */
+    expect(screen.getAllByText(/ZZ-99-ZZ/).length).toBeGreaterThan(0);
+  });
+
   it('a data da proxima revisao gera alerta', async () => {
     listUnits.mockResolvedValue([viatura({ revisao_expiry: '2026-12-25' })]);
     abrir();

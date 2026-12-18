@@ -340,6 +340,20 @@ describe('PayPal', () => {
     expect(enviarEmail).not.toHaveBeenCalledWith(expect.objectContaining({ to: 'ana@x.cv' }));
   });
 
+  test('pago sem lugar e pagamento duplicado: a notificacao vem na lingua do operador, o email fica igual', async () => {
+    esperarErro(/\[PayPal\] Pago sem lugar/);
+    mockBD.operators[0].language = 'en';
+    captureOrder.mockResolvedValue(capturaDe('200.00'));
+    mockBD.falharUpdate = (tabela, d) => (d.status === 'confirmed' ? { code: '23P01', message: 'conflito' } : null);
+    await chamar(ctrl.publicConfirmPaypalPayment, { body: { reservation_id: 'r1', order_id: 'ORDER1' } });
+    await esperarPromessas();
+    const notif = mockBD.notifications.find((n) => n.notification_type === 'paid_after_expiry');
+    expect(notif.content).toBe('Payment received but the spot was already taken — refund or rebook — Ana Lopes — Passeio de barco');
+    expect(enviarEmail).toHaveBeenCalledWith(expect.objectContaining({
+      to: 'op@x.cv', subject: 'Pagamento recebido mas o lugar já foi ocupado — reembolsar ou remarcar — Ana Lopes — Passeio de barco',
+    }));
+  });
+
   test('confirm sem linha devolvida (reserva expirou entretanto) regista pago sem lugar', async () => {
     esperarErro(/\[PayPal\] Pago sem lugar/);
     // O operador cancela entre a verificacao e a captura.

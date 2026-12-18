@@ -5,6 +5,7 @@ const { enviarEmail } = require('./emailHelper');
 const { detectarIdioma } = require('./languageHelper');
 const { confirmacaoClienteEmail, notificacaoOperadorEmail } = require('./emailTemplates');
 const { registarUsoVoucher } = require('../controllers/vouchersController');
+const { criarAviso } = require('./textosAvisos');
 
 const AVISO_INCOMPLETO = 'Pagamento incompleto — verificar';
 
@@ -16,19 +17,18 @@ async function avisarNovaReserva({ reserva, operator, unitName, totalOperador, i
     const jaConfirmada = reserva.status === 'confirmed';
     const currency = operator.currency || 'EUR';
 
-    const base = reserva.driver_included
-      ? `Nova reserva EXECUTIVO com motorista de ${reserva.customer_name} — ${unitName} (atribuir condutor)`
-      : `Nova reserva de ${reserva.customer_name}${canal ? ` via ${canal}` : ''} — ${unitName}`;
-    const content = base + (jaConfirmada ? ' (já confirmada)' : '') + (incompleto ? ` — ${AVISO_INCOMPLETO}` : '');
-
-    supabaseAdmin.from('notifications').insert({
-      operator_id:       operator.id,
-      notification_type: 'new_booking',
-      content,
-      link:              `/reservas/${reserva.id}`,
-    }).then(({ error: notifErr }) => {
-      if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
+    // Na lingua do operador (sem lingua no objecto, consulta-a; uma falha fica em portugues)
+    const { error: notifErr } = await criarAviso(supabaseAdmin, {
+      operador: operator,
+      tipo: 'new_booking',
+      chave: 'nova_reserva',
+      params: {
+        cliente: reserva.customer_name, unidade: unitName, canal,
+        motorista: !!reserva.driver_included, confirmada: jaConfirmada, incompleto,
+      },
+      link: `/reservas/${reserva.id}`,
     });
+    if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
 
     const idioma = detectarIdioma(reserva.customer_country);
 

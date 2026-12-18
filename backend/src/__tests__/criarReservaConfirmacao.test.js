@@ -117,6 +117,12 @@ describe('criarReserva: confirmacao automatica', () => {
     expect(criarNotificacaoViajante).not.toHaveBeenCalled();
   });
 
+  it('o aviso ao operador vem na lingua do operador', async () => {
+    estado.operador.language = 'en';
+    await reservar('cash');
+    expect(estado.notificacoes[0].content).toBe('New booking from Ana — Volta a ilha (already confirmed)');
+  });
+
   it('sem_forma_de_pagamento_fica_pendente', async () => {
     await reservar(undefined);
     expect(estado.inseridas[0].status).toBe('pending');

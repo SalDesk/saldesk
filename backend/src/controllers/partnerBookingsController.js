@@ -178,7 +178,8 @@ async function criar(req, res, next) {
     avisarOperador({
       operatorId: prestador.id,
       tipo: 'partner_booking_new',
-      texto: `${vendedor.name} reservou ${unidade.name} para ${guests} pessoas a ${dia} às ${hora}`,
+      chave: 'parceiro_reserva_nova',
+      params: { vendedor: vendedor.name, unidade: unidade.name, pessoas: guests, dia, hora },
       assunto: `Nova reserva de parceiro: ${unidade.name}, ${dia}`,
     });
 

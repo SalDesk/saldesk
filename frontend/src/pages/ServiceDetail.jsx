@@ -47,6 +47,7 @@ import AvisoReservasFechadas from '../components/servico/AvisoReservasFechadas';
 import SeccoesActividade from '../components/servico/SeccoesActividade';
 import ReservaActividade, { textoDaLinha } from '../components/servico/ReservaActividade';
 import BarraReservaMovel, { irParaReserva } from '../components/servico/BarraReservaMovel';
+import { diaSemanaCaboVerde } from '../utils/hojeCaboVerde';
 
 /* Icone numerado para as paragens do itinerario -- SVG inline (nunca
    bitmap), substitui o icone PNG por defeito do Leaflet (que nem sequer
@@ -1618,7 +1619,7 @@ function ServiceDetailPagina() {
                     {lang==='en'?MENU_CATEGORY_LABELS[unitMeta.category].en:MENU_CATEGORY_LABELS[unitMeta.category].pt}
                   </span>
                 )}
-                {isRestaurant && !!unitMeta.daily_special?.[String(new Date().getDay())] && (
+                {isRestaurant && !!unitMeta.daily_special?.[String(diaSemanaCaboVerde())] && (
                   <span className="flex items-center gap-1.5 bg-brand-50 border border-brand-100 text-brand-700 text-xs font-body font-semibold px-3 py-1.5 rounded-full">
                     {lang==='en'?"Today's special":'Prato do dia'}
                   </span>

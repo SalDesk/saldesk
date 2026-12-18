@@ -148,9 +148,11 @@ function VehicleDetailCard({ unit, state, reservation, onClose, onNavigate }) {
   );
 }
 
+/* Viaturas inactivas (paradas) nao geram alertas de documentos */
 function computeDocAlerts(units, t) {
   const alerts = [];
   units.forEach(u => {
+    if (u.status === 'inactive') return;
     const meta  = parseVehicleMeta(u);
     const label = meta.plate || u.name;
     const check = (expiry, name) => {

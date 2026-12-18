@@ -21,6 +21,7 @@ import { IconBtn, EDIT_HOVER, DELETE_HOVER, TOGGLE_HOVER_ACTIVE, TOGGLE_HOVER_IN
 import { useT } from '../i18n';
 import { mensagemErro } from '../utils/mensagemErro';
 import { eurosDuasCasas } from '../utils/formatoEuros';
+import { diaSemanaCaboVerde } from '../utils/hojeCaboVerde';
 
 /* Os valores gravados sao as chaves; o rotulo vem de menuDigital.<grupo>.<chave> */
 const CATEGORIES = [
@@ -332,7 +333,7 @@ function DishCard({ dish, onEdit, onDelete, onToggleAvailable, onSubmitConect })
   const photo    = dish.images?.[0];
   const catLabel = rotuloGrupo('categories', CATEGORIES, meta.category, t) || '';
   const available = dish.status !== 'inactive';
-  const today    = String(new Date().getDay()); // 0=Sun
+  const today    = String(diaSemanaCaboVerde()); // 0=domingo, dia de Cabo Verde
   const isToday  = !!meta.daily_special?.[today];
 
   return (

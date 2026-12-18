@@ -1,6 +1,7 @@
 /* Regras do pedido de avaliacao (automatico e manual) -- funcoes puras, sem base de dados.
    Spec: docs/superpowers/specs/2026-11-18-pedido-automatico-avaliacao-design.md */
 const { isPlanActive } = require('./planoActivo');
+const { textoAviso } = require('./textosAvisos');
 
 const VALIDADE_TOKEN_DIAS = 30;
 /* So reservas directas: as de OTAs (GetYourGuide, Viator...) tem e-mails do intermediario
@@ -69,9 +70,9 @@ function preencherModelo(texto, { nome_cliente, nome_tour, link } = {}) {
     .replace(/{link_avaliacao}/g, () => link || '');
 }
 
-/* Texto da notificacao ao operador quando chega uma avaliacao */
-function textoNotificacao(nota) {
-  return `Nova avaliação de ${nota} ${Number(nota) === 1 ? 'estrela' : 'estrelas'} recebida`;
+/* Texto da notificacao ao operador quando chega uma avaliacao (na lingua dele; sem lingua, portugues) */
+function textoNotificacao(nota, lingua = 'pt') {
+  return textoAviso('nova_avaliacao', { nota }, lingua);
 }
 
 module.exports = {

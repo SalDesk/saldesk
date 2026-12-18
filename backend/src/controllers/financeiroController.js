@@ -1,7 +1,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const {
   percentChange, calcularPeriodoAnterior, calcularMetricas, bucketKey, emEur,
-  ESTADOS_RECEITA, CANAIS_DIRECTOS, contaComoReceita, ocupaDia, diasDoPeriodo, erroValorMoeda,
+  ESTADOS_RECEITA, CANAIS_DIRECTOS, contaComoReceita, fracaoOcupada, diasDoPeriodo, erroValorMoeda,
 } = require('../helpers/financeiroHelpers');
 const ExcelJS = require('exceljs');
 const { semItensDoMenu } = require('../helpers/tiposMenu');
@@ -30,7 +30,7 @@ async function todasAsLinhas(consulta) {
 function fetchReservas(operatorId, inicio, fim) {
   return todasAsLinhas(() => supabaseAdmin
     .from('reservations')
-    .select('id, unit_id, total_price, status, check_in, check_out, source, customer_id, customer_name, customer_email')
+    .select('id, unit_id, total_price, status, check_in, check_out, guests, source, customer_id, customer_name, customer_email')
     .eq('operator_id', operatorId)
     .lte('check_in', fim)
     .gte('check_out', inicio)
@@ -67,7 +67,7 @@ async function resumo(req, res, next) {
     const prev = calcularPeriodoAnterior(inicio, fim);
 
     const [unidadesRes, reservasAtual, reservasAnterior, manuaisAtual, manuaisAnterior] = await Promise.all([
-      supabaseAdmin.from('units').select('id, unit_type').eq('operator_id', req.operator.id).eq('status', 'active'),
+      supabaseAdmin.from('units').select('id, unit_type, capacity').eq('operator_id', req.operator.id).eq('status', 'active'),
       fetchReservas(req.operator.id, inicio, fim),
       fetchReservas(req.operator.id, prev.inicio, prev.fim),
       fetchReceitasManuais(req.operator.id, inicio, fim),
@@ -76,9 +76,15 @@ async function resumo(req, res, next) {
 
     if (unidadesRes.error) throw unidadesRes.error;
     /* pratos e menus de degustacao nao sao mesas: nao contam na taxa de ocupacao */
-    const numUnidades = semItensDoMenu(unidadesRes.data).length;
-    const atual    = calcularMetricas(reservasAtual,   numUnidades, inicio,     fim);
-    const anterior = calcularMetricas(reservasAnterior, numUnidades, prev.inicio, prev.fim);
+    const unidadesOcupaveis = semItensDoMenu(unidadesRes.data);
+    const numUnidades = unidadesOcupaveis.length;
+    /* actividades: a ocupacao pesa as pessoas pela capacidade de cada unidade */
+    const ocupacao = {
+      tipoOperador: req.operator.operator_type,
+      capacidades: Object.fromEntries(unidadesOcupaveis.map((u) => [u.id, u.capacity])),
+    };
+    const atual    = calcularMetricas(reservasAtual,   numUnidades, inicio,     fim,      ocupacao);
+    const anterior = calcularMetricas(reservasAnterior, numUnidades, prev.inicio, prev.fim, ocupacao);
 
     /* Receita manual soma-se ao total, mas fica fora de valor_medio/taxa_ocupacao
        -- essas metricas sao calculadas so a partir de reservas reais. */
@@ -156,13 +162,16 @@ async function receita(req, res, next) {
   }
 }
 
-/* Receita, reservas e ocupacao de cada unidade activa no periodo (as mesmas regras do resumo) */
-function porUnidade(unidadesLista, reservas, inicio, fim) {
+/* Receita, reservas e ocupacao de cada unidade activa no periodo (as mesmas regras do resumo;
+   nas actividades a ocupacao pesa as pessoas pela capacidade da unidade) */
+function porUnidade(unidadesLista, reservas, inicio, fim, tipoOperador) {
   const dias = diasDoPeriodo(inicio, fim);
   return unidadesLista.map((unit) => {
     const reservasUnit = reservas.filter((r) => r.unit_id === unit.id);
     const contadas = reservasUnit.filter((r) => contaComoReceita(r, inicio, fim));
-    const diasOcupados = dias.filter((d) => reservasUnit.some((r) => ocupaDia(r, d))).length;
+    const diasOcupados = dias.reduce(
+      (s, d) => s + fracaoOcupada(reservasUnit, d, { tipoOperador, capacidade: unit.capacity }), 0,
+    );
     return {
       id: unit.id, name: unit.name, unit_type: unit.unit_type,
       num_reservas: contadas.length,
@@ -180,12 +189,12 @@ async function unidades(req, res, next) {
     }
 
     const [unidadesRes, reservasRes] = await Promise.all([
-      supabaseAdmin.from('units').select('id, name, unit_type').eq('operator_id', req.operator.id).eq('status', 'active'),
+      supabaseAdmin.from('units').select('id, name, unit_type, capacity').eq('operator_id', req.operator.id).eq('status', 'active'),
       fetchReservas(req.operator.id, inicio, fim),
     ]);
     if (unidadesRes.error) throw unidadesRes.error;
 
-    return res.json({ data: porUnidade(semItensDoMenu(unidadesRes.data), reservasRes, inicio, fim), message: 'Performance por unidade' });
+    return res.json({ data: porUnidade(semItensDoMenu(unidadesRes.data), reservasRes, inicio, fim, req.operator.operator_type), message: 'Performance por unidade' });
   } catch (err) {
     next(err);
   }
@@ -264,7 +273,7 @@ async function canais(req, res, next) {
 
 /* Tudo o que o Excel e o PDF mostram, com as mesmas regras do ecra: reservas com servico no periodo
    (a lista mostra todas; os totais so as que contam), receitas manuais e despesas em euros. */
-async function dadosRelatorio(operatorId, inicio, fim) {
+async function dadosRelatorio(operatorId, inicio, fim, tipoOperador) {
   const [reservasRes, unidadesRes, manuais, despesasLista] = await Promise.all([
     supabaseAdmin
       .from('reservations')
@@ -275,7 +284,7 @@ async function dadosRelatorio(operatorId, inicio, fim) {
       .order('check_in'),
     supabaseAdmin
       .from('units')
-      .select('id, name, unit_type')
+      .select('id, name, unit_type, capacity')
       .eq('operator_id', operatorId)
       .eq('status', 'active'),
     fetchReceitasManuais(operatorId, inicio, fim),
@@ -296,7 +305,7 @@ async function dadosRelatorio(operatorId, inicio, fim) {
     receitaTotal: arred(receitaReservas + receitaManual),
     despesas,
     directas: reservasContadas.filter((r) => CANAIS_DIRECTOS.includes(r.source)).length,
-    porUnidade: porUnidade(semItensDoMenu(unidadesRes.data), reservas, inicio, fim),
+    porUnidade: porUnidade(semItensDoMenu(unidadesRes.data), reservas, inicio, fim, tipoOperador),
     manuais,
     despesasLista,
   };
@@ -309,7 +318,7 @@ async function exportExcel(req, res, next) {
       return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
-    const d = await dadosRelatorio(req.operator.id, inicio, fim);
+    const d = await dadosRelatorio(req.operator.id, inicio, fim, req.operator.operator_type);
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'SalDesk';
@@ -416,7 +425,7 @@ async function exportPdf(req, res, next) {
       return res.status(400).json({ error: 'inicio e fim são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
-    const d = await dadosRelatorio(req.operator.id, inicio, fim);
+    const d = await dadosRelatorio(req.operator.id, inicio, fim, req.operator.operator_type);
     const eur = (v) => `EUR ${Number(v).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     const OCEAN = '#0D5470';

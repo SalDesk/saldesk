@@ -57,9 +57,11 @@ const SEV_STYLE = {
   warning:  { bg: 'bg-[var(--warning-light)]', text: 'text-[var(--warning)]', badge: 'pending'   },
 };
 
+/* Viaturas inactivas (paradas) nao geram alertas; continuam na tabela de documentos e no historico */
 function computeAlerts(units) {
   const alerts = [];
   units.forEach(u => {
+    if (u.status === 'inactive') return;
     const meta  = parseVehicleMeta(u);
     const label = meta.plate ? `${u.name} (${meta.plate})` : u.name;
     /* doc: chave do documento em maintenance.docs (seguro, iuc, inspecao, revisao) */

@@ -1,5 +1,6 @@
 const { supabaseAdmin } = require('../config/supabase');
-const { podeAvaliarViajante, hojeCaboVerde, textoNotificacao } = require('../helpers/pedidoAvaliacao');
+const { podeAvaliarViajante, hojeCaboVerde } = require('../helpers/pedidoAvaliacao');
+const { criarAviso } = require('../helpers/textosAvisos');
 const { getDiscoverCatalog } = require('../services/discoverCatalogService');
 const PDFDocument = require('pdfkit');
 const { desenharRecibo } = require('../helpers/receiptPdf');
@@ -150,14 +151,11 @@ async function submitReview(req, res, next) {
     if (error && error.code !== '23505') throw error;
     if (!data) return res.status(409).json({ error: 'Já avaliou esta reserva', code: 'ALREADY_REVIEWED' });
 
-    supabaseAdmin.from('notifications').insert({
-      operator_id: reservation.operator_id,
-      notification_type: 'new_review',
-      content: textoNotificacao(rating),
-      link: '/avaliacoes',
-    }).then(({ error: notifErr }) => {
-      if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
+    /* na lingua do operador; nunca lanca */
+    const { error: notifErr } = await criarAviso(supabaseAdmin, {
+      operador: reservation.operator_id, tipo: 'new_review', chave: 'nova_avaliacao', params: { nota: rating }, link: '/avaliacoes',
     });
+    if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
 
     /* a avaliacao fica com o guia da reserva e a media dele recalcula-se */
     await ligarAoGuia(data);

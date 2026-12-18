@@ -37,7 +37,7 @@ jest.mock('../services/pushService', () => ({
 
 const { listar, mudarStatus } = require('../controllers/ordersController');
 const { createOrder, callWaiter } = require('../controllers/publicController');
-const { cancelarPrePedidosDaReserva } = require('../helpers/prePedidosReserva');
+const { cancelarPrePedidosDaReserva, entregarPrePedidosDaReserva } = require('../helpers/prePedidosReserva');
 const { pedidoMesaLimiter } = require('../middleware/rateLimiters');
 const { notifyStaff } = require('../services/pushService');
 const { hojeCaboVerde } = require('../helpers/pedidoAvaliacao');
@@ -145,6 +145,23 @@ describe('cancelar os pre-pedidos de uma reserva', () => {
   });
 });
 
+describe('entregar os pre-pedidos de uma reserva terminada', () => {
+  it('poe a delivered os pedidos por acabar dessa reserva, do operador', async () => {
+    await entregarPrePedidosDaReserva('op1', 'r1');
+    const update = estado.chamadas.find((c) => c.tabela === 'orders' && c.op === 'update');
+    expect(update.row.status).toBe('delivered');
+    expect(update.row.updated_at).toBeDefined();
+    expect(update.filtros).toEqual(expect.arrayContaining([
+      ['eq', 'operator_id', 'op1'], ['eq', 'reservation_id', 'r1'], ['in', 'status', ['received', 'preparing', 'ready']],
+    ]));
+  });
+
+  it('erro da BD e lancado', async () => {
+    estado.respostas['orders.update'] = { data: null, error: new Error('bd em baixo') };
+    await expect(entregarPrePedidosDaReserva('op1', 'r1')).rejects.toThrow('bd em baixo');
+  });
+});
+
 describe('pedido feito a mesa (QR)', () => {
   const OPERADOR = { id: 'op1', name: 'Rest', operator_type: 'restaurant', onboarding_complete: true, push_subscription: null, plan_status: 'active', plan_paid_until: '2099-01-01' };
   const pedido = { params: { slug: 'rest', unitId: 't1' }, body: { items: [{ unit_id: 'd1', quantity: 2 }] } };
@@ -186,6 +203,22 @@ describe('pedido feito a mesa (QR)', () => {
     const { res } = await chamar(callWaiter, { params: { slug: 'rest', unitId: 't1' } });
     expect(res.statusCode).toBe(201);
     expect(notifyStaff).toHaveBeenCalledTimes(1);
+  });
+
+  it('a notificacao do pedido e da chamada vem na lingua do operador', async () => {
+    estado.respostas['operators.select'] = { data: { ...OPERADOR, language: 'en' }, error: null };
+    estado.respostas['order_items.insert'] = { data: [{ id: 'i1' }], error: null };
+    await chamar(createOrder, pedido);
+    const avisoPedido = estado.chamadas.find((c) => c.tabela === 'notifications' && c.op === 'insert');
+    expect(avisoPedido.row.content).toBe('Mesa 1 placed a new order (1 item)');
+
+    estado.chamadas = [];
+    estado.respostas['operators.select'] = { data: { ...OPERADOR, language: 'en' }, error: null };
+    estado.respostas['units.select'] = [{ data: { id: 't1', name: 'Mesa 1', unit_type: 'table', status: 'active', operator_id: 'op1' }, error: null }];
+    estado.respostas['notifications.select'] = { data: [], error: null };
+    await chamar(callWaiter, { params: { slug: 'rest', unitId: 't1' } });
+    const avisoChamada = estado.chamadas.find((c) => c.tabela === 'notifications' && c.op === 'insert');
+    expect(avisoChamada.row.content).toBe('Mesa 1 asked for assistance');
   });
 });
 

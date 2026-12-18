@@ -12,6 +12,7 @@ const { registarUsoVoucher } = require('./vouchersController');
 const { escolherDesconto } = require('../helpers/descontoActividade');
 const { opcoesDaActividade, nomeOpcao, linhasNotasOpcao } = require('../helpers/opcoesActividade');
 const { avisarNovaReserva } = require('../helpers/avisosReserva');
+const { criarAviso } = require('../helpers/textosAvisos');
 const { eMetodoCartao, fimDaRetencao, reservasRecentesDoCliente, classificarRecentes } = require('../helpers/lugarRetido');
 const { encontrarAfiliadoActivo } = require('./affiliatesController');
 const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
@@ -1418,7 +1419,7 @@ async function sendGuestChatMessage(req, res, next) {
 
     const { data: operator } = await supabaseAdmin
       .from('operators')
-      .select('id, name, business_name, push_subscription, chat_auto_reply')
+      .select('id, name, business_name, push_subscription, chat_auto_reply, language')
       .eq('slug', slug)
       .eq('onboarding_complete', true)
       .maybeSingle();
@@ -1486,10 +1487,11 @@ async function sendGuestChatMessage(req, res, next) {
       .gte('created_at', new Date(Date.now() - 60_000).toISOString())
       .limit(1);
     if (!recent?.length) {
-      await supabaseAdmin.from('notifications').insert({
-        operator_id: operator.id,
-        notification_type: 'new_message',
-        content: `${customer.name} enviou uma mensagem pelo chat do site`,
+      await criarAviso(supabaseAdmin, {
+        operador: operator,
+        tipo: 'new_message',
+        chave: 'mensagem_chat',
+        params: { cliente: customer.name },
         link: '/mensagens',
       });
       if (operator.push_subscription) {
@@ -1763,7 +1765,7 @@ async function callWaiter(req, res, next) {
 
     const { data: operator } = await supabaseAdmin
       .from('operators')
-      .select('id, name, operator_type, onboarding_complete, push_subscription')
+      .select('id, name, operator_type, onboarding_complete, push_subscription, language')
       .eq('slug', slug)
       .eq('onboarding_complete', true)
       .single();
@@ -1799,10 +1801,11 @@ async function callWaiter(req, res, next) {
       return res.json({ data: { alreadyNotified: true }, message: 'Equipa já notificada' });
     }
 
-    await supabaseAdmin.from('notifications').insert({
-      operator_id: operator.id,
-      notification_type: 'call_waiter',
-      content: `${unit.name} pediu apoio`,
+    await criarAviso(supabaseAdmin, {
+      operador: operator,
+      tipo: 'call_waiter',
+      chave: 'chamar_empregado',
+      params: { mesa: unit.name },
       link,
     });
 
@@ -1827,7 +1830,7 @@ async function createOrder(req, res, next) {
 
     const { data: operator } = await supabaseAdmin
       .from('operators')
-      .select(`id, name, operator_type, onboarding_complete, push_subscription, ${CAMPOS_PLANO}`)
+      .select(`id, name, operator_type, onboarding_complete, push_subscription, language, ${CAMPOS_PLANO}`)
       .eq('slug', slug)
       .eq('onboarding_complete', true)
       .single();
@@ -1879,10 +1882,11 @@ async function createOrder(req, res, next) {
       throw itemsErr;
     }
 
-    await supabaseAdmin.from('notifications').insert({
-      operator_id: operator.id,
-      notification_type: 'new_order',
-      content: `${table.name} fez um novo pedido (${cleanItems.length} ${cleanItems.length === 1 ? 'item' : 'itens'})`,
+    await criarAviso(supabaseAdmin, {
+      operador: operator,
+      tipo: 'new_order',
+      chave: 'novo_pedido',
+      params: { mesa: table.name, itens: cleanItems.length },
       link: '/pedidos',
     });
 

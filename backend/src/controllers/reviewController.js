@@ -2,8 +2,9 @@ const { supabaseAdmin } = require('../config/supabase');
 
 /* Texto por omissao (neutro: serve actividades, hoteis, rent-a-car e restaurantes) */
 const {
-  DEFAULT_TEMPLATE, ESTADOS_AVALIAVEIS, VALIDADE_TOKEN_DIAS, estadoDoToken, hojeCaboVerde, textoNotificacao,
+  DEFAULT_TEMPLATE, ESTADOS_AVALIAVEIS, VALIDADE_TOKEN_DIAS, estadoDoToken, hojeCaboVerde,
 } = require('../helpers/pedidoAvaliacao');
+const { criarAviso } = require('../helpers/textosAvisos');
 const { detectarIdioma } = require('../helpers/languageHelper');
 const { enviarPedido } = require('../services/pedidoAvaliacaoService');
 const { nomePublico } = require('../helpers/nomePublico');
@@ -252,14 +253,11 @@ async function submitReview(req, res, next) {
     if (error) throw error;
     if (!data) return res.status(404).json({ error: 'Link inválido', code: 'NOT_FOUND' });
 
-    supabaseAdmin.from('notifications').insert({
-      operator_id:        data.operator_id,
-      notification_type:  'new_review',
-      content:             textoNotificacao(nota),
-      link:                '/avaliacoes',
-    }).then(({ error: notifErr }) => {
-      if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
+    /* na lingua do operador; nunca lanca */
+    const { error: notifErr } = await criarAviso(supabaseAdmin, {
+      operador: data.operator_id, tipo: 'new_review', chave: 'nova_avaliacao', params: { nota }, link: '/avaliacoes',
     });
+    if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
 
     /* a avaliacao fica com o guia da reserva e a media dele recalcula-se */
     await ligarAoGuia(data);

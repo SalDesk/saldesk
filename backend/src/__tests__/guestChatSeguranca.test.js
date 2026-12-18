@@ -14,7 +14,7 @@ jest.mock('../services/discoverCatalogService', () => ({ getDiscoverCatalog: jes
 jest.mock('../services/pushService', () => ({ notifyOperator: jest.fn(() => Promise.resolve()) }));
 jest.mock('../services/socketService', () => ({ emitToOperator: jest.fn() }));
 
-const estado = { operador: null, clientes: {}, inseridas: [], historico: [] };
+const estado = { operador: null, clientes: {}, inseridas: [], historico: [], notificacoes: [] };
 
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
@@ -33,6 +33,7 @@ jest.mock('../config/supabase', () => {
         return { data: { id: `m${estado.inseridas.length}`, sender_type: b.linha.sender_type, content: b.linha.content, channel: 'internal', created_at: 't' }, error: null };
       }
       if (tabela === 'messages') return { data: estado.historico, error: null };
+      if (tabela === 'notifications' && b.op === 'insert') { estado.notificacoes.push(b.linha); return { error: null }; }
       return { data: [], error: null };
     };
     b.maybeSingle = jest.fn(() => Promise.resolve(resolver()));
@@ -71,6 +72,7 @@ beforeEach(() => {
   estado.operador = { id: 'op1', name: 'Sal Aventura', business_name: null, email: 'op@example.com', push_subscription: null, chat_auto_reply: null };
   estado.clientes = { [MARIA.id]: MARIA };
   estado.inseridas = [];
+  estado.notificacoes = [];
   estado.historico = [{ id: 'h1', sender_type: 'guest', content: 'mensagem privada' }];
   procurarClientePorEmail.mockResolvedValue(null);
   obterOuCriarCliente.mockResolvedValue({ id: 'c-novo', name: 'Novo' });
@@ -110,6 +112,12 @@ describe('enviar mensagem', () => {
     expect(corpo.data.customer_id).toBe('c-novo');
     expect(sessao.chaveValida('op1', 'c-novo', corpo.data.token)).toBe(true);
     expect(estado.inseridas.filter((l) => l.sender_type === 'guest')).toHaveLength(1);
+  });
+
+  it('a notificacao da mensagem vem na lingua do operador', async () => {
+    estado.operador.language = 'en';
+    await chamar(sendGuestChatMessage, { body: { name: 'Novo', email: 'novo@example.com', content: 'Ola' } });
+    expect(estado.notificacoes.map((n) => n.content)).toEqual(['Novo sent a message through the website chat']);
   });
 
   it('email de cliente existente: nao grava, nao devolve o cliente e envia um codigo para esse email', async () => {

@@ -4,6 +4,7 @@ const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHel
 const { aoCancelarReservaDoVendedor } = require('../helpers/cancelamentoParceiro');
 const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 const { frontendBase } = require('../utils/urls');
+const { criarAviso } = require('../helpers/textosAvisos');
 
 const NOME_CANAL = { viator: 'Viator', getyourguide: 'GetYourGuide' };
 
@@ -120,12 +121,14 @@ async function encontrarReserva(operatorId, channel, externalRef) {
   return iguais.find((r) => r.status !== 'cancelled') || iguais[0] || null;
 }
 
-function notificar(operatorId, tipo, content, reservaId) {
-  supabaseAdmin.from('notifications').insert({
-    operator_id:       operatorId,
-    notification_type: tipo,
-    content,
-    link:              `/reservas/${reservaId}`,
+/* operador: { id, language }. O texto vai na lingua do operador (sem lingua, portugues). */
+function notificar(operador, tipo, chave, params, reservaId) {
+  criarAviso(supabaseAdmin, {
+    operador,
+    tipo,
+    chave,
+    params,
+    link: `/reservas/${reservaId}`,
   }).then(({ error: notifErr }) => {
     if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
   });
@@ -142,8 +145,9 @@ async function processWebhookJob({ data }) {
     return;
   }
 
-  const { data: operatorRow } = await supabaseAdmin.from('operators').select('name').eq('id', operatorId).single();
+  const { data: operatorRow } = await supabaseAdmin.from('operators').select('name, language').eq('id', operatorId).single();
   const operatorName = operatorRow?.name || 'o operador';
+  const operadorAviso = { id: operatorId, language: operatorRow?.language };
   const canal = NOME_CANAL[channel] || channel;
 
   const existente = await encontrarReserva(operatorId, channel, externalRef);
@@ -169,7 +173,7 @@ async function processWebhookJob({ data }) {
         aoCancelarReservaDoVendedor({ id: operatorId, name: operatorRow?.name || 'Um parceiro' }, cancelada.id)
           .catch((err) => console.error('[Parceiros] Erro ao tratar servicos de parceiro da reserva cancelada via webhook:', err.message));
 
-        notificar(operatorId, 'cancellation', `Reserva de ${cancelada.customer_name} cancelada via ${canal}`, cancelada.id);
+        notificar(operadorAviso, 'cancellation', 'reserva_cancelada_ota', { cliente: cancelada.customer_name, canal }, cancelada.id);
         criarNotificacaoViajante(
           normalizado.customerEmail, 'cancelled',
           `A sua reserva com ${operatorName} foi cancelada.`,
@@ -197,7 +201,7 @@ async function processWebhookJob({ data }) {
         await registarFalha(operatorId, channel, externalRef, `Erro ao alterar reserva: ${errAlterar.message}`, existente.customer_name);
         return;
       }
-      notificar(operatorId, 'new_booking', `Reserva de ${existente.customer_name} alterada via ${canal}`, existente.id);
+      notificar(operadorAviso, 'new_booking', 'reserva_alterada_ota', { cliente: existente.customer_name, canal }, existente.id);
     }
     /* Sem alteracao e a mesma reserva enviada outra vez: nada a fazer */
     await actualizarLog(operatorId, channel, externalRef, 'processed', null);
@@ -245,7 +249,7 @@ async function processWebhookJob({ data }) {
     }).select('id').single();
     if (errCriar) throw errCriar;
 
-    notificar(operatorId, 'new_booking', `Nova reserva de ${normalizado.customerName} via ${canal} — ${unit.name}`, criada.id);
+    notificar(operadorAviso, 'new_booking', 'nova_reserva', { cliente: normalizado.customerName, canal, unidade: unit.name }, criada.id);
 
     criarNotificacaoViajante(
       normalizado.customerEmail, 'booking_confirmed',
@@ -275,12 +279,13 @@ async function actualizarLog(operatorId, channel, externalRef, status, errorMsg)
    real para o operador, mesmo padrao ja usado no cancelamento acima. */
 async function registarFalha(operatorId, channel, externalRef, motivo, customerName) {
   await actualizarLog(operatorId, channel, externalRef, 'failed', motivo);
-  const quem = customerName ? ` de ${customerName}` : '';
-  await supabaseAdmin.from('notifications').insert({
-    operator_id:       operatorId,
-    notification_type: 'ota_import_failed',
-    content:            `Reserva${quem} via ${NOME_CANAL[channel] || channel} falhou ao importar: ${motivo}`,
-    link:               '/integracoes',
+  /* Na lingua do operador; o motivo (erro tecnico) vai tal como ficou no registo */
+  await criarAviso(supabaseAdmin, {
+    operador: operatorId,
+    tipo: 'ota_import_failed',
+    chave: 'importacao_falhou',
+    params: { cliente: customerName, canal: NOME_CANAL[channel] || channel, motivo },
+    link: '/integracoes',
   }).then(({ error: notifErr }) => {
     if (notifErr) console.error('[Notificacao] Erro ao criar notificacao de falha OTA:', notifErr.message);
   });

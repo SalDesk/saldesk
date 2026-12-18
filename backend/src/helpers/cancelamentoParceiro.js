@@ -32,7 +32,8 @@ function avisarPrestadorCancelado(nomeVendedor, ligacao) {
   avisarOperador({
     operatorId: ligacao.provider_operator_id,
     tipo: 'partner_booking_cancelled',
-    texto: `${nomeVendedor} cancelou ${ligacao.unit_name} de ${dia} às ${horaCurta(ligacao.start_time)} (${ligacao.guests} pessoas)`,
+    chave: 'parceiro_cancelou',
+    params: { vendedor: nomeVendedor, unidade: ligacao.unit_name, dia, hora: horaCurta(ligacao.start_time), pessoas: ligacao.guests },
     assunto: `Reserva de parceiro cancelada: ${ligacao.unit_name}, ${dia}`,
   });
 }
@@ -43,7 +44,8 @@ function avisarPrestadorCancelamentoTardio(nomeVendedor, ligacao) {
   avisarOperador({
     operatorId: ligacao.provider_operator_id,
     tipo: 'partner_booking_late_cancel',
-    texto: `O cliente de ${nomeVendedor} cancelou a reserva de ${ligacao.unit_name} de ${dia} às ${horaCurta(ligacao.start_time)}. A reserva mantém-se; pode cancelá-la do seu lado se quiser libertar a vaga.`,
+    chave: 'parceiro_cancelamento_tardio',
+    params: { vendedor: nomeVendedor, unidade: ligacao.unit_name, dia, hora: horaCurta(ligacao.start_time) },
     assunto: `Cliente de parceiro cancelou: ${ligacao.unit_name}, ${dia}`,
   });
 }
@@ -52,13 +54,14 @@ function avisarPrestadorCancelamentoTardio(nomeVendedor, ligacao) {
 // total quando saiu mesmo (a reserva do vendedor ainda estava em curso).
 function avisarVendedorCanceladoPeloPrestador(nomePrestador, ligacao, ajustouTotal) {
   const dia = dataCurta(ligacao.service_date);
-  const total = ajustouTotal
-    ? 'O serviço saiu do total da reserva; o reembolso ao cliente fica consigo.'
-    : 'A reserva do cliente já não estava activa; nada a pagar por este serviço.';
   avisarOperador({
     operatorId: ligacao.seller_operator_id,
     tipo: 'partner_booking_provider_cancelled',
-    texto: `${nomePrestador} cancelou ${ligacao.unit_name} de ${dia} às ${horaCurta(ligacao.start_time)} (${ligacao.guests} pessoas). ${total}`,
+    chave: 'parceiro_prestador_cancelou',
+    params: {
+      prestador: nomePrestador, unidade: ligacao.unit_name, dia, hora: horaCurta(ligacao.start_time),
+      pessoas: ligacao.guests, ajustouTotal: !!ajustouTotal,
+    },
     assunto: `Reserva de parceiro cancelada: ${ligacao.unit_name}, ${dia}`,
   });
 }

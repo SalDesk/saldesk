@@ -15,7 +15,7 @@ import { useBrandColor } from '../utils/brandPalette';
 import { textoBeneficioCancelamento } from '../utils/politicaCancelamento';
 import AvisoReservasFechadas from '../components/servico/AvisoReservasFechadas';
 import { EUR_CVE } from '../utils/cambio';
-import { hojeCaboVerde } from '../utils/hojeCaboVerde';
+import { hojeCaboVerde, diaSemanaCaboVerde } from '../utils/hojeCaboVerde';
 import { textoDuracao } from '../utils/paginaActividade';
 import { erroDoServidor } from '../utils/mensagemErro';
 import {
@@ -1273,7 +1273,7 @@ function LiveAvailabilitySection({ slug, units, lang, opType, currency, opCurren
    "produtos": os pratos deixaram de aparecer publicamente também. ── */
 function RestaurantMenuSection({ units, lang, opCurrency, currency, slug }) {
   const navigate = useNavigate();
-  const today = String(new Date().getDay());
+  const today = String(diaSemanaCaboVerde());
   const dishes   = units.filter(u => u.unit_type === 'menu_item' && u.status !== 'inactive');
   const tastings = units.filter(u => u.unit_type === 'tasting_menu' && u.status !== 'inactive');
 

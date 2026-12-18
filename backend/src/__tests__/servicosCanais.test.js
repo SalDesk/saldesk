@@ -164,6 +164,19 @@ describe('reserva recebida da GetYourGuide', () => {
     await chamar(cancelBooking, { body: { data: { bookingReference: 'r1', gygBookingReference: 'G1', productId: 'p' } } });
     expect(estado.consultas.find((c) => c.tabela === 'notifications').row).toMatchObject({ operator_id: 'op1', notification_type: 'cancellation', content: expect.stringContaining('GetYourGuide') });
   });
+
+  test('os avisos ao operador vem na lingua dele', async () => {
+    const antes = estado.responder;
+    estado.responder = (c) => (c.tabela === 'operators'
+      ? { data: { id: 'op1', name: 'Logan', email: 'op@x.cv', currency: 'EUR', language: 'de' }, error: null }
+      : antes(c));
+    await chamar(cancelBooking, { body: { data: { bookingReference: 'r1', gygBookingReference: 'G1', productId: 'p' } } });
+    expect(estado.consultas.find((c) => c.tabela === 'notifications').row.content)
+      .toBe('Buchung von Ana Lima für 2027-01-10 auf GetYourGuide storniert');
+    estado.consultas = [];
+    await chamar(createBooking, pedido);
+    expect(estado.consultas.find((c) => c.tabela === 'notifications').row.content).toBe('Neue Buchung von Ana Lima über GetYourGuide — Tour Sal (bereits bestätigt)');
+  });
 });
 
 describe('canais: sincronizar', () => {
@@ -255,15 +268,27 @@ describe('canais: webhook', () => {
     expect(estado.consultas.find((c) => c.tabela === 'integration_logs').row.status).toBe('failed');
     expect(estado.consultas.find((c) => c.tabela === 'notifications').row.notification_type).toBe('ota_import_failed');
   });
+
+  test('o aviso de importacao falhada vem na lingua do operador', async () => {
+    estado.responder = (c) => {
+      if (c.tabela === 'units') return { data: [{ id: 'u1', ota_product_ids: { viator: 'V1' } }], error: null };
+      if (c.tabela === 'reservations' && c.op === 'insert') return { data: null, error: { message: 'sobreposicao' } };
+      if (c.tabela === 'operators') return { data: { name: 'Logan', language: 'en' }, error: null };
+      return undefined;
+    };
+    await processWebhookJob({ data: { channel: 'viator', operatorId: 'op1', externalRef: 'B1', payload: { event: 'BOOKING_CONFIRMED', booking: { bookingRef: 'B1', productCode: 'V1', travelDate: '2027-01-10', leadTraveller: { name: 'Ana', email: 'a@x.cv' } } } } });
+    expect(estado.consultas.find((c) => c.tabela === 'notifications').row.content)
+      .toBe('Booking from Ana via Viator failed to import: Erro ao criar reserva: sobreposicao');
+  });
 });
 
 describe('canais: reserva que ja existe', () => {
   const reserva = (over) => ({ id: 'r1', customer_name: 'Ana', status: 'confirmed', notes: 'Ref. OTA: B1 | janela', ...over });
-  const correr = async (evento, existentes, channel = 'viator', booking = { bookingRef: 'B1', travelDate: '2027-02-02', numTravellers: 3 }) => {
+  const correr = async (evento, existentes, channel = 'viator', booking = { bookingRef: 'B1', travelDate: '2027-02-02', numTravellers: 3 }, lingua = undefined) => {
     estado.responder = (c) => {
       if (c.tabela === 'reservations' && c.op === 'select') return { data: existentes, error: null };
       if (c.tabela === 'reservations' && c.op === 'update') return { data: { id: 'r1', customer_name: 'Ana' }, error: null };
-      if (c.tabela === 'operators') return { data: { name: 'Logan' }, error: null };
+      if (c.tabela === 'operators') return { data: { name: 'Logan', language: lingua }, error: null };
       return undefined;
     };
     await processWebhookJob({ data: { channel, operatorId: 'op1', externalRef: 'B1', payload: { event: evento, booking } } });
@@ -278,6 +303,14 @@ describe('canais: reserva que ja existe', () => {
     expect(escritas[0].row).toMatchObject({ check_in: '2027-02-02', check_out: '2027-02-02', guests: 3 });
     expect(escritas[0].row).not.toHaveProperty('total_price');
     expect(filtro(escritas[0], 'eq', 'id')).toBe('r1');
+  });
+
+  test('os avisos de alteracao e cancelamento vem na lingua do operador', async () => {
+    await correr('BOOKING_AMENDED', [reserva()], 'viator', undefined, 'en');
+    expect(estado.consultas.find((c) => c.tabela === 'notifications').row.content).toBe('Booking from Ana changed via Viator');
+    estado.consultas = [];
+    await correr('BOOKING_CANCELLED', [reserva()], 'viator', undefined, 'nl');
+    expect(estado.consultas.find((c) => c.tabela === 'notifications').row.content).toBe('Boeking van Ana geannuleerd via Viator');
   });
 
   test('a mesma reserva enviada outra vez nao cria nada', async () => {

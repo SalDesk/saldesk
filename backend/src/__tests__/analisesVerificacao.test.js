@@ -92,6 +92,48 @@ describe('ocupacao com as mesmas reservas da receita', () => {
   });
 });
 
+describe('ocupacao das actividades pesada pela capacidade', () => {
+  const ACT = { id: 'op1', name: 'Op', operator_type: 'activity' };
+
+  it('metricas: 1 reserva de 2 pessoas numa actividade de 10 lugares ocupa 20% do dia', () => {
+    const m = calcularMetricas([reserva({ guests: 2 })], 1, '2026-12-10', '2026-12-10',
+      { tipoOperador: 'activity', capacidades: { u1: 10 } });
+    expect(m.taxa_ocupacao).toBe(20);
+  });
+
+  it('metricas: soma as pessoas do dia, sem passar de 100%; pendentes nao contam', () => {
+    const reservas = [reserva({ guests: 6 }), reserva({ guests: 3 }), reserva({ guests: 5, status: 'pending' })];
+    expect(calcularMetricas(reservas, 1, '2026-12-10', '2026-12-10', { tipoOperador: 'activity', capacidades: { u1: 10 } }).taxa_ocupacao).toBe(90);
+    reservas.push(reserva({ guests: 4 }));
+    expect(calcularMetricas(reservas, 1, '2026-12-10', '2026-12-10', { tipoOperador: 'activity', capacidades: { u1: 10 } }).taxa_ocupacao).toBe(100);
+  });
+
+  it('metricas: sem capacidade, ou noutro tipo de operador, fica como antes (o dia conta inteiro)', () => {
+    const r = [reserva({ guests: 2 })];
+    expect(calcularMetricas(r, 1, '2026-12-10', '2026-12-10', { tipoOperador: 'activity', capacidades: {} }).taxa_ocupacao).toBe(100);
+    expect(calcularMetricas(r, 1, '2026-12-10', '2026-12-10', { tipoOperador: 'activity', capacidades: { u1: 0 } }).taxa_ocupacao).toBe(100);
+    expect(calcularMetricas(r, 1, '2026-12-10', '2026-12-10', { tipoOperador: 'restaurant', capacidades: { u1: 10 } }).taxa_ocupacao).toBe(100);
+    expect(calcularMetricas(r, 1, '2026-12-10', '2026-12-10').taxa_ocupacao).toBe(100);
+  });
+
+  it('resumo e unidades usam a capacidade da unidade numa actividade', async () => {
+    mockBD.units = [{ id: 'u1', operator_id: 'op1', status: 'active', name: 'Barco', unit_type: 'tour', capacity: 8 }];
+    mockBD.reservations = [reserva({ guests: 2 }), reserva({ guests: 2, check_in: '2026-12-11', check_out: '2026-12-11' })];
+    const periodo = { inicio: '2026-12-10', fim: '2026-12-11' };
+    const resumo = await chamar(ctrl.resumo, { query: periodo, operator: ACT });
+    expect(resumo.corpo.data.atual.taxa_ocupacao).toBe(25);
+    const unid = await chamar(ctrl.unidades, { query: periodo, operator: ACT });
+    expect(unid.corpo.data[0].taxa_ocupacao).toBe(25);
+  });
+
+  it('hotel continua a contar o dia inteiro', async () => {
+    mockBD.units = [{ id: 'u1', operator_id: 'op1', status: 'active', name: 'Quarto', unit_type: 'Double', capacity: 2 }];
+    mockBD.reservations = [reserva({ guests: 1, check_in: '2026-12-10', check_out: '2026-12-11' })];
+    const unid = await chamar(ctrl.unidades, { query: { inicio: '2026-12-10', fim: '2026-12-10' }, operator: { id: 'op1', operator_type: 'hotel' } });
+    expect(unid.corpo.data[0].taxa_ocupacao).toBe(100);
+  });
+});
+
 describe('falhas da BD nunca dao receita 0', () => {
   it.each(['reservations', 'manual_revenues', 'units'])('resumo: erro em %s passa ao next', async (tabela) => {
     mockBD.reservations = [reserva({})];

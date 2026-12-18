@@ -72,6 +72,46 @@ describe('check-in', () => {
   });
 });
 
+describe('check-out e pre-pedidos do restaurante', () => {
+  const pronta = () => {
+    mockEstado.respostas.reservations = {
+      select: { data: { status: 'checked_in', customer_id: null, total_price: 10, source: 'manual', check_in: '2026-12-14' }, error: null },
+      update: { data: { id: 'r1', status: 'checked_out', customer_email: 'a@b.cv', operators: { name: 'Op' } }, error: null },
+    };
+  };
+
+  it('o check-out entrega os pre-pedidos que ficaram por acabar', async () => {
+    pronta();
+    const res = criarRes();
+    await mudarStatus(reqDe({ body: { status: 'checked_out' } }), res, jest.fn());
+    expect(res.status).not.toHaveBeenCalled();
+    expect(actualizacoes('orders')).toHaveLength(1);
+    expect(actualizacoes('orders')[0].args[0]).toMatchObject({ status: 'delivered' });
+  });
+
+  it('uma falha nos pre-pedidos nao impede o check-out', async () => {
+    pronta();
+    mockEstado.respostas.orders = { update: { data: null, error: new Error('bd em baixo') } };
+    const espia = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const res = criarRes();
+    const next = jest.fn();
+    await mudarStatus(reqDe({ body: { status: 'checked_out' } }), res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'checked_out' }) }));
+    expect(espia).toHaveBeenCalledWith(expect.stringContaining('[Pedidos]'), 'bd em baixo');
+    espia.mockRestore();
+  });
+
+  it('o check-in nao mexe nos pre-pedidos', async () => {
+    mockEstado.respostas.reservations = {
+      select: { data: { status: 'confirmed', customer_id: null, total_price: 10, source: 'manual', check_in: '2026-12-14' }, error: null },
+      update: { data: { id: 'r1', status: 'checked_in', customer_email: 'a@b.cv', operators: { name: 'Op' } }, error: null },
+    };
+    await mudarStatus(reqDe({ body: { status: 'checked_in' } }), criarRes(), jest.fn());
+    expect(actualizacoes('orders')).toHaveLength(0);
+  });
+});
+
 describe('apagar', () => {
   it('reserva terminada: tira a visita e o gasto ao cliente', async () => {
     mockEstado.respostas.partner_bookings = { select: { data: [], error: null } };
