@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Eye, ChevronRight, Ban, RefreshCw } from 'lucide-react';
 import { listOrders, changeOrderStatus } from '../services/ordersService';
 import { listUnits } from '../services/unitsService';
@@ -16,6 +16,8 @@ import { useT } from '../i18n';
 import { useLingua, localeDe } from '../utils/formatoLingua';
 import { eurosDuasCasas } from '../utils/formatoEuros';
 import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../components/shared/IconBtn';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
+import { mensagemErro } from '../utils/mensagemErro';
 
 /* Estados gravados do pedido; o rotulo vem de orders.status */
 const STATUS_FILTERS = ['', 'received', 'preparing', 'ready', 'delivered', 'cancelled'];
@@ -39,6 +41,18 @@ function rotuloEstado(estado, t) {
 function fmtTime(iso, lang) {
   return new Date(iso).toLocaleTimeString(localeDe(lang), { hour: '2-digit', minute: '2-digit' });
 }
+
+/* Pre-pedido: dia e hora da reserva (DD/MM HH:MM), lidos tal e qual da reserva, sem fuso */
+function quandoReserva(order) {
+  const r = order.reservations;
+  if (!r?.check_in) return '';
+  const [, mm, dd] = String(r.check_in).split('-');
+  const hora = r.start_time ? ` ${String(r.start_time).slice(0, 5)}` : '';
+  return `${dd}/${mm}${hora}`;
+}
+
+/* Erros que querem dizer "a lista esta desactualizada" */
+const CODIGOS_RECARREGAR = ['ORDER_CHANGED', 'INVALID_TRANSITION', 'RESERVATION_CANCELLED', 'NOT_FOUND'];
 
 function itemsSummary(order) {
   return (order.order_items || []).map(i => `${i.quantity}x ${i.unit_name}`).join(', ');
@@ -90,18 +104,27 @@ export default function Pedidos() {
   const [unitFilter,   setUnitFilter]   = useState('');
   const [detailOrder,  setDetailOrder]  = useState(null);
   const [actionLoading,setActionLoading]= useState(null);
+  const [erroCarregar, setErroCarregar] = useState(false);
+  const [erroAccao,    setErroAccao]    = useState('');
+  const [aCancelar,    setACancelar]    = useState(null);
+  /* So a resposta do pedido mais recente conta: uma resposta antiga (de outro filtro) e ignorada */
+  const ultimoPedido = useRef(0);
 
   const carregar = useCallback(async () => {
+    const meu = ++ultimoPedido.current;
     try {
       const filtros = {};
       if (statusFilter) filtros.status = statusFilter;
+      else filtros.recentes = '1';
       if (unitFilter)   filtros.unit_id = unitFilter;
       const data = await listOrders(filtros);
+      if (meu !== ultimoPedido.current) return;
       setOrders(data || []);
-    } catch (err) {
-      console.error(err);
+      setErroCarregar(false);
+    } catch {
+      if (meu === ultimoPedido.current) setErroCarregar(true);
     } finally {
-      setLoading(false);
+      if (meu === ultimoPedido.current) setLoading(false);
     }
   }, [statusFilter, unitFilter]);
 
@@ -117,30 +140,30 @@ export default function Pedidos() {
     return () => clearInterval(id);
   }, [carregar]);
 
-  async function handleAdvance(order) {
-    const next = STATUS_NEXT[order.status];
-    if (!next) return;
+  async function mudarEstado(order, estado) {
     setActionLoading(order.id);
+    setErroAccao('');
     try {
-      const updated = await changeOrderStatus(order.id, next);
+      const updated = await changeOrderStatus(order.id, estado);
       setOrders(prev => prev.map(o => (o.id === updated.id ? updated : o)));
     } catch (err) {
-      console.error(err);
+      setErroAccao(mensagemErro(err, t, t('orders.actionError')));
+      // Outro colega mudou o pedido entretanto: a lista passa a mostrar o estado verdadeiro
+      if (CODIGOS_RECARREGAR.includes(err?.response?.data?.code)) carregar();
     } finally {
       setActionLoading(null);
     }
   }
 
-  async function handleCancel(order) {
-    setActionLoading(order.id);
-    try {
-      const updated = await changeOrderStatus(order.id, 'cancelled');
-      setOrders(prev => prev.map(o => (o.id === updated.id ? updated : o)));
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setActionLoading(null);
-    }
+  function handleAdvance(order) {
+    const next = STATUS_NEXT[order.status];
+    if (next) mudarEstado(order, next);
+  }
+
+  function confirmarCancelar() {
+    const order = aCancelar;
+    setACancelar(null);
+    if (order) mudarEstado(order, 'cancelled');
   }
 
   const filtered = useMemo(() => orders, [orders]);
@@ -178,7 +201,9 @@ export default function Pedidos() {
     {
       key: 'hora',
       label: t('orders.columns.time'),
-      render: (order) => <span className="text-xs font-mono tabular-nums text-n-500">{fmtTime(order.created_at, lang)}</span>,
+      render: (order) => (order.source === 'reservation' && quandoReserva(order)
+        ? <span className="text-xs font-body font-semibold text-ocean-700 whitespace-nowrap">{t('orders.preOrder', { when: quandoReserva(order) })}</span>
+        : <span className="text-xs font-mono tabular-nums text-n-500">{fmtTime(order.created_at, lang)}</span>),
     },
     {
       key: 'acoes',
@@ -200,7 +225,7 @@ export default function Pedidos() {
               </button>
             )}
             {canCancel && (
-              <IconBtn icon={Ban} label={t('orders.cancel')} hover={DELETE_HOVER} disabled={isLoading} onClick={() => handleCancel(order)} />
+              <IconBtn icon={Ban} label={t('orders.cancel')} hover={DELETE_HOVER} disabled={isLoading} onClick={() => setACancelar(order)} />
             )}
             <IconBtn icon={Eye} label={t('orders.viewDetails')} hover={EDIT_HOVER} onClick={() => setDetailOrder(order)} />
           </div>
@@ -224,7 +249,7 @@ export default function Pedidos() {
 
       <div className="flex flex-wrap gap-2 mb-6 items-center">
         <FilterChips
-          options={STATUS_FILTERS.map(s => ({ value: s, label: s ? rotuloEstado(s, t) : t('orders.all') }))}
+          options={STATUS_FILTERS.map(s => ({ value: s, label: s ? rotuloEstado(s, t) : t('orders.recent') }))}
           value={statusFilter}
           onChange={setStatusFilter}
         />
@@ -236,19 +261,39 @@ export default function Pedidos() {
         </div>
       </div>
 
+      {erroAccao && (
+        <p role="alert" className="mb-4 text-sm font-body px-4 py-3 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">{erroAccao}</p>
+      )}
+
+      {erroCarregar && (
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 text-sm font-body px-4 py-3 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">
+          <span>{t('orders.loadError')}</span>
+          <Button variant="secondary" size="sm" onClick={carregar}>{t('orders.retry')}</Button>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 ? (erroCarregar ? null : (
         <div className="rounded-[18px] border border-mare-card bg-white">
           <EmptyState title={t('orders.empty')} />
         </div>
-      ) : (
+      )) : (
         <div className="rounded-[18px] border border-mare-card bg-white overflow-hidden">
           <Table columns={columns} rows={filtered} compact />
         </div>
       )}
 
       <OrderDetailModal order={detailOrder} onClose={() => setDetailOrder(null)} />
+
+      {aCancelar && (
+        <ConfirmDialog
+          mensagem={t('orders.confirmCancel', { table: tableLabel(aCancelar, t) })}
+          labelConfirmar={t('orders.confirmCancelButton')}
+          onConfirmar={confirmarCancelar}
+          onCancelar={() => setACancelar(null)}
+        />
+      )}
     </div>
   );
 }

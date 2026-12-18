@@ -118,22 +118,22 @@ describe('Pedidos', () => {
     expect(screen.getByText('5 pedido(s)')).toBeInTheDocument();
   });
 
-  it('o chip de estado pede a lista com status e "Todos" pede sem filtro', async () => {
+  it('o chip de estado pede a lista com status e "Hoje e em curso" pede a vista da cozinha', async () => {
     await abre();
-    expect(listOrders).toHaveBeenLastCalledWith({});
+    expect(listOrders).toHaveBeenLastCalledWith({ recentes: '1' });
     fireEvent.click(chip('Pronto'));
     await waitFor(() => expect(listOrders).toHaveBeenLastCalledWith({ status: 'ready' }));
-    fireEvent.click(chip('Todos'));
-    await waitFor(() => expect(listOrders).toHaveBeenLastCalledWith({}));
+    fireEvent.click(chip('Hoje e em curso'));
+    await waitFor(() => expect(listOrders).toHaveBeenLastCalledWith({ recentes: '1' }));
   });
 
   it('o filtro de estado e um grupo de botoes com aria-pressed', async () => {
     await abre();
-    expect(chip('Todos')).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('Hoje e em curso')).toHaveAttribute('aria-pressed', 'true');
     expect(chip('Recebido')).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(chip('Recebido'));
     await waitFor(() => expect(chip('Recebido')).toHaveAttribute('aria-pressed', 'true'));
-    expect(chip('Todos')).toHaveAttribute('aria-pressed', 'false');
+    expect(chip('Hoje e em curso')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('o filtro de mesa envia unit_id e a lista de mesas exclui pratos e menus', async () => {
@@ -141,7 +141,7 @@ describe('Pedidos', () => {
     const sel = screen.getByDisplayValue('Todas as mesas');
     expect([...sel.options].map(o => o.textContent)).toEqual(['Todas as mesas', 'Mesa 4']);
     fireEvent.change(sel, { target: { value: 'u1' } });
-    await waitFor(() => expect(listOrders).toHaveBeenLastCalledWith({ unit_id: 'u1' }));
+    await waitFor(() => expect(listOrders).toHaveBeenLastCalledWith({ recentes: '1', unit_id: 'u1' }));
   });
 
   it.each([
@@ -166,6 +166,8 @@ describe('Pedidos', () => {
     const comCancelar = todas.filter(l => within(l).queryByRole('button', { name: 'Cancelar' }));
     expect(comCancelar.map(l => celulas(l)[4])).toEqual(['Recebido', 'Em preparação', 'Pronto']);
     fireEvent.click(within(comCancelar[0]).getByRole('button', { name: 'Cancelar' }));
+    expect(changeOrderStatus).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar pedido' }));
     await waitFor(() => expect(changeOrderStatus).toHaveBeenCalledWith('aaaaaaaa-0001', 'cancelled'));
     await waitFor(() => expect(celulas(linhas()[0])[4]).toBe('Cancelado'));
   });
@@ -177,6 +179,7 @@ describe('Pedidos', () => {
     const botao = within(linhas()[0]).getByRole('button', { name: 'Cancelar' });
     expect(botao).not.toBeDisabled();
     fireEvent.click(botao);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar pedido' }));
     await waitFor(() => expect(botao).toBeDisabled());
     expect(botao.className).toContain('disabled:opacity-50');
     await act(async () => { conclui(); });
@@ -245,8 +248,10 @@ describe('Pedidos', () => {
         <Pedidos />
       </MemoryRouter>
     );
-    expect(await screen.findByText('Sem pedidos.')).toBeInTheDocument();
-    expect(errSpy).toHaveBeenCalled();
+    expect(await screen.findByText('Não foi possível carregar os pedidos.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    expect(screen.queryByText('Sem pedidos.')).not.toBeInTheDocument();
+    expect(errSpy).not.toHaveBeenCalled();
   });
 
   it('mare: o cabecalho traz o eyebrow Operação', async () => {
@@ -341,8 +346,8 @@ describe('Pedidos em ingles', () => {
     await abreEn();
     fireEvent.click(chip('Preparing'));
     await waitFor(() => expect(listOrders).toHaveBeenLastCalledWith({ status: 'preparing' }));
-    fireEvent.click(chip('All'));
-    await waitFor(() => expect(listOrders).toHaveBeenLastCalledWith({}));
+    fireEvent.click(chip('Today and open'));
+    await waitFor(() => expect(listOrders).toHaveBeenLastCalledWith({ recentes: '1' }));
   });
 
   it.each([
@@ -362,6 +367,7 @@ describe('Pedidos em ingles', () => {
     await abreEn();
     const primeira = linhas()[0];
     fireEvent.click(within(primeira).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
     await waitFor(() => expect(changeOrderStatus).toHaveBeenCalledWith('aaaaaaaa-0001', 'cancelled'));
     await waitFor(() => expect(celulas(linhas()[0])[4]).toBe('Cancelled'));
   });

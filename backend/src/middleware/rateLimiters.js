@@ -49,4 +49,15 @@ const emailClienteLimiter = rateLimit({
   message: { error: 'Demasiados emails enviados na última hora. Tente mais tarde.', code: 'RATE_LIMIT' },
 });
 
-module.exports = { publicLimiter, authLimiter, chatLimiter, demoLimiter, emailClienteLimiter };
+/* Pedidos feitos a mesa (QR): limite por mesa e nao por IP. Num restaurante todas as mesas
+   partilham o wi-fi (o mesmo IP), e com o publicLimiter as mesas esgotavam o balde a hora de
+   ponta; ao contrario, quem guardasse o endereco de uma mesa so conseguia encher essa mesa. */
+const pedidoMesaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 15,
+  standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req) => `mesa:${req.params.unitId}`,
+  validate: false,
+  message: { error: 'Demasiados pedidos desta mesa. Chame um empregado.', code: 'RATE_LIMIT' },
+});
+
+module.exports = { pedidoMesaLimiter, publicLimiter, authLimiter, chatLimiter, demoLimiter, emailClienteLimiter };

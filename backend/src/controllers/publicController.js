@@ -16,7 +16,24 @@ const { eMetodoCartao, fimDaRetencao, reservasRecentesDoCliente, classificarRece
 const { encontrarAfiliadoActivo } = require('./affiliatesController');
 const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 const { getDiscoverCatalog } = require('../services/discoverCatalogService');
-const { notifyOperator } = require('../services/pushService');
+const { notifyOperator, notifyStaff } = require('../services/pushService');
+
+/* Avisa por push os colaboradores activos do restaurante (empregados de sala, cozinha).
+   Nunca faz falhar o pedido do cliente: erros so ficam registados. */
+async function avisarColaboradores(operatorId, payload) {
+  try {
+    const { data: colegas, error } = await supabaseAdmin
+      .from('staff')
+      .select('id, push_subscription')
+      .eq('operator_id', operatorId)
+      .eq('status', 'active')
+      .not('push_subscription', 'is', null);
+    if (error) throw error;
+    await Promise.all((colegas || []).map((c) => notifyStaff(c, payload).catch(() => {})));
+  } catch (err) {
+    console.error('[Pedidos] Falha a avisar os colaboradores:', err.message);
+  }
+}
 const { emitToOperator } = require('../services/socketService');
 const { validarConfig, deveResponder, textoDaResposta, JANELA_SILENCIO_HORAS } = require('../helpers/chatAutoReply');
 const { filtroOrIlike } = require('../helpers/pesquisaTexto');
@@ -1789,14 +1806,14 @@ async function callWaiter(req, res, next) {
       link,
     });
 
-    if (operator.push_subscription) {
-      await notifyOperator(operator, {
-        title: 'Mesa a chamar',
-        body: `${unit.name} precisa de apoio`,
-        tag: 'call-waiter',
-        url: '/unidades',
-      });
-    }
+    const avisoChamada = {
+      title: 'Mesa a chamar',
+      body: `${unit.name} precisa de apoio`,
+      tag: 'call-waiter',
+      url: '/unidades',
+    };
+    if (operator.push_subscription) await notifyOperator(operator, avisoChamada);
+    await avisarColaboradores(operator.id, avisoChamada);
 
     return res.status(201).json({ data: { alreadyNotified: false }, message: 'Equipa notificada' });
   } catch (err) { next(err); }
@@ -1855,7 +1872,12 @@ async function createOrder(req, res, next) {
         return { order_id: order.id, unit_id: d.id, unit_name: d.name, unit_price: d.base_price, quantity: i.quantity, notes: i.notes };
       }))
       .select('*');
-    if (itemsErr) throw itemsErr;
+    if (itemsErr) {
+      // Sem itens o pedido nao serve a cozinha: apaga-o para o cliente poder voltar a enviar
+      const { error: errApagar } = await supabaseAdmin.from('orders').delete().eq('id', order.id).eq('operator_id', operator.id);
+      if (errApagar) console.error('[Pedidos] Falha a apagar pedido sem itens:', errApagar.message);
+      throw itemsErr;
+    }
 
     await supabaseAdmin.from('notifications').insert({
       operator_id: operator.id,
@@ -1864,14 +1886,14 @@ async function createOrder(req, res, next) {
       link: '/pedidos',
     });
 
-    if (operator.push_subscription) {
-      await notifyOperator(operator, {
-        title: 'Novo pedido',
-        body: `${table.name} fez um novo pedido`,
-        tag: 'new-order',
-        url: '/pedidos',
-      });
-    }
+    const avisoPedido = {
+      title: 'Novo pedido',
+      body: `${table.name} fez um novo pedido`,
+      tag: 'new-order',
+      url: '/pedidos',
+    };
+    if (operator.push_subscription) await notifyOperator(operator, avisoPedido);
+    await avisarColaboradores(operator.id, avisoPedido);
 
     return res.status(201).json({ data: { order, items: orderItems }, message: 'Pedido enviado' });
   } catch (err) { next(err); }

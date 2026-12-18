@@ -9,7 +9,7 @@ jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViaj
 jest.mock('../utils/urls', () => ({ frontendBase: jest.fn(() => 'https://app') }));
 jest.mock('../helpers/cancelamentoParceiro', () => ({ aoCancelarReservaDoVendedor: jest.fn(), aoCancelarReservaDoPrestador: jest.fn() }));
 
-const mockBd = { reservations: [], seller_commissions: [], job_assignments: [], falhaComissoes: false, falhaAtribuicoes: false };
+const mockBd = { reservations: [], seller_commissions: [], job_assignments: [], orders: [], falhaComissoes: false, falhaAtribuicoes: false };
 jest.mock('../config/supabase', () => ({
   supabaseAdmin: {
     from: jest.fn((tabela) => {
@@ -54,6 +54,11 @@ beforeEach(() => {
     { id: 'jFeito', operator_id: 'op1', reservation_id: 'r1', status: 'completed' },
     { id: 'jOutra', operator_id: 'op1', reservation_id: 'r2', status: 'confirmed' },
   ];
+  mockBd.orders = [
+    { id: 'oPor', operator_id: 'op1', reservation_id: 'r1', status: 'received' },
+    { id: 'oFeito', operator_id: 'op1', reservation_id: 'r1', status: 'delivered' },
+    { id: 'oOutra', operator_id: 'op1', reservation_id: 'r2', status: 'received' },
+  ];
   mockBd.reservations = [{ id: 'r1', operator_id: 'op1', status: 'confirmed', source: 'manual', check_in: '2026-12-01', customer_email: 'a@b.cv', operators: { name: 'Op' } }];
   mockBd.seller_commissions = [
     { id: 'porPagar', operator_id: 'op1', reservation_id: 'r1', status: 'pending', paid_at: null },
@@ -63,6 +68,11 @@ beforeEach(() => {
 });
 
 describe('cancelar a reserva', () => {
+  it.each(['cancelled', 'no_show'])('%s cancela os pre-pedidos por acabar dessa reserva', async (status) => {
+    expect((await chamar(mudarStatus, 'r1', { status })).status).toBe(200);
+    expect(Object.fromEntries(mockBd.orders.map((o) => [o.id, o.status])))
+      .toEqual({ oPor: 'cancelled', oFeito: 'delivered', oOutra: 'received' });
+  });
   it('cancela so a comissao por pagar dessa reserva', async () => {
     expect((await chamar(mudarStatus, 'r1', { status: 'cancelled' })).status).toBe(200);
     expect(estados()).toEqual({ porPagar: 'cancelled', paga: 'paid', outra: 'pending' });
