@@ -1,5 +1,4 @@
 const { supabaseAdmin } = require('../config/supabase');
-const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 const { parseUnitMeta } = require('../helpers/bookingHelpers');
 const { semItensDoMenu } = require('../helpers/tiposMenu');
 
@@ -134,8 +133,6 @@ async function criarBloqueio(req, res, next) {
 
     if (error) throw error;
 
-    dispararSyncImediato(req.operator.id);
-
     return res.status(201).json({ data, message: `${data.length} data(s) bloqueada(s)` });
   } catch (err) {
     next(err);
@@ -164,8 +161,6 @@ async function eliminarBloqueio(req, res, next) {
       .eq('id', req.params.id);
 
     if (error) throw error;
-
-    dispararSyncImediato(req.operator.id);
 
     return res.json({ data: null, message: 'Bloqueio removido' });
   } catch (err) {

@@ -22,7 +22,6 @@ jest.mock('../controllers/vouchersController', () => ({
   registarUsoVoucher: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('../controllers/affiliatesController', () => ({}));
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 jest.mock('../services/discoverCatalogService', () => ({ getDiscoverCatalog: jest.fn() }));
 jest.mock('../services/pushService', () => ({ notifyOperator: jest.fn() }));
 jest.mock('../services/socketService', () => ({ emitToOperator: jest.fn() }));

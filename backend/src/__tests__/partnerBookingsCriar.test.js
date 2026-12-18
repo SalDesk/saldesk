@@ -31,12 +31,10 @@ jest.mock('../config/supabase', () => {
 });
 
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn(() => Promise.resolve()) }));
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn(() => Promise.resolve()) }));
 jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(() => Promise.resolve({ id: 'cli1' })) }));
 
 const { criar, listarDaReserva } = require('../controllers/partnerBookingsController');
 const { enviarEmail } = require('../helpers/emailHelper');
-const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 const { obterOuCriarCliente } = require('../helpers/customerHelper');
 const { dataCurta, horaCurta } = require('../helpers/avisosParceiro');
 
@@ -130,7 +128,6 @@ describe('criar reserva de parceiro', () => {
     // o cliente do prestador e o vendedor, nunca o turista
     expect(obterOuCriarCliente).toHaveBeenCalledWith('op2', { name: 'Logan', email: 'logan@exemplo.cv', phone: '+2389991111' });
     expect(JSON.stringify(estado.rpcs[0].params)).not.toMatch(/turista|Ferreira|\+351/);
-    expect(dispararSyncImediato).toHaveBeenCalledWith('op2');
   });
 
   it('notas sem recolha quando a reserva nao tem hotel', async () => {

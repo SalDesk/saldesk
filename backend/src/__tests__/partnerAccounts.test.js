@@ -28,7 +28,6 @@ jest.mock('../config/supabase', () => {
 });
 
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn(() => Promise.resolve()) }));
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn(() => Promise.resolve()) }));
 
 const { contas, marcarPagas } = require('../controllers/partnerBookingsController');
 const { listar, registarReserva } = require('../controllers/partnersController');

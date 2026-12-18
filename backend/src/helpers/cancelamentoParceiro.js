@@ -2,7 +2,6 @@
 // O vendedor nunca fica bloqueado: o prazo so decide se a reserva do prestador cai com a dele.
 // Os avisos vao so para operadores e nao sao esperados (o email pode demorar; avisarOperador nunca lanca).
 const { supabaseAdmin } = require('../config/supabase');
-const { dispararSyncImediato } = require('./otaSyncHelper');
 const { avisarOperador, dataCurta, horaCurta } = require('./avisosParceiro');
 const { cancelarAtribuicoesDaReserva } = require('./atribuicoesReserva');
 
@@ -90,7 +89,6 @@ async function aoCancelarReservaDoVendedor(sellerOperator, sellerReservationId) 
       if (ligacaoJaCancelada(rpcErr)) continue;
       throw rpcErr;
     }
-    dispararSyncImediato(ligacao.provider_operator_id);
     // A reserva do prestador caiu: os guias dele deixam de ter o servico (uma falha so se regista)
     if (ligacao.provider_reservation_id) {
       await cancelarAtribuicoesDaReserva(ligacao.provider_operator_id, ligacao.provider_reservation_id)

@@ -1,7 +1,6 @@
 /* Verificacao do Menu digital (2026-12-18): os pratos e menus de degustacao sao "units" do
    restaurante, mas nao sao mesas. Nao podem aparecer como linhas do calendario, nem contar na
    taxa de ocupacao ou na lista "por servico" do Financeiro. */
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 
 const mockBD = { units: [], reservations: [], manual_revenues: [], blocked_dates: [], operators: [], orders: [] };
 jest.mock('../config/supabase', () => {

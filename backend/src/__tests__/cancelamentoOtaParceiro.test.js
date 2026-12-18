@@ -1,4 +1,4 @@
-/* Reservas do vendedor canceladas fora do painel (webhook Viator/GYG e API de fornecedor da GYG):
+/* Reservas do vendedor canceladas fora do painel (API de fornecedor da GYG):
    os servicos de parceiros juntos seguem a regra do vendedor, em fundo, sem nunca atrasar
    nem fazer falhar o fluxo OTA. */
 const estado = { respostas: {}, chamadas: [] };
@@ -31,7 +31,6 @@ jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViaj
 jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(() => Promise.resolve({ id: 'cli1' })) }));
 jest.mock('../utils/urls', () => ({ frontendBase: jest.fn(() => 'https://app') }));
 
-const { processWebhookJob } = require('../queues/webhookWorker');
 const { cancelBooking, createBooking } = require('../controllers/gygIntegratorController');
 const { aoCancelarReservaDoVendedor } = require('../helpers/cancelamentoParceiro');
 const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
@@ -53,50 +52,6 @@ beforeEach(() => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => console.error.mockRestore());
-
-describe('webhook OTA de cancelamento', () => {
-  const job = {
-    data: {
-      channel: 'viator', operatorId: 'op1', externalRef: 'V123',
-      payload: { event: 'BOOKING_CANCELLED', booking: { bookingRef: 'V123' } },
-    },
-  };
-
-  beforeEach(() => {
-    estado.respostas['operators.select'] = { data: { name: 'Logan' }, error: null };
-    estado.respostas['reservations.select'] = { data: [{ id: 'r1', customer_name: 'Ana', status: 'confirmed', notes: 'Ref. OTA: V123' }], error: null };
-    estado.respostas['reservations.update'] = { data: { id: 'r1', customer_name: 'Ana' }, error: null };
-  });
-
-  it('cancelamento por webhook chama a regra do vendedor para a reserva cancelada', async () => {
-    await processWebhookJob(job);
-    await esvaziar();
-    expect(aoCancelarReservaDoVendedor).toHaveBeenCalledTimes(1);
-    expect(aoCancelarReservaDoVendedor).toHaveBeenCalledWith(OPERADOR, 'r1');
-  });
-
-  it('cancelamento por webhook cancela as atribuicoes de guia e condutor', async () => {
-    await processWebhookJob(job);
-    await esvaziar();
-    expect(cancelarAtribuicoesDaReserva).toHaveBeenCalledWith('op1', 'r1');
-  });
-
-  it('sem reserva cancelada nao chama a regra do vendedor', async () => {
-    estado.respostas['reservations.update'] = { data: null, error: null };
-    await processWebhookJob(job);
-    await esvaziar();
-    expect(aoCancelarReservaDoVendedor).not.toHaveBeenCalled();
-  });
-
-  it('falha da regra do vendedor nao faz falhar o webhook', async () => {
-    aoCancelarReservaDoVendedor.mockRejectedValueOnce(new Error('rpc falhou'));
-    await expect(processWebhookJob(job)).resolves.toBeUndefined();
-    await esvaziar();
-    // o log da integracao fica processado como sempre
-    expect(estado.chamadas).toContainEqual(expect.objectContaining({ tabela: 'integration_logs', op: 'update', row: { status: 'processed', error_message: null } }));
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('[Parceiros]'), 'rpc falhou');
-  });
-});
 
 describe('GYG cancel-booking', () => {
   const pedido = { body: { data: { bookingReference: 'r1', gygBookingReference: 'G1', productId: 'p1' } } };

@@ -14,7 +14,6 @@ jest.mock('../helpers/emailTemplates', () => ({
   confirmacaoClienteEmail: jest.fn(() => ({ subject: 's', html: 'h', text: 't' })),
   notificacaoOperadorEmail: jest.fn(() => ({ subject: 's', html: 'h', text: 't' })),
 }));
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViajante: jest.fn(() => Promise.resolve()) }));
 jest.mock('../utils/urls', () => ({ frontendBase: jest.fn(() => 'https://app.saldesk.cv') }));
 

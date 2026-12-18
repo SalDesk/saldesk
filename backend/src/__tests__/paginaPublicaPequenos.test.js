@@ -3,7 +3,6 @@
    e servico mais reservado nos ultimos 90 dias) e os erros dos codigos de desconto com acentos
    e em ingles. */
 jest.mock('../controllers/affiliatesController', () => ({}));
-jest.mock('../helpers/otaSyncHelper', () => ({ dispararSyncImediato: jest.fn() }));
 jest.mock('../services/discoverCatalogService', () => ({ getDiscoverCatalog: jest.fn() }));
 jest.mock('../services/pushService', () => ({ notifyOperator: jest.fn() }));
 jest.mock('../services/socketService', () => ({ emitToOperator: jest.fn() }));

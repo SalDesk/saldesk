@@ -270,26 +270,6 @@ async function enviarAlertaRH(operator, items, hoje) {
   await enviarEmail({ to: operator.email, subject, text });
 }
 
-async function sincronizarCanais() {
-  console.log('[Cron] A sincronizar canais OTA...');
-  try {
-    const { supabaseAdmin: sb } = require('../config/supabase');
-    const { addSyncJob } = require('../queues/queueManager');
-
-    const { data: canais } = await sb
-      .from('operator_channels')
-      .select('id, operator_id, channel')
-      .eq('is_active', true);
-
-    for (const canal of canais || []) {
-      await addSyncJob({ channelId: canal.id, operatorId: canal.operator_id, channel: canal.channel });
-    }
-    console.log(`[Cron] Sync iniciado para ${(canais || []).length} canal(is)`);
-  } catch (err) {
-    console.error('[Cron] Erro no sync de canais:', err.message);
-  }
-}
-
 /* Pedido automatico de avaliacao (e-mail), uma vez por dia */
 async function processarPedidosAvaliacao() {
   try {
@@ -311,11 +291,10 @@ async function expirarRetencoes() {
 
 function iniciarCron() {
   cron.schedule('0 * * * *', processarAutomacoes, { timezone: 'Atlantic/Cape_Verde' });
-  cron.schedule('*/15 * * * *', sincronizarCanais, { timezone: 'Atlantic/Cape_Verde' });
   cron.schedule('0 8 * * *', processarAlertasExpiracaoRH, { timezone: 'Atlantic/Cape_Verde' });
   cron.schedule('0 10 * * *', processarPedidosAvaliacao, { timezone: 'Atlantic/Cape_Verde' });
   cron.schedule('*/5 * * * *', expirarRetencoes, { timezone: 'Atlantic/Cape_Verde' });
-  console.log('[Cron] Servicos iniciados — automacoes (1h) + sync OTA (15min) + alertas RH (diario 08h) + pedidos de avaliacao (diario 10h) + expiracao de retencoes (5min)');
+  console.log('[Cron] Servicos iniciados — automacoes (1h) + alertas RH (diario 08h) + pedidos de avaliacao (diario 10h) + expiracao de retencoes (5min)');
 }
 
-module.exports = { iniciarCron, processarAutomacoes, sincronizarCanais, processarAlertasExpiracaoRH, processarPedidosAvaliacao, expirarRetencoes };
+module.exports = { iniciarCron, processarAutomacoes, processarAlertasExpiracaoRH, processarPedidosAvaliacao, expirarRetencoes };

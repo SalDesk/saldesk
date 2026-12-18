@@ -15,7 +15,6 @@ const { avisarNovaReserva } = require('../helpers/avisosReserva');
 const { criarAviso } = require('../helpers/textosAvisos');
 const { eMetodoCartao, fimDaRetencao, reservasRecentesDoCliente, classificarRecentes } = require('../helpers/lugarRetido');
 const { encontrarAfiliadoActivo } = require('./affiliatesController');
-const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 const { getDiscoverCatalog } = require('../services/discoverCatalogService');
 const { notifyOperator, notifyStaff } = require('../services/pushService');
 
@@ -911,8 +910,6 @@ async function criarReserva(req, res, next) {
         `${frontendBase()}/viajante`,
       ).catch(() => {});
     }
-
-    dispararSyncImediato(operator.id);
 
     if (!adiar) {
       await avisarNovaReserva({ reserva: data, operator, unitName: unit.name });
