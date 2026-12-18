@@ -67,10 +67,11 @@ describe('agendaLogic: eventos de atividades', () => {
     expect(eventosAtividades({ reservas: [a, b], tours: [TOUR], atribuicoes: atr })[0].guias).toEqual(['Djo']);
   });
 
-  it('condutores_nao_aparecem_como_guias', () => {
+  it('condutores_e_tarefas_do_quadro_nao_aparecem_como_guias', () => {
     const a = r({ id: 'ra' });
     const atr = [
       { reservation_id: 'ra', status: 'pending', role: 'driver', staff: { name: 'Kiko' } },
+      { reservation_id: 'ra', status: 'pending', role: 'task', staff: { name: 'Tina' } },
       { reservation_id: 'ra', status: 'pending', role: 'guide', staff: { name: 'Djo' } },
       { reservation_id: 'ra', status: 'pending', staff: { name: 'Neusa' } },
     ];

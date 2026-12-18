@@ -140,6 +140,8 @@ function KanbanBoard({ staffList }) {
         reservation_id: taskForm.reservation_id,
         staff_id: taskForm.staff_id || null,
         notes_manager: JSON.stringify(meta),
+        /* tarefa de preparacao, nao um servico: nao conta como tour do guia */
+        role: 'task',
       };
       const created = await createAssignment(payload);
       setTasks(p => [created, ...p]);

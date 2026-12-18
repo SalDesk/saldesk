@@ -43,6 +43,7 @@ jest.mock('../config/supabase', () => {
       in: (k, v) => { f.push((l) => v.some((x) => igual(x, l[k]))); return q; },
       gte: (k, v) => { f.push((l) => l[k] >= v); return q; },
       lte: (k, v) => { f.push((l) => l[k] <= v); return q; },
+      lt: (k, v) => { f.push((l) => l[k] < v); return q; },
       not: (k) => { f.push((l) => l[k] != null); return q; },
       order: () => q, limit: () => q,
       single: () => { um = 'single'; return q; },

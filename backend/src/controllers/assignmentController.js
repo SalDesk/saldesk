@@ -9,6 +9,12 @@ const TRANSITIONS_OPERADOR = {
   confirmed:   ['in_progress', 'completed', 'cancelled'],
   in_progress: ['completed', 'cancelled'],
 };
+/* Papeis de uma atribuicao: guia e condutor no servico; 'task' e uma tarefa de preparacao do quadro de
+   tarefas (nao e um tour: nao conta no historial do guia nem nos trabalhos concluidos). */
+const PAPEIS = ['guide', 'driver', 'task'];
+/* Servico sem duracao gravada: conta 2 horas */
+const DURACAO_OMISSAO_MIN = 120;
+
 const TRANSITIONS = {
   pending:     ['confirmed','cancelled'],
   confirmed:   ['in_progress','cancelled'],
@@ -35,12 +41,41 @@ async function listar(req, res, next) {
   } catch (err) { next(err); }
 }
 
+const diaSeguinte = (dia) => {
+  const d = new Date(`${dia}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+/* Dias da reserva: check_in <= dia < check_out; com check_out igual ao check_in, so esse dia */
+const inicioDias = (r) => String(r.check_in).slice(0, 10);
+function fimDias(r) {
+  const inicio = inicioDias(r);
+  const fim = r.check_out ? String(r.check_out).slice(0, 10) : inicio;
+  return fim > inicio ? fim : diaSeguinte(inicio);
+}
+const minutos = (hora) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(hora || ''));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+
+/* Duas reservas ocupam a mesma pessoa: partilham um dia e, se as duas tem hora, as janelas (hora de inicio
+   + duracao) cruzam-se; sem hora numa delas, o mesmo dia ja chega. */
+function servicosCruzam(a, b) {
+  if (!(inicioDias(a) < fimDias(b) && inicioDias(b) < fimDias(a))) return false;
+  const ia = minutos(a.start_time);
+  const ib = minutos(b.start_time);
+  if (ia === null || ib === null) return true;
+  const fa = ia + (Number(a.duration_minutes) || DURACAO_OMISSAO_MIN);
+  const fb = ib + (Number(b.duration_minutes) || DURACAO_OMISSAO_MIN);
+  return ia < fb && ib < fa;
+}
+
 /* Reserva, pessoas e viatura tem de ser deste operador e estar em condicoes. diaDoServico: e um trabalho no
    dia da reserva (nao uma tarefa de preparacao), por isso conta a disponibilidade e nao se repete a pessoa. */
 async function prepararAtribuicao(operatorId, { reservationId, staffIds, vehicleId, diaDoServico }) {
   const falha = (status, code, error) => ({ falha: { status, body: { error, code } } });
   const { data: reserva, error: erroReserva } = await supabaseAdmin.from('reservations')
-    .select('id, status, check_in, check_out, customer_name, units(name)')
+    .select('id, status, check_in, check_out, start_time, duration_minutes, customer_name, units(name)')
     .eq('id', reservationId).eq('operator_id', operatorId).maybeSingle();
   if (erroReserva) throw erroReserva;
   if (!reserva) return falha(404, 'NOT_FOUND', 'Reserva não encontrada');
@@ -62,18 +97,32 @@ async function prepararAtribuicao(operatorId, { reservationId, staffIds, vehicle
   if (inactivo) return falha(400, 'STAFF_INACTIVE', `${inactivo.name} está inactivo`);
 
   if (diaDoServico) {
-    const [ocupados, repetidos] = await Promise.all([
-      supabaseAdmin.from('staff_availability').select('staff_id').eq('operator_id', operatorId)
-        .eq('date', reserva.check_in).eq('is_available', false).in('staff_id', ids),
+    /* Indisponivel em qualquer dia da reserva, nao so no primeiro */
+    const inicio = inicioDias(reserva);
+    const fim = fimDias(reserva);
+    const [ocupados, repetidos, noutros] = await Promise.all([
+      supabaseAdmin.from('staff_availability').select('staff_id, date').eq('operator_id', operatorId)
+        .gte('date', inicio).lt('date', fim).eq('is_available', false).in('staff_id', ids),
       supabaseAdmin.from('job_assignments').select('staff_id').eq('operator_id', operatorId)
         .eq('reservation_id', reservationId).neq('status', 'cancelled').in('staff_id', ids),
+      /* Servicos das mesmas pessoas noutras reservas que tocam estes dias (o cruzamento de horas ve-se aqui) */
+      supabaseAdmin.from('job_assignments')
+        .select('staff_id, role, reservation_id, reservations!inner(status, check_in, check_out, start_time, duration_minutes)')
+        .eq('operator_id', operatorId).neq('reservation_id', reservationId).neq('status', 'cancelled').in('staff_id', ids)
+        .lt('reservations.check_in', fim).gte('reservations.check_out', inicio),
     ]);
-    if (ocupados.error || repetidos.error) throw ocupados.error || repetidos.error;
+    if (ocupados.error || repetidos.error || noutros.error) throw ocupados.error || repetidos.error || noutros.error;
     const nome = (linhas) => pessoas.find((p) => p.id === linhas[0].staff_id)?.name;
     if (ocupados.data.length) {
-      return falha(409, 'STAFF_UNAVAILABLE', `${nome(ocupados.data)} não está disponível em ${reserva.check_in}`);
+      const dia = [...ocupados.data].sort((x, y) => String(x.date).localeCompare(String(y.date)))[0].date;
+      return falha(409, 'STAFF_UNAVAILABLE', `${nome(ocupados.data)} não está disponível em ${dia}`);
     }
     if (repetidos.data.length) return falha(409, 'ALREADY_ASSIGNED', `${nome(repetidos.data)} já está nesta reserva`);
+    const cruzados = (noutros.data || []).filter((j) => j.role !== 'task' && j.reservations
+      && j.reservations.status !== 'cancelled' && servicosCruzam(reserva, j.reservations));
+    if (cruzados.length) {
+      return falha(409, 'STAFF_DOUBLE_BOOKED', `${nome(cruzados)} já está noutro serviço a essa hora.`);
+    }
   }
   return { reserva, pessoas };
 }
@@ -94,13 +143,15 @@ async function avisarPessoas(pessoas, reserva) {
 
 async function criar(req, res, next) {
   try {
-    const { reservation_id, staff_id, earnings_amount, notes_manager } = req.body;
+    const { reservation_id, staff_id, earnings_amount, notes_manager, role } = req.body;
     if (!reservation_id) return res.status(400).json({ error: 'Escolha a reserva', code: 'MISSING_FIELDS' });
+    const papel = role === undefined || role === null || role === '' ? 'guide' : role;
+    if (!PAPEIS.includes(papel)) return res.status(400).json({ error: 'Papel inválido', code: 'INVALID_VALUE' });
     const ganho = Number(earnings_amount || 0);
     if (!(ganho >= 0)) return res.status(400).json({ error: 'Valor inválido', code: 'INVALID_AMOUNT' });
 
     const { falha, reserva, pessoas } = await prepararAtribuicao(req.operator.id, {
-      reservationId: reservation_id, staffIds: [staff_id], diaDoServico: !notes_manager,
+      reservationId: reservation_id, staffIds: [staff_id], diaDoServico: !notes_manager && papel !== 'task',
     });
     if (falha) return res.status(falha.status).json(falha.body);
 
@@ -108,7 +159,7 @@ async function criar(req, res, next) {
       .from('job_assignments')
       .insert({
         reservation_id, staff_id: staff_id || null, operator_id: req.operator.id, status: 'pending',
-        earnings_amount: ganho, notes_manager: notes_manager || null,
+        earnings_amount: ganho, notes_manager: notes_manager || null, role: papel,
       })
       .select('*, staff(name, role), reservations(check_in, check_out, customer_name, units(name))')
       .single();
@@ -124,7 +175,7 @@ async function mudarStatus(req, res, next) {
   try {
     const { status, notes_staff, notes_manager } = req.body;
     const { data: current } = await supabaseAdmin
-      .from('job_assignments').select('*, staff(*)').eq('id', req.params.id).single();
+      .from('job_assignments').select('*, staff(*), reservations(status)').eq('id', req.params.id).single();
     if (!current) return res.status(404).json({ error: 'Não encontrada', code: 'NOT_FOUND' });
 
     const isOwnerOperator = req.operator && current.operator_id === req.operator.id;
@@ -136,6 +187,10 @@ async function mudarStatus(req, res, next) {
     const passos = isOwnerOperator ? TRANSITIONS_OPERADOR : TRANSITIONS;
     if (!passos[current.status]?.includes(status)) {
       return res.status(400).json({ error: `Transição ${current.status} -> ${status} inválida`, code: 'INVALID_TRANSITION' });
+    }
+    /* Reserva cancelada: o servico nao se inicia nem se conclui (cancelar a atribuicao continua possivel) */
+    if (['in_progress', 'completed'].includes(status) && current.reservations?.status === 'cancelled') {
+      return res.status(409).json({ error: 'Esta reserva está cancelada', code: 'RESERVATION_CANCELLED' });
     }
 
     const updates = { status, updated_at: new Date().toISOString() };
@@ -152,7 +207,8 @@ async function mudarStatus(req, res, next) {
     if (error) throw error;
     if (!data) return res.status(409).json({ error: 'O estado mudou entretanto. Actualize a página.', code: 'STATUS_CHANGED' });
 
-    if (status === 'completed' && current.staff_id) {
+    /* So os servicos contam como trabalhos concluidos; as tarefas do quadro nao */
+    if (status === 'completed' && current.staff_id && current.role !== 'task') {
       const { data: pessoa, error: erroPessoa } = await supabaseAdmin
         .from('staff').select('total_jobs_completed').eq('id', current.staff_id).maybeSingle();
       const { error: erroContador } = erroPessoa ? { error: erroPessoa } : await supabaseAdmin.from('staff').update({

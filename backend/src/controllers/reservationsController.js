@@ -10,6 +10,7 @@ const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHel
 const { frontendBase } = require('../utils/urls');
 const { lerFiltrosDeData, aplicarFiltrosDeData } = require('../helpers/reservationFilters');
 const { aoCancelarReservaDoVendedor, aoCancelarReservaDoPrestador } = require('../helpers/cancelamentoParceiro');
+const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 
 const STATUS_NOTIFICACAO = {
   confirmed:   (opName) => `A sua reserva com ${opName} foi confirmada.`,
@@ -806,6 +807,9 @@ async function mudarStatus(req, res, next) {
       dispararSyncImediato(getOperatorId(req));
       await cancelarComissoes(getOperatorId(req), req.params.id)
         .catch((err) => console.error('[Comissao] Erro ao cancelar comissao:', err.message));
+      // Guias e condutores atribuidos deixam de ter o servico (uma falha nao desfaz o cancelamento)
+      await cancelarAtribuicoesDaReserva(getOperatorId(req), req.params.id)
+        .catch((err) => console.error('[Atribuicoes] Erro ao cancelar atribuicoes da reserva:', err.message));
       // Mensagens de WhatsApp ainda por enviar desta reserva deixam de fazer sentido
       cancelarMensagensDaReserva(getOperatorId(req), req.params.id)
         .catch((err) => console.error('[Messaging] Falha a cancelar mensagens da reserva:', err.message));

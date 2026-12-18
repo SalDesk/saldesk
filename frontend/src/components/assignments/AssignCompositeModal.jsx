@@ -7,8 +7,20 @@ import Button from '../ui/Button';
 import { Select } from '../ui/Input';
 import { useT } from '../../i18n';
 import { mensagemErro } from '../../utils/mensagemErro';
-import { useLingua } from '../../utils/formatoLingua';
-import { rotuloCargo } from '../../pages/staff/shared';
+import { formatarData, useLingua } from '../../utils/formatoLingua';
+import { hojeCaboVerde } from '../../utils/hojeCaboVerde';
+import { rotuloCargo, FUNCOES_GUIA } from '../../pages/staff/shared';
+
+/* Data do servico na lingua do painel, com a hora de inicio quando a reserva a tem (ex.: 02/03/2099 09:30) */
+export function rotuloDataReserva(r, lang) {
+  if (!r?.check_in) return '—';
+  const data = formatarData(String(r.check_in).slice(0, 10), {}, lang);
+  return r.start_time ? `${data} ${String(r.start_time).slice(0, 5)}` : data;
+}
+
+/* Quem pode ir como guia ou condutor: activo e com funcao de servico (a pagina de Reservas tambem manda
+   os motoristas, que ficam). Administracao, gestao e vendedores nao aparecem. */
+const podeIrAServico = (g) => g?.status === 'active' && (FUNCOES_GUIA.includes(g.role) || g.role === 'Motorista');
 
 /**
  * Atribuicao composta Guia + Condutor + Viatura para reservas de Activity/Tour.
@@ -36,10 +48,11 @@ export default function AssignCompositeModal({ reservation, reservations, guide,
     if (samePerson) setDriverId(guideId);
   }, [samePerson, guideId]);
 
+  const hoje = hojeCaboVerde();
   const upcoming = (reservations || []).filter(r =>
-    ['pending', 'confirmed'].includes(r.status) &&
-    r.check_in >= new Date().toISOString().split('T')[0]
+    ['pending', 'confirmed'].includes(r.status) && r.check_in >= hoje
   ).sort((a, b) => a.check_in.localeCompare(b.check_in));
+  const equipa = (guides || []).filter(podeIrAServico);
 
   const canSubmit = selected && guideId && driverId;
 
@@ -89,7 +102,7 @@ export default function AssignCompositeModal({ reservation, reservations, guide,
                         {r.units?.name || r.unit_id?.slice(0, 8)}
                       </p>
                       <p className="text-xs font-body text-n-500 mt-0.5">
-                        {r.check_in} · {t('reservations.paxCount', { n: r.guests })} · {r.customer_name || '—'}
+                        {rotuloDataReserva(r, lang)} · {t('reservations.paxCount', { n: r.guests })} · {r.customer_name || '—'}
                       </p>
                     </div>
                   </label>
@@ -105,14 +118,14 @@ export default function AssignCompositeModal({ reservation, reservations, guide,
               {reservation.units?.name || '—'}
             </p>
             <p className="text-xs font-body text-ocean-600 mt-0.5">
-              {reservation.check_in} · {t('reservations.paxCount', { n: reservation.guests })} · {reservation.customer_name || '—'}
+              {rotuloDataReserva(reservation, lang)} · {t('reservations.paxCount', { n: reservation.guests })} · {reservation.customer_name || '—'}
             </p>
           </div>
         )}
 
         <Select label={t('reservations.assign.guide')} value={guideId} onChange={e => setGuideId(e.target.value)} required>
           <option value="">{t('reservations.assign.selectGuide')}</option>
-          {(guides || []).map(g => <option key={g.id} value={g.id}>{g.name} ({rotuloCargo(g.role, t, lang)})</option>)}
+          {equipa.map(g => <option key={g.id} value={g.id}>{g.name} ({rotuloCargo(g.role, t, lang)})</option>)}
         </Select>
 
         <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -122,7 +135,7 @@ export default function AssignCompositeModal({ reservation, reservations, guide,
 
         <Select label={t('reservations.assign.driver')} value={driverId} onChange={e => setDriverId(e.target.value)} disabled={samePerson} required>
           <option value="">{t('reservations.assign.selectDriver')}</option>
-          {(guides || []).map(g => <option key={g.id} value={g.id}>{g.name} ({rotuloCargo(g.role, t, lang)})</option>)}
+          {equipa.map(g => <option key={g.id} value={g.id}>{g.name} ({rotuloCargo(g.role, t, lang)})</option>)}
         </Select>
 
         <Select label={t('reservations.assign.vehicleOptional')} value={vehicleId} onChange={e => setVehicleId(e.target.value)}>
