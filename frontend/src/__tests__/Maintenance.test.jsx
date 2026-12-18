@@ -2,14 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Maintenance from '../pages/Maintenance';
-import { listUnits, updateUnit } from '../services/unitsService';
+import { listUnits, getUnit, updateUnit } from '../services/unitsService';
 import useUiStore from '../store/uiStore';
 import { formatarNumero } from '../utils/formatoLingua';
+import { eurosDuasCasas } from '../utils/formatoEuros';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
 /* Sem rede: so os servicos da pagina sao simulados */
 vi.mock('../services/unitsService', () => ({
   listUnits: vi.fn(),
+  getUnit: vi.fn(),
   updateUnit: vi.fn(),
 }));
 
@@ -44,6 +46,8 @@ const V4 = viatura('v4', 'Vazia', null);
 
 function abre(units = [V1, V2, V3, V4]) {
   listUnits.mockReset().mockResolvedValue(units);
+  /* gravar rele a viatura no servidor antes de escrever */
+  getUnit.mockReset().mockImplementation(async (id) => units.find(u => u.id === id));
   render(
     <MemoryRouter future={FUTURE}>
       <Maintenance />
@@ -129,7 +133,7 @@ describe('Maintenance', () => {
     expect(c1[3]).toBe(dia(60));
     /* o conta-quilometros segue a lingua do painel (pt: pt-PT) */
     expect(c1[4]).toBe(`${formatarNumero(12000, {}, 'pt')} km`);
-    expect(c1[5]).toBe('300km');
+    expect(c1[5]).toBe('300 km');
     const c2 = within(linhas[1]).getAllByRole('cell').map(c => c.textContent);
     expect(c2[0]).toBe('PandaCC-22-DD');
     expect(c2[5]).toBe('Atrasada 120km');
@@ -140,10 +144,10 @@ describe('Maintenance', () => {
 
   it('o histórico vem por data decrescente com o total de custo', async () => {
     await abrePronta();
-    expect(screen.getAllByText(/^(Revisao|Oleo)$/).map(e => e.textContent)).toEqual(['Revisao', 'Oleo']);
-    expect(screen.getByText('€200.50')).toBeInTheDocument();
-    expect(screen.getByText('€80.50')).toBeInTheDocument();
-    expect(screen.getByText(`Prox: ${dia(100)}`)).toBeInTheDocument();
+    expect(screen.getAllByText(/^(Revisão|Óleo)$/).map(e => e.textContent)).toEqual(['Revisão', 'Óleo']);
+    expect(screen.getByText(eurosDuasCasas(200.5, 'pt'))).toBeInTheDocument();
+    expect(screen.getByText(eurosDuasCasas(80.5, 'pt'))).toBeInTheDocument();
+    expect(screen.getByText(`Próx.: ${dia(100)}`)).toBeInTheDocument();
     /* o separador de milhares do ambiente pode ser um espaco especial; o matcher normaliza o texto da pagina */
     expect(screen.getByText(new RegExp(`^${formatarNumero(11000, {}, 'pt').replace(/\s/g, '\\s')} km$`))).toBeInTheDocument();
     expect(screen.getByText('Troca de oleo')).toBeInTheDocument();
@@ -166,7 +170,7 @@ describe('Maintenance', () => {
 
     expect(campo(dialogo, 'Tipo').value).toBe('Revisao');
     expect([...campo(dialogo, 'Tipo').options].map(o => o.textContent)).toEqual(
-      ['Revisao', 'Seguro', 'IUC', 'Inspecao', 'Reparacao', 'Pneus', 'Oleo', 'Outro'],
+      ['Revisão', 'Seguro', 'IUC', 'Inspeção', 'Reparação', 'Pneus', 'Óleo', 'Outro'],
     );
     expect(campo(dialogo, 'Data realização').value).toBe(HOJE);
 
@@ -249,9 +253,10 @@ describe('Maintenance', () => {
         <Maintenance />
       </MemoryRouter>
     );
-    expect(await screen.findByText('0 viatura(s) · 0 alerta(s)')).toBeInTheDocument();
-    expect(screen.getByText('Sem alertas de documentação. Toda a frota em dia.')).toBeInTheDocument();
-    expect(screen.getByText('Nenhuma intervenção registada.')).toBeInTheDocument();
+    expect(await screen.findByText('Não foi possível carregar as viaturas.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    // falhar nao e o mesmo que "tudo em dia"
+    expect(screen.queryByText('Sem alertas de documentação. Toda a frota em dia.')).not.toBeInTheDocument();
   });
 });
 
@@ -429,7 +434,7 @@ describe('Maintenance (estilo Mare)', () => {
     expect(expirado.className).toContain('app:rounded-full');
     const historial = screen.getByText('Histórico de intervenções').closest('[class*="rounded-[18px]"]');
     expect(within(historial).getByText('AA-11-BB').className).toContain('font-mono');
-    expect(within(historial).getByText('€80.50').className).toContain('font-mono');
+    expect(within(historial).getByText(eurosDuasCasas(80.5, 'pt')).className).toContain('font-mono');
     expect(within(historial).getByText(dia(-40)).className).toContain('font-mono');
     const km = within(historial).getByText(/11[.,\s]?000 km/);
     expect(km.className).toContain('font-mono');

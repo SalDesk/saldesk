@@ -389,6 +389,8 @@
       "return": "Devolução",
       "vehicleAvailable": "Viatura disponível.",
       "noVehiclesRegistered": "Sem viaturas registadas.",
+      "expiresToday": "{{label}}: {{name}} expira hoje",
+      "service": "Revisão",
       "expired": "{{label}}: {{name}} expirado",
       "expiresIn": "{{label}}: {{name}} expira em {{days}}d",
       "revisionOverdue": "{{label}}: Revisão atrasada ({{km}}km)",
@@ -2430,6 +2432,8 @@
     }
   },
   "maintenance": {
+    "loadError": "Não foi possível carregar as viaturas.",
+    "retry": "Tentar de novo",
     "stats": {
       "vehicles": "Viaturas",
       "urgent": "Alertas urgentes",
@@ -2455,6 +2459,7 @@
       "revisao": "Revisão"
     },
     "alert": {
+      "expiresToday": "{{name}} — expira hoje",
       "expiredAgo": "{{name}} — expirado há {{n}} dias",
       "expiresIn": "{{name}} — expira em {{n}} dias ({{date}})",
       "kmOverdue": "{{name}} — atrasada {{km}}km",
@@ -2465,16 +2470,22 @@
       "title": "Estado documentação — frota",
       "vehicle": "Viatura",
       "currentKm": "Km actual",
-      "nextService": "Prox. revisão",
+      "nextService": "Próx. revisão",
       "overdueKm": "Atrasada {{km}}km"
     },
     "history": {
+      "delete": "Apagar intervenção",
+      "confirmDelete": "Apagar esta intervenção do histórico? Não é possível desfazer.",
+      "deleteButton": "Apagar",
+      "deleteError": "Não foi possível apagar a intervenção.",
       "title": "Histórico de intervenções",
       "total": "Total:",
       "empty": "Nenhuma intervenção registada.",
-      "next": "Prox: {{date}}"
+      "next": "Próx.: {{date}}"
     },
     "form": {
+      "negative": "Os km e o custo não podem ser negativos.",
+      "saveError": "Não foi possível registar a intervenção.",
       "vehicle": "Viatura",
       "selectVehicle": "Seleccionar viatura...",
       "type": "Tipo",
@@ -2483,7 +2494,7 @@
       "cost": "Custo (EUR)",
       "nextDate": "Próxima data",
       "nextKm": "Próxima revisão (km)",
-      "replacement": "Viatura substituta (matricula)",
+      "replacement": "Viatura substituta (matrícula)",
       "notes": "Notas",
       "submit": "Registar"
     },

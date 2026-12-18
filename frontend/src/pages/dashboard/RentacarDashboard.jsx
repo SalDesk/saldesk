@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Car, X as XIcon, Wrench } from 'lucide-react';
 import { listUnits } from '../../services/unitsService';
+import { diasAte } from '../../utils/diasAte';
 import { listReservations } from '../../services/reservationsService';
 import { estadiaEm } from '../../services/reservationRanges';
 import { useT } from '../../i18n';
@@ -149,20 +150,21 @@ function VehicleDetailCard({ unit, state, reservation, onClose, onNavigate }) {
 
 function computeDocAlerts(units, t) {
   const alerts = [];
-  const now = new Date();
   units.forEach(u => {
     const meta  = parseVehicleMeta(u);
     const label = meta.plate || u.name;
     const check = (expiry, name) => {
-      if (!expiry) return;
-      const d    = new Date(expiry);
-      const days = Math.ceil((d - now) / 86400000);
-      if (days <= 0)  alerts.push({ type: 'expired', msg: t('dashboard.rentacar.expired', { label, name }),                unit: u });
+      /* dias de calendario a partir de hoje em Cabo Verde: 0 = expira hoje (ainda valido) */
+      const days = diasAte(expiry);
+      if (days === null) return;
+      if (days < 0)  alerts.push({ type: 'expired', msg: t('dashboard.rentacar.expired', { label, name }),                unit: u });
+      else if (days === 0) alerts.push({ type: 'expired', msg: t('dashboard.rentacar.expiresToday', { label, name }),  unit: u });
       else if (days <= 30) alerts.push({ type: 'warning', msg: t('dashboard.rentacar.expiresIn', { label, name, days }),   unit: u });
     };
     check(meta.seguro_expiry,   t('dashboard.rentacar.insurance'));
     check(meta.iuc_expiry,      t('dashboard.rentacar.roadTax'));
     check(meta.inspecao_expiry, t('dashboard.rentacar.inspection'));
+    check(meta.revisao_expiry,  t('dashboard.rentacar.service'));
     if (meta.next_revision_km && meta.current_km) {
       const kmLeft = Number(meta.next_revision_km) - Number(meta.current_km);
       if (kmLeft <= 0)   alerts.push({ type: 'expired', msg: t('dashboard.rentacar.revisionOverdue', { label, km: Math.abs(kmLeft) }), unit: u });
