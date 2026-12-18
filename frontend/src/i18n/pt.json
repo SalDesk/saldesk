@@ -840,7 +840,7 @@
       "ALREADY_EXISTS": "Já existe uma parceria com este operador.",
       "ALREADY_PAID": "Esta reserva já está paga.",
       "ALREADY_RESPONDED": "Este pedido já foi respondido.",
-      "ALREADY_REVIEWED": "Esta reserva já foi avaliada.", "INVALID_UNIT": "Tour inválido.", "FLEET_IN_USE": "Esta viatura tem trabalhos ou reservas por fazer. Mude o estado para \"Retirado\" em vez de a eliminar.", "INVALID_FLEET": "Viatura inválida.", "FLEET_UNAVAILABLE": "Esta viatura já está ocupada nesse dia.", "AUTOMATION_EXISTS": "Esta automação já existe.", "BOOKING_NOT_ENDED": "A reserva ainda não terminou.",
+      "ALREADY_REVIEWED": "Esta reserva já foi avaliada.", "NAME_TOO_LONG": "O nome é demasiado longo (máximo 120 caracteres).", "DESCRIPTION_TOO_LONG": "A descrição é demasiado longa.", "INVALID_IMAGES": "Imagens inválidas: no máximo 10 fotografias carregadas na plataforma.", "MENU_PRICE_REQUIRED": "Os pratos e menus têm de ter um preço maior que zero.", "INVALID_UNIT": "Tour inválido.", "FLEET_IN_USE": "Esta viatura tem trabalhos ou reservas por fazer. Mude o estado para \"Retirado\" em vez de a eliminar.", "INVALID_FLEET": "Viatura inválida.", "FLEET_UNAVAILABLE": "Esta viatura já está ocupada nesse dia.", "AUTOMATION_EXISTS": "Esta automação já existe.", "BOOKING_NOT_ENDED": "A reserva ainda não terminou.",
       "BAD_ENCRYPTION_KEY": "Erro de configuração do servidor.",
       "BAD_SECRET_FORMAT": "Formato de segredo desconhecido.",
       "CAPACITY_EXCEEDED": "Lotação excedida.",
@@ -4699,7 +4699,16 @@
     "confirmDeleteTitle": "Confirmar eliminação",
     "deleteBefore": "Eliminar",
     "deleteAfter": "? Esta ação não pode ser desfeita.",
-    "saveError": "Erro ao guardar"
+    "saveError": "Erro ao guardar",
+    "menuNameEn": "Nome do menu EN",
+    "dishNameEnPlaceholder": "Nome do prato (EN)",
+    "pricePositive": "O preço tem de ser maior que zero.",
+    "loadError": "Não foi possível carregar o menu.",
+    "retry": "Tentar de novo",
+    "deleteError": "Não foi possível eliminar.",
+    "toggleError": "Não foi possível mudar a disponibilidade.",
+    "qrError": "Não foi possível descarregar o QR Code.",
+    "conectError": "Não foi possível actualizar o estado no Conect."
   },
   "resetPassword": {
     "weakPassword": "A password deve ser forte: 8+ caracteres, maiúscula, número e carácter especial.",

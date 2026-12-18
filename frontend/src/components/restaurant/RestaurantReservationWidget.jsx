@@ -54,6 +54,35 @@ export function parseMenuMeta(unit) {
   try { return JSON.parse(unit?.description || '{}'); } catch { return {}; }
 }
 
+/* Nome de um prato ou menu na lingua do cliente; sem traducao, o portugues */
+export function nomeNoIdioma(unit, meta, lang) {
+  return lang === 'en' && meta?.name_en ? meta.name_en : unit?.name;
+}
+
+/* Pratos incluidos num menu de degustacao, na lingua do cliente (sem traducao, o portugues) */
+export function pratosDoMenuNoIdioma(items, lang) {
+  return (items || []).map(i => (lang === 'en' && i.name_en ? i.name_en : i.name_pt)).filter(Boolean).join(' · ');
+}
+
+/* Um prato tem preco por unidade; o menu de degustacao e por pessoa */
+export function unidadeDoPrecoMenu(unit) {
+  return unit?.unit_type === 'tasting_menu' ? 'person' : null;
+}
+
+/* Pratos marcados como destaque no Menu Digital primeiro, sem mudar a ordem dentro de cada grupo */
+export function destaquesPrimeiro(entradas) {
+  return [...entradas.filter(e => e.meta?.featured), ...entradas.filter(e => !e.meta?.featured)];
+}
+
+/* Etiqueta pequena de destaque, igual no menu e no pedido */
+export function EtiquetaDestaque({ lang, className = '' }) {
+  return (
+    <span className={`text-[9px] font-mono uppercase tracking-wide px-1.5 py-0.5 rounded bg-sand-100 text-sand-600 ${className}`}>
+      {lang === 'en' ? 'Featured' : 'Destaque'}
+    </span>
+  );
+}
+
 function fmtPrice(price, priceUnit, opCurrency, viewCurrency, lang) {
   if (!price) return lang === 'en' ? 'On request' : 'Consultar';
   const unitLabels = {
@@ -97,6 +126,7 @@ export function MenuCartPicker({ units, lang, opCurrency, currency, cart, setQty
     byCategory[cat].push({ unit: d, meta });
   });
   const categoryOrder = Object.keys(MENU_CATEGORY_LABELS).filter(c => byCategory[c]?.length);
+  Object.keys(byCategory).forEach(c => { byCategory[c] = destaquesPrimeiro(byCategory[c]); });
 
   const cardCls     = dark ? 'bg-white/10 border border-white/15' : 'bg-white border border-n-100';
   const titleCls    = dark ? 'text-white' : 'text-n-900';
@@ -147,12 +177,13 @@ export function MenuCartPicker({ units, lang, opCurrency, currency, cart, setQty
                     <div className="flex items-start justify-between gap-2">
                       <p className={`font-display font-semibold text-sm ${titleCls}`}>{name}</p>
                       <span className={`font-display font-bold text-sm shrink-0 ${priceCls}`}>
-                        {fmtPrice(unit.base_price, 'person', opCurrency, currency, lang)}
+                        {fmtPrice(unit.base_price, unidadeDoPrecoMenu(unit), opCurrency, currency, lang)}
                       </span>
                     </div>
                     {desc && <p className={`text-xs font-body mt-0.5 leading-relaxed ${descCls}`}>{desc}</p>}
-                    {(meta.diets?.length > 0 || meta.allergens?.length > 0 || isToday) && (
+                    {(meta.diets?.length > 0 || meta.allergens?.length > 0 || isToday || meta.featured) && (
                       <div className="flex flex-wrap gap-1 mt-1.5">
+                        {meta.featured && <EtiquetaDestaque lang={lang} />}
                         {isToday && (
                           <span className="text-[9px] font-mono uppercase tracking-wide px-1.5 py-0.5 rounded bg-brand-50 text-brand-700">
                             {lang === 'en' ? "Today's special" : 'Prato do dia'}
@@ -177,6 +208,7 @@ export function MenuCartPicker({ units, lang, opCurrency, currency, cart, setQty
                       <input
                         type="text" value={itemNotes[unit.id] || ''}
                         onChange={e => setItemNotes(n => ({ ...n, [unit.id]: e.target.value }))}
+                        maxLength={200}
                         placeholder={lang === 'en' ? 'Note (optional, e.g. no onion)' : 'Nota (opcional, ex: sem cebola)'}
                         className={`mt-2 w-full text-xs font-body border rounded-md px-2 py-1.5 focus:outline-none ${noteInputCls}`}
                       />
@@ -203,14 +235,14 @@ export function MenuCartPicker({ units, lang, opCurrency, currency, cart, setQty
                 <div key={t.id} className={`rounded-xl p-4 ${cardCls}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className={`font-display font-bold ${titleCls}`}>{t.name}</p>
+                      <p className={`font-display font-bold ${titleCls}`}>{nomeNoIdioma(t, meta, lang)}</p>
                       {desc && <p className={`text-xs font-body mt-1 ${descCls}`}>{desc}</p>}
                       {items.length > 0 && (
-                        <p className={`text-xs font-body mt-1.5 ${mutedCls}`}>{items.map(i => i.name_pt).join(' · ')}</p>
+                        <p className={`text-xs font-body mt-1.5 ${mutedCls}`}>{pratosDoMenuNoIdioma(items, lang)}</p>
                       )}
                     </div>
                     <span className={`font-display font-bold shrink-0 ${priceCls}`}>
-                      {fmtPrice(t.base_price, 'person', opCurrency, currency, lang)}
+                      {fmtPrice(t.base_price, unidadeDoPrecoMenu(t), opCurrency, currency, lang)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between mt-2">

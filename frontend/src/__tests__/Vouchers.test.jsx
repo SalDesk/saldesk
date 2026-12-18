@@ -329,7 +329,7 @@ describe('Vouchers: partilhar', () => {
     fireEvent.click(within(linha('ESGOTADO')).getByTitle('Partilhar'));
     fireEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: /Enviar/ })[0]);
     expect(aberta).toHaveBeenLastCalledWith(
-      `https://wa.me/?text=${encodeURIComponent('Use o código *ESGOTADO* para obter €10 de desconto na sua próxima reserva. Reserve em: https://saldesk.cv/book/sal')}`,
+      `https://wa.me/?text=${encodeURIComponent(`Use o código *ESGOTADO* para obter €10 de desconto na sua próxima reserva. Reserve em: ${window.location.origin}/book/sal`)}`,
       '_blank', 'noopener',
     );
   });
@@ -603,5 +603,33 @@ describe('Vouchers: estilo Mare', () => {
     await montar();
     fireEvent.click(novoVoucher());
     expect(screen.getByRole('button', { name: 'Gerar' }).className).toContain('min-h-11');
+  });
+});
+
+/* Verificacao do Menu digital (2026-12-18): os pratos e menus do restaurante sao "units", mas
+   um voucher nao se restringe a um prato; e a ligacao por omissao e a da app, nao a do site. */
+describe('Vouchers: restaurante', () => {
+  it('a lista de servicos do voucher nao mostra pratos nem menus de degustacao', async () => {
+    listUnits.mockResolvedValue([
+      { id: 'm1', name: 'Mesa 1', unit_type: 'table' },
+      { id: 'p1', name: 'Cachupa', unit_type: 'menu_item' },
+      { id: 't1', name: 'Menu do Chef', unit_type: 'tasting_menu' },
+    ]);
+    await montar();
+    fireEvent.click(novoVoucher());
+    const dlg = screen.getByRole('dialog');
+    expect(within(dlg).getByText('Mesa 1')).toBeInTheDocument();
+    expect(within(dlg).queryByText('Cachupa')).toBeNull();
+    expect(within(dlg).queryByText('Menu do Chef')).toBeNull();
+  });
+
+  it('sem ligacao do servidor a ligacao por omissao e a da app, nunca saldesk.cv/book', async () => {
+    getBookingLink.mockRejectedValue(new Error('x'));
+    await montar();
+    fireEvent.click(within(linha('ESGOTADO')).getByTitle('Partilhar'));
+    fireEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: /Enviar/ })[0]);
+    const url = decodeURIComponent(aberta.mock.calls.at(-1)[0]);
+    expect(url).not.toContain('https://saldesk.cv/book/');
+    expect(url).toContain(`${window.location.origin}/book/sal`);
   });
 });
