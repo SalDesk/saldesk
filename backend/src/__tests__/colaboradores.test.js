@@ -121,6 +121,10 @@ describe('criar e editar', () => {
     [{ commission_pct: 'abc' }, 'INVALID_COMMISSION'],
     [{ hire_date: '2026-02-31' }, 'INVALID_DATES'],
     [{ seller_tour_ids: ['uB'] }, 'INVALID_UNITS'],
+    [{ tour_ids: ['uB'] }, 'INVALID_UNITS'],
+    [{ bio: 'x'.repeat(1001) }, 'TOO_LONG'],
+    [{ languages: 'pt' }, 'INVALID_VALUE'],
+    [{ languages: ['x'.repeat(31)] }, 'INVALID_VALUE'],
     [{ photo_url: 'javascript:alert(1)' }, 'INVALID_PHOTO'],
     [{ photo_url: `data:image/png;base64,${'A'.repeat(3 * 1024 * 1024)}` }, 'INVALID_PHOTO'],
   ])('recusa %#: %j', async (b, code) => {
@@ -132,6 +136,14 @@ describe('criar e editar', () => {
     const r = await novo({ commission_pct: 0, hire_date: '', email: '', seller_tour_ids: ['uA'] });
     expect(r.statusCode).toBe(201);
     expect(r.body.data).toMatchObject({ commission_pct: 0, hire_date: null, email: null, seller_tour_ids: ['uA'] });
+  });
+  it('idiomas, apresentacao e tours do guia ficam gravados', async () => {
+    const r = await novo({ languages: ['pt', 'en', 'pt', ' '], bio: '  Guia da ilha  ', tour_ids: ['uA', 'uA'] });
+    expect(r.statusCode).toBe(201);
+    expect(r.body.data).toMatchObject({ languages: ['pt', 'en'], bio: 'Guia da ilha', tour_ids: ['uA'] });
+    const e = await chamar(s.actualizar, { params: { id: r.body.data.id }, body: { bio: '', languages: [], tour_ids: [] } });
+    expect(e.statusCode).toBe(200);
+    expect(e.body.data).toMatchObject({ bio: null, languages: [], tour_ids: [] });
   });
   it('plano starter: o limite de 2 activos vale tambem no servidor', async () => {
     expect(codigo(await novo({}, { ...OP, plan: 'starter' }))).toBe('403 STAFF_LIMIT');
