@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Plus, Pencil, Trash2, Car, Wrench, Package, Users, Compass, CheckCircle } from 'lucide-react';
 import { listFleet, createFleet, updateFleet, deleteFleet } from '../services/fleetService';
 import { listUnits } from '../services/unitsService';
+import { uploadImage, validateImageFile } from '../services/uploadService';
+import { hojeCaboVerde } from '../utils/hojeCaboVerde';
 import PageHeader from '../components/layout/PageHeader';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
@@ -41,7 +43,26 @@ function FleetForm({ item, units, onSave, onCancel, loading, error }) {
     unit_id:             item?.unit_id || '',
     photo:               item?.images?.[0] || '',
   });
+  const [fotoErro, setFotoErro] = useState('');
+  const [fotoAEnviar, setFotoAEnviar] = useState(false);
   const set = (f) => (e) => setForm({ ...form, [f]: e.target.value });
+  /* Uma capacidade gravada fora da lista aparece como esta, em vez do primeiro valor */
+  const capacidades = CAPACIDADES.includes(form.capacity) ? CAPACIDADES : [...CAPACIDADES, form.capacity].sort((a, b) => a - b);
+
+  /* A foto vai para o armazenamento de imagens e grava-se o link (antes ia em base64 para a BD) */
+  async function escolherFoto(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const invalida = validateImageFile(file);
+    if (invalida) { setFotoErro(invalida); return; }
+    setFotoErro(''); setFotoAEnviar(true);
+    try {
+      const { url } = await uploadImage(file);
+      setForm(f => ({ ...f, photo: url }));
+    } catch (err) {
+      setFotoErro(mensagemErro(err, t, t('fleet.form.photoError')));
+    } finally { setFotoAEnviar(false); }
+  }
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -66,9 +87,10 @@ function FleetForm({ item, units, onSave, onCancel, loading, error }) {
           </Select>
         )}
       </div>
+      {item && <p className="text-xs font-body text-n-500 -mt-2">{t('fleet.form.statusHint')}</p>}
       <div className="grid grid-cols-2 gap-3">
         <Select label={t('fleet.form.capacity')} value={form.capacity} onChange={(e) => setForm(f => ({ ...f, capacity: Number(e.target.value) }))}>
-          {CAPACIDADES.map((n) => <option key={n} value={n}>{t('fleet.seats', { n })}</option>)}
+          {capacidades.map((n) => <option key={n} value={n}>{t('fleet.seats', { n })}</option>)}
         </Select>
         <Select label={t('fleet.form.unit')} value={form.unit_id} onChange={set('unit_id')}>
           <option value="">{t('fleet.form.noUnit')}</option>
@@ -89,20 +111,17 @@ function FleetForm({ item, units, onSave, onCancel, loading, error }) {
           id="fleet-foto"
           type="file"
           accept="image/*"
-          onChange={e => {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = ev => setForm(f => ({ ...f, photo: ev.target.result }));
-            reader.readAsDataURL(file);
-          }}
+          onChange={escolherFoto}
+          disabled={fotoAEnviar}
           className="text-sm font-body text-n-500"
         />
+        {fotoAEnviar && <p className="text-xs font-body text-n-500 mt-1">{t('fleet.form.photoUploading')}</p>}
+        {fotoErro && <p role="alert" className="text-xs font-body text-[var(--error)] mt-1">{fotoErro}</p>}
       </div>
       {error && <p className="text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">{error}</p>}
       <div className="flex gap-3 pt-2">
         <Button type="button" variant="secondary" onClick={onCancel} className="flex-1">{t('common.cancel')}</Button>
-        <Button type="submit" loading={loading} className="flex-1">{item ? t('common.save') : t('fleet.form.create')}</Button>
+        <Button type="submit" loading={loading} disabled={fotoAEnviar} className="flex-1">{item ? t('common.save') : t('fleet.form.create')}</Button>
       </div>
     </form>
   );
@@ -117,12 +136,22 @@ export default function Fleet() {
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [erroCarregar, setErroCarregar] = useState(false);
 
-  useEffect(() => {
-    Promise.all([listFleet(), listUnits()])
-      .then(([fleet, unitsList]) => { setItems(fleet); setUnits(unitsList || []); })
-      .finally(() => setLoading(false));
-  }, []);
+  /* A frota e os tours carregam em separado: falhar os tours nao esconde a frota */
+  function carregar() {
+    setLoading(true); setErroCarregar(false);
+    Promise.allSettled([listFleet(), listUnits()]).then(([fleet, unitsList]) => {
+      if (fleet.status === 'fulfilled') setItems(fleet.value || []);
+      else setErroCarregar(true);
+      setUnits(unitsList.status === 'fulfilled' ? (unitsList.value || []) : []);
+      setLoading(false);
+    });
+  }
+
+  useEffect(() => { carregar(); }, []);
 
   async function handleSave(dados) {
     setFormError(''); setFormLoading(true);
@@ -140,11 +169,17 @@ export default function Fleet() {
     } finally { setFormLoading(false); }
   }
 
+  function abrirEliminar(item) { setDeleteError(''); setDeleteTarget(item); }
+
   async function handleDelete() {
+    setDeleteError(''); setDeleting(true);
     try {
       await deleteFleet(deleteTarget.id);
       setItems(items.filter((i) => i.id !== deleteTarget.id));
-    } finally { setDeleteTarget(null); }
+      setDeleteTarget(null);
+    } catch (err) {
+      setDeleteError(mensagemErro(err, t, t('fleet.errorDelete')));
+    } finally { setDeleting(false); }
   }
 
   const available = items.filter((i) => i.status === 'available').length;
@@ -165,15 +200,20 @@ export default function Fleet() {
 
       {loading ? (
         <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>
+      ) : erroCarregar ? (
+        <div role="alert" className="flex items-center justify-between gap-3 text-sm font-body px-4 py-3 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">
+          <span>{t('fleet.loadError')}</span>
+          <Button variant="secondary" size="sm" onClick={carregar}>{t('fleet.retry')}</Button>
+        </div>
       ) : items.length === 0 ? (
         <Card padding="p-0"><EmptyState icon={Car} title={t('fleet.empty')} /></Card>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {items.map((item) => {
             const Icon = TYPE_ICONS[item.type] || Package;
-            const manutencaoAtrasada = item.next_maintenance_at && new Date(item.next_maintenance_at) < new Date();
-            /* data gravada sem a hora (AAAA-MM-DD), como sempre */
-            const dataManutencao = item.next_maintenance_at?.split('T')[0];
+            /* data gravada sem a hora (AAAA-MM-DD), comparada com o dia de hoje em Cabo Verde */
+            const dataManutencao = item.next_maintenance_at?.slice(0, 10);
+            const manutencaoAtrasada = !!dataManutencao && dataManutencao < hojeCaboVerde();
             return (
               <div key={item.id} className="flex flex-col overflow-hidden rounded-[18px] border border-mare-card bg-white">
                 {/* Photo / placeholder */}
@@ -221,7 +261,7 @@ export default function Fleet() {
 
                   <div className="flex justify-end gap-1 pt-2 border-t border-mare-card mt-auto">
                     <IconBtn icon={Pencil} label={t('common.edit')} hover={EDIT_HOVER} onClick={() => { setFormError(''); setModal(item); }} />
-                    <IconBtn icon={Trash2} label={t('common.delete')} hover={DELETE_HOVER} onClick={() => setDeleteTarget(item)} />
+                    <IconBtn icon={Trash2} label={t('common.delete')} hover={DELETE_HOVER} onClick={() => abrirEliminar(item)} />
                   </div>
                 </div>
               </div>
@@ -235,8 +275,9 @@ export default function Fleet() {
       </Modal>
 
       <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title={t('common.confirm')} size="sm"
-        footer={<><Button variant="secondary" onClick={() => setDeleteTarget(null)}>{t('common.cancel')}</Button><Button variant="danger" onClick={handleDelete}>{t('common.delete')}</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setDeleteTarget(null)}>{t('common.cancel')}</Button><Button variant="danger" loading={deleting} onClick={handleDelete}>{t('common.delete')}</Button></>}>
         <p className="text-sm font-body text-n-700">{t('fleet.deleteBefore')}<strong>"{deleteTarget?.name}"</strong>{t('fleet.deleteAfter')}</p>
+        {deleteError && <p role="alert" className="mt-3 text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">{deleteError}</p>}
       </Modal>
     </div>
   );

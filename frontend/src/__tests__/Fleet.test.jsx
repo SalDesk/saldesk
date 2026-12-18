@@ -8,6 +8,8 @@ import {
   listFleet, createFleet, updateFleet, deleteFleet, getFleetAvailability,
 } from '../services/fleetService';
 import { listUnits } from '../services/unitsService';
+import { uploadImage } from '../services/uploadService';
+import { hojeCaboVerde } from '../utils/hojeCaboVerde';
 
 /* Sem rede: todos os servicos usados pela pagina e pelo seletor sao simulados */
 vi.mock('../services/fleetService', () => ({
@@ -18,6 +20,8 @@ vi.mock('../services/fleetService', () => ({
   getFleetAvailability: vi.fn(),
 }));
 vi.mock('../services/unitsService', () => ({ listUnits: vi.fn() }));
+/* A foto vai para o armazenamento: a validacao e a verdadeira, o envio e simulado */
+vi.mock('../services/uploadService', async (orig) => ({ ...(await orig()), uploadImage: vi.fn() }));
 
 /* ---- Dados ---- */
 
@@ -77,6 +81,10 @@ function carregaServicos({ frota = FROTA(), unidades = UNIDADES } = {}) {
   getFleetAvailability.mockReset().mockImplementation(async (unitId, data) => {
     if (typeof unitId !== 'string' || typeof data !== 'string') throw new Error('getFleetAvailability: argumentos inesperados');
     return [];
+  });
+  uploadImage.mockReset().mockImplementation(async (ficheiro, ...resto) => {
+    if (!(ficheiro instanceof File) || resto.length) throw new Error('uploadImage: argumentos inesperados');
+    return { url: `https://cdn.exemplo.cv/${ficheiro.name}`, thumbnail_url: `https://cdn.exemplo.cv/t-${ficheiro.name}` };
   });
 }
 
@@ -195,7 +203,21 @@ describe('Frota', () => {
     it('manutenção atrasada fica assinalada com a data (sem a hora)', async () => {
       await renderPagina();
       const c = cartao('Prancha Kite 12m');
-      expect(c.textContent).toContain('Manutenção atrasada: 2000-03-15 (atrasada)');
+      expect(c.textContent).toContain('Manutenção atrasada: 2000-03-15');
+      expect(c.textContent).not.toContain('(atrasada)');
+    });
+
+    it('manutenção marcada para hoje (Cabo Verde) ainda não está atrasada; ontem já está', async () => {
+      const hoje = hojeCaboVerde();
+      const ontem = new Date(Date.parse(`${hoje}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
+      await renderPagina({ frota: [
+        { ...KIA(), id: 'h1', name: 'Hoje Kia', next_maintenance_at: `${hoje}T00:00:00.000Z` },
+        { ...KIA(), id: 'h2', name: 'Ontem Kia', next_maintenance_at: ontem },
+      ] });
+      const h = cartao('Hoje Kia');
+      expect(h.textContent).toContain(`Manutenção: ${hoje}`);
+      expect(h.textContent).not.toContain('atrasada');
+      expect(cartao('Ontem Kia').textContent).toContain(`Manutenção atrasada: ${ontem}`);
     });
 
     it('sem data de manutenção, matricula, lugares, tour ou foto nada disso aparece', async () => {
@@ -248,24 +270,30 @@ describe('Frota', () => {
       expect([...campo('Tour associado').options].map((o) => o.value)).toEqual(['']);
     });
 
-    /* O servico a falhar nao tem tratamento na pagina (so ha finally): a promessa rejeitada nao e
-       apanhada. O teste engole essa rejeicao para ver apenas o que a pagina mostra. */
-    it('frota a falhar deixa a página a mostrar o vazio, sem registar erro no consolo', async () => {
-      const ouvintes = process.listeners('unhandledRejection');
-      process.removeAllListeners('unhandledRejection');
-      process.on('unhandledRejection', () => {});
-      try {
-        carregaServicos();
-        listFleet.mockReset().mockRejectedValue(new Error('rede'));
-        render(<Fleet />);
-        expect(await screen.findByText('Sem itens de frota registados')).toBeInTheDocument();
-        expect(screen.getByRole('heading', { level: 1, name: 'Frota e Equipamento' })).toBeInTheDocument();
-        /* deixa passar o ciclo em que o Node assinala a rejeicao */
-        await new Promise((r) => setTimeout(r, 20));
-      } finally {
-        process.removeAllListeners('unhandledRejection');
-        ouvintes.forEach((l) => process.on('unhandledRejection', l));
-      }
+    it('frota a falhar mostra o erro com "Tentar de novo" (sem o vazio) e tentar de novo carrega', async () => {
+      carregaServicos();
+      listFleet.mockReset().mockRejectedValueOnce(new Error('rede')).mockResolvedValue([KIA()]);
+      render(<Fleet />);
+      const alerta = await screen.findByRole('alert');
+      expect(alerta.textContent).toContain('Não foi possível carregar a frota.');
+      expect(screen.getByRole('heading', { level: 1, name: 'Frota e Equipamento' })).toBeInTheDocument();
+      expect(screen.queryByText('Sem itens de frota registados')).not.toBeInTheDocument();
+      expect(document.querySelector('.animate-spin')).toBeNull();
+      fireEvent.click(within(alerta).getByRole('button', { name: 'Tentar de novo' }));
+      expect(await screen.findByText('Kia Sportage')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(listFleet).toHaveBeenCalledTimes(2);
+      expect(listUnits).toHaveBeenCalledTimes(2);
+    });
+
+    it('só os tours a falhar: a frota aparece e o formulário fica sem tours', async () => {
+      carregaServicos();
+      listUnits.mockReset().mockRejectedValue(new Error('rede'));
+      render(<Fleet />);
+      expect(await screen.findByText('Kia Sportage')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Novo item' }));
+      expect([...campo('Tour associado').options].map((o) => o.value)).toEqual(['']);
     });
   });
 
@@ -281,13 +309,14 @@ describe('Frota', () => {
       expect(within(d).getByRole('heading', { name: 'Novo item' })).toBeInTheDocument();
       expect(campo('Nome')).toHaveValue('');
       expect(campo('Nome')).toHaveAttribute('placeholder', 'Ex: Kia Sportage, Prancha Kite 12m');
-      expect(campo('Matricula')).toHaveValue('');
-      expect(campo('Matricula')).toHaveAttribute('placeholder', 'SL-00-AA');
+      expect(campo('Matrícula')).toHaveValue('');
+      expect(campo('Matrícula')).toHaveAttribute('placeholder', 'SL-00-AA');
       expect(campo('Tipo')).toHaveValue('vehicle');
       expect([...campo('Tipo').options].map((o) => [o.value, o.textContent])).toEqual([
         ['vehicle', 'Viatura'], ['equipment', 'Equipamento'], ['gear', 'Material'],
       ]);
       expect(within(d).queryByText('Estado', { selector: 'label' })).not.toBeInTheDocument();
+      expect(within(d).queryByText('O estado muda-se à mão: as reservas não o mudam.')).not.toBeInTheDocument();
       expect(campo('Capacidade (lugares)')).toHaveValue('2');
       expect([...campo('Capacidade (lugares)').options].map((o) => [o.value, o.textContent])).toEqual([
         ['2', '2 lugares'], ['4', '4 lugares'], ['6', '6 lugares'], ['8', '8 lugares'], ['10', '10 lugares'], ['12', '12 lugares'],
@@ -307,7 +336,7 @@ describe('Frota', () => {
 
     it('cada campo traz a etiqueta logo por cima', async () => {
       await abrirCriar();
-      temEtiquetaPorCima(['Nome', 'Matricula', 'Tipo', 'Capacidade (lugares)', 'Tour associado', 'Descrição', 'Última manutenção', 'Próxima manutenção']);
+      temEtiquetaPorCima(['Nome', 'Matrícula', 'Tipo', 'Capacidade (lugares)', 'Tour associado', 'Descrição', 'Última manutenção', 'Próxima manutenção']);
     });
 
     it('só o nome preenchido envia o objeto de hoje com todas as chaves', async () => {
@@ -325,7 +354,7 @@ describe('Frota', () => {
     it('formulário completo envia todos os campos, com a capacidade como número', async () => {
       await abrirCriar();
       fireEvent.change(campo('Nome'), { target: { value: 'Novo Item' } });
-      fireEvent.change(campo('Matricula'), { target: { value: 'SL-99-ZZ' } });
+      fireEvent.change(campo('Matrícula'), { target: { value: 'SL-99-ZZ' } });
       fireEvent.change(campo('Tipo'), { target: { value: 'equipment' } });
       fireEvent.change(campo('Capacidade (lugares)'), { target: { value: '8' } });
       fireEvent.change(campo('Tour associado'), { target: { value: 'u2' } });
@@ -353,22 +382,74 @@ describe('Frota', () => {
       expect(createFleet.mock.calls[0][0].name).toBe('Jimny 2');
     });
 
-    it('foto: o ficheiro escolhido aparece na pre-visualizacao e segue em photo e images', async () => {
+    it('foto: o ficheiro vai para o armazenamento, o link aparece na pre-visualizacao e segue em photo e images', async () => {
       const d = await abrirCriar();
       const entrada = d.querySelector('input[type="file"]');
       expect(within(d).queryByRole('img', { name: 'Viatura' })).not.toBeInTheDocument();
       /* sem ficheiro nada muda */
       fireEvent.change(entrada, { target: { files: [] } });
       expect(within(d).queryByRole('img', { name: 'Viatura' })).not.toBeInTheDocument();
-      fireEvent.change(entrada, { target: { files: [new File(['x'], 'foto.png', { type: 'image/png' })] } });
+      expect(uploadImage).not.toHaveBeenCalled();
+      const ficheiro = new File(['x'], 'foto.png', { type: 'image/png' });
+      fireEvent.change(entrada, { target: { files: [ficheiro] } });
       const img = await within(d).findByRole('img', { name: 'Viatura' });
-      expect(img.getAttribute('src')).toBe('data:image/png;base64,eA==');
+      expect(img.getAttribute('src')).toBe('https://cdn.exemplo.cv/foto.png');
+      expect(uploadImage).toHaveBeenCalledTimes(1);
+      expect(uploadImage).toHaveBeenCalledWith(ficheiro);
       fireEvent.change(campo('Nome'), { target: { value: 'Novo Item' } });
       fireEvent.click(botaoDoDialogo('Criar item'));
       await waitFor(() => expect(createFleet).toHaveBeenCalledTimes(1));
       const dados = createFleet.mock.calls[0][0];
-      expect(dados.photo).toBe('data:image/png;base64,eA==');
-      expect(dados.images).toEqual(['data:image/png;base64,eA==']);
+      expect(dados.photo).toBe('https://cdn.exemplo.cv/foto.png');
+      expect(dados.images).toEqual(['https://cdn.exemplo.cv/foto.png']);
+      /* nada de base64 */
+      expect(JSON.stringify(dados)).not.toContain('data:image');
+    });
+
+    it('foto: enquanto envia mostra o aviso e bloqueia o campo e o botão de gravar', async () => {
+      const d = await abrirCriar();
+      const espera = adiado();
+      uploadImage.mockReset().mockReturnValue(espera.promise);
+      const entrada = d.querySelector('input[type="file"]');
+      fireEvent.change(entrada, { target: { files: [new File(['x'], 'foto.webp', { type: 'image/webp' })] } });
+      expect(await within(d).findByText('A enviar a foto...')).toBeInTheDocument();
+      expect(entrada).toBeDisabled();
+      expect(botaoDoDialogo('Criar item')).toBeDisabled();
+      espera.resolve({ url: 'https://cdn.exemplo.cv/foto.webp' });
+      await waitFor(() => expect(within(d).queryByText('A enviar a foto...')).not.toBeInTheDocument());
+      expect(entrada).not.toBeDisabled();
+      expect(botaoDoDialogo('Criar item')).not.toBeDisabled();
+      expect(within(d).getByRole('img', { name: 'Viatura' })).toHaveAttribute('src', 'https://cdn.exemplo.cv/foto.webp');
+    });
+
+    it('foto: o envio a falhar mostra o erro (do servidor ou o de omissao) e não muda a foto', async () => {
+      const d = await abrirCriar();
+      const entrada = d.querySelector('input[type="file"]');
+      uploadImage.mockReset().mockRejectedValueOnce(erroApi('Armazenamento cheio')).mockRejectedValueOnce(new Error('rede'));
+      fireEvent.change(entrada, { target: { files: [new File(['x'], 'foto.png', { type: 'image/png' })] } });
+      expect((await within(d).findByRole('alert')).textContent).toBe('Armazenamento cheio');
+      expect(within(d).queryByRole('img', { name: 'Viatura' })).not.toBeInTheDocument();
+      fireEvent.change(entrada, { target: { files: [new File(['x'], 'outra.png', { type: 'image/png' })] } });
+      await waitFor(() => expect(within(d).getByRole('alert').textContent).toBe('Não foi possível enviar a foto.'));
+      expect(within(d).queryByRole('img', { name: 'Viatura' })).not.toBeInTheDocument();
+      expect(botaoDoDialogo('Criar item')).not.toBeDisabled();
+    });
+
+    it('foto: tipo ou tamanho inválido mostra o aviso e não envia nada', async () => {
+      const d = await abrirCriar();
+      const entrada = d.querySelector('input[type="file"]');
+      fireEvent.change(entrada, { target: { files: [new File(['x'], 'foto.gif', { type: 'image/gif' })] } });
+      expect((await within(d).findByRole('alert')).textContent).toContain('foto.gif');
+      const grande = new File(['x'], 'grande.jpg', { type: 'image/jpeg' });
+      Object.defineProperty(grande, 'size', { value: 5 * 1024 * 1024 + 1 });
+      fireEvent.change(entrada, { target: { files: [grande] } });
+      await waitFor(() => expect(within(d).getByRole('alert').textContent).toContain('grande.jpg'));
+      expect(uploadImage).not.toHaveBeenCalled();
+      expect(within(d).queryByRole('img', { name: 'Viatura' })).not.toBeInTheDocument();
+      /* um ficheiro valido limpa o aviso */
+      fireEvent.change(entrada, { target: { files: [new File(['x'], 'boa.jpg', { type: 'image/jpeg' })] } });
+      await within(d).findByRole('img', { name: 'Viatura' });
+      expect(within(d).queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('sucesso: fecha o modal, o item novo fica no topo e o subtítulo actualiza', async () => {
@@ -435,13 +516,15 @@ describe('Frota', () => {
       const d = dialogo();
       expect(within(d).getByRole('heading', { name: 'Editar: Kia Sportage' })).toBeInTheDocument();
       expect(campo('Nome')).toHaveValue('Kia Sportage');
-      expect(campo('Matricula')).toHaveValue('SL-12-AB');
+      expect(campo('Matrícula')).toHaveValue('SL-12-AB');
       expect(campo('Tipo')).toHaveValue('vehicle');
       expect(campo('Estado')).toHaveValue('available');
       expect([...campo('Estado').options].map((o) => [o.value, o.textContent])).toEqual([
         ['available', 'Disponível'], ['in_use', 'Em uso'], ['maintenance', 'Manutenção'], ['retired', 'Retirado'],
       ]);
+      expect(within(d).getByText('O estado muda-se à mão: as reservas não o mudam.')).toBeInTheDocument();
       expect(campo('Capacidade (lugares)')).toHaveValue('4');
+      expect([...campo('Capacidade (lugares)').options].map((o) => o.value)).toEqual(['2', '4', '6', '8', '10', '12']);
       expect(campo('Tour associado')).toHaveValue('u1');
       expect(campo('Descrição')).toHaveValue('Bom estado');
       expect(campo('Última manutenção')).toHaveValue('2025-01-10');
@@ -453,7 +536,7 @@ describe('Frota', () => {
     it('cada campo traz a etiqueta logo por cima', async () => {
       await renderPagina();
       abrirEditar('Kia Sportage');
-      temEtiquetaPorCima(['Nome', 'Matricula', 'Tipo', 'Estado', 'Capacidade (lugares)', 'Tour associado', 'Descrição', 'Última manutenção', 'Próxima manutenção']);
+      temEtiquetaPorCima(['Nome', 'Matrícula', 'Tipo', 'Estado', 'Capacidade (lugares)', 'Tour associado', 'Descrição', 'Última manutenção', 'Próxima manutenção']);
     });
 
     it('sem alterar nada, guarda o mesmo objeto (com notas, estado e imagens) e substitui o cartão na mesma posição', async () => {
@@ -475,7 +558,7 @@ describe('Frota', () => {
       await renderPagina();
       abrirEditar('Kia Sportage');
       fireEvent.change(campo('Nome'), { target: { value: 'Kia Novo' } });
-      fireEvent.change(campo('Matricula'), { target: { value: 'SL-00-ZZ' } });
+      fireEvent.change(campo('Matrícula'), { target: { value: 'SL-00-ZZ' } });
       fireEvent.change(campo('Tipo'), { target: { value: 'gear' } });
       fireEvent.change(campo('Estado'), { target: { value: 'in_use' } });
       fireEvent.change(campo('Capacidade (lugares)'), { target: { value: '10' } });
@@ -499,7 +582,7 @@ describe('Frota', () => {
     it('item sem foto, datas, tour nem capacidade: valores por omissao e images vazio', async () => {
       await renderPagina();
       abrirEditar('Prancha Kite 12m');
-      expect(campo('Matricula')).toHaveValue('');
+      expect(campo('Matrícula')).toHaveValue('');
       expect(campo('Capacidade (lugares)')).toHaveValue('2');
       expect(campo('Tour associado')).toHaveValue('');
       expect(campo('Última manutenção')).toHaveValue('');
@@ -522,15 +605,47 @@ describe('Frota', () => {
       expect(updateFleet.mock.calls[0][1].photo).toBe('a.png');
     });
 
-    it('trocar a foto substitui a primeira imagem', async () => {
+    it('capacidade gravada fora da lista aparece como opção (por ordem) e grava-se igual', async () => {
+      await renderPagina({ frota: [{ ...KIA(), capacity: 7 }, { ...KIA(), id: 'f8', name: 'Kia Grande', capacity: 20 }] });
+      abrirEditar('Kia Sportage');
+      expect(campo('Capacidade (lugares)')).toHaveValue('7');
+      expect([...campo('Capacidade (lugares)').options].map((o) => [o.value, o.textContent])).toEqual([
+        ['2', '2 lugares'], ['4', '4 lugares'], ['6', '6 lugares'], ['7', '7 lugares'], ['8', '8 lugares'], ['10', '10 lugares'], ['12', '12 lugares'],
+      ]);
+      fireEvent.click(botaoDoDialogo('Guardar'));
+      await waitFor(() => expect(updateFleet).toHaveBeenCalledTimes(1));
+      expect(updateFleet.mock.calls[0][1].capacity).toBe(7);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      abrirEditar('Kia Grande');
+      expect(campo('Capacidade (lugares)')).toHaveValue('20');
+      expect([...campo('Capacidade (lugares)').options].map((o) => o.value)).toEqual(['2', '4', '6', '8', '10', '12', '20']);
+    });
+
+    it('trocar a foto envia o ficheiro e substitui a primeira imagem pelo link', async () => {
       await renderPagina();
       abrirEditar('Kia Sportage');
       const d = dialogo();
-      fireEvent.change(d.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'nova.png', { type: 'image/png' })] } });
-      await waitFor(() => expect(within(d).getByRole('img', { name: 'Viatura' }).getAttribute('src')).toBe('data:image/png;base64,eA=='));
+      const ficheiro = new File(['x'], 'nova.png', { type: 'image/png' });
+      fireEvent.change(d.querySelector('input[type="file"]'), { target: { files: [ficheiro] } });
+      await waitFor(() => expect(within(d).getByRole('img', { name: 'Viatura' }).getAttribute('src')).toBe('https://cdn.exemplo.cv/nova.png'));
+      expect(uploadImage).toHaveBeenCalledWith(ficheiro);
       fireEvent.click(botaoDoDialogo('Guardar'));
       await waitFor(() => expect(updateFleet).toHaveBeenCalledTimes(1));
-      expect(updateFleet.mock.calls[0][1].images).toEqual(['data:image/png;base64,eA==']);
+      expect(updateFleet.mock.calls[0][1].images).toEqual(['https://cdn.exemplo.cv/nova.png']);
+      expect(updateFleet.mock.calls[0][1].photo).toBe('https://cdn.exemplo.cv/nova.png');
+    });
+
+    it('a troca de foto a falhar mantém a foto antiga e o Guardar grava-a', async () => {
+      await renderPagina();
+      abrirEditar('Kia Sportage');
+      const d = dialogo();
+      uploadImage.mockReset().mockRejectedValue(new Error('rede'));
+      fireEvent.change(d.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'nova.png', { type: 'image/png' })] } });
+      expect((await within(d).findByRole('alert')).textContent).toBe('Não foi possível enviar a foto.');
+      expect(within(d).getByRole('img', { name: 'Viatura' })).toHaveAttribute('src', 'https://img.exemplo.cv/kia.png');
+      fireEvent.click(botaoDoDialogo('Guardar'));
+      await waitFor(() => expect(updateFleet).toHaveBeenCalledTimes(1));
+      expect(updateFleet.mock.calls[0][1].images).toEqual(['https://img.exemplo.cv/kia.png']);
     });
 
     it('erro do servidor mostra a mensagem e mantem o modal; sem mensagem usa "Erro ao guardar"', async () => {
@@ -577,6 +692,41 @@ describe('Frota', () => {
       expect(deleteFleet).toHaveBeenCalledWith('f1');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getByText('0 disponível(is) de 4')).toBeInTheDocument();
+    });
+
+    it('eliminar a falhar mantém o modal aberto com o motivo e o item fica; sem motivo usa a mensagem de omissao', async () => {
+      await renderPagina();
+      deleteFleet.mockReset()
+        .mockRejectedValueOnce(erroApi('Viatura com reservas'))
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValueOnce(undefined);
+      abrirEliminar('Kia Sportage');
+      fireEvent.click(botaoDoDialogo('Eliminar'));
+      expect((await within(dialogo()).findByRole('alert')).textContent).toBe('Viatura com reservas');
+      expect(within(cartao('Kia Sportage')).getByText('SL-12-AB')).toBeInTheDocument();
+      fireEvent.click(botaoDoDialogo('Eliminar'));
+      await waitFor(() => expect(within(dialogo()).getByRole('alert').textContent).toBe('Não foi possível eliminar.'));
+      expect(deleteFleet).toHaveBeenCalledTimes(2);
+      /* fechar e voltar a abrir limpa o erro */
+      fireEvent.click(botaoDoDialogo('Cancelar'));
+      abrirEliminar('Kia Sportage');
+      expect(within(dialogo()).queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.click(botaoDoDialogo('Eliminar'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.queryByText('Kia Sportage')).not.toBeInTheDocument();
+      expect(deleteFleet).toHaveBeenLastCalledWith('f1');
+    });
+
+    it('enquanto elimina o botão fica bloqueado', async () => {
+      await renderPagina();
+      const espera = adiado();
+      deleteFleet.mockReset().mockReturnValue(espera.promise);
+      abrirEliminar('Quad Velho');
+      fireEvent.click(botaoDoDialogo('Eliminar'));
+      await waitFor(() => expect(botaoDoDialogo('Eliminar')).toBeDisabled());
+      espera.resolve();
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.queryByText('Quad Velho')).not.toBeInTheDocument();
     });
 
     it('eliminar o último item mostra o vazio', async () => {
@@ -636,7 +786,7 @@ describe('FleetSelector', () => {
     const p = props(over);
     const r = render(<FleetSelector {...p} />);
     await waitFor(() => expect(p.onLoad).toHaveBeenCalled());
-    await waitFor(() => expect(screen.queryByText('A verificar disponibilidade de buggys...')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('A verificar as viaturas livres...')).not.toBeInTheDocument());
     return { ...r, p };
   }
 
@@ -661,17 +811,17 @@ describe('FleetSelector', () => {
     getFleetAvailability.mockReset().mockReturnValue(espera.promise);
     const p = props();
     render(<FleetSelector {...p} />);
-    expect(screen.getByText('A verificar disponibilidade de buggys...')).toBeInTheDocument();
+    expect(screen.getByText('A verificar as viaturas livres...')).toBeInTheDocument();
     expect(getFleetAvailability).toHaveBeenCalledTimes(1);
     expect(getFleetAvailability).toHaveBeenCalledWith('t1', '2099-01-15');
     espera.resolve(BUGGYS());
-    expect(await screen.findByText('Escolha o buggy')).toBeInTheDocument();
-    expect(screen.queryByText('A verificar disponibilidade de buggys...')).not.toBeInTheDocument();
+    expect(await screen.findByText('Escolha a viatura')).toBeInTheDocument();
+    expect(screen.queryByText('A verificar as viaturas livres...')).not.toBeInTheDocument();
   });
 
   it('mostra cada buggy com nome, lugares e Livre/Ocupado, e avisa onLoad com os dados', async () => {
     const { p } = await renderSeletor();
-    expect(screen.getByText('Escolha o buggy')).toBeInTheDocument();
+    expect(screen.getByText('Escolha a viatura')).toBeInTheDocument();
     const b1 = screen.getByRole('button', { name: /Buggy 1/ });
     expect(within(b1).getByText('4 lugares')).toBeInTheDocument();
     expect(within(b1).getByText('Livre')).toBeInTheDocument();
@@ -731,7 +881,7 @@ describe('FleetSelector', () => {
     const p = props();
     const { container } = render(<FleetSelector {...p} />);
     await waitFor(() => expect(p.onLoad).toHaveBeenCalledWith([]));
-    await waitFor(() => expect(screen.queryByText('A verificar disponibilidade de buggys...')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('A verificar as viaturas livres...')).not.toBeInTheDocument());
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -766,7 +916,7 @@ describe('FleetSelector', () => {
     const { container } = render(<FleetSelector {...p} />);
     expect(container.firstChild.className).toContain('mt-3');
     espera.resolve(BUGGYS());
-    await screen.findByText('Escolha o buggy');
+    await screen.findByText('Escolha a viatura');
     expect(container.firstChild.className).toContain('mt-3');
   });
 });
@@ -834,7 +984,7 @@ describe('Frota (desenho do sistema)', () => {
     const onLoad = vi.fn();
     render(<FleetSelector unitId="t1" date="2099-01-15" value={null} onChange={() => {}} onLoad={onLoad} />);
     /* aviso de espera */
-    const aviso = screen.getByText('A verificar disponibilidade de buggys...');
+    const aviso = screen.getByText('A verificar as viaturas livres...');
     const roda = aviso.querySelector('span');
     expect(roda.className).toContain('border-t-turquoise-500');
     expect(roda.className).toContain('app:border-t-ocean-700');
@@ -842,7 +992,7 @@ describe('Frota (desenho do sistema)', () => {
       { id: 'v1', name: 'Buggy 1', capacity: 4, available: true },
       { id: 'v2', name: 'Buggy 2', capacity: 2, available: false },
     ]);
-    const titulo = await screen.findByText('Escolha o buggy');
+    const titulo = await screen.findByText('Escolha a viatura');
     expect(titulo.className).toContain('font-mono');
     expect(titulo.className).toContain('uppercase');
     expect(titulo.className).toContain('app:normal-case');
@@ -916,13 +1066,24 @@ describe('Frota em inglês', () => {
     expect(within(kia).getByText('Available')).toBeInTheDocument();
     expect(within(kia).getByText('4 seats')).toBeInTheDocument();
     expect(kia.textContent).toContain('Maintenance: 2099-06-01');
-    expect(cartaoEn('Prancha Kite 12m').textContent).toContain('Maintenance overdue: 2000-03-15 (overdue)');
+    expect(cartaoEn('Prancha Kite 12m').textContent).toContain('Maintenance overdue: 2000-03-15');
+    expect(cartaoEn('Prancha Kite 12m').textContent).not.toContain('(overdue)');
     expect(within(cartaoEn('Prancha Kite 12m')).getByText('In use')).toBeInTheDocument();
     expect(within(cartaoEn('Colete Salva-vidas')).getByText('Maintenance')).toBeInTheDocument();
     expect(within(cartaoEn('Quad Velho')).getByText('Retired')).toBeInTheDocument();
     expect(within(kia).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     expect(portuguesNoEcra(DADOS)).toEqual([]);
     expect(chavesCruas(['fleet'])).toEqual([]);
+  });
+
+  it('erro_ao_carregar_em_ingles', async () => {
+    carregaServicos();
+    listFleet.mockReset().mockRejectedValue(new Error('rede'));
+    render(<Fleet />);
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.textContent).toContain('Could not load the fleet.');
+    expect(within(alerta).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(portuguesNoEcra(DADOS)).toEqual([]);
   });
 
   it('vazio_em_ingles', async () => {
@@ -963,6 +1124,7 @@ describe('Frota em inglês', () => {
     expect([...campo('Status').options].map((o) => [o.value, o.textContent])).toEqual([
       ['available', 'Available'], ['in_use', 'In use'], ['maintenance', 'Maintenance'], ['retired', 'Retired'],
     ]);
+    expect(within(d).getByText('The status is changed by hand: bookings do not change it.')).toBeInTheDocument();
     escolhe(campo('Status'), 'Maintenance');
     fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateFleet).toHaveBeenCalledTimes(1));
@@ -989,12 +1151,12 @@ describe('Frota em inglês', () => {
     const espera = adiado();
     getFleetAvailability.mockReset().mockReturnValue(espera.promise);
     render(<FleetSelector unitId="t1" date="2099-01-15" value={null} onChange={vi.fn()} />);
-    expect(screen.getByText('Checking buggy availability...')).toBeInTheDocument();
+    expect(screen.getByText('Checking which vehicles are free...')).toBeInTheDocument();
     espera.resolve([
       { id: 'v1', name: 'Buggy 1', capacity: 4, available: true },
       { id: 'v2', name: 'Buggy 2', capacity: 2, available: false },
     ]);
-    expect(await screen.findByText('Choose the buggy')).toBeInTheDocument();
+    expect(await screen.findByText('Choose the vehicle')).toBeInTheDocument();
     const b1 = screen.getByRole('button', { name: /Buggy 1/ });
     expect(within(b1).getByText('4 seats')).toBeInTheDocument();
     expect(within(b1).getByText('Available')).toBeInTheDocument();
@@ -1120,7 +1282,7 @@ describe('FleetSelector (estilo Mare)', () => {
       'w-4 h-4 border-2 border-n-200 border-t-turquoise-500 rounded-full animate-spin shrink-0',
     ]);
     espera.resolve(BUGGYS());
-    await screen.findByText('Escolha o buggy');
+    await screen.findByText('Escolha a viatura');
     expect(fichasFora(container)).toEqual([
       'space-y-2',
       'text-xs font-mono uppercase tracking-wider text-n-500',
@@ -1153,7 +1315,7 @@ describe('FleetSelector (estilo Mare)', () => {
 
   it('dentro da app os botões levam o desenho Mare, todo atras de app:', async () => {
     const { container } = render(<FleetSelector unitId="t1" date="2099-01-15" value="v1" onChange={() => {}} />);
-    await screen.findByText('Escolha o buggy');
+    await screen.findByText('Escolha a viatura');
     const [escolhido, ocupado, livre] = container.querySelectorAll('button');
     expect(escolhido.className).toContain('app:rounded-[14px]');
     expect(escolhido.className).toContain('app:min-h-11');

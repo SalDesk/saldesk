@@ -839,7 +839,7 @@
       "ALREADY_EXISTS": "Já existe uma parceria com este operador.",
       "ALREADY_PAID": "Esta reserva já está paga.",
       "ALREADY_RESPONDED": "Este pedido já foi respondido.",
-      "ALREADY_REVIEWED": "Esta reserva já foi avaliada.", "AUTOMATION_EXISTS": "Esta automação já existe.", "BOOKING_NOT_ENDED": "A reserva ainda não terminou.",
+      "ALREADY_REVIEWED": "Esta reserva já foi avaliada.", "INVALID_UNIT": "Tour inválido.", "FLEET_IN_USE": "Esta viatura tem trabalhos ou reservas por fazer. Mude o estado para \"Retirado\" em vez de a eliminar.", "INVALID_FLEET": "Viatura inválida.", "FLEET_UNAVAILABLE": "Esta viatura já está ocupada nesse dia.", "AUTOMATION_EXISTS": "Esta automação já existe.", "BOOKING_NOT_ENDED": "A reserva ainda não terminou.",
       "BAD_ENCRYPTION_KEY": "Erro de configuração do servidor.",
       "BAD_SECRET_FORMAT": "Formato de segredo desconhecido.",
       "CAPACITY_EXCEEDED": "Lotação excedida.",
@@ -2385,11 +2385,14 @@
     "empty": "Sem itens de frota registados",
     "seats": "{{n}} lugares",
     "maintNext": "Manutenção: {{date}}",
-    "maintOverdue": "Manutenção atrasada: {{date}} (atrasada)",
+    "maintOverdue": "Manutenção atrasada: {{date}}",
     "editTitle": "Editar: {{name}}",
     "deleteBefore": "Eliminar ",
     "deleteAfter": "?",
     "errorSave": "Erro ao guardar",
+    "errorDelete": "Não foi possível eliminar.",
+    "loadError": "Não foi possível carregar a frota.",
+    "retry": "Tentar de novo",
     "types": {
       "vehicle": "Viatura",
       "equipment": "Equipamento",
@@ -2404,9 +2407,10 @@
     "form": {
       "name": "Nome",
       "namePlaceholder": "Ex: Kia Sportage, Prancha Kite 12m",
-      "plate": "Matricula",
+      "plate": "Matrícula",
       "type": "Tipo",
       "status": "Estado",
+      "statusHint": "O estado muda-se à mão: as reservas não o mudam.",
       "capacity": "Capacidade (lugares)",
       "unit": "Tour associado",
       "noUnit": "Nenhum (genérico)",
@@ -2414,11 +2418,13 @@
       "lastMaint": "Última manutenção",
       "nextMaint": "Próxima manutenção",
       "photo": "Foto da viatura",
+      "photoUploading": "A enviar a foto...",
+      "photoError": "Não foi possível enviar a foto.",
       "create": "Criar item"
     },
     "selector": {
-      "checking": "A verificar disponibilidade de buggys...",
-      "choose": "Escolha o buggy",
+      "checking": "A verificar as viaturas livres...",
+      "choose": "Escolha a viatura",
       "free": "Livre",
       "taken": "Ocupado"
     }
