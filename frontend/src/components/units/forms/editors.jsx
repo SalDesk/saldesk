@@ -292,20 +292,12 @@ export function OtaFields({ form, set }) {
   return (
     <div className={CAIXA_SECAO}>
       <SectionLabel>{t('unitForm.editors.otaTitle')}</SectionLabel>
-      <div className="grid grid-cols-2 gap-3">
-        <Input
-          label={t('unitForm.editors.otaViator')}
-          value={form.ota_viator_id}
-          onChange={set('ota_viator_id')}
-          placeholder={t('unitForm.editors.otaViatorPh')}
-        />
-        <Input
-          label={t('unitForm.editors.otaGyg')}
-          value={form.ota_gyg_id}
-          onChange={set('ota_gyg_id')}
-          placeholder={t('unitForm.editors.otaGygPh')}
-        />
-      </div>
+      <Input
+        label={t('unitForm.editors.otaGyg')}
+        value={form.ota_gyg_id}
+        onChange={set('ota_gyg_id')}
+        placeholder={t('unitForm.editors.otaGygPh')}
+      />
       <p className="text-xs font-body text-n-500 mt-1.5">
         {t('unitForm.editors.otaNote')}
       </p>
@@ -315,7 +307,6 @@ export function OtaFields({ form, set }) {
 
 export function buildOtaProductIds(form) {
   return {
-    viator: form.ota_viator_id.trim() || null,
     getyourguide: form.ota_gyg_id.trim() || null,
   };
 }

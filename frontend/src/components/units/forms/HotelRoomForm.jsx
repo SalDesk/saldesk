@@ -51,8 +51,7 @@ export default function HotelRoomForm({ unit, onSave, onCancel, loading, error }
     description:   meta.description    || '',
     status:        unit?.status        || 'active',
     images:        unit?.images        || [],
-    ota_viator_id: unit?.ota_product_ids?.viator       || '',
-    ota_gyg_id:    unit?.ota_product_ids?.getyourguide || '',
+    ota_gyg_id: unit?.ota_product_ids?.getyourguide || '',
     lat: unit?.lat ?? '',
     lng: unit?.lng ?? '',
   });

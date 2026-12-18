@@ -68,8 +68,7 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
     offers:              ofertasParaForm(meta),
     status:   unit?.status  || 'active',
     images:   unit?.images  || [],
-    ota_viator_id: unit?.ota_product_ids?.viator       || '',
-    ota_gyg_id:    unit?.ota_product_ids?.getyourguide || '',
+    ota_gyg_id: unit?.ota_product_ids?.getyourguide || '',
     lat: unit?.lat ?? '',
     lng: unit?.lng ?? '',
   });

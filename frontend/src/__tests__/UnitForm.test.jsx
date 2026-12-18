@@ -120,7 +120,7 @@ function guardar(onSave) {
 }
 
 /* Os campos comuns que todos os formularios enviam a seguir a "description" */
-const OTA_VAZIO = { viator: null, getyourguide: null };
+const OTA_VAZIO = { getyourguide: null };
 
 /* ---------- parseTourMeta (exportado e usado por outros ficheiros) ---------- */
 
@@ -366,7 +366,6 @@ describe('TourForm', () => {
     escrever(nomes[2], '   '); escrever(descs[2], 'Descartada');
 
     escrever(porPlaceholder('Ex: Traga roupa confortável e protector solar.'), 'Traga protector');
-    escrever(campo('ID produto Viator'), 'V123');
     escrever(campo('ID produto GetYourGuide'), 'G456');
     escrever(campo('Latitude'), '16.6013');
     escrever(campo('Longitude'), '-22.9184');
@@ -414,7 +413,7 @@ describe('TourForm', () => {
       capacity: 12,
       status: 'active',
       images: [],
-      ota_product_ids: { viator: 'V123', getyourguide: 'G456' },
+      ota_product_ids: { getyourguide: 'G456' },
       lat: 16.6013,
       lng: -22.9184,
     });
@@ -790,7 +789,7 @@ describe('TourForm', () => {
       expect(screen.getByPlaceholderText('Lugares').value).toBe('6');
       expect(screen.getByPlaceholderText('Lugares').previousElementSibling.value).toBe('08:00');
       expect(porPlaceholder('Ex: Traga roupa confortável e protector solar.').value).toBe('Levar toalha');
-      expect(campo('ID produto Viator').value).toBe('V1');
+      expect(screen.queryByText('ID produto Viator')).not.toBeInTheDocument();
       expect(campo('ID produto GetYourGuide').value).toBe('G1');
       expect(campo('Latitude').value).toBe('16.7');
       expect(campo('Longitude').value).toBe('-22.9');
@@ -837,7 +836,7 @@ describe('TourForm', () => {
         capacity: 8,
         status: 'inactive',
         images: ['https://cdn.exemplo/1.jpg', 'https://cdn.exemplo/2.jpg'],
-        ota_product_ids: { viator: 'V1', getyourguide: 'G1' },
+        ota_product_ids: { getyourguide: 'G1' },
         lat: 16.7,
         lng: -22.9,
       });
@@ -846,14 +845,13 @@ describe('TourForm', () => {
     it('mudar o estado para Activo e limpar as coordenadas e os ids de OTA', () => {
       const { onSave } = renderForm('activity', { unit: UNIT });
       escrever(seletorEstado(), 'active');
-      escrever(campo('ID produto Viator'), '');
       escrever(campo('ID produto GetYourGuide'), '');
       escrever(campo('Latitude'), '');
       escrever(campo('Longitude'), '');
       fireEvent.click(botao('Guardar alterações'));
       const r = guardar(onSave);
       expect(r.status).toBe('active');
-      expect(r.ota_product_ids).toStrictEqual({ viator: null, getyourguide: null });
+      expect(r.ota_product_ids).toStrictEqual({ getyourguide: null });
       expect(r.lat).toBeNull();
       expect(r.lng).toBeNull();
     });
@@ -1039,7 +1037,6 @@ describe('HotelRoomForm', () => {
     escrever(itens[0], 'Pequeno-almoço');
     escrever(itens[1], '');
     escrever(porPlaceholder('Ex: Check-in a partir das 14h, check-out até às 12h.'), 'Check-in 14h');
-    escrever(campo('ID produto Viator'), 'V9');
     escrever(campo('ID produto GetYourGuide'), 'G9');
     escrever(campo('Latitude'), '16.5');
     escrever(campo('Longitude'), '-22.9');
@@ -1063,7 +1060,7 @@ describe('HotelRoomForm', () => {
       capacity: 3,
       status: 'active',
       images: [],
-      ota_product_ids: { viator: 'V9', getyourguide: 'G9' },
+      ota_product_ids: { getyourguide: 'G9' },
       lat: 16.5,
       lng: -22.9,
     });
@@ -1139,7 +1136,7 @@ describe('HotelRoomForm', () => {
       expect(porPlaceholder('Descrição do quarto...').value).toBe('Quarto amplo');
       expect(porPlaceholder('Ex: Pequeno-almoço').value).toBe('Wifi');
       expect(porPlaceholder('Ex: Check-in a partir das 14h, check-out até às 12h.').value).toBe('Check-in 14h');
-      expect(campo('ID produto Viator').value).toBe('VH');
+      expect(screen.queryByText('ID produto Viator')).not.toBeInTheDocument();
       expect(campo('ID produto GetYourGuide').value).toBe('GH');
       expect(campo('Latitude').value).toBe('16.2');
       expect(campo('Longitude').value).toBe('-22.6');
@@ -1170,7 +1167,7 @@ describe('HotelRoomForm', () => {
         capacity: 3,
         status: 'inactive',
         images: ['https://cdn.exemplo/q1.jpg'],
-        ota_product_ids: { viator: 'VH', getyourguide: 'GH' },
+        ota_product_ids: { getyourguide: 'GH' },
         lat: 16.2,
         lng: -22.6,
       });
@@ -1332,7 +1329,6 @@ describe('RentacarVehicleForm', () => {
     fireEvent.click(botao('Adicionar item incluído'));
     escrever(porPlaceholder('Ex: Pequeno-almoço'), 'Seguro básico');
     escrever(porPlaceholder('Ex: Caução exigida no levantamento, cartão de crédito obrigatório.'), 'Caução 300');
-    escrever(campo('ID produto Viator'), 'VV');
     escrever(campo('ID produto GetYourGuide'), 'GG');
     escrever(campo('Latitude'), '16.7');
     escrever(campo('Longitude'), '-22.9');
@@ -1372,7 +1368,7 @@ describe('RentacarVehicleForm', () => {
       capacity: 4,
       status: 'active',
       images: [],
-      ota_product_ids: { viator: 'VV', getyourguide: 'GG' },
+      ota_product_ids: { getyourguide: 'GG' },
       lat: 16.7,
       lng: -22.9,
     });
@@ -1495,7 +1491,8 @@ describe('RentacarVehicleForm', () => {
       expect(campo('Próxima revisão (km)').value).toBe('20000');
       expect(porPlaceholder('Ex: Pequeno-almoço').value).toBe('Seguro básico');
       expect(porPlaceholder('Ex: Caução exigida no levantamento, cartão de crédito obrigatório.').value).toBe('Caução');
-      expect(campo('ID produto Viator').value).toBe('VV1');
+      expect(screen.queryByText('ID produto Viator')).not.toBeInTheDocument();
+      expect(campo('ID produto GetYourGuide').value).toBe('GG1');
       expect(campo('Latitude').value).toBe('16.6');
       expect(seletorEstado().value).toBe('inactive');
       expect(opcoes(seletorEstado())).toEqual([['active', 'Activo'], ['inactive', 'Inactivo']]);
@@ -1540,7 +1537,7 @@ describe('RentacarVehicleForm', () => {
         capacity: 7,
         status: 'inactive',
         images: ['https://cdn.exemplo/v1.jpg'],
-        ota_product_ids: { viator: 'VV1', getyourguide: 'GG1' },
+        ota_product_ids: { getyourguide: 'GG1' },
         lat: 16.6,
         lng: -22.8,
       });
@@ -1663,7 +1660,6 @@ describe('RestaurantTableForm', () => {
     escrever(itens[0], 'Pao');
     escrever(itens[1], 'Bebidas');
     escrever(porPlaceholder('Ex: Reserva mantida por 15 minutos após a hora marcada.'), 'Mantida 15 min');
-    escrever(campo('ID produto Viator'), 'VM');
     escrever(campo('ID produto GetYourGuide'), 'GM');
     escrever(campo('Latitude'), '16.1');
     escrever(campo('Longitude'), '-22.3');
@@ -1687,7 +1683,7 @@ describe('RestaurantTableForm', () => {
       capacity: 6,
       status: 'active',
       images: [],
-      ota_product_ids: { viator: 'VM', getyourguide: 'GM' },
+      ota_product_ids: { getyourguide: 'GM' },
       lat: 16.1,
       lng: -22.3,
     });
@@ -1783,7 +1779,7 @@ describe('RestaurantTableForm', () => {
       expect(screen.getByLabelText('Vista mar').checked).toBe(false);
       expect(porPlaceholder('Ex: Pequeno-almoço').value).toBe('Pao');
       expect(porPlaceholder('Ex: Reserva mantida por 15 minutos após a hora marcada.').value).toBe('Mantida 15 min');
-      expect(campo('ID produto Viator').value).toBe('VM1');
+      expect(screen.queryByText('ID produto Viator')).not.toBeInTheDocument();
       expect(campo('ID produto GetYourGuide').value).toBe('GM1');
       expect(campo('Latitude').value).toBe('16.3');
       expect(campo('Longitude').value).toBe('-22.1');
@@ -1813,7 +1809,7 @@ describe('RestaurantTableForm', () => {
         capacity: 6,
         status: 'inactive',
         images: ['https://cdn.exemplo/m1.jpg'],
-        ota_product_ids: { viator: 'VM1', getyourguide: 'GM1' },
+        ota_product_ids: { getyourguide: 'GM1' },
         lat: 16.3,
         lng: -22.1,
       });
@@ -1902,7 +1898,6 @@ describe('formulário genérico', () => {
     escrever(campo('Preço base (€)'), '30.5');
     escrever(campo('Capacidade'), '8');
     escrever(campo('Descrição'), 'Carrinha de 8 lugares');
-    escrever(campo('ID produto Viator'), 'VT');
     escrever(campo('ID produto GetYourGuide'), 'GT');
     escrever(campo('Latitude'), '16.75');
     escrever(campo('Longitude'), '-22.95');
@@ -1916,7 +1911,7 @@ describe('formulário genérico', () => {
       capacity: 8,
       status: 'active',
       images: [],
-      ota_product_ids: { viator: 'VT', getyourguide: 'GT' },
+      ota_product_ids: { getyourguide: 'GT' },
       lat: 16.75,
       lng: -22.95,
     });
@@ -1958,7 +1953,8 @@ describe('formulário genérico', () => {
     expect(campo('Descrição').value).toBe('Texto simples');
     expect(campo('Preço base (€)').value).toBe('20');
     expect(campo('Capacidade').value).toBe('6');
-    expect(campo('ID produto Viator').value).toBe('VG');
+    expect(screen.queryByText('ID produto Viator')).not.toBeInTheDocument();
+    expect(campo('ID produto GetYourGuide').value).toBe('GG');
     expect(campo('Latitude').value).toBe('16.1');
     expect(campo('Estado').value).toBe('inactive');
     expect(opcoes(campo('Estado'))).toEqual([['active', 'Activa'], ['inactive', 'Inactiva']]);
@@ -1972,7 +1968,7 @@ describe('formulário genérico', () => {
       capacity: 6,
       status: 'inactive',
       images: ['https://cdn.exemplo/g.jpg'],
-      ota_product_ids: { viator: 'VG', getyourguide: 'GG' },
+      ota_product_ids: { getyourguide: 'GG' },
       lat: 16.1,
       lng: -22.1,
     });
@@ -2015,7 +2011,7 @@ describe('TourForm com o design system', () => {
     temEtiquetaPorCima([
       'Nome PT', 'Nome EN', 'Categoria', 'Modalidade', 'Descrição curta PT', 'Descrição longa EN',
       'Duração (horas)', 'Dificuldade', 'Capacidade máxima', 'Hora de início', 'Preço criança',
-      'ID produto Viator', 'Latitude', 'Longitude',
+      'ID produto GetYourGuide', 'Latitude', 'Longitude',
     ]);
   });
 
@@ -2189,7 +2185,7 @@ describe('RestaurantTableForm com o design system', () => {
     renderForm('restaurant');
     temEtiquetaPorCima([
       'Número', 'Nome / descrição (opcional)', 'Zona', 'Mínimo (pessoas)', 'Máximo (pessoas)',
-      'ID produto Viator', 'Latitude',
+      'ID produto GetYourGuide', 'Latitude',
     ]);
   });
 
@@ -2213,7 +2209,7 @@ describe('RestaurantTableForm com o design system', () => {
 describe('formulário genérico com o design system', () => {
   it('os campos tem a etiqueta por cima', () => {
     renderForm('transfer');
-    temEtiquetaPorCima(['Nome', 'Tipo', 'Preço base (€)', 'ID produto Viator', 'Latitude']);
+    temEtiquetaPorCima(['Nome', 'Tipo', 'Preço base (€)', 'ID produto GetYourGuide', 'Latitude']);
   });
 
   it('o rodapé tem Cancelar e o botão de gravar, e submeter grava o mesmo objeto', () => {
