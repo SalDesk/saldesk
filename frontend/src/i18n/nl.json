@@ -18,6 +18,7 @@
       "STAFF_INACTIVE": "Deze medewerker is inactief.",
       "STAFF_UNAVAILABLE": "Deze medewerker is die dag niet beschikbaar.",
       "ALREADY_ASSIGNED": "Deze medewerker is al aan deze boeking toegewezen.",
+      "STAFF_DOUBLE_BOOKED": "Deze persoon zit op dat tijdstip al op een andere dienst.",
       "RESERVATION_CANCELLED": "Deze boeking is geannuleerd.",
       "STATUS_CHANGED": "De status is intussen gewijzigd. Vernieuw de pagina.",
       "ON_LEAVE": "Een van de dagen valt binnen goedgekeurd verlof.",
@@ -837,7 +838,7 @@
     "stats": {
       "total": "Gidsen in het team",
       "active": "Nu beschikbaar",
-      "busy": "Aan het werk"
+      "inactive": "Inactief"
     },
     "title": "Gidsen",
     "subtitle": "{{active}} beschikbaar · {{n}} totaal",
@@ -846,6 +847,7 @@
     "all": "Alle",
     "emptyTitle": "Nog geen gidsen",
     "emptyDesc": "Voeg de gidsen van uw team toe en koppel ze aan de tours die ze leiden",
+    "loadError": "De gidsen konden niet worden geladen.",
     "newTitle": "Nieuwe gids",
     "editTitle": "Bewerken: {{name}}",
     "deleteBefore": "Gids ",
@@ -856,8 +858,6 @@
     },
     "status": {
       "active": "Beschikbaar",
-      "busy": "Bezet",
-      "dayOff": "Vrije dag",
       "inactive": "Inactief"
     },
     "certs": {
@@ -882,7 +882,7 @@
       "days": "Beschikbare dagen",
       "bio": "Korte bio",
       "bioPlaceholder": "Ervaring, specialiteit...",
-      "accessHint": "Er wordt een toegangsaccount voor het /staff-portaal aangemaakt met e-mail en een tijdelijk wachtwoord. De gids ontvangt de gegevens via WhatsApp."
+      "accessHint": "Er wordt een toegangsaccount voor het /staff-portaal aangemaakt en de gids krijgt een e-mail met een link om een wachtwoord in te stellen. Een e-mailadres is verplicht."
     },
     "history": {
       "title": "Geschiedenis — {{name}}",

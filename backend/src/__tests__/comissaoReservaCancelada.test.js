@@ -9,7 +9,7 @@ jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViaj
 jest.mock('../utils/urls', () => ({ frontendBase: jest.fn(() => 'https://app') }));
 jest.mock('../helpers/cancelamentoParceiro', () => ({ aoCancelarReservaDoVendedor: jest.fn(), aoCancelarReservaDoPrestador: jest.fn() }));
 
-const mockBd = { reservations: [], seller_commissions: [], falhaComissoes: false };
+const mockBd = { reservations: [], seller_commissions: [], job_assignments: [], falhaComissoes: false, falhaAtribuicoes: false };
 jest.mock('../config/supabase', () => ({
   supabaseAdmin: {
     from: jest.fn((tabela) => {
@@ -17,9 +17,11 @@ jest.mock('../config/supabase', () => ({
       b.select = jest.fn(() => b);
       b.eq = jest.fn((c, v) => { b.f.push((l) => l[c] === v); return b; });
       b.neq = jest.fn((c, v) => { b.f.push((l) => l[c] !== v); return b; });
+      b.in = jest.fn((c, vs) => { b.f.push((l) => vs.includes(l[c])); return b; });
       b.update = jest.fn((v) => { b.v = v; return b; });
       const correr = () => {
         if (tabela === 'seller_commissions' && mockBd.falhaComissoes) return { data: null, error: { message: 'bd em baixo' } };
+        if (tabela === 'job_assignments' && mockBd.falhaAtribuicoes) return { data: null, error: { message: 'atribuicoes em baixo' } };
         const linhas = (mockBd[tabela] || []).filter((l) => b.f.every((g) => g(l)));
         if (b.v) linhas.forEach((l) => Object.assign(l, b.v));
         return { data: linhas, error: null };
@@ -46,6 +48,12 @@ const estados = () => Object.fromEntries(mockBd.seller_commissions.map((c) => [c
 
 beforeEach(() => {
   mockBd.falhaComissoes = false;
+  mockBd.falhaAtribuicoes = false;
+  mockBd.job_assignments = [
+    { id: 'jPor', operator_id: 'op1', reservation_id: 'r1', status: 'pending' },
+    { id: 'jFeito', operator_id: 'op1', reservation_id: 'r1', status: 'completed' },
+    { id: 'jOutra', operator_id: 'op1', reservation_id: 'r2', status: 'confirmed' },
+  ];
   mockBd.reservations = [{ id: 'r1', operator_id: 'op1', status: 'confirmed', source: 'manual', check_in: '2026-12-01', customer_email: 'a@b.cv', operators: { name: 'Op' } }];
   mockBd.seller_commissions = [
     { id: 'porPagar', operator_id: 'op1', reservation_id: 'r1', status: 'pending', paid_at: null },
@@ -69,6 +77,26 @@ describe('cancelar a reserva', () => {
     expect((await chamar(mudarStatus, 'r1', { status: 'cancelled' })).status).toBe(200);
     expect(mockBd.reservations[0].status).toBe('cancelled');
     expect(erro).toHaveBeenCalledWith(expect.stringContaining('[Comissao]'), 'bd em baixo');
+    erro.mockRestore();
+  });
+});
+
+describe('cancelar a reserva cancela as atribuicoes (guias e condutores)', () => {
+  const atrib = () => Object.fromEntries(mockBd.job_assignments.map((j) => [j.id, j.status]));
+  it('as por fazer dessa reserva passam a canceladas; as concluidas e as de outras reservas ficam', async () => {
+    expect((await chamar(mudarStatus, 'r1', { status: 'cancelled' })).status).toBe(200);
+    expect(atrib()).toEqual({ jPor: 'cancelled', jFeito: 'completed', jOutra: 'confirmed' });
+  });
+  it('outros estados nao mexem nas atribuicoes', async () => {
+    await chamar(mudarStatus, 'r1', { status: 'checked_in' });
+    expect(atrib().jPor).toBe('pending');
+  });
+  it('uma falha nas atribuicoes regista-se e nao impede o cancelamento', async () => {
+    mockBd.falhaAtribuicoes = true;
+    const erro = jest.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await chamar(mudarStatus, 'r1', { status: 'cancelled' })).status).toBe(200);
+    expect(mockBd.reservations[0].status).toBe('cancelled');
+    expect(erro).toHaveBeenCalledWith(expect.stringContaining('[Atribuicoes]'), 'atribuicoes em baixo');
     erro.mockRestore();
   });
 });

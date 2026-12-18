@@ -2,16 +2,16 @@ import { useState, useEffect, useRef } from 'react';
 import {
   Plus, Pencil, Trash2, Star, Camera, Upload, X, Tag,
   Briefcase, Search,
-  Users, Shield, UserPlus, CheckCircle,
+  Users, Shield, UserPlus, CheckCircle, AlertTriangle, UserX,
 } from 'lucide-react';
 import {
   listStaff, createStaff, updateStaff, deleteStaff,
-  getStaffJobs, getAvailability, setAvailability,
+  getStaffJobs, getAvailability, setAvailability, createStaffAccount,
 } from '../services/staffService';
 import { listUnits } from '../services/unitsService';
 import { listReservations } from '../services/reservationsService';
 import { createAssignment } from '../services/assignmentService';
-import AssignCompositeModal from '../components/assignments/AssignCompositeModal';
+import AssignCompositeModal, { rotuloDataReserva } from '../components/assignments/AssignCompositeModal';
 import useAuthStore from '../store/authStore';
 import PageHeader from '../components/layout/PageHeader';
 import Button from '../components/ui/Button';
@@ -29,12 +29,15 @@ import { useT } from '../i18n';
 import { mensagemErro } from '../utils/mensagemErro';
 import { useToast } from '../store/toastStore';
 import { formatarData, useLingua } from '../utils/formatoLingua';
-import { DAYS, CARGO_VENDEDOR, rotuloCargo, rotuloDia } from './staff/shared';
+import { hojeCaboVerde } from '../utils/hojeCaboVerde';
+import { eurosDuasCasas } from '../utils/formatoEuros';
+import { DAYS, FUNCOES_GUIA, rotuloCargo, rotuloDia } from './staff/shared';
 import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../components/shared/IconBtn';
 
 const LANGUAGES   = ['PT', 'EN', 'DE', 'NL', 'FR', 'ES'];
-/* Funcoes gravadas tal como estao; o ecra mostra o rotulo de staff.roles */
-const GUIDE_ROLES = ['Guia', 'Instrutor', 'Guia-Instrutor', 'Assistente', 'Outro'];
+/* Funcoes gravadas tal como estao; o ecra mostra o rotulo de staff.roles. Inclui Condutor: a pagina lista-o
+   e, ao editar um condutor, a funcao aparece certa. */
+const GUIDE_ROLES = FUNCOES_GUIA;
 /* O texto gravado nas certificacoes e o da lista; isto e so o que se le no ecra (guides.certs). */
 const CERT_CHAVE = { 'Guia Turistico Certificado': 'guiaTuristico', 'Primeiros Socorros': 'primeirosSocorros', 'CPR / DAE': 'cprDae' };
 const certRotulo = (c, t) => (CERT_CHAVE[c] ? t(`guides.certs.${CERT_CHAVE[c]}`) : c);
@@ -45,11 +48,9 @@ const PRESET_CERTS = [
   'Primeiros Socorros', 'CPR / DAE', 'Guia Turistico Certificado',
 ];
 
-/* Cada estado do guia usa uma variante do Badge do sistema */
+/* Cada estado do guia usa uma variante do Badge do sistema. So existem estes dois na base de dados. */
 const STATUS_META = {
   active:    { rotulo: 'guides.status.active',   variant: 'confirmed'  },
-  busy:      { rotulo: 'guides.status.busy',     variant: 'checked_in' },
-  day_off:   { rotulo: 'guides.status.dayOff',   variant: 'direct'     },
   inactive:  { rotulo: 'guides.status.inactive', variant: 'cancelled'  },
 };
 
@@ -58,8 +59,6 @@ const GROUP_LABEL = 'text-xs font-body font-bold uppercase tracking-wide text-n-
 
 const DOT_META = {
   active:   'bg-[var(--success)]',
-  busy:     'bg-ocean-500',
-  day_off:  'bg-sand-500',
   inactive: 'bg-n-300',
 };
 
@@ -196,6 +195,7 @@ function GuideForm({ guide, units, onSave, onCancel, loading, error }) {
   const [tourIds,      setTourIds]      = useState(guide?.tour_ids || meta.tour_ids || []);
   const [certInput,    setCertInput]    = useState('');
   const [createAccess, setCreateAccess] = useState(false);
+  const [erroLocal,    setErroLocal]    = useState('');
   const fileRef = useRef(null);
 
   const set = f => e => setForm(p => ({ ...p, [f]: e.target.value }));
@@ -223,6 +223,9 @@ function GuideForm({ guide, units, onSave, onCancel, loading, error }) {
 
   function handleSubmit(e) {
     e.preventDefault();
+    setErroLocal('');
+    /* como em Colaboradores: a conta de acesso precisa do email (e para onde vai o convite) */
+    if (createAccess && !form.email.trim()) { setErroLocal(t('staff.form.accessNeedsEmail')); return; }
     onSave({
       ...form,
       photo_url: photoPreview || guide?.photo_url || null,
@@ -374,7 +377,9 @@ function GuideForm({ guide, units, onSave, onCancel, loading, error }) {
         </div>
       )}
 
-      {error && <p className="text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">{error}</p>}
+      {(erroLocal || error) && (
+        <p role="alert" className="text-sm font-body px-3 py-2 rounded-sm bg-[var(--error-light)] text-[var(--error)]">{erroLocal || error}</p>
+      )}
 
       <div className="flex gap-3 pt-1">
         <Button type="button" variant="secondary" onClick={onCancel} className="flex-1">{t('common.cancel')}</Button>
@@ -396,7 +401,8 @@ function HistoryModal({ guide, onClose }) {
   useEffect(() => {
     if (!guide) return;
     getStaffJobs(guide.id)
-      .then(setJobs)
+      /* as tarefas do quadro (papel 'task') nao sao tours */
+      .then(lista => setJobs((lista || []).filter(j => j.role !== 'task')))
       .catch(() => setJobs([]))
       .finally(() => setLoading(false));
   }, [guide?.id]);
@@ -427,7 +433,7 @@ function HistoryModal({ guide, onClose }) {
           {totalEarned > 0 && (
             <div className="mb-4 px-4 py-3 bg-mare-head border border-mare-card rounded-[14px] flex items-center justify-between">
               <span className="text-xs font-body font-medium text-ocean-600">{t('guides.history.totalEarned')}</span>
-              <span className="font-mono font-bold text-ocean-700 tabular-nums">€{totalEarned.toFixed(2)}</span>
+              <span className="font-mono font-bold text-ocean-700 tabular-nums">{eurosDuasCasas(totalEarned, lang)}</span>
             </div>
           )}
           <div className="space-y-2">
@@ -437,11 +443,12 @@ function HistoryModal({ guide, onClose }) {
                   <p className="text-sm font-display font-semibold text-n-900 truncate">
                     {job.reservations?.units?.name || job.reservation_id?.slice(0, 8) || '—'}
                   </p>
+                  {/* dia do servico (check-in da reserva), nao o dia em que se atribuiu */}
                   <p className="text-xs font-mono tabular-nums text-n-500 mt-0.5">
-                    {job.assigned_at ? formatarData(new Date(job.assigned_at), {}, lang) : '—'}
+                    {job.reservations?.check_in ? formatarData(String(job.reservations.check_in).slice(0, 10), {}, lang) : '—'}
                   </p>
                   {job.earnings_amount > 0 && (
-                    <p className="text-xs font-mono tabular-nums text-ocean-700 mt-0.5">€{Number(job.earnings_amount).toFixed(2)}</p>
+                    <p className="text-xs font-mono tabular-nums text-ocean-700 mt-0.5">{eurosDuasCasas(job.earnings_amount, lang)}</p>
                   )}
                 </div>
                 <Badge variant={STATUS_VARIANT[job.status] || 'default'} className="whitespace-nowrap shrink-0">
@@ -459,13 +466,14 @@ function HistoryModal({ guide, onClose }) {
 /* ───────── Assign Modal ───────── */
 function AssignModal({ guide, reservations, onClose, onDone }) {
   const t = useT();
+  const lang = useLingua();
   const [selected, setSelected] = useState('');
   const [saving,   setSaving]   = useState(false);
   const [error,    setError]    = useState('');
 
+  const hoje = hojeCaboVerde();
   const upcoming = reservations.filter(r =>
-    ['pending', 'confirmed'].includes(r.status) &&
-    r.check_in >= new Date().toISOString().split('T')[0]
+    ['pending', 'confirmed'].includes(r.status) && r.check_in >= hoje
   ).sort((a, b) => a.check_in.localeCompare(b.check_in));
 
   async function handleAssign() {
@@ -506,7 +514,7 @@ function AssignModal({ guide, reservations, onClose, onDone }) {
                     {r.units?.name || r.unit_id?.slice(0, 8)}
                   </p>
                   <p className="text-xs font-body text-n-500 mt-0.5">
-                    {r.check_in} · {t('guides.assign.pax', { n: r.guests })} · {r.customer_name || '—'}
+                    {rotuloDataReserva(r, lang)} · {t('guides.assign.pax', { n: r.guests })} · {r.customer_name || '—'}
                   </p>
                 </div>
               </label>
@@ -526,12 +534,14 @@ function AvailabilityTab({ guides }) {
   const lang = useLingua();
   const [savingId, setSavingId] = useState(null);
 
-  const TODAY     = new Date();
-  const MON_OFFSET = (TODAY.getDay() + 6) % 7;
+  /* Semana (segunda a domingo) e dia de hoje em Cabo Verde, contados sobre a data e nao sobre o UTC */
+  const todayStr   = hojeCaboVerde();
+  const hojeUtc    = new Date(`${todayStr}T00:00:00Z`);
+  const MON_OFFSET = (hojeUtc.getUTCDay() + 6) % 7;
   const weekDates  = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(TODAY);
-    d.setDate(TODAY.getDate() - MON_OFFSET + i);
-    return d.toISOString().split('T')[0];
+    const d = new Date(hojeUtc);
+    d.setUTCDate(hojeUtc.getUTCDate() - MON_OFFSET + i);
+    return d.toISOString().slice(0, 10);
   });
 
   const [avail, setAvail] = useState({});   /* guia_dia -> disponivel */
@@ -563,8 +573,6 @@ function AvailabilityTab({ guides }) {
       setSavingId(null);
     }
   }
-
-  const todayStr   = TODAY.toISOString().split('T')[0];
 
   if (guides.length === 0) {
     return (
@@ -659,6 +667,7 @@ export default function Guides() {
   const [units,        setUnits]        = useState([]);
   const [reservations, setReservations] = useState([]);
   const [loading,      setLoading]      = useState(true);
+  const [loadError,    setLoadError]    = useState(false);
   const [modal,        setModal]        = useState(null);
   const [formLoading,  setFormLoading]  = useState(false);
   const [formError,    setFormError]    = useState('');
@@ -668,22 +677,39 @@ export default function Guides() {
   const [search,       setSearch]       = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  useEffect(() => {
-    Promise.all([listStaff(), listUnits(), listReservations({})])
+  /* So as funcoes de guia (e o condutor); so as reservas de hoje em diante (Cabo Verde), sem as canceladas */
+  function carregar() {
+    setLoading(true);
+    setLoadError(false);
+    return Promise.all([listStaff(), listUnits(), listReservations({ check_in_from: hojeCaboVerde() })])
       .then(([staff, uns, res]) => {
-        setGuides((staff || []).filter(s => s.role !== CARGO_VENDEDOR));
-        setUnits(uns.filter(u => u.status === 'active' || u.is_active));
-        setReservations(res);
+        setGuides((staff || []).filter(s => GUIDE_ROLES.includes(s.role)));
+        setUnits((uns || []).filter(u => u.status === 'active' || u.is_active));
+        setReservations((res || []).filter(r => r.status !== 'cancelled'));
       })
-      .catch(console.error)
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
-  }, []);
+  }
+
+  useEffect(() => { carregar(); }, []);
 
   async function handleSave(dados) {
     setFormError(''); setFormLoading(true);
     try {
       if (modal === 'create') {
         const g = await createStaff(dados);
+        /* Conta de acesso ao portal /staff, como na pagina de Colaboradores: o guia recebe um email para
+           definir a password. O guia fica criado mesmo que a conta falhe. */
+        if (dados.create_access && g.email) {
+          try {
+            const acc = await createStaffAccount(g.id);
+            g.user_id = acc.user_id;
+            if (acc.email_sent === false) toast.error(t('staff.toast.accountNoEmail'));
+            else toast.success(t('staff.toast.createdWithAccount'));
+          } catch {
+            toast.error(t('staff.toast.accountFailed'));
+          }
+        }
         setGuides(p => [g, ...p]);
       } else {
         const g = await updateStaff(modal.id, dados);
@@ -713,7 +739,7 @@ export default function Guides() {
   });
 
   const active = guides.filter(g => g.status === 'active').length;
-  const ocupados = guides.filter(g => g.status === 'busy').length;
+  const inactivos = guides.filter(g => g.status !== 'active').length;
 
   const TABS = [
     { id: 'lista',           label: t('guides.tabs.list') },
@@ -721,7 +747,7 @@ export default function Guides() {
   ];
 
   /* Chips de estado: Todos primeiro, depois um por estado do guia */
-  const STATUS_OPTIONS = ['', 'active', 'busy', 'day_off', 'inactive'].map(s => ({
+  const STATUS_OPTIONS = ['', 'active', 'inactive'].map(s => ({
     value: s,
     label: s === '' ? t('guides.all') : t(STATUS_META[s].rotulo),
   }));
@@ -745,7 +771,7 @@ export default function Guides() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <MareStat label={t('guides.stats.total')} value={guides.length} icon={Users} />
           <MareStat label={t('guides.stats.active')} value={active} icon={CheckCircle} tone="bom" />
-          <MareStat label={t('guides.stats.busy')} value={ocupados} icon={Briefcase} tone="aviso" />
+          <MareStat label={t('guides.stats.inactive')} value={inactivos} icon={UserX} />
         </div>
       )}
 
@@ -768,6 +794,13 @@ export default function Guides() {
 
           {loading ? (
             <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>
+          ) : loadError ? (
+            <Card padding="p-0">
+              <div role="alert">
+                <EmptyState icon={AlertTriangle} title={t('guides.loadError')}
+                  action={<Button size="sm" variant="secondary" className="min-h-11 md:min-h-0" onClick={carregar}>{t('staff.retry')}</Button>} />
+              </div>
+            </Card>
           ) : filtered.length === 0 && !search && !statusFilter ? (
             <Card padding="p-0">
               <EmptyState

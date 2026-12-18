@@ -825,6 +825,7 @@
       "STAFF_INACTIVE": "This staff member is inactive.",
       "STAFF_UNAVAILABLE": "This staff member is not available on that day.",
       "ALREADY_ASSIGNED": "This staff member is already assigned to this booking.",
+      "STAFF_DOUBLE_BOOKED": "This person is already on another service at that time.",
       "RESERVATION_CANCELLED": "This booking is cancelled.",
       "STATUS_CHANGED": "The status changed in the meantime. Refresh the page.",
       "ON_LEAVE": "One of the days falls within approved leave.",
@@ -2123,7 +2124,7 @@
     "stats": {
       "total": "Guides on the team",
       "active": "Available now",
-      "busy": "On duty"
+      "inactive": "Inactive"
     },
     "title": "Guides",
     "subtitle": "{{active}} available · {{n}} total",
@@ -2132,6 +2133,7 @@
     "all": "All",
     "emptyTitle": "No guides yet",
     "emptyDesc": "Add your team's guides and link them to the tours they lead",
+    "loadError": "Could not load the guides.",
     "newTitle": "New guide",
     "editTitle": "Edit: {{name}}",
     "deleteBefore": "Delete guide ",
@@ -2142,8 +2144,6 @@
     },
     "status": {
       "active": "Available",
-      "busy": "Busy",
-      "dayOff": "Day off",
       "inactive": "Inactive"
     },
     "certs": {
@@ -2168,7 +2168,7 @@
       "days": "Available days",
       "bio": "Short bio",
       "bioPlaceholder": "Experience, speciality...",
-      "accessHint": "An access account to the /staff portal will be created with an email and a temporary password. The guide will receive the credentials by WhatsApp."
+      "accessHint": "An access account to the /staff portal will be created and the guide will receive an email with a link to set their password. An email address is required."
     },
     "history": {
       "title": "History — {{name}}",

@@ -227,7 +227,8 @@ describe('Tarefas: criar', () => {
     fireEvent.click(within(dlg).getByRole('button', { name: 'Criar tarefa' }));
     await waitFor(() => expect(createAssignment).toHaveBeenCalledTimes(1));
     const payload = createAssignment.mock.calls[0][0];
-    expect(payload).toMatchObject({ reservation_id: 'r1', staff_id: 's1' });
+    /* tarefa de preparacao: papel 'task', para nao contar como tour do guia */
+    expect(payload).toMatchObject({ reservation_id: 'r1', staff_id: 's1', role: 'task' });
     expect(JSON.parse(payload.notes_manager)).toEqual({ title: 'Nova coisa', desc: 'Detalhes', priority: 'high', due: '2026-12-31', checklist: ['A', 'B', 'C'] });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(within(coluna('Pendente')).getByText('Nova coisa')).toBeInTheDocument();

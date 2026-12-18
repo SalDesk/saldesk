@@ -261,7 +261,7 @@ describe('ActivityTable (tabela de reservas de atividades)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       fireEvent.click(acao(linhas()[1], 'Atribuir equipa'));
       const dialogo = await screen.findByRole('dialog');
-      expect(within(dialogo).getByText(new RegExp(`${HOJE} · 7 pax · Cliente Beta`))).toBeInTheDocument();
+      expect(within(dialogo).getByText(new RegExp(`${HOJE.split('-').reverse().join('/')} · 7 pax · Cliente Beta`))).toBeInTheDocument();
       /* espera o fim do carregamento das viaturas para nao deixar estado por assentar */
       await within(dialogo).findByText(/Nenhuma viatura cadastrada/);
 

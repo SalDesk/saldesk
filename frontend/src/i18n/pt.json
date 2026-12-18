@@ -825,6 +825,7 @@
       "STAFF_INACTIVE": "Este colaborador está inactivo.",
       "STAFF_UNAVAILABLE": "Este colaborador não está disponível nesse dia.",
       "ALREADY_ASSIGNED": "Este colaborador já está nesta reserva.",
+      "STAFF_DOUBLE_BOOKED": "Esta pessoa já está noutro serviço a essa hora.",
       "RESERVATION_CANCELLED": "Esta reserva está cancelada.",
       "STATUS_CHANGED": "O estado mudou entretanto. Actualize a página.",
       "ON_LEAVE": "Um dos dias está dentro de férias ou ausência aprovada.",
@@ -2123,7 +2124,7 @@
     "stats": {
       "total": "Guias na equipa",
       "active": "Disponíveis agora",
-      "busy": "Em serviço"
+      "inactive": "Inactivos"
     },
     "title": "Guias",
     "subtitle": "{{active}} disponível(is) · {{n}} total",
@@ -2132,6 +2133,7 @@
     "all": "Todos",
     "emptyTitle": "Sem guias registados",
     "emptyDesc": "Adicione os guias da sua equipa e associe-os aos tours que conduzem",
+    "loadError": "Não foi possível carregar os guias.",
     "newTitle": "Novo guia",
     "editTitle": "Editar: {{name}}",
     "deleteBefore": "Eliminar o guia ",
@@ -2142,8 +2144,6 @@
     },
     "status": {
       "active": "Disponível",
-      "busy": "Ocupado",
-      "dayOff": "Folga",
       "inactive": "Inactivo"
     },
     "certs": {
@@ -2168,7 +2168,7 @@
       "days": "Dias disponíveis",
       "bio": "Bio curta",
       "bioPlaceholder": "Experiência, especialidade...",
-      "accessHint": "Será criada uma conta de acesso ao portal /staff com email e password temporária. O guia receberá as credenciais por WhatsApp."
+      "accessHint": "Será criada uma conta de acesso ao portal /staff e enviado um email ao guia com um link para definir a sua password. É preciso preencher o email."
     },
     "history": {
       "title": "Historial — {{name}}",

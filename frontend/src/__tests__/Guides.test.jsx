@@ -7,7 +7,7 @@ import useAuthStore from '../store/authStore';
 import useUiStore from '../store/uiStore';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 import {
-  listStaff, createStaff, updateStaff, deleteStaff, getStaffJobs, getAvailability, setAvailability,
+  listStaff, createStaff, updateStaff, deleteStaff, getStaffJobs, getAvailability, setAvailability, createStaffAccount,
 } from '../services/staffService';
 import { listUnits } from '../services/unitsService';
 import { listReservations } from '../services/reservationsService';
@@ -23,6 +23,7 @@ vi.mock('../services/staffService', () => ({
   getStaffJobs: vi.fn(),
   getAvailability: vi.fn(),
   setAvailability: vi.fn(),
+  createStaffAccount: vi.fn(),
 }));
 vi.mock('../services/unitsService', () => ({ listUnits: vi.fn() }));
 vi.mock('../services/reservationsService', () => ({ listReservations: vi.fn() }));
@@ -50,10 +51,10 @@ function guia(over) {
 }
 const ANA = () => guia();
 const RUI = () => ({
-  id: 'g2', name: 'Rui Costa', role: 'Instrutor', status: 'busy',
+  id: 'g2', name: 'Rui Costa', role: 'Instrutor', status: 'active',
   photo_url: 'https://img.exemplo.cv/rui.png', skills: ['IKO Kitesurf'],
 });
-const SARA = () => ({ id: 'g3', name: 'Sara Dias', role: 'Assistente', status: 'day_off' });
+const SARA = () => ({ id: 'g3', name: 'Sara Dias', role: 'Assistente', status: 'active' });
 const TIAGO = () => ({ id: 'g4', name: 'Tiago Vaz', role: 'Outro', status: 'inactive' });
 const VENDEDOR = () => ({ id: 'g5', name: 'Beto Praia', role: 'Vendedor de Praia', status: 'active' });
 const EQUIPA = () => [ANA(), RUI(), SARA(), TIAGO(), VENDEDOR()];
@@ -66,12 +67,15 @@ const UNIDADES = [
 
 /* Datas fixas no futuro e no passado distantes: o filtro "proximas" compara com o dia de hoje */
 const RESERVAS = [
-  { id: 'r1', status: 'pending', check_in: '2099-03-02', guests: 2, customer_name: 'Maria Silva', unit_id: 'u1', units: { name: 'Tour Vulcao' } },
+  { id: 'r1', status: 'pending', check_in: '2099-03-02', start_time: '09:30:00', guests: 2, customer_name: 'Maria Silva', unit_id: 'u1', units: { name: 'Tour Vulcao' } },
   { id: 'r2', status: 'confirmed', check_in: '2099-01-05', guests: 4, unit_id: 'abcdef123456' },
   { id: 'r3', status: 'cancelled', check_in: '2099-02-01', guests: 1, customer_name: 'Cancelada', unit_id: 'u1' },
   { id: 'r4', status: 'pending', check_in: '2000-01-01', guests: 1, customer_name: 'Passada', unit_id: 'u1' },
   { id: 'r5', status: 'checked_in', check_in: '2099-04-01', guests: 1, customer_name: 'Em curso', unit_id: 'u1' },
 ];
+
+/* Hoje em Cabo Verde (UTC-1), como a pagina */
+const hojeCV = () => new Date(Date.now() - 3600000).toISOString().slice(0, 10);
 
 function erroApi(mensagem) {
   return Object.assign(new Error('falha'), { response: { data: { error: mensagem } } });
@@ -98,8 +102,11 @@ function carregaServicos({ equipa = EQUIPA(), unidades = UNIDADES, reservas = RE
     if (args.length) throw new Error('listUnits: argumentos inesperados');
     return unidades;
   });
+  /* so as reservas de hoje (Cabo Verde) em diante; as canceladas tiram-se no ecra */
   listReservations.mockReset().mockImplementation(async (filtros) => {
-    if (!filtros || typeof filtros !== 'object' || Object.keys(filtros).length) throw new Error('listReservations: argumentos inesperados');
+    if (!filtros || Object.keys(filtros).join() !== 'check_in_from' || filtros.check_in_from !== hojeCV()) {
+      throw new Error('listReservations: argumentos inesperados');
+    }
     return reservas;
   });
   createStaff.mockReset().mockImplementation(async (dados) => {
@@ -125,6 +132,10 @@ function carregaServicos({ equipa = EQUIPA(), unidades = UNIDADES, reservas = RE
     return { ok: true };
   });
   getAvailability.mockReset().mockImplementation(async (id) => gravados[id] || []);
+  createStaffAccount.mockReset().mockImplementation(async (id) => {
+    if (typeof id !== 'string') throw new Error('createStaffAccount: argumentos inesperados');
+    return { user_id: 'u-novo', email_sent: true };
+  });
   createAssignment.mockReset().mockImplementation(async (dados) => {
     if (!dados || typeof dados.staff_id !== 'string' || typeof dados.reservation_id !== 'string') throw new Error('createAssignment: argumentos inesperados');
     return { id: 'a1' };
@@ -249,11 +260,15 @@ describe('Guias', () => {
     it('título, subtítulo, botão de criar e filtros', async () => {
       await renderPagina();
       expect(screen.getByRole('heading', { level: 1, name: 'Guias' })).toBeInTheDocument();
-      expect(screen.getByText('1 disponível(is) · 4 total')).toBeInTheDocument();
+      expect(screen.getByText('3 disponível(is) · 4 total')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Adicionar guia' })).toBeInTheDocument();
       expect(screen.getByPlaceholderText('Pesquisar guia...')).toBeInTheDocument();
-      for (const nome of ['Todos', 'Disponível', 'Ocupado', 'Folga', 'Inactivo']) {
+      for (const nome of ['Todos', 'Disponível', 'Inactivo']) {
         expect(screen.getByRole('button', { name: nome })).toBeInTheDocument();
+      }
+      /* estados que a base de dados nao aceita */
+      for (const nome of ['Ocupado', 'Folga']) {
+        expect(screen.queryByRole('button', { name: nome })).not.toBeInTheDocument();
       }
     });
 
@@ -264,13 +279,37 @@ describe('Guias', () => {
       expect(listUnits).toHaveBeenCalledTimes(1);
       expect(listUnits).toHaveBeenCalledWith();
       expect(listReservations).toHaveBeenCalledTimes(1);
-      expect(listReservations).toHaveBeenCalledWith({});
+      expect(listReservations).toHaveBeenCalledWith({ check_in_from: hojeCV() });
+    });
+
+    it('as reservas pedidas comecam no dia de hoje em Cabo Verde, nao no dia UTC', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(Date.UTC(2026, 5, 22, 0, 30))); /* 21 de Junho, 23:30 em Cabo Verde */
+      await renderPagina();
+      expect(listReservations).toHaveBeenCalledWith({ check_in_from: '2026-06-21' });
     });
 
     it('lista os guias (sem os vendedores de praia) pela ordem do servidor', async () => {
       await renderPagina();
       expect(nomesNaGrelha()).toEqual(['Ana Lopes', 'Rui Costa', 'Sara Dias', 'Tiago Vaz']);
       expect(screen.queryByText('Beto Praia')).not.toBeInTheDocument();
+    });
+
+    it('só entram as funções de guia e o condutor; administração e gestão ficam de fora', async () => {
+      await renderPagina({ equipa: [
+        ANA(),
+        { id: 'c1', name: 'Kiko Condutor', role: 'Condutor', status: 'active' },
+        { id: 'x1', name: 'Rosa Admin', role: 'Administracao', status: 'active' },
+        { id: 'x2', name: 'Luis Gestor', role: 'Gestor/Supervisor', status: 'active' },
+        { id: 'x3', name: 'Rita Recepcao', role: 'Recepcionista', status: 'active' },
+        VENDEDOR(),
+      ] });
+      expect(screen.getByText('Ana Lopes')).toBeInTheDocument();
+      expect(screen.getByText('Kiko Condutor')).toBeInTheDocument();
+      for (const nome of ['Rosa Admin', 'Luis Gestor', 'Rita Recepcao', 'Beto Praia']) {
+        expect(screen.queryByText(nome)).not.toBeInTheDocument();
+      }
+      expect(screen.getByText('2 disponível(is) · 2 total')).toBeInTheDocument();
     });
 
     it('cartão completo: função, estado, avaliação, tours, idiomas, certificações (3 + resto) e bio', async () => {
@@ -306,7 +345,7 @@ describe('Guias', () => {
       await renderPagina();
       const c = cartao('Rui Costa');
       expect(within(c).getByText('Instrutor')).toBeInTheDocument();
-      expect(within(c).getByText('Ocupado')).toBeInTheDocument();
+      expect(within(c).getByText('Disponível')).toBeInTheDocument();
       expect(c.textContent).toContain('0 tours');
       expect(c.textContent).not.toContain('4.5');
       expect(within(c).queryByText('Idiomas')).not.toBeInTheDocument();
@@ -317,13 +356,13 @@ describe('Guias', () => {
 
     it('rótulo do estado de cada guia, e estado desconhecido cai em Inactivo', async () => {
       await renderPagina({ equipa: [...EQUIPA(), { id: 'g6', name: 'Zeca Novo', role: 'Guia', status: 'xyz' }] });
-      expect(within(cartao('Sara Dias')).getByText('Folga')).toBeInTheDocument();
+      expect(within(cartao('Sara Dias')).getByText('Disponível')).toBeInTheDocument();
       expect(within(cartao('Tiago Vaz')).getByText('Inactivo')).toBeInTheDocument();
       expect(within(cartao('Zeca Novo')).getByText('Inactivo')).toBeInTheDocument();
     });
 
     it('nome de uma só palavra e função em falta não rebentam', async () => {
-      await renderPagina({ equipa: [{ id: 'g9', name: 'Madonna', status: 'active' }] });
+      await renderPagina({ equipa: [{ id: 'g9', name: 'Madonna', role: 'Guia', status: 'active' }] });
       expect(within(cartao('Madonna')).getByText('M')).toBeInTheDocument();
     });
 
@@ -358,21 +397,23 @@ describe('Guias', () => {
       expect(screen.queryByText('Sem guias registados')).not.toBeInTheDocument();
     });
 
-    for (const [nome, falha] of [
-      ['listStaff', () => listStaff.mockReset().mockRejectedValue(new Error('rede'))],
-      ['listUnits', () => listUnits.mockReset().mockRejectedValue(new Error('rede'))],
-      ['listReservations', () => listReservations.mockReset().mockRejectedValue(new Error('rede'))],
+    for (const [nome, falha, repor] of [
+      ['listStaff', () => listStaff.mockRejectedValueOnce(new Error('rede'))],
+      ['listUnits', () => listUnits.mockRejectedValueOnce(new Error('rede'))],
+      ['listReservations', () => listReservations.mockRejectedValueOnce(new Error('rede'))],
     ]) {
-      it(`${nome} a falhar não rebenta: regista o erro e mostra a página vazia`, async () => {
-        esperaErros = true;
+      it(`${nome} a falhar mostra o aviso de erro (não o vazio) e Tentar de novo volta a carregar`, async () => {
         carregaServicos();
         falha();
         render(paginaJsx());
-        expect(await screen.findByText('Sem guias registados')).toBeInTheDocument();
+        const aviso = await screen.findByRole('alert');
+        expect(aviso).toHaveTextContent('Não foi possível carregar os guias');
+        expect(screen.queryByText('Sem guias registados')).not.toBeInTheDocument();
         expect(screen.getByRole('heading', { level: 1, name: 'Guias' })).toBeInTheDocument();
-        expect(errSpy).toHaveBeenCalledTimes(1);
-        expect(errSpy.mock.calls[0][0]).toBeInstanceOf(Error);
-        expect(errSpy.mock.calls[0][0].message).toBe('rede');
+        fireEvent.click(within(aviso).getByRole('button', { name: 'Tentar de novo' }));
+        expect(await screen.findByText('Ana Lopes')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(listStaff).toHaveBeenCalledTimes(2);
       });
     }
   });
@@ -399,14 +440,10 @@ describe('Guias', () => {
 
     it('filtra por estado e Todos repoe a lista', async () => {
       await renderPagina();
-      fireEvent.click(screen.getByRole('button', { name: 'Ocupado' }));
-      expect(nomesNaGrelha()).toEqual(['Rui Costa']);
       fireEvent.click(screen.getByRole('button', { name: 'Inactivo' }));
       expect(nomesNaGrelha()).toEqual(['Tiago Vaz']);
-      fireEvent.click(screen.getByRole('button', { name: 'Folga' }));
-      expect(nomesNaGrelha()).toEqual(['Sara Dias']);
       fireEvent.click(screen.getByRole('button', { name: 'Disponível' }));
-      expect(nomesNaGrelha()).toEqual(['Ana Lopes']);
+      expect(nomesNaGrelha()).toEqual(['Ana Lopes', 'Rui Costa', 'Sara Dias']);
       fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
       expect(nomesNaGrelha()).toEqual(['Ana Lopes', 'Rui Costa', 'Sara Dias', 'Tiago Vaz']);
     });
@@ -414,10 +451,10 @@ describe('Guias', () => {
     it('pesquisa e estado combinam-se; sem correspondencia a grelha fica vazia sem aviso', async () => {
       await renderPagina();
       fireEvent.change(screen.getByPlaceholderText('Pesquisar guia...'), { target: { value: 'a' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Ocupado' }));
-      expect(nomesNaGrelha()).toEqual(['Rui Costa']);
+      fireEvent.click(screen.getByRole('button', { name: 'Inactivo' }));
+      expect(nomesNaGrelha()).toEqual(['Tiago Vaz']);
       fireEvent.change(screen.getByPlaceholderText('Pesquisar guia...'), { target: { value: 'sara' } });
-      expect(screen.queryByText('Rui Costa')).not.toBeInTheDocument();
+      expect(screen.queryByText('Tiago Vaz')).not.toBeInTheDocument();
       expect(screen.queryByText('Sara Dias')).not.toBeInTheDocument();
       expect(screen.queryByText('Sem guias registados')).not.toBeInTheDocument();
     });
@@ -436,7 +473,7 @@ describe('Guias', () => {
       expect(campo('Nome completo')).toHaveValue('');
       expect(campo('Nome completo')).toHaveAttribute('placeholder', 'Nome e apelido');
       expect(campo('Função')).toHaveValue('Guia');
-      expect([...campo('Função').options].map((o) => o.value)).toEqual(['Guia', 'Instrutor', 'Guia-Instrutor', 'Assistente', 'Outro']);
+      expect([...campo('Função').options].map((o) => o.value)).toEqual(['Guia', 'Instrutor', 'Guia-Instrutor', 'Assistente', 'Outro', 'Condutor']);
       expect(campo('Telefone')).toHaveValue('');
       expect(campo('Telefone')).toHaveAttribute('type', 'tel');
       expect(campo('WhatsApp')).toHaveAttribute('type', 'tel');
@@ -510,6 +547,51 @@ describe('Guias', () => {
           schedule: ['Qua', 'Seg'], tour_ids: ['u2', 'u1'],
         }),
       }]);
+      /* a conta de acesso cria-se mesmo, como na pagina de Colaboradores */
+      await waitFor(() => expect(createStaffAccount).toHaveBeenCalledWith('gNovo'));
+      await waitFor(() => expect(useToastStore.getState().toasts.map((x) => x.message)).toContain('Colaborador criado e conta de acesso enviada por email'));
+    });
+
+    it('conta de acesso sem email: avisa e não grava', async () => {
+      await abrirCriar();
+      fireEvent.change(campo('Nome completo'), { target: { value: 'Novo Guia' } });
+      fireEvent.click(botaoConta());
+      fireEvent.click(botaoDoDialogo('Adicionar guia'));
+      expect(await within(dialogo()).findByRole('alert')).toHaveTextContent('Para criar a conta de acesso, preencha o email.');
+      expect(createStaff).not.toHaveBeenCalled();
+      expect(createStaffAccount).not.toHaveBeenCalled();
+    });
+
+    it('sem o interruptor não cria conta', async () => {
+      await abrirCriar();
+      fireEvent.change(campo('Nome completo'), { target: { value: 'Novo Guia' } });
+      fireEvent.change(campo('Email'), { target: { value: 'novo@exemplo.cv' } });
+      fireEvent.click(botaoDoDialogo('Adicionar guia'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(createStaffAccount).not.toHaveBeenCalled();
+    });
+
+    it('conta criada sem email enviado, ou conta que falha: o guia fica criado e o aviso diz o que houve', async () => {
+      await abrirCriar();
+      createStaffAccount.mockResolvedValueOnce({ user_id: 'u1', email_sent: false });
+      fireEvent.change(campo('Nome completo'), { target: { value: 'Novo Guia' } });
+      fireEvent.change(campo('Email'), { target: { value: 'novo@exemplo.cv' } });
+      fireEvent.click(botaoConta());
+      fireEvent.click(botaoDoDialogo('Adicionar guia'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      const avisos = () => useToastStore.getState().toasts.map((x) => x.message);
+      expect(avisos()).toContain('Conta criada, mas o email não foi enviado. Peça à pessoa para usar "Esqueci-me da password" na página de entrada.');
+      expect(screen.getByText('Novo Guia')).toBeInTheDocument();
+      createStaffAccount.mockRejectedValueOnce(new Error('rede'));
+      createStaff.mockImplementationOnce(async (dados) => ({ id: 'gNovo2', ...dados }));
+      fireEvent.click(screen.getByRole('button', { name: 'Adicionar guia' }));
+      fireEvent.change(campo('Nome completo'), { target: { value: 'Nova Guia' } });
+      fireEvent.change(campo('Email'), { target: { value: 'nova@exemplo.cv' } });
+      fireEvent.click(botaoConta());
+      fireEvent.click(botaoDoDialogo('Adicionar guia'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(avisos()).toContain('Colaborador criado, mas a conta de acesso falhou — tente novamente no cartão do colaborador');
+      expect(screen.getByText('Nova Guia')).toBeInTheDocument();
     });
 
     it('o nome e obrigatório: vazio o navegador impede o envio, preenchido envia', async () => {
@@ -529,7 +611,7 @@ describe('Guias', () => {
       fireEvent.click(botaoDoDialogo('Adicionar guia'));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(nomesNaGrelha()).toEqual(['Novo Guia', 'Ana Lopes', 'Rui Costa', 'Sara Dias', 'Tiago Vaz']);
-      expect(screen.getByText('2 disponível(is) · 5 total')).toBeInTheDocument();
+      expect(screen.getByText('4 disponível(is) · 5 total')).toBeInTheDocument();
     });
 
     it('enquanto grava o botão fica bloqueado e depois fecha', async () => {
@@ -674,6 +756,9 @@ describe('Guias', () => {
       expect(within(d).queryByText(aviso)).not.toBeInTheDocument();
       fireEvent.click(botaoConta());
       expect(within(d).getByText(aviso)).toBeInTheDocument();
+      /* diz o que acontece: email com link para definir a password (nada de credenciais por WhatsApp) */
+      expect(within(d).getByText(aviso).textContent).toContain('email');
+      expect(within(d).getByText(aviso).textContent).not.toContain('WhatsApp');
       fireEvent.click(botaoConta());
       expect(within(d).queryByText(aviso)).not.toBeInTheDocument();
     });
@@ -714,7 +799,7 @@ describe('Guias', () => {
       expect(campo('Bio curta')).toHaveValue('Guia desde 2015');
       expect(campo('Estado')).toHaveValue('active');
       expect([...campo('Estado').options].map((o) => [o.value, o.textContent])).toEqual([
-        ['active', 'Disponível'], ['busy', 'Ocupado'], ['day_off', 'Folga'], ['inactive', 'Inactivo'],
+        ['active', 'Disponível'], ['inactive', 'Inactivo'],
       ]);
       expect(within(d).getByLabelText('PT')).toBeChecked();
       expect(within(d).getByLabelText('EN')).toBeChecked();
@@ -722,6 +807,12 @@ describe('Guias', () => {
       expect(within(d).getByLabelText('Tour Vulcao')).toBeChecked();
       expect(within(d).getByLabelText('Tour Sal')).not.toBeChecked();
       expect(within(d).getByText('Curso Extra')).toBeInTheDocument();
+    });
+
+    it('um condutor abre com a função Condutor escolhida', async () => {
+      await renderPagina({ equipa: [{ id: 'c1', name: 'Kiko Condutor', role: 'Condutor', status: 'active' }] });
+      abrirEditar('Kiko Condutor');
+      expect(campo('Função')).toHaveValue('Condutor');
     });
 
     it('cada campo traz a etiqueta logo por cima', async () => {
@@ -736,7 +827,7 @@ describe('Guias', () => {
       fireEvent.click(botaoDoDialogo('Guardar alterações'));
       await waitFor(() => expect(updateStaff).toHaveBeenCalledTimes(1));
       expect(updateStaff.mock.calls[0]).toStrictEqual(['g2', {
-        name: 'Rui Costa', role: 'Instrutor', phone: '', email: '', whatsapp: '', status: 'busy', bio: '',
+        name: 'Rui Costa', role: 'Instrutor', phone: '', email: '', whatsapp: '', status: 'active', bio: '',
         photo_url: 'https://img.exemplo.cv/rui.png',
         languages: [], certifications: ['IKO Kitesurf'], skills: ['IKO Kitesurf'], schedule: [], tour_ids: [],
         create_access: false,
@@ -753,7 +844,7 @@ describe('Guias', () => {
       const d = dialogo();
       fireEvent.change(campo('Nome completo'), { target: { value: 'Ana L. Lopes' } });
       fireEvent.change(campo('Função'), { target: { value: 'Instrutor' } });
-      fireEvent.change(campo('Estado'), { target: { value: 'busy' } });
+      fireEvent.change(campo('Estado'), { target: { value: 'inactive' } });
       fireEvent.change(campo('Bio curta'), { target: { value: 'Nova bio' } });
       fireEvent.click(within(d).getByLabelText('EN'));
       fireEvent.click(within(d).getByLabelText('FR'));
@@ -767,7 +858,7 @@ describe('Guias', () => {
       const certs = ['PADI Open Water', 'CPR / DAE', 'Curso Extra'];
       expect(updateStaff.mock.calls[0]).toStrictEqual(['g1', {
         name: 'Ana L. Lopes', role: 'Instrutor', phone: '+238 911 1111', email: 'ana@exemplo.cv',
-        whatsapp: '+238 922 2222', status: 'busy', bio: 'Nova bio',
+        whatsapp: '+238 922 2222', status: 'inactive', bio: 'Nova bio',
         photo_url: null,
         languages: ['PT', 'FR'],
         certifications: certs,
@@ -781,7 +872,7 @@ describe('Guias', () => {
         }),
       }]);
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(within(cartao('Ana L. Lopes')).getByText('Ocupado')).toBeInTheDocument();
+      expect(within(cartao('Ana L. Lopes')).getByText('Inactivo')).toBeInTheDocument();
       expect(screen.queryByText('Ana Lopes')).not.toBeInTheDocument();
     });
 
@@ -884,7 +975,7 @@ describe('Guias', () => {
       expect(deleteStaff).toHaveBeenCalledTimes(1);
       expect(deleteStaff).toHaveBeenCalledWith('g3');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByText('1 disponível(is) · 3 total')).toBeInTheDocument();
+      expect(screen.getByText('2 disponível(is) · 3 total')).toBeInTheDocument();
     });
 
     it('serviço a falhar avisa, fecha o modal e o guia continua na lista', async () => {
@@ -899,9 +990,10 @@ describe('Guias', () => {
   });
 
   describe('historial', () => {
-    const j1 = { id: 'j1', status: 'completed', reservations: { units: { name: 'Tour Vulcao' } }, assigned_at: new Date(2026, 4, 10, 12, 0, 0).toISOString(), earnings_amount: 25 };
+    /* a data e a do servico (check_in da reserva), nao a da atribuicao */
+    const j1 = { id: 'j1', status: 'completed', reservations: { check_in: '2026-05-10', units: { name: 'Tour Vulcao' } }, assigned_at: '2026-04-01T23:30:00.000Z', earnings_amount: 25 };
     const j2 = { id: 'j2', status: 'pending', reservation_id: 'abcdef123456', assigned_at: null, earnings_amount: 0 };
-    const j3 = { id: 'j3', status: 'completed', reservations: { units: { name: 'Tour Sal' } }, assigned_at: new Date(2026, 4, 11, 12, 0, 0).toISOString(), earnings_amount: '10.5' };
+    const j3 = { id: 'j3', status: 'completed', reservations: { check_in: '2026-05-11', units: { name: 'Tour Sal' } }, assigned_at: '2026-04-02T10:00:00.000Z', earnings_amount: '10.5' };
     const j4 = { id: 'j4', status: 'weird' };
     const j5 = { id: 'j5', status: 'cancelled', reservations: { units: { name: 'Tour Cancelado' } }, earnings_amount: 99 };
 
@@ -953,6 +1045,7 @@ describe('Guias', () => {
       expect(within(d).getByText('€35.50')).toBeInTheDocument();
       expect(within(d).getByText('10/05/2026')).toBeInTheDocument();
       expect(within(d).getByText('11/05/2026')).toBeInTheDocument();
+      expect(within(d).queryByText(/\/04\/2026/)).not.toBeInTheDocument();
       expect(within(d).getByText('€25.00')).toBeInTheDocument();
       expect(within(d).getByText('€10.50')).toBeInTheDocument();
       expect(within(d).getByText('€99.00')).toBeInTheDocument();
@@ -967,6 +1060,19 @@ describe('Guias', () => {
       expect(within(d).getByText('Pendente')).toBeInTheDocument();
       expect(within(d).getByText('Cancelado')).toBeInTheDocument();
       expect(within(d).getByText('weird')).toBeInTheDocument();
+    });
+
+    it('as tarefas do quadro (papel task) não aparecem nem somam ganhos', async () => {
+      await renderPagina();
+      getStaffJobs.mockReset().mockResolvedValue([
+        j1,
+        { id: 'jt', status: 'completed', role: 'task', reservations: { check_in: '2026-05-12', units: { name: 'Preparar barco' } }, earnings_amount: 5 },
+      ]);
+      abrirHistorial('Ana Lopes');
+      const d = dialogo();
+      expect(await within(d).findByText('Tour Vulcao')).toBeInTheDocument();
+      expect(within(d).queryByText('Preparar barco')).not.toBeInTheDocument();
+      expect(within(d).getAllByText('€25.00')).toHaveLength(2);
     });
 
     it('os outros estados tem rótulo próprio', async () => {
@@ -1011,9 +1117,9 @@ describe('Guias', () => {
         const radios = within(d).getAllByRole('radio');
         expect(radios.map((r) => r.value)).toEqual(['r2', 'r1']);
         expect(within(d).getByText('abcdef12')).toBeInTheDocument();
-        expect(within(d).getByText('2099-01-05 · 4 pax · —')).toBeInTheDocument();
+        expect(within(d).getByText('05/01/2099 · 4 pax · —')).toBeInTheDocument();
         expect(within(d).getByText('Tour Vulcao')).toBeInTheDocument();
-        expect(within(d).getByText('2099-03-02 · 2 pax · Maria Silva')).toBeInTheDocument();
+        expect(within(d).getByText('02/03/2099 09:30 · 2 pax · Maria Silva')).toBeInTheDocument();
         /* passada, cancelada e em curso ficam de fora */
         expect(within(d).queryByText(/Passada|Cancelada|Em curso/)).not.toBeInTheDocument();
         expect(listFleet).not.toHaveBeenCalled();
@@ -1025,7 +1131,7 @@ describe('Guias', () => {
       abrirAtribuir('Ana Lopes');
       const d = dialogo();
       expect(botaoDoDialogo('Atribuir')).toBeDisabled();
-      fireEvent.click(within(d).getByText('2099-03-02 · 2 pax · Maria Silva'));
+      fireEvent.click(within(d).getByText('02/03/2099 09:30 · 2 pax · Maria Silva'));
       expect(within(d).getByRole('radio', { checked: true }).value).toBe('r1');
       fireEvent.click(within(d).getByRole('radio', { name: /abcdef12/ }));
       expect(within(d).getByRole('radio', { checked: true }).value).toBe('r2');
@@ -1099,7 +1205,10 @@ describe('Guias', () => {
       await waitFor(() => expect(listFleet).toHaveBeenCalledTimes(1));
       expect(listFleet).toHaveBeenCalledWith({ type: 'vehicle', status: 'available' });
       expect(campo('Guia')).toHaveValue('g2');
-      expect([...campo('Guia').options].map((o) => o.value)).toEqual(['', 'g1', 'g2', 'g3', 'g4']);
+      /* so activos: o Tiago (inactivo) fica de fora */
+      expect([...campo('Guia').options].map((o) => o.value)).toEqual(['', 'g1', 'g2', 'g3']);
+      expect([...campo('Condutor').options].map((o) => o.value)).toEqual(['', 'g1', 'g2', 'g3']);
+      expect(within(d).getByText('02/03/2099 09:30 · 2 pax · Maria Silva')).toBeInTheDocument();
     });
 
     it('escolhe a reserva e atribui com o objecto composto; depois fecha', async () => {
@@ -1291,6 +1400,17 @@ describe('Guias', () => {
       await waitFor(() => expect(celulas('Ana')[0]).toHaveAttribute('title', 'Indisponível — clicar para marcar disponível'));
     });
 
+    it('a semana e o dia de hoje são os de Cabo Verde, não os do UTC', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(Date.UTC(2026, 5, 22, 0, 30))); /* domingo 21, 23:30 em Cabo Verde */
+      await renderPagina();
+      fireEvent.click(separador('Disponibilidade'));
+      expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Guia', '15Seg', '16Ter', '17Qua', '18Qui', '19Sex', '20Sáb', '21Dom']);
+      expect(getAvailability).toHaveBeenCalledWith('g1', { from: SEMANA[0], to: SEMANA[6] });
+      const hoje = screen.getAllByRole('columnheader')[7].querySelector('.bg-ocean-700');
+      expect(hoje).not.toBeNull();
+    });
+
     it('a semana acompanha o dia de hoje: numa segunda-feira comeca nesse dia, num domingo acaba nele', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
@@ -1384,8 +1504,8 @@ describe('Guias (desenho do sistema)', () => {
   it('os chips de estado marcam o escolhido', async () => {
     await renderPagina();
     expect(screen.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Ocupado' }));
-    expect(screen.getByRole('button', { name: 'Ocupado' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Inactivo' }));
+    expect(screen.getByRole('button', { name: 'Inactivo' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -1447,11 +1567,11 @@ describe('Guias em inglês', () => {
   it('lista_cartoes_e_filtros_em_ingles_sem_portugues', async () => {
     await renderPagina();
     expect(screen.getByRole('heading', { level: 1, name: 'Guides' })).toBeInTheDocument();
-    expect(screen.getByText('1 available · 4 total')).toBeInTheDocument();
+    expect(screen.getByText('3 available · 4 total')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add guide' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Search guides...')).toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Guides', 'Availability']);
-    for (const nome of ['All', 'Available', 'Busy', 'Day off', 'Inactive']) {
+    for (const nome of ['All', 'Available', 'Inactive']) {
       expect(screen.getByRole('button', { name: nome })).toBeInTheDocument();
     }
     const ana = cartaoEn('Ana Lopes');
@@ -1506,7 +1626,7 @@ describe('Guias em inglês', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 5, 21, 12, 0, 0));
     getStaffJobs.mockResolvedValue([
-      { id: 'j1', status: 'completed', earnings_amount: 40, assigned_at: new Date(2026, 5, 1, 12, 0, 0).toISOString(), reservations: { units: { name: 'Tour Vulcao' } } },
+      { id: 'j1', status: 'completed', earnings_amount: 40, assigned_at: '2026-05-20T12:00:00.000Z', reservations: { check_in: '2026-06-01', units: { name: 'Tour Vulcao' } } },
     ]);
     await renderPagina();
     fireEvent.click(within(cartaoEn('Ana Lopes')).getByRole('button', { name: 'History' }));
@@ -1519,7 +1639,7 @@ describe('Guias em inglês', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(within(cartaoEn('Ana Lopes')).getByRole('button', { name: 'Assign' }));
     expect(dialogo()).toHaveTextContent('Assign to — Ana Lopes');
-    expect(dialogo()).toHaveTextContent('2 pax');
+    expect(dialogo()).toHaveTextContent('02/03/2099 09:30 · 2 pax · Maria Silva');
     expect(portuguesNoEcra(DADOS, dialogo())).toEqual([]);
     fireEvent.click(within(dialogo()).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -1577,8 +1697,10 @@ describe('Guias (estilo Mare)', () => {
   it('os números da equipa são quadros MareStat (sem contar o vendedor de praia)', async () => {
     await renderPagina();
     expect(within(quadro('Guias na equipa')).getByText('4')).toBeInTheDocument();
-    expect(within(quadro('Disponíveis agora')).getByText('1')).toBeInTheDocument();
-    expect(within(quadro('Em serviço')).getByText('1')).toBeInTheDocument();
+    expect(within(quadro('Disponíveis agora')).getByText('3')).toBeInTheDocument();
+    /* "Em serviço" contava um estado que nao existe; agora os inactivos, que sao verdade */
+    expect(screen.queryByText('Em serviço')).not.toBeInTheDocument();
+    expect(within(quadro('Inactivos')).getByText('1')).toBeInTheDocument();
   });
 
   it('cada guia é um cartão Mare com o estado em Badge e as línguas em mono', async () => {

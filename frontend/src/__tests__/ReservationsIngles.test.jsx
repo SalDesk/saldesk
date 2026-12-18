@@ -64,6 +64,8 @@ function dataLocal(dias = 0) {
   return d.toLocaleDateString('en-CA');
 }
 const HOJE = dataLocal(0);
+/* a data no ecra de atribuicao (pt-PT e en-GB: dd/mm/aaaa) */
+const HOJE_ECRA = HOJE.split('-').reverse().join('/');
 const AMANHA = dataLocal(1);
 const DEPOIS = dataLocal(2);
 
@@ -130,7 +132,7 @@ describe('Reservations page em ingles', () => {
   it('actividade: titulo, filtros, colunas e botoes em ingles; estados e origens gravados nao mudam', async () => {
     servicos({
       reservas: [reserva(), reserva({ id: 'bbbbbbbb-0002', status: 'confirmed', source: 'booking_com', customer_name: 'Cliente Beta' })],
-      staff: [{ id: 'g1', name: 'Joao Guia', role: 'Guia' }],
+      staff: [{ id: 'g1', name: 'Joao Guia', role: 'Guia', status: 'active' }],
     });
     renderPagina('activity');
     await screen.findAllByText('Cliente Alfa');
@@ -161,7 +163,7 @@ describe('Reservations page em ingles', () => {
   });
 
   it('actividade: menu da linha, reagendar, no-show, atribuir equipa e manifesto sem portugues', async () => {
-    servicos({ reservas: [reserva()], staff: [{ id: 'g1', name: 'Joao Guia', role: 'Guia' }] });
+    servicos({ reservas: [reserva()], staff: [{ id: 'g1', name: 'Joao Guia', role: 'Guia', status: 'active' }] });
     renderPagina('activity');
     await screen.findAllByText('Cliente Alfa');
     const linha = within(screen.getByRole('table')).getAllByRole('row')[1];
@@ -606,12 +608,12 @@ describe('Atribuir equipa', () => {
       <MemoryRouter future={FUTURE}>
         <AssignCompositeModal
           reservation={reserva({ guests: 3 })}
-          guides={[{ id: 'g1', name: 'Joao Guia', role: 'Guia' }, { id: 'g2', name: 'Rui Condutor', role: 'Condutor' }]}
+          guides={[{ id: 'g1', name: 'Joao Guia', role: 'Guia', status: 'active' }, { id: 'g2', name: 'Rui Condutor', role: 'Condutor', status: 'active' }]}
           onClose={vi.fn()} onDone={onDone}
         />
       </MemoryRouter>,
     );
-    expect(screen.getByText(`${HOJE} · 3 guests · Cliente Alfa`)).toBeInTheDocument();
+    expect(screen.getByText(`${HOJE_ECRA} · 3 guests · Cliente Alfa`)).toBeInTheDocument();
     expect(screen.getByText('Is the guide also the driver?')).toBeInTheDocument();
     expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'No vehicles registered — you can add them under Fleet.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Fleet' })).toBeInTheDocument();
@@ -629,11 +631,11 @@ describe('Atribuir equipa', () => {
     useUiStore.setState({ lang: 'pt' });
     render(
       <MemoryRouter future={FUTURE}>
-        <AssignCompositeModal reservation={reserva({ guests: 3 })} guides={[{ id: 'g1', name: 'Joao Guia', role: 'Guia' }]} onClose={vi.fn()} onDone={vi.fn()} />
+        <AssignCompositeModal reservation={reserva({ guests: 3 })} guides={[{ id: 'g1', name: 'Joao Guia', role: 'Guia', status: 'active' }]} onClose={vi.fn()} onDone={vi.fn()} />
       </MemoryRouter>,
     );
     await act(async () => {});
-    expect(screen.getByText(`${HOJE} · 3 pax · Cliente Alfa`)).toBeInTheDocument();
+    expect(screen.getByText(`${HOJE_ECRA} · 3 pax · Cliente Alfa`)).toBeInTheDocument();
     expect(screen.getAllByRole('option', { name: 'Joao Guia (Guia)' }).length).toBeGreaterThan(0);
     expect(botao('Atribuir')).toBeInTheDocument();
   });

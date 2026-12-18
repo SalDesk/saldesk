@@ -18,6 +18,7 @@
       "STAFF_INACTIVE": "Diese Person ist inaktiv.",
       "STAFF_UNAVAILABLE": "Diese Person ist an diesem Tag nicht verfügbar.",
       "ALREADY_ASSIGNED": "Diese Person ist dieser Buchung bereits zugewiesen.",
+      "STAFF_DOUBLE_BOOKED": "Diese Person ist zu dieser Zeit bereits bei einem anderen Einsatz.",
       "RESERVATION_CANCELLED": "Diese Buchung ist storniert.",
       "STATUS_CHANGED": "Der Status hat sich inzwischen geändert. Laden Sie die Seite neu.",
       "ON_LEAVE": "Einer der Tage liegt in einer genehmigten Abwesenheit.",
@@ -837,7 +838,7 @@
     "stats": {
       "total": "Guides im Team",
       "active": "Jetzt verfügbar",
-      "busy": "Im Einsatz"
+      "inactive": "Inaktiv"
     },
     "title": "Guides",
     "subtitle": "{{active}} verfügbar · {{n}} gesamt",
@@ -846,6 +847,7 @@
     "all": "Alle",
     "emptyTitle": "Noch keine Guides",
     "emptyDesc": "Fügen Sie die Guides Ihres Teams hinzu und verknüpfen Sie sie mit ihren Touren",
+    "loadError": "Die Guides konnten nicht geladen werden.",
     "newTitle": "Neuer Guide",
     "editTitle": "Bearbeiten: {{name}}",
     "deleteBefore": "Guide ",
@@ -856,8 +858,6 @@
     },
     "status": {
       "active": "Verfügbar",
-      "busy": "Beschäftigt",
-      "dayOff": "Frei",
       "inactive": "Inaktiv"
     },
     "certs": {
@@ -882,7 +882,7 @@
       "days": "Verfügbare Tage",
       "bio": "Kurzbiografie",
       "bioPlaceholder": "Erfahrung, Spezialgebiet...",
-      "accessHint": "Es wird ein Zugangskonto für das /staff-Portal mit E-Mail und temporärem Passwort erstellt. Der Guide erhält die Zugangsdaten per WhatsApp."
+      "accessHint": "Es wird ein Zugangskonto für das /staff-Portal erstellt und der Guide erhält eine E-Mail mit einem Link zum Festlegen seines Passworts. Eine E-Mail-Adresse ist erforderlich."
     },
     "history": {
       "title": "Verlauf — {{name}}",
