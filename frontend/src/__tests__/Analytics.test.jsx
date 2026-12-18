@@ -502,6 +502,20 @@ describe('Analytics', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
+  /* Verificacao do Menu digital (2026-12-18): pratos, menus de degustacao e servicos inactivos
+     nao entram na comparacao de precos */
+  it('a_concorrencia_nao_mostra_pratos_menus_nem_inactivos', async () => {
+    listUnits.mockResolvedValue([
+      { id: 'u1', name: 'Buggy Tour', base_price: 60 },
+      { id: 'p1', name: 'Cachupa', base_price: 12, unit_type: 'menu_item' },
+      { id: 't1', name: 'Menu do Chef', base_price: 45, unit_type: 'tasting_menu' },
+      { id: 'i1', name: 'Passeio antigo', base_price: 30, status: 'inactive' },
+    ]);
+    await abre();
+    expect(linhaDe('Buggy Tour')).toBeTruthy();
+    for (const nome of ['Cachupa', 'Menu do Chef', 'Passeio antigo']) expect(screen.queryByText(nome)).toBeNull();
+  });
+
   it('actualizar_repete_os_pedidos', async () => {
     await abre();
     fireEvent.click(screen.getByRole('button', { name: /Actualizar/ }));

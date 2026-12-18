@@ -1,6 +1,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { dispararSyncImediato } = require('../helpers/otaSyncHelper');
 const { parseUnitMeta } = require('../helpers/bookingHelpers');
+const { semItensDoMenu } = require('../helpers/tiposMenu');
 
 /* Lugares de um dia numa actividade: soma dos horarios com capacidade, ou a capacidade da
    unidade quando nao ha horarios. Hotel, rent-a-car e restaurante nao tem "lugares" (null). */
@@ -22,12 +23,14 @@ async function getCalendar(req, res, next) {
     }
 
     // Obter IDs das unidades do operador para filtrar blocked_dates
-    const { data: unidades } = await supabaseAdmin
+    const { data: todasUnidades } = await supabaseAdmin
       .from('units')
       .select('id, name, unit_type, capacity, description')
       .eq('operator_id', req.operator.id)
       .eq('status', 'active')
       .order('name');
+    /* os pratos e menus de degustacao do restaurante nao sao linhas do calendario */
+    const unidades = semItensDoMenu(todasUnidades);
 
     const unitIds = (unidades || []).map((u) => u.id);
 

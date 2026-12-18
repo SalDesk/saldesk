@@ -28,7 +28,12 @@ vi.mock('../components/shared/ConectRow', async () => {
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
 const HOJE_DIA = String(new Date().getDay());
-const URL_MENU = 'https://saldesk.cv/book/sabor-do-sal';
+/* a ligacao do menu e a da app, dada pelo servidor (GET /marketing/booking-link) */
+const URL_MENU = 'https://app.saldesk.cv/book/sabor-do-sal';
+function respostaApi(url) {
+  if (url === '/marketing/booking-link') return Promise.resolve({ data: { data: { url: URL_MENU } } });
+  return Promise.resolve({ data: new Blob(['x']) });
+}
 
 function prato(id, name, meta, over) {
   return {
@@ -63,7 +68,7 @@ describe('MenuDigital', () => {
     updateUnit.mockReset().mockImplementation(async (id, dados) => ({ ...TODOS.find(u => u.id === id), ...dados }));
     deleteUnit.mockReset().mockResolvedValue({});
     updateConectStatus.mockReset().mockImplementation(async (id, estado) => ({ ...TODOS.find(u => u.id === id), conect_status: estado }));
-    api.get.mockReset().mockResolvedValue({ data: new Blob(['x']) });
+    api.get.mockReset().mockImplementation(respostaApi);
   });
 
   afterEach(() => {
@@ -295,7 +300,9 @@ describe('MenuDigital', () => {
     expect(dados).toMatchObject({
       name: 'Menu Mar', unit_type: 'tasting_menu', base_price: 30, price_unit: 'person', capacity: 1, status: 'active', images: [],
     });
-    expect(JSON.parse(dados.description)).toEqual({ desc_pt: null, desc_en: null, items: [{ name_pt: 'Ceviche', price: '' }] });
+    expect(JSON.parse(dados.description)).toEqual({
+      name_en: null, desc_pt: null, desc_en: null, items: [{ name_pt: 'Ceviche', name_en: null, price: '' }],
+    });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('Menu Mar')).toBeInTheDocument();
   });
@@ -397,10 +404,11 @@ describe('MenuDigital', () => {
     expect(document.body.innerHTML).not.toContain('[#');
   });
 
-  it('serviços a falhar não rebentam', async () => {
+  it('serviços a falhar não rebentam: mostra o erro, nunca "nenhum prato"', async () => {
     listUnits.mockRejectedValue(new Error('rede'));
     await abre();
-    expect(screen.getByText('Nenhum prato nesta categoria.')).toBeInTheDocument();
+    expect(await screen.findByText('Não foi possível carregar o menu.')).toBeInTheDocument();
+    expect(screen.queryByText('Nenhum prato nesta categoria.')).not.toBeInTheDocument();
   });
 
   it('mare: o cabecalho traz o eyebrow Operação e as acoes quebram linha', async () => {
@@ -448,6 +456,7 @@ describe('MenuDigital: em ingles', () => {
     useAuthStore.setState({ operator: { slug: 'sabor-do-sal' } });
     listUnits.mockReset().mockResolvedValue(TODOS);
     createUnit.mockReset().mockImplementation(async (dados) => ({ id: 'novo', images: [], ...dados }));
+    api.get.mockReset().mockImplementation(respostaApi);
   });
   afterEach(() => {
     cleanup();

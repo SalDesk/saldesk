@@ -1,6 +1,14 @@
 const { supabaseAdmin } = require('../config/supabase');
+const { eTipoMenu } = require('../helpers/tiposMenu');
 
 const UNIT_STATUSES = ['active', 'inactive'];
+
+/* Limites de tamanho: a descricao guarda o JSON de metadados de varios tipos de unidade
+   (horarios, opcoes, pratos do menu...), por isso o limite e largo (o maior gravado em
+   2026-12-18 tinha ~5600 caracteres). */
+const MAX_NOME = 120;
+const MAX_DESCRICAO = 20000;
+const MAX_IMAGENS = 10;
 
 function getOperatorId(req) {
   return req.operator?.id || req.staff?.operator_id;
@@ -44,10 +52,25 @@ async function canalComCodigoRepetido(codigos, unitId = null) {
   return null;
 }
 
+/* Lista de imagens: ate MAX_IMAGENS enderecos https (nunca data: URIs, que encheriam a BD) */
+function imagensValidas(images) {
+  return Array.isArray(images) && images.length <= MAX_IMAGENS
+    && images.every((url) => typeof url === 'string' && url.startsWith('https://'));
+}
+
 /* Valida so os campos presentes no pedido; null se servem, senao { error, code } */
-function validarCampos({ name, base_price, capacity }) {
+function validarCampos({ name, base_price, capacity, description, images }) {
   if (name !== undefined && !String(name ?? '').trim()) {
     return { error: 'O nome é obrigatório', code: 'MISSING_FIELDS' };
+  }
+  if (name !== undefined && String(name).length > MAX_NOME) {
+    return { error: `O nome tem no máximo ${MAX_NOME} caracteres`, code: 'NAME_TOO_LONG' };
+  }
+  if (description !== undefined && description !== null && String(description).length > MAX_DESCRICAO) {
+    return { error: 'A descrição é demasiado longa', code: 'DESCRIPTION_TOO_LONG' };
+  }
+  if (images !== undefined && images !== null && !imagensValidas(images)) {
+    return { error: `Imagens inválidas (até ${MAX_IMAGENS} endereços https)`, code: 'INVALID_IMAGES' };
   }
   if (base_price !== undefined) {
     const vazio = base_price === null || String(base_price).trim() === '';
@@ -59,6 +82,15 @@ function validarCampos({ name, base_price, capacity }) {
     return { error: 'A capacidade tem de ser um número inteiro maior que zero', code: 'INVALID_CAPACITY' };
   }
   return null;
+}
+
+/* Um prato ou menu de degustacao a 0 EUR aparecia "sob consulta" mas podia ser encomendado */
+function precoDoMenuEmFalta(unitType, basePrice) {
+  return eTipoMenu(unitType) && !(Number(basePrice) > 0);
+}
+
+function respostaPrecoDoMenu(res) {
+  return res.status(400).json({ error: 'Os pratos e menus têm de ter um preço maior que zero', code: 'MENU_PRICE_REQUIRED' });
 }
 
 function codigoRepetido(res, canal) {
@@ -89,17 +121,25 @@ async function createUnit(req, res, next) {
 
     const {
       name, description, unit_type, base_price, capacity, images, ota_product_ids,
-      duration_minutes, languages_offered, lat, lng, price_unit,
+      duration_minutes, languages_offered, lat, lng, price_unit, status,
     } = req.body;
 
     if (!name || !unit_type || base_price === undefined || base_price === null) {
       return res.status(400).json({ error: 'Nome, tipo e preço base são obrigatórios', code: 'MISSING_FIELDS' });
     }
 
+    /* units_status_check na BD so aceita estes dois valores; sem estado = active */
+    if (status !== undefined && status !== null && !UNIT_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'Estado inválido', code: 'INVALID_STATUS' });
+    }
+
     /* capacidade em branco (null ou '') = 1, como sempre foi */
     const semCapacidade = capacity === undefined || capacity === null || capacity === '';
-    const invalido = validarCampos({ name, base_price, capacity: semCapacidade ? undefined : capacity });
+    const invalido = validarCampos({
+      name, base_price, capacity: semCapacidade ? undefined : capacity, description, images,
+    });
     if (invalido) return res.status(400).json(invalido);
+    if (precoDoMenuEmFalta(unit_type, base_price)) return respostaPrecoDoMenu(res);
 
     const codigosOta = ota_product_ids ? limparCodigosOta(ota_product_ids) : {};
     const repetido = await canalComCodigoRepetido(codigosOta);
@@ -122,7 +162,7 @@ async function createUnit(req, res, next) {
         languages_offered: languages_offered || [],
         lat: lat || null,
         lng: lng || null,
-        status: 'active'
+        status: status || 'active'
       })
       .select('*, pricing_rules(*)')
       .single();
@@ -173,8 +213,19 @@ async function updateUnit(req, res, next) {
       return res.status(400).json({ error: 'Estado inválido', code: 'INVALID_STATUS' });
     }
 
-    const invalido = validarCampos({ name, base_price, capacity });
+    const invalido = validarCampos({ name, base_price, capacity, description, images });
     if (invalido) return res.status(400).json(invalido);
+
+    /* preco a 0 num prato ou menu: o tipo vem do pedido ou, se nao vier, do que esta gravado */
+    if (base_price !== undefined && !(Number(base_price) > 0)) {
+      let tipo = unit_type;
+      if (tipo === undefined) {
+        const { data: atual } = await supabaseAdmin
+          .from('units').select('unit_type').eq('id', req.params.id).eq('operator_id', req.operator.id).maybeSingle();
+        tipo = atual?.unit_type;
+      }
+      if (precoDoMenuEmFalta(tipo, base_price)) return respostaPrecoDoMenu(res);
+    }
 
     const codigosOta = ota_product_ids === undefined ? null : limparCodigosOta(ota_product_ids);
     const repetido = codigosOta && await canalComCodigoRepetido(codigosOta, req.params.id);

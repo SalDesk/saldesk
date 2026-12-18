@@ -20,6 +20,7 @@ import MareStat from '../components/shared/MareStat';
 import { IconBtn, EDIT_HOVER, DELETE_HOVER } from '../components/shared/IconBtn';
 import { useT, getT } from '../i18n';
 import { mensagemErro } from '../utils/mensagemErro';
+import { semItensDoMenu } from '../utils/tiposMenu';
 import { formatarData, useLingua } from '../utils/formatoLingua';
 import { euroPreco } from '../utils/formatoVendedor';
 import { eurosInteiros } from './reservations/shared';
@@ -299,10 +300,12 @@ export default function Vouchers() {
 
   useEffect(() => {
     listVouchers().then(v => setVouchers(v || [])).catch(() => {}).finally(() => setLoading(false));
-    listUnits().then(d => setUnits(d || [])).catch(() => {});
+    /* um voucher nao se restringe a um prato do menu: so os servicos reservaveis */
+    listUnits().then(d => setUnits(semItensDoMenu(d))).catch(() => {});
+    /* sem resposta do servidor, a ligacao da propria app (saldesk.cv e o site, nao reserva nada) */
     getBookingLink()
       .then(d => setBookingLink(d?.url || d || ''))
-      .catch(() => setBookingLink(operator?.slug ? `https://saldesk.cv/book/${operator.slug}` : ''));
+      .catch(() => setBookingLink(operator?.slug ? `${window.location.origin}/book/${operator.slug}` : ''));
   }, []);
 
   async function handleSave(id, payload) {

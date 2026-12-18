@@ -4,6 +4,7 @@ const {
   ESTADOS_RECEITA, CANAIS_DIRECTOS, contaComoReceita, ocupaDia, diasDoPeriodo, erroValorMoeda,
 } = require('../helpers/financeiroHelpers');
 const ExcelJS = require('exceljs');
+const { semItensDoMenu } = require('../helpers/tiposMenu');
 const PDFDocument = require('pdfkit');
 
 const arred = (n) => Math.round(n * 100) / 100;
@@ -51,14 +52,15 @@ async function resumo(req, res, next) {
     const prev = calcularPeriodoAnterior(inicio, fim);
 
     const [unidadesRes, reservasAtual, reservasAnterior, manuaisAtual, manuaisAnterior] = await Promise.all([
-      supabaseAdmin.from('units').select('id').eq('operator_id', req.operator.id).eq('status', 'active'),
+      supabaseAdmin.from('units').select('id, unit_type').eq('operator_id', req.operator.id).eq('status', 'active'),
       fetchReservas(req.operator.id, inicio, fim),
       fetchReservas(req.operator.id, prev.inicio, prev.fim),
       fetchReceitasManuais(req.operator.id, inicio, fim),
       fetchReceitasManuais(req.operator.id, prev.inicio, prev.fim),
     ]);
 
-    const numUnidades = (unidadesRes.data || []).length;
+    /* pratos e menus de degustacao nao sao mesas: nao contam na taxa de ocupacao */
+    const numUnidades = semItensDoMenu(unidadesRes.data).length;
     const atual    = calcularMetricas(reservasAtual,   numUnidades, inicio,     fim);
     const anterior = calcularMetricas(reservasAnterior, numUnidades, prev.inicio, prev.fim);
 
@@ -166,7 +168,7 @@ async function unidades(req, res, next) {
       fetchReservas(req.operator.id, inicio, fim),
     ]);
 
-    return res.json({ data: porUnidade(unidadesRes.data || [], reservasRes, inicio, fim), message: 'Performance por unidade' });
+    return res.json({ data: porUnidade(semItensDoMenu(unidadesRes.data), reservasRes, inicio, fim), message: 'Performance por unidade' });
   } catch (err) {
     next(err);
   }
@@ -277,7 +279,7 @@ async function dadosRelatorio(operatorId, inicio, fim) {
     receitaTotal: arred(receitaReservas + receitaManual),
     despesas,
     directas: reservasContadas.filter((r) => CANAIS_DIRECTOS.includes(r.source)).length,
-    porUnidade: porUnidade(unidadesRes.data || [], reservas, inicio, fim),
+    porUnidade: porUnidade(semItensDoMenu(unidadesRes.data), reservas, inicio, fim),
     manuais,
     despesasLista,
   };
