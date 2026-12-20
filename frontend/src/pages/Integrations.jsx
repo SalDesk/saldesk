@@ -9,6 +9,8 @@ import Badge from '../components/ui/Badge';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import { mensagemErro } from '../utils/mensagemErro';
 import { eItemDoMenu } from '../utils/tiposMenu';
+import CatalogoApiCard from './integrations/CatalogoApiCard';
+import useAuthStore from '../store/authStore';
 
 /* Estilo Mare: cartao de pagina, titulo de cartao e figuras (codigos) */
 const CARTAO = 'bg-white rounded-[18px] border border-mare-card p-[22px] min-w-0';
@@ -80,11 +82,15 @@ function CartaoGyg({ servicos }) {
 
 export default function Integrations() {
   const t = useT();
+  /* A GetYourGuide so serve actividades; a API de catalogo serve todos os tipos */
+  const tipo = useAuthStore((s) => s.operator?.operator_type);
+  const comGyg = !tipo || tipo === 'activity';
   const [servicos, setServicos] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(comGyg);
   const [erro, setErro] = useState('');
 
   async function carregar() {
+    if (!comGyg) return;
     setLoading(true);
     setErro('');
     try {
@@ -103,12 +109,12 @@ export default function Integrations() {
       <PageHeader
         eyebrow={t('nav.sections.crescimento')}
         title={t('nav.integrations')}
-        subtitle={t('integrationsPage.subtitle')}
-        actions={
+        subtitle={comGyg ? t('integrationsPage.subtitle') : t('integrationsPage.subtitleCatalog')}
+        actions={comGyg && (
           <Button variant="secondary" icon={RefreshCw} onClick={carregar} loading={loading}>
             {t('integrationsPage.refresh')}
           </Button>
-        }
+        )}
       />
 
       {loading ? (
@@ -123,7 +129,8 @@ export default function Integrations() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <CartaoGyg servicos={servicos} />
+          {comGyg && <CartaoGyg servicos={servicos} />}
+          <CatalogoApiCard />
         </div>
       )}
     </div>

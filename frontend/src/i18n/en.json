@@ -944,6 +944,10 @@
       "MISSING_SUBJECT": "A subject is required for the email channel.",
       "MISSING_TRIGGER_DAYS": "The number of days is required for this type.",
       "NOTHING_TO_PAY": "This booking has no amount to pay.",
+      "AVAILABILITY_NOT_SUPPORTED": "Availability is only available for activities.",
+      "INVALID_KEY": "API key missing or invalid.",
+      "INVALID_MODE": "This service does not have that mode.",
+      "RATE_LIMITED": "Too many requests. Try again in a minute.",
       "NOT_FOUND": "Not found.",
       "NOT_TRAVELER": "This is not a traveller account.",
       "NO_EMAIL": "This customer has no email address.",
@@ -4501,6 +4505,7 @@
   },
   "integrationsPage": {
     "subtitle": "Channel Manager — GetYourGuide",
+    "subtitleCatalog": "Catalogue API for your website",
     "refresh": "Refresh",
     "getyourguideDescription": "Global platform for activities and tours",
     "connected": "Connected",
@@ -4511,7 +4516,25 @@
     "howConnect": "To connect a service, open it on the services page and fill in “{{field}}”.",
     "openServices": "Go to services",
     "loadError": "Could not load the services.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "catalogApi": {
+      "title": "Catalogue API",
+      "description": "For websites with their own server. The site shows your services and the Book button opens SalDesk.",
+      "docs": "Documentation",
+      "active": "Key active",
+      "createdAt": "created on {{date}}",
+      "lastUsed": "last used {{when}}",
+      "neverUsed": "not used yet",
+      "create": "Create key",
+      "createNew": "Create new key",
+      "delete": "Delete key",
+      "copy": "Copy",
+      "copied": "Copied",
+      "saveNow": "Save the key now. It will not be shown again.",
+      "confirmReplace": "The website using the current key will stop working. Continue?",
+      "noKey": "No key. Create one to connect your website.",
+      "loadError": "Could not load the key."
+    }
   },
   "pageEditor": {
     "title": "Public page editor",

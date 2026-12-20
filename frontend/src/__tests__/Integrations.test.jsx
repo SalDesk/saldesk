@@ -4,9 +4,15 @@ import { MemoryRouter } from 'react-router-dom';
 import Integrations from '../pages/Integrations';
 import { listUnits } from '../services/unitsService';
 import useUiStore from '../store/uiStore';
+import useAuthStore from '../store/authStore';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
 vi.mock('../services/unitsService', () => ({ listUnits: vi.fn() }));
+/* O cartao da API de catalogo tem o seu proprio teste (CatalogoApiCard.test.jsx) */
+vi.mock('../services/catalogKeysService', () => ({
+  obterChave: vi.fn(() => Promise.resolve({ exists: false, last4: null, created_at: null, last_used_at: null })),
+  criarChave: vi.fn(), apagarChave: vi.fn(),
+}));
 
 const HEX = /#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z])/;
 const NOMEADAS = /(?:^|[\s"'])(?:[a-z-]+:)?(?:text|bg|border|fill|ring)-(?:green|yellow|blue|red|amber)-\d/;
@@ -245,5 +251,19 @@ describe('Canais: estilo Mare', () => {
     expect(html).not.toMatch(HEX);
     expect(html).not.toMatch(NOMEADAS);
     expect(html).not.toMatch(/(?:text|bg|border)-error(?![-\w])/);
+  });
+});
+
+describe('Integracoes noutros tipos de operador', () => {
+  it('hotel_ve_so_a_API_de_catalogo_sem_GetYourGuide', async () => {
+    useAuthStore.setState({ operator: { id: 'h1', operator_type: 'hotel' } });
+    desenhar();
+    expect(await screen.findByText('API de catálogo')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Criar chave' })).toBeInTheDocument();
+    expect(screen.queryByText('GetYourGuide', { selector: 'h2' })).toBeNull();
+    expect(listUnits).not.toHaveBeenCalled();
+    /* desmontar antes de repor o operador, para a mudanca do store nao redesenhar a pagina fora de act */
+    cleanup();
+    useAuthStore.setState({ operator: null });
   });
 });

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="pt" data-lang="pt">
+<head>
+<meta charset="UTF-8">
+<!-- Google Analytics (GA4) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-SMH9BH7V1E"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-SMH9BH7V1E');
+  gtag('config', 'AW-18425133239');
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>API de catálogo — SalDesk</title>
+<meta name="description" content="Documentação da API de catálogo da SalDesk: serviços, fotos, preços e disponibilidade para sites com servidor próprio.">
+<link rel="canonical" href="https://saldesk.cv/api.html">
+<link rel="icon" href="/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ─── TOKENS ─── */
+:root {
+  --ocean-900: #062A38;
+  --ocean-800: #0A3F55;
+  --ocean-700: #0D5470;
+  --ocean-500: #1480A8;
+  --ocean-100: #D6EEF5;
+  --ocean-50:  #EBF7FB;
+  --sand-500:  #D4A82A;
+  --sand-100:  #F8F0D8;
+  --n900: #1A2332;
+  --n700: #374151;
+  --n600: #4B5563;
+  --n500: #6B7280;
+  --n200: #E5E8EC;
+  --n100: #F3F4F6;
+  --n50:  #F9FAFB;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;font-size:1rem;line-height:1.7;color:var(--n700);background:var(--n50);-webkit-font-smoothing:antialiased}
+a{color:var(--ocean-700)}
+[data-lang="pt"] .en{display:none}
+[data-lang="en"] .pt{display:none}
+
+/* ─── NAV ─── */
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(6,42,56,.96);border-bottom:1px solid rgba(255,255,255,.07)}
+.nav-inner{max-width:1040px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.nav-logo img{height:40px;display:block}
+.nav-right{display:flex;align-items:center;gap:16px}
+.nav-back{display:flex;align-items:center;gap:6px;font-family:'Sora',sans-serif;font-size:.82rem;font-weight:600;color:rgba(255,255,255,.75);text-decoration:none;transition:color .15s}
+.nav-back:hover{color:#fff}
+.nav-lang{display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.08);border-radius:8px;padding:3px}
+.lang-btn{padding:5px 10px;border-radius:6px;border:none;background:transparent;font-family:'DM Mono',monospace;font-size:.7rem;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:rgba(255,255,255,.5);cursor:pointer;transition:background-color .15s,color .15s}
+.lang-btn.active{background:rgba(255,255,255,.14);color:#fff}
+.lang-btn:focus-visible,.nav-back:focus-visible{outline:2px solid var(--sand-500);outline-offset:2px}
+
+/* ─── CABECALHO ─── */
+.doc-header{background:var(--ocean-900);padding:120px 24px 56px}
+.doc-header-inner{max-width:1040px;margin:0 auto}
+.doc-label{font-family:'Sora',sans-serif;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--sand-500);margin-bottom:12px}
+.doc-header h1{font-family:'Sora',sans-serif;font-size:clamp(2rem,4vw,2.8rem);font-weight:800;color:#fff;letter-spacing:-.02em;margin-bottom:14px}
+.doc-header p{color:rgba(255,255,255,.7);max-width:640px;font-size:1.05rem;line-height:1.75}
+.base-url{display:inline-block;margin-top:22px;font-family:'DM Mono',monospace;font-size:.85rem;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:8px 14px;word-break:break-all}
+
+/* ─── CORPO ─── */
+.doc-wrap{max-width:1040px;margin:0 auto;padding:48px 24px 96px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:48px;align-items:start}
+.toc{position:sticky;top:88px;display:flex;flex-direction:column;gap:6px;font-size:.86rem}
+.toc a{color:var(--n600);text-decoration:none;padding:4px 0}
+.toc a:hover{color:var(--ocean-700)}
+.doc{min-width:0}
+.doc section{background:#fff;border:1px solid var(--n200);border-radius:16px;padding:36px 36px 28px;margin-bottom:24px;scroll-margin-top:88px}
+.doc h2{font-family:'Sora',sans-serif;font-size:1.35rem;font-weight:800;letter-spacing:-.01em;color:var(--n900);margin-bottom:14px}
+.doc h3{font-family:'Sora',sans-serif;font-size:1rem;font-weight:700;color:var(--n900);margin:24px 0 8px}
+.doc p,.doc li{font-size:.95rem;color:var(--n600)}
+.doc p{margin-bottom:12px}
+.doc ul{margin:0 0 12px 20px}
+.doc li{margin-bottom:6px}
+.doc strong{color:var(--n900)}
+code{font-family:'DM Mono',monospace;font-size:.84em;background:var(--n100);border-radius:5px;padding:1px 6px;color:var(--ocean-800)}
+pre{background:var(--ocean-900);color:#E6F1F5;border-radius:12px;padding:18px 20px;overflow-x:auto;margin:10px 0 16px;font-family:'DM Mono',monospace;font-size:.8rem;line-height:1.65}
+pre code{background:none;padding:0;color:inherit;font-size:inherit}
+.route{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:22px 0 8px}
+.route:first-of-type{margin-top:4px}
+.method{font-family:'DM Mono',monospace;font-size:.72rem;font-weight:500;color:var(--ocean-700);background:var(--ocean-50);border:1px solid var(--ocean-100);border-radius:6px;padding:2px 8px}
+.route code{font-size:.9rem;background:none;padding:0;color:var(--n900);overflow-wrap:anywhere;min-width:0}
+.note{background:var(--sand-100);border-radius:10px;padding:12px 16px;font-size:.9rem;color:var(--n700);margin:8px 0 14px}
+.table-wrap{overflow-x:auto;margin:8px 0 16px}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--n200);vertical-align:top}
+th{font-family:'Sora',sans-serif;font-size:.78rem;font-weight:700;color:var(--n900)}
+td{color:var(--n600)}
+td code{white-space:nowrap}
+
+/* ─── RODAPE ─── */
+.footer{background:var(--n900);padding:40px 24px;text-align:center}
+.footer p{color:rgba(255,255,255,.4);font-size:.8rem;margin-top:6px}
+.footer a{color:rgba(255,255,255,.6);text-decoration:none}
+.footer a:hover{color:#fff}
+
+/* ─── RESPONSIVO ─── */
+@media (max-width:860px){
+  .doc-wrap{grid-template-columns:1fr;gap:24px}
+  .toc{position:static;flex-direction:row;flex-wrap:wrap;gap:4px 16px}
+}
+@media (max-width:480px){
+  .doc section{padding:24px 18px 16px}
+  .nav-back span{display:none}
+  .doc-header{padding-top:104px}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="/" class="nav-logo">
+      <img src="/logo-white.png" alt="SalDesk" onerror="this.outerHTML='<span style=\'font-family:Sora,sans-serif;font-weight:800;color:#D4A82A\'>SalDesk</span>'">
+    </a>
+    <div class="nav-right">
+      <a href="/" class="nav-back">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        <span class="pt">Voltar ao site</span>
+        <span class="en">Back to site</span>
+      </a>
+      <div class="nav-lang">
+        <button class="lang-btn active" onclick="setLang('pt')">PT</button>
+        <button class="lang-btn" onclick="setLang('en')">EN</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<header class="doc-header">
+  <div class="doc-header-inner">
+    <div class="doc-label pt">Para programadores</div>
+    <div class="doc-label en">For developers</div>
+    <h1 class="pt">API de catálogo</h1>
+    <h1 class="en">Catalogue API</h1>
+    <p class="pt">O servidor do site do operador lê os serviços, fotos, preços e dias livres da SalDesk e mostra-os com o desenho do próprio site. O botão Reservar leva à página do serviço na SalDesk, onde o cliente reserva e paga.</p>
+    <p class="en">The operator's website server reads services, photos, prices and free days from SalDesk and shows them in the site's own design. The Book button opens the service page on SalDesk, where the customer books and pays.</p>
+    <div class="base-url">https://api.saldesk.cv/api/v1/catalog</div>
+  </div>
+</header>
+
+<div class="doc-wrap">
+  <nav class="toc" aria-label="Índice">
+    <a href="#inicio"><span class="pt">Antes de começar</span><span class="en">Before you start</span></a>
+    <a href="#chave"><span class="pt">Chave</span><span class="en">Key</span></a>
+    <a href="#rotas"><span class="pt">Rotas</span><span class="en">Endpoints</span></a>
+    <a href="#tipos"><span class="pt">Tipos de operador</span><span class="en">Operator types</span></a>
+    <a href="#erros"><span class="pt">Erros e limites</span><span class="en">Errors and limits</span></a>
+    <a href="#php"><span class="pt">Exemplo em PHP</span><span class="en">PHP example</span></a>
+  </nav>
+
+  <main class="doc">
+
+    <section id="inicio">
+      <h2 class="pt">Antes de começar</h2>
+      <h2 class="en">Before you start</h2>
+      <ul class="pt">
+        <li>Só leitura. Reservas, pagamentos e vouchers continuam na SalDesk.</li>
+        <li>Os pedidos saem do servidor do site, nunca do navegador do visitante. A chave fica no servidor.</li>
+        <li>O preço que a API dá é o preço base ("a partir de"). Opções, preços por grupo e ofertas aparecem na página do serviço.</li>
+        <li>Respostas em JSON, sempre dentro de <code>data</code>. Textos em português e inglês (<code>pt</code>, <code>en</code>); <code>en</code> fica <code>null</code> quando o operador não o escreveu.</li>
+      </ul>
+      <ul class="en">
+        <li>Read only. Bookings, payments and vouchers stay on SalDesk.</li>
+        <li>Requests come from the website's server, never from the visitor's browser. The key stays on the server.</li>
+        <li>The API gives the base price ("from"). Options, group prices and offers show on the service page.</li>
+        <li>JSON responses, always inside <code>data</code>. Texts in Portuguese and English (<code>pt</code>, <code>en</code>); <code>en</code> is <code>null</code> when the operator has not written it.</li>
+      </ul>
+    </section>
+
+    <section id="chave">
+      <h2 class="pt">Chave</h2>
+      <h2 class="en">Key</h2>
+      <p class="pt">O dono da conta cria a chave no painel da SalDesk, em <strong>Integrações</strong>, nos planos Pro e Business. A chave só aparece uma vez. Se se perder, cria-se uma nova e a anterior deixa de funcionar.</p>
+      <p class="en">The account owner creates the key in the SalDesk dashboard, under <strong>Integrations</strong>, on the Pro and Business plans. The key is shown once. If it is lost, create a new one and the old one stops working.</p>
+      <p class="pt">Cada pedido leva a chave neste cabeçalho:</p>
+      <p class="en">Every request carries the key in this header:</p>
+<pre><code>Authorization: Bearer sdk_...</code></pre>
+      <p class="pt">Com a subscrição parada ou fora dos planos Pro e Business, a API recusa os pedidos (ver <a href="#erros">erros</a>).</p>
+      <p class="en">If the subscription is stopped or the plan is not Pro or Business, the API refuses requests (see <a href="#erros">errors</a>).</p>
+    </section>
+
+    <section id="rotas">
+      <h2 class="pt">Rotas</h2>
+      <h2 class="en">Endpoints</h2>
+      <p class="pt">Os valores dos exemplos abaixo são exemplo.</p>
+      <p class="en">The values in the examples below are examples.</p>
+
+      <div class="route"><span class="method">GET</span><code>/catalog/operator</code></div>
+      <p class="pt">Dados do operador dono da chave.</p>
+      <p class="en">Details of the operator that owns the key.</p>
+<pre><code>{
+  "data": {
+    "slug": "exemplo-tours",
+    "name": "Exemplo Tours",
+    "tagline": "Passeios na ilha do Sal",
+    "logo_url": "https://api.saldesk.cv/uploads/exemplo-logo.png",
+    "operator_type": "activity",
+    "currency": "EUR",
+    "island": { "name": "Sal", "slug": "sal" },
+    "booking_url": "https://app.saldesk.cv/book/exemplo-tours",
+    "widget_url": "https://app.saldesk.cv/book/exemplo-tours?widget=1"
+  }
+}</code></pre>
+
+      <div class="route"><span class="method">GET</span><code>/catalog/services</code></div>
+      <p class="pt">Lista dos serviços activos, por nome. Cada elemento tem a mesma forma que a rota seguinte.</p>
+      <p class="en">List of active services, by name. Each item has the same shape as the next endpoint.</p>
+
+      <div class="route"><span class="method">GET</span><code>/catalog/services/{id}</code></div>
+      <p class="pt">Um serviço. Um serviço inactivo ou de outro operador dá 404.</p>
+      <p class="en">One service. An inactive service or one from another operator returns 404.</p>
+<pre><code>{
+  "data": {
+    "id": "6f1c2a90-0000-4000-8000-000000000001",
+    "name": { "pt": "Volta à ilha", "en": "Island tour" },
+    "category": "Tour",
+    "description": { "pt": "Saída de Santa Maria às 9h...", "en": "Leaves Santa Maria at 9am..." },
+    "images": ["https://api.saldesk.cv/uploads/exemplo-1.jpg"],
+    "price": { "from_eur": 35, "from_cve": 3859, "unit": "per_person" },
+    "modes": ["group", "private"],
+    "duration_minutes": 360,
+    "capacity": 12,
+    "languages": ["PT", "EN"],
+    "difficulty": "facil",
+    "included_items": ["Transporte", "Guia"],
+    "important_info": "Levar protector solar.",
+    "stops": [
+      { "name": "Pedra de Lume", "description": { "pt": "Salinas na cratera.", "en": null },
+        "location": { "lat": 16.7614, "lng": -22.8947 } }
+    ],
+    "location": null,
+    "amenities": [],
+    "menu_category": null,
+    "booking_url": "https://app.saldesk.cv/book/exemplo-tours/servico/6f1c2a90-0000-4000-8000-000000000001",
+    "widget_url": "https://app.saldesk.cv/book/exemplo-tours/servico/6f1c2a90-0000-4000-8000-000000000001?widget=1",
+    "availability": true,
+    "updated_at": "2026-12-20T10:00:00.000Z"
+  }
+}</code></pre>
+      <ul class="pt">
+        <li><code>price</code>: o operador escolhe a moeda; a outra é convertida a 1 EUR = 110,265 CVE. Sem preço, os dois valores vêm <code>null</code>.</li>
+        <li><code>booking_url</code> abre a página do serviço; <code>widget_url</code> abre a mesma página para pôr num iframe. Use um destes no botão Reservar.</li>
+        <li><code>location</code> e <code>stops[].location</code> vêm <code>null</code> quando o ponto não está preenchido.</li>
+        <li><code>price.unit</code>: <code>per_person</code>, <code>per_night</code>, <code>per_day</code>, <code>per_hour</code> ou <code>per_session</code>.</li>
+        <li><code>availability</code> diz se a rota de disponibilidade funciona para este serviço.</li>
+      </ul>
+      <ul class="en">
+        <li><code>price</code>: the operator picks the currency; the other one is converted at 1 EUR = 110.265 CVE. With no price, both values are <code>null</code>.</li>
+        <li><code>booking_url</code> opens the service page; <code>widget_url</code> opens the same page for an iframe. Use one of them on the Book button.</li>
+        <li><code>location</code> and <code>stops[].location</code> are <code>null</code> when the point is not filled in.</li>
+        <li><code>price.unit</code>: <code>per_person</code>, <code>per_night</code>, <code>per_day</code>, <code>per_hour</code> or <code>per_session</code>.</li>
+        <li><code>availability</code> says whether the availability endpoint works for this service.</li>
+      </ul>
+
+      <div class="route"><span class="method">GET</span><code>/catalog/services/{id}/availability?month=2027-01&amp;pax=2&amp;mode=group</code></div>
+      <p class="pt">Dias com lugar num mês, só para actividades. As mesmas regras da página de reservas: horários, dias bloqueados, férias e lugares já reservados.</p>
+      <p class="en">Days with room in a month, activities only. Same rules as the booking page: time slots, blocked days, holidays and seats already booked.</p>
+      <ul class="pt">
+        <li><code>month</code> (obrigatório): <code>AAAA-MM</code>.</li>
+        <li><code>pax</code>: número de pessoas, 1 por omissão.</li>
+        <li><code>mode</code>: <code>group</code> ou <code>private</code>, um dos valores de <code>modes</code> do serviço. Por omissão, o primeiro.</li>
+      </ul>
+      <ul class="en">
+        <li><code>month</code> (required): <code>YYYY-MM</code>.</li>
+        <li><code>pax</code>: number of people, 1 by default.</li>
+        <li><code>mode</code>: <code>group</code> or <code>private</code>, one of the service's <code>modes</code>. Defaults to the first.</li>
+      </ul>
+<pre><code>{
+  "data": {
+    "month": "2027-01",
+    "days": ["2027-01-03", "2027-01-04", "2027-01-10"]
+  }
+}</code></pre>
+    </section>
+
+    <section id="tipos">
+      <h2 class="pt">Tipos de operador</h2>
+      <h2 class="en">Operator types</h2>
+      <p class="pt">Todos os tipos usam as mesmas rotas. Os campos que não se aplicam vêm vazios (<code>[]</code>) ou <code>null</code>.</p>
+      <p class="en">All types use the same endpoints. Fields that do not apply are empty (<code>[]</code>) or <code>null</code>.</p>
+      <div class="table-wrap">
+        <table class="pt">
+          <thead><tr><th>Tipo</th><th>Serviços</th><th><code>price.unit</code></th><th>Campos próprios</th><th>Disponibilidade</th></tr></thead>
+          <tbody>
+            <tr><td><code>activity</code></td><td>Actividades activas</td><td><code>per_person</code></td><td><code>modes</code>, <code>stops</code>, <code>difficulty</code>, <code>important_info</code></td><td>Sim</td></tr>
+            <tr><td><code>hotel</code></td><td>Quartos activos</td><td><code>per_night</code></td><td><code>amenities</code></td><td>Não (422)</td></tr>
+            <tr><td><code>rentacar</code></td><td>Veículos activos</td><td><code>per_day</code></td><td>-</td><td>Não (422)</td></tr>
+            <tr><td><code>restaurant</code></td><td>Pratos e menus de degustação (as mesas não saem)</td><td><code>per_person</code></td><td><code>menu_category</code></td><td>Não (422)</td></tr>
+          </tbody>
+        </table>
+        <table class="en">
+          <thead><tr><th>Type</th><th>Services</th><th><code>price.unit</code></th><th>Own fields</th><th>Availability</th></tr></thead>
+          <tbody>
+            <tr><td><code>activity</code></td><td>Active activities</td><td><code>per_person</code></td><td><code>modes</code>, <code>stops</code>, <code>difficulty</code>, <code>important_info</code></td><td>Yes</td></tr>
+            <tr><td><code>hotel</code></td><td>Active rooms</td><td><code>per_night</code></td><td><code>amenities</code></td><td>No (422)</td></tr>
+            <tr><td><code>rentacar</code></td><td>Active vehicles</td><td><code>per_day</code></td><td>-</td><td>No (422)</td></tr>
+            <tr><td><code>restaurant</code></td><td>Dishes and tasting menus (tables are not listed)</td><td><code>per_person</code></td><td><code>menu_category</code></td><td>No (422)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="pt">Quando o operador escolheu outra unidade de preço no serviço (por exemplo por hora), <code>price.unit</code> traz essa.</p>
+      <p class="en">When the operator picked another price unit on the service (for example per hour), <code>price.unit</code> carries that one.</p>
+    </section>
+
+    <section id="erros">
+      <h2 class="pt">Erros e limites</h2>
+      <h2 class="en">Errors and limits</h2>
+      <p class="pt">Os erros vêm como <code>{ "error": "...", "code": "..." }</code>. Use o <code>code</code>; o texto de <code>error</code> pode mudar.</p>
+      <p class="en">Errors come as <code>{ "error": "...", "code": "..." }</code>. Use the <code>code</code>; the <code>error</code> text may change.</p>
+      <div class="table-wrap">
+        <table class="pt">
+          <thead><tr><th>Estado</th><th><code>code</code></th><th>Quando</th></tr></thead>
+          <tbody>
+            <tr><td>401</td><td><code>INVALID_KEY</code></td><td>Sem chave, chave errada ou apagada.</td></tr>
+            <tr><td>402</td><td><code>PLAN_INACTIVE</code></td><td>A subscrição do operador está parada.</td></tr>
+            <tr><td>403</td><td><code>PLAN_REQUIRED</code></td><td>O operador não está nos planos Pro ou Business.</td></tr>
+            <tr><td>404</td><td><code>NOT_FOUND</code></td><td>Serviço inexistente, inactivo ou de outro operador; operador com o perfil por completar.</td></tr>
+            <tr><td>400</td><td><code>INVALID_MONTH</code>, <code>INVALID_MODE</code></td><td><code>month</code> fora do formato ou <code>mode</code> que o serviço não tem.</td></tr>
+            <tr><td>422</td><td><code>AVAILABILITY_NOT_SUPPORTED</code></td><td>Disponibilidade pedida a um operador que não é de actividades.</td></tr>
+            <tr><td>429</td><td><code>RATE_LIMITED</code></td><td>Mais de 120 pedidos por minuto com a mesma chave, ou mais de 30 pedidos com chave errada por minuto do mesmo endereço (uma chave certa vinda desse endereço continua a funcionar).</td></tr>
+          </tbody>
+        </table>
+        <table class="en">
+          <thead><tr><th>Status</th><th><code>code</code></th><th>When</th></tr></thead>
+          <tbody>
+            <tr><td>401</td><td><code>INVALID_KEY</code></td><td>No key, wrong key or deleted key.</td></tr>
+            <tr><td>402</td><td><code>PLAN_INACTIVE</code></td><td>The operator's subscription is stopped.</td></tr>
+            <tr><td>403</td><td><code>PLAN_REQUIRED</code></td><td>The operator is not on the Pro or Business plan.</td></tr>
+            <tr><td>404</td><td><code>NOT_FOUND</code></td><td>Service missing, inactive or from another operator; operator profile not complete.</td></tr>
+            <tr><td>400</td><td><code>INVALID_MONTH</code>, <code>INVALID_MODE</code></td><td><code>month</code> in the wrong format or a <code>mode</code> the service does not have.</td></tr>
+            <tr><td>422</td><td><code>AVAILABILITY_NOT_SUPPORTED</code></td><td>Availability asked for an operator that is not an activity operator.</td></tr>
+            <tr><td>429</td><td><code>RATE_LIMITED</code></td><td>More than 120 requests a minute with the same key, or more than 30 wrong-key requests a minute from the same address (a valid key from that address keeps working).</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note pt">Guarde as respostas em cache no servidor do site durante 10 minutos. O site fica rápido e longe do limite, e continua a mostrar os serviços se a API não responder.</div>
+      <div class="note en">Cache responses on the website server for 10 minutes. The site stays fast and far from the limit, and keeps showing services if the API does not answer.</div>
+    </section>
+
+    <section id="php">
+      <h2 class="pt">Exemplo em PHP</h2>
+      <h2 class="en">PHP example</h2>
+      <p class="pt">Lista os serviços com cache de 10 minutos num ficheiro. A chave vem de uma variável de ambiente.</p>
+      <p class="en">Lists services with a 10-minute file cache. The key comes from an environment variable.</p>
+<pre><code>&lt;?php
+$key = getenv('SALDESK_API_KEY');
+$cacheFile = __DIR__ . '/saldesk-services.json';
+
+function saldeskGet(string $path, string $key): ?array {
+    $ch = curl_init('https://api.saldesk.cv/api/v1/catalog' . $path);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER =&gt; true,
+        CURLOPT_HTTPHEADER     =&gt; ['Authorization: Bearer ' . $key],
+        CURLOPT_TIMEOUT        =&gt; 10,
+    ]);
+    $body = curl_exec($ch);
+    $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($status !== 200 || $body === false) return null;
+    return json_decode($body, true)['data'] ?? null;
+}
+
+$fresh = is_file($cacheFile) &amp;&amp; time() - filemtime($cacheFile) &lt; 600;
+$services = $fresh ? json_decode(file_get_contents($cacheFile), true) : saldeskGet('/services', $key);
+
+if ($services !== null &amp;&amp; !$fresh) {
+    file_put_contents($cacheFile, json_encode($services));
+} elseif ($services === null &amp;&amp; is_file($cacheFile)) {
+    // API sem resposta (ou chave errada): usa a ultima copia e so volta a tentar daqui a 10 minutos
+    touch($cacheFile);
+    $services = json_decode(file_get_contents($cacheFile), true);
+}
+$services = $services ?: [];
+
+foreach ($services as $s) {
+    $name = htmlspecialchars($s['name']['pt']);
+    $from = $s['price']['from_eur'];
+    echo "&lt;h3&gt;{$name}&lt;/h3&gt;";
+    if ($from !== null) echo '&lt;p&gt;Desde ' . number_format($from, 2, ',', ' ') . ' EUR&lt;/p&gt;';
+    echo '&lt;a href="' . htmlspecialchars($s['booking_url']) . '"&gt;Reservar&lt;/a&gt;';
+}</code></pre>
+      <p class="pt">Dúvidas: <a href="mailto:hello@saldesk.cv">hello@saldesk.cv</a></p>
+      <p class="en">Questions: <a href="mailto:hello@saldesk.cv">hello@saldesk.cv</a></p>
+    </section>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <p class="pt">&copy; 2026 SalDesk · Desenvolvido por <a href="https://www.wandrtech.cv" target="_blank" rel="noreferrer">Wandr</a></p>
+  <p class="en">&copy; 2026 SalDesk · Built by <a href="https://www.wandrtech.cv" target="_blank" rel="noreferrer">Wandr</a></p>
+</footer>
+
+<script>
+/* ─── LINGUA ─── */
+function setLang(lang) {
+  document.documentElement.setAttribute('data-lang', lang);
+  document.documentElement.setAttribute('lang', lang);
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent === lang.toUpperCase());
+  });
+  localStorage.setItem('sd_lang', lang);
+}
+(function(){
+  const saved = localStorage.getItem('sd_lang');
+  const browser = navigator.language?.slice(0,2).toLowerCase();
+  setLang(saved || (browser === 'en' ? 'en' : 'pt'));
+})();
+</script>
+</body>
+</html>

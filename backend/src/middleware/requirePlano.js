@@ -17,3 +17,4 @@ function requirePlano(minimo) {
 }
 
 module.exports = requirePlano;
+module.exports.NIVEL_PLANO = NIVEL_PLANO;

@@ -20,25 +20,25 @@ const OLD_ROUTES = {
   hotel: [
     '/', '/unidades', '/reservas', '/calendario', '/housekeeping', '/clientes',
     '/colaboradores', '/rh', '/financeiro', '/avaliacoes', '/mensagens', '/mensagens-saldesk',
-    '/marketing', '/analytics', '/vouchers', '/afiliados', '/automacoes', '/fidelidade',
+    '/marketing', '/analytics', '/vouchers', '/afiliados', '/automacoes', '/fidelidade', '/integracoes',
     '/grupos', '/pacotes', '/parcerias', '/editor-pagina', '/definicoes',
   ],
   rentacar: [
     '/', '/unidades', '/reservas', '/calendario', '/manutencao', '/clientes',
     '/colaboradores', '/rh', '/financeiro', '/analytics', '/avaliacoes', '/ocorrencias',
-    '/mensagens', '/mensagens-saldesk', '/marketing', '/automacoes', '/fidelidade',
+    '/mensagens', '/mensagens-saldesk', '/marketing', '/automacoes', '/fidelidade', '/integracoes',
     '/vouchers', '/afiliados', '/grupos', '/pacotes', '/parcerias', '/editor-pagina',
     '/definicoes',
   ],
   restaurant: [
     '/', '/unidades', '/menu-digital', '/pedidos', '/reservas', '/calendario', '/clientes',
     '/colaboradores', '/rh', '/financeiro', '/avaliacoes', '/mensagens', '/mensagens-saldesk',
-    '/marketing', '/analytics', '/automacoes', '/fidelidade', '/vouchers', '/parcerias',
+    '/marketing', '/analytics', '/automacoes', '/fidelidade', '/vouchers', '/parcerias', '/integracoes',
     '/editor-pagina', '/definicoes',
   ],
 };
 
-const COUNTS = { activity: 29, hotel: 23, rentacar: 24, restaurant: 21 };
+const COUNTS = { activity: 29, hotel: 24, rentacar: 25, restaurant: 22 };
 
 function flat(tipo) {
   return getNavSections(tipo).flatMap((s) => s.items);
@@ -49,6 +49,12 @@ function find(tipo, to) {
 }
 
 describe('navConfig', () => {
+  it('integracoes_em_todos_os_tipos_com_o_nome_Integracoes', () => {
+    ['activity', 'hotel', 'rentacar', 'restaurant'].forEach((tipo) => {
+      expect(find(tipo, '/integracoes').labelKey).toBe('nav.integrations');
+    });
+  });
+
   it('rotas por tipo iguais as listas antigas', () => {
     Object.keys(OLD_ROUTES).forEach((tipo) => {
       const novas = flat(tipo).map((i) => i.to);
