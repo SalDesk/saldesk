@@ -237,7 +237,11 @@ async function updateUnit(req, res, next) {
     if (description !== undefined) updates.description = description;
     if (unit_type !== undefined) {
       updates.unit_type = unit_type;
-      updates.category_id = await resolveCategoryId(unit_type);
+      /* o formulario envia sempre o tipo: so recalcular a categoria quando o tipo muda, senao
+         guardar um servico de tipo sem categoria correspondente apagava a categoria posta a mao */
+      const { data: gravado } = await supabaseAdmin
+        .from('units').select('unit_type').eq('id', req.params.id).eq('operator_id', req.operator.id).maybeSingle();
+      if (gravado?.unit_type !== unit_type) updates.category_id = await resolveCategoryId(unit_type);
     }
     if (base_price !== undefined) updates.base_price = Number(base_price);
     if (price_unit !== undefined) updates.price_unit = price_unit || null;
