@@ -104,13 +104,7 @@
       height: 7px;
       border-radius: 50%;
       background: var(--success);
-      animation: pulse 2s ease-in-out infinite;
       flex-shrink: 0;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50%       { opacity: .5; transform: scale(.75); }
     }
 
     .lang-toggle {
@@ -135,7 +129,7 @@
       letter-spacing: .06em;
       color: var(--n500);
       cursor: pointer;
-      transition: all .15s;
+      transition: background-color .15s, color .15s;
     }
     .lang-btn.active { background: var(--ocean-700); color: #fff; }
 
@@ -443,7 +437,7 @@
       font-weight: 500;
       color: var(--n500);
       cursor: pointer;
-      transition: all .15s;
+      transition: background-color .15s, border-color .15s, color .15s;
     }
 
     .filter-btn:hover { border-color: var(--ocean-700); color: var(--ocean-700); }
@@ -698,7 +692,7 @@
       margin: 18px auto 24px;
       position: relative;
       z-index: 2;
-      transition: all .2s;
+      transition: background-color .2s, border-color .2s, box-shadow .2s;
     }
 
     .timeline-item.done .timeline-marker {
@@ -1337,38 +1331,11 @@
     renderOperators();
   }
 
-  /* ─── Counter animation ─── */
-  function animateCount(el, target, duration) {
-    duration = duration || 1600;
-    const start = performance.now();
-    const update = function(time) {
-      const elapsed  = time - start;
-      const progress = Math.min(elapsed / duration, 1);
-      const ease     = 1 - Math.pow(1 - progress, 3);
-      el.textContent = Math.round(ease * target).toLocaleString('pt');
-      if (progress < 1) requestAnimationFrame(update);
-      else el.textContent = target.toLocaleString('pt');
-    };
-    requestAnimationFrame(update);
-  }
-
-  function triggerCounters() {
-    var ids = ['kpi-operators','kpi-reservations','kpi-clients','kpi-islands','kpi-types',
-               'benefit-ota','benefit-direct','benefit-clients'];
-    ids.forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el && el.dataset.count && !el.dataset.animated) {
-        el.dataset.animated = '1';
-        animateCount(el, parseInt(el.dataset.count, 10));
-      }
-    });
-  }
-
   /* ─── Populate KPIs ─── */
   function populateKPIs(data) {
     function set(id, val) {
       var el = document.getElementById(id);
-      if (el) { el.dataset.count = val; }
+      if (el && typeof val === 'number') el.textContent = val.toLocaleString('pt');
     }
     set('kpi-operators',   data.operators_total);
     set('kpi-reservations', data.reservations_total);
@@ -1661,22 +1628,6 @@
     /* Fetch data in parallel */
     await Promise.all([loadImpact(), loadOperators()]);
 
-    /* Set up IntersectionObserver for counter animations */
-    var kpiSec   = document.getElementById('kpi-section');
-    var benSec   = document.querySelector('.section--dark');
-    var observed = new Set();
-
-    var observer = new IntersectionObserver(function(entries) {
-      entries.forEach(function(entry) {
-        if (entry.isIntersecting && !observed.has(entry.target.id)) {
-          observed.add(entry.target.id);
-          triggerCounters();
-        }
-      });
-    }, { threshold: 0.2 });
-
-    if (kpiSec) observer.observe(kpiSec);
-    if (benSec) { benSec.id = benSec.id || 'benefit-section'; observer.observe(benSec); }
   });
 </script>
 
