@@ -74,7 +74,7 @@ describe('Assistente de boas-vindas', () => {
     fireEvent.change(screen.getByPlaceholderText('o-meu-negocio'), { target: { value: 'sal-kite' } });
     proximo('Continue');
 
-    expect(await screen.findByText('All set!')).toBeInTheDocument();
+    expect(await screen.findByText('All set')).toBeInTheDocument();
     expect(screen.getByText('Type')).toBeInTheDocument();
     expect(screen.getAllByText('Hotel / Guesthouse').length).toBeGreaterThan(0);
     expect(portuguesNoEcra(ignorar)).toEqual([]);
@@ -143,7 +143,7 @@ describe('Assistente de boas-vindas', () => {
     expect(screen.getByText('Português')).toBeInTheDocument();
     expect(screen.getByText('Atlantic/Cape Verde (UTC-1)')).toBeInTheDocument();
     proximo('Continuar');
-    await screen.findByText('Tudo pronto!');
+    await screen.findByText('Tudo pronto');
     expect(screen.getByText('Tipo')).toBeInTheDocument();
   });
 });
@@ -152,7 +152,7 @@ describe('Passo de conclusao (Step3Complete)', () => {
   it('segue a lingua e em pt le como antes', () => {
     useUiStore.setState({ lang: 'pt' });
     render(<Step3Complete onContinue={() => {}} />);
-    expect(screen.getByText('Tudo pronto!')).toBeInTheDocument();
+    expect(screen.getByText('Tudo pronto')).toBeInTheDocument();
     expect(screen.getByText('O seu perfil de operador foi criado com sucesso. Comece por adicionar as suas unidades.')).toBeInTheDocument();
     expect(screen.getByText('Ir para o dashboard')).toBeInTheDocument();
     cleanup();

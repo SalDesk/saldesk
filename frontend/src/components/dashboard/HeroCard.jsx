@@ -31,7 +31,7 @@ export default function HeroCard({ receita, variacao, serie, ocupacao, volume, h
   const { linha, area } = caminhos(serie);
 
   return (
-    <section className="rounded-lg bg-gradient-to-br from-ocean-800 to-ocean-600 text-white p-4 md:p-5 grid gap-4 md:grid-cols-[1.3fr_1fr_1fr] md:items-center">
+    <section className="rounded-lg bg-ocean-700 text-white p-4 md:p-5 grid gap-4 md:grid-cols-[1.3fr_1fr_1fr] md:items-center">
       <div className="min-w-0">
         <p className="text-xs font-body text-ocean-100">{t('dashboard.hero.revenue', { month: mesNome })}</p>
         <p className="font-display font-extrabold text-3xl tracking-tight tabular-nums mt-0.5">{euros(receita)}</p>

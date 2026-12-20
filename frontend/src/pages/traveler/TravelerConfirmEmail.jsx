@@ -38,7 +38,7 @@ export default function TravelerConfirmEmail() {
 
   return (
     <TravelerAuthLayout>
-      <div className="bg-white rounded-3xl shadow-xl shadow-ocean-900/10 p-7 text-center space-y-4">
+      <div className="bg-white rounded-3xl border border-n-200 shadow-sm p-7 text-center space-y-4">
         {estado === 'a_confirmar' && (
           <div className="flex flex-col items-center gap-3 py-4">
             <LoadingSpinner />

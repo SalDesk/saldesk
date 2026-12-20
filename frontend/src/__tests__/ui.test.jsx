@@ -595,7 +595,8 @@ describe('Fora da app: Card, Table, Badge, Modal, ConfirmDialog, Toast, EmptySta
     render(<ToastContainer />);
     const aviso = screen.getByRole('status');
     expect(semApp(aviso.className)).toEqual(lista('flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-white text-sm min-w-[280px] max-w-sm bg-green-500 animate-fade-in'));
-    expect(semApp(aviso.firstChild.className)).toEqual(lista('text-base font-bold shrink-0'));
+    expect(semApp(aviso.firstChild.className)).toEqual(lista('shrink-0'));
+    expect(aviso.firstChild.querySelector('svg')).not.toBeNull();
     act(() => { useToastStore.setState({ toasts: [] }); });
   });
 

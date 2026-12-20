@@ -86,7 +86,7 @@ describe('Reviews', () => {
     return !!(screen.getByText(a).compareDocumentPosition(screen.getByText(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
   }
   function estrelas(n) {
-    return screen.getByRole('button', { name: n === 0 ? 'Todas' : `${n}★` });
+    return screen.getByRole('button', { name: n === 0 ? 'Todas' : n === 1 ? '1 estrela' : `${n} estrelas` });
   }
 
   it('o subtítulo e as estatísticas mostram total, média, distribuição, respondidas e públicas', async () => {

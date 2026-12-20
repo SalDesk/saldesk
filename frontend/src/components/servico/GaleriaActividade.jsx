@@ -80,7 +80,7 @@ export default function GaleriaActividade({ images, titulo, lang }) {
   const pequenas = fotos.slice(1, 1 + n);
   const escondidas = fotos.length - 1 - n;
   const rotulo = (i) => (en ? `Open photo ${i + 1} of ${fotos.length}` : `Abrir foto ${i + 1} de ${fotos.length}`);
-  const imagem = 'w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100';
+  const imagem = 'w-full h-full object-cover transition-opacity duration-300 group-hover:opacity-90 motion-reduce:transition-none';
 
   return (
     <div className="relative mt-5">

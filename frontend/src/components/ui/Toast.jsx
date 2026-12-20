@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Check, X, Info } from 'lucide-react';
 import useToastStore from '../../store/toastStore';
 import { useT } from '../../i18n';
 
@@ -8,9 +9,9 @@ import { useT } from '../../i18n';
    notado porque nada usava "info" de forma visivel antes da notificacao
    de mensagens. bg-ocean-700 e a cor de marca ja usada em toda a app. */
 const CONFIG = {
-  success: { bg: 'bg-green-500', icon: '✓', iconApp: 'app:text-turquoise-300' },
-  error:   { bg: 'bg-red-500',   icon: '✕', iconApp: 'app:text-red-300' },
-  info:    { bg: 'bg-ocean-700', icon: 'ℹ', iconApp: 'app:text-ocean-200' }
+  success: { bg: 'bg-green-500', icon: Check, iconApp: 'app:text-turquoise-300' },
+  error:   { bg: 'bg-red-500',   icon: X,     iconApp: 'app:text-red-300' },
+  info:    { bg: 'bg-ocean-700', icon: Info,  iconApp: 'app:text-ocean-200' }
 };
 
 function ToastItem({ toast, onRemove }) {
@@ -20,7 +21,7 @@ function ToastItem({ toast, onRemove }) {
     return () => clearTimeout(timer);
   }, [toast.id, onRemove]);
 
-  const { bg, icon, iconApp } = CONFIG[toast.type] || CONFIG.info;
+  const { bg, icon: Icon, iconApp } = CONFIG[toast.type] || CONFIG.info;
 
   function handleClick() {
     if (toast.onClick) { toast.onClick(); onRemove(toast.id); }
@@ -32,17 +33,17 @@ function ToastItem({ toast, onRemove }) {
       onClick={handleClick}
       className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-white text-sm min-w-[280px] max-w-sm ${bg} app:bg-ocean-900 app:rounded-[14px] animate-fade-in ${toast.onClick ? 'cursor-pointer' : ''}`}
     >
-      <span className={`text-base font-bold shrink-0 ${iconApp}`}>{icon}</span>
+      <span className={`shrink-0 ${iconApp}`}><Icon size={16} strokeWidth={1.5} aria-hidden="true" /></span>
       <span className="flex-1 min-w-0">
         {toast.title && <span className="block font-semibold mb-0.5">{toast.title}</span>}
         <span className="block truncate">{toast.message}</span>
       </span>
       <button
         onClick={(e) => { e.stopPropagation(); onRemove(toast.id); }}
-        className="shrink-0 opacity-60 hover:opacity-100 text-lg leading-none ml-1 app:min-w-11 app:min-h-11"
+        className="shrink-0 opacity-60 hover:opacity-100 transition-opacity ml-1 flex items-center justify-center app:min-w-11 app:min-h-11"
         aria-label={t('common.close')}
       >
-        ×
+        <X size={16} strokeWidth={1.5} aria-hidden="true" />
       </button>
     </div>
   );

@@ -66,7 +66,7 @@ describe('ReviewPage', () => {
 
     fetch.mockReturnValueOnce(resposta({ data: { estado: 'invalido' } }));
     abrir();
-    expect(await screen.findByText('Este link já não está activo. Se já deixou a sua avaliação, obrigado!')).toBeInTheDocument();
+    expect(await screen.findByText('Este link já não está activo. Se já deixou a sua avaliação, obrigado.')).toBeInTheDocument();
     expect(screen.queryByRole('radio')).toBeNull();
   });
 

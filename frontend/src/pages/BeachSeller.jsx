@@ -230,18 +230,18 @@ export default function BeachSeller() {
   return (
     <div className="min-h-screen bg-n-50 flex flex-col">
       {/* Header — fundo a toda a largura, conteudo centrado numa coluna legivel */}
-      <header className="bg-gradient-to-br from-ocean-900 to-ocean-700 shadow-lg rounded-b-3xl md:rounded-none">
+      <header className="bg-ocean-900 shadow-lg rounded-b-3xl md:rounded-none">
         <div className="max-w-6xl mx-auto px-5 md:px-8 lg:px-12 pt-6 pb-6 md:pb-8">
           <div className="flex items-center justify-between mb-5">
             <Logo white size="sm" />
             <div className="flex items-center gap-1">
               <LanguageToggle variant="white" />
               <button onClick={() => navigate('/vendedor/perfil')}
-                className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all">
+                className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 active:scale-95 transition">
                 <User size={18} strokeWidth={1.75} className="text-ocean-200" />
               </button>
               <button onClick={handleLogout}
-                className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all">
+                className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 active:scale-95 transition">
                 <LogOut size={18} strokeWidth={1.75} className="text-ocean-200" />
               </button>
             </div>
@@ -280,7 +280,7 @@ export default function BeachSeller() {
                 {t('beachSeller.todayBookings', { n: todayReservations.length })}
               </p>
             </div>
-            <div className="bg-gradient-to-br from-turquoise-600 to-turquoise-400 rounded-3xl p-4">
+            <div className="bg-turquoise-600 rounded-3xl p-4">
               <Euro size={20} strokeWidth={1.75} className="text-white mb-2" />
               <p className="font-display font-bold text-3xl text-white leading-none">{fmtMoney(totalCurrentMonth)}</p>
               <p className="text-white/80 text-xs font-body font-semibold mt-1.5">{t('beachSeller.commissionMonth')}</p>
@@ -292,7 +292,7 @@ export default function BeachSeller() {
       <div className="max-w-6xl mx-auto w-full px-4 md:px-8 lg:px-12">
         {/* Meta pessoal */}
         {recordCountDay.day ? (
-          <div className="mt-3 bg-gradient-to-r from-turquoise-500 to-turquoise-700 rounded-2xl p-4 text-white">
+          <div className="mt-3 bg-turquoise-600 rounded-2xl p-4 text-white">
             <div className="flex items-center gap-2 mb-2">
               <Trophy size={18} strokeWidth={1.75} />
               <p className="font-display font-bold text-sm">{t('beachSeller.goal.title')}</p>
@@ -314,7 +314,7 @@ export default function BeachSeller() {
             </div>
           </div>
         ) : (
-          <div className="mt-3 bg-gradient-to-r from-turquoise-500 to-turquoise-700 rounded-2xl p-4 text-white flex items-center gap-3">
+          <div className="mt-3 bg-turquoise-600 rounded-2xl p-4 text-white flex items-center gap-3">
             <Trophy size={20} strokeWidth={1.75} className="shrink-0" />
             <p className="text-sm font-body font-semibold">{t('beachSeller.goal.noSales')}</p>
           </div>
@@ -374,7 +374,7 @@ export default function BeachSeller() {
                     const y = v.month === 0 ? v.year - 1 : v.year;
                     return { year: y, month: m };
                   })}
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition-all"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition"
                   aria-label={t('beachSeller.prevMonth')}
                 >
                   <ChevronLeft size={18} strokeWidth={2} />
@@ -390,7 +390,7 @@ export default function BeachSeller() {
                     const y = v.month === 11 ? v.year + 1 : v.year;
                     return { year: y, month: m };
                   })}
-                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition ${
                     isReservCurrentMonth ? 'text-n-300 opacity-30 cursor-not-allowed' : 'text-n-500 hover:bg-n-100 active:scale-95'
                   }`}
                   aria-label={t('beachSeller.nextMonth')}
@@ -487,7 +487,7 @@ export default function BeachSeller() {
                   const y = v.month === 0 ? v.year - 1 : v.year;
                   return { year: y, month: m };
                 })}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition-all"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition"
                 aria-label={t('beachSeller.prevMonth')}
               >
                 <ChevronLeft size={18} strokeWidth={2} />
@@ -503,7 +503,7 @@ export default function BeachSeller() {
                   const y = v.month === 11 ? v.year + 1 : v.year;
                   return { year: y, month: m };
                 })}
-                className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+                className={`w-9 h-9 rounded-full flex items-center justify-center transition ${
                   isCurrentMonth ? 'text-n-300 opacity-30 cursor-not-allowed' : 'text-n-500 hover:bg-n-100 active:scale-95'
                 }`}
                 aria-label={t('beachSeller.nextMonth')}
@@ -585,7 +585,7 @@ export default function BeachSeller() {
       <div className="md:hidden fixed bottom-0 inset-x-0 z-20 px-4 pb-5 pt-6 bg-gradient-to-t from-n-50 via-n-50/90 to-transparent">
         <button
           onClick={() => navigate('/vendedor/nova-reserva')}
-          className="w-full h-16 bg-sand-500 text-ocean-900 rounded-full font-display font-bold text-lg flex items-center justify-center gap-2 shadow-2xl shadow-sand-500/30 active:scale-95 transition-all hover:bg-sand-600">
+          className="w-full h-16 bg-sand-500 text-ocean-900 rounded-full font-display font-bold text-lg flex items-center justify-center gap-2 shadow-md active:scale-95 transition hover:bg-sand-600">
           <Plus size={24} strokeWidth={2.5} />
           {t('beachSeller.newBooking')}
         </button>
@@ -612,7 +612,7 @@ export default function BeachSeller() {
                 </button>
               </div>
 
-              <div className="bg-gradient-to-br from-ocean-700 to-turquoise-600 rounded-2xl p-5 text-white">
+              <div className="bg-ocean-700 rounded-2xl p-5 text-white">
                 <p className="text-sm opacity-80">{rotuloDiaMes(TODAY, t)}</p>
                 <div className="flex items-center gap-6 mt-3">
                   <div>
@@ -655,7 +655,7 @@ export default function BeachSeller() {
                 )}`}
                 target="_blank"
                 rel="noreferrer"
-                className="w-full h-14 bg-[#25D366] text-white rounded-2xl font-display font-bold flex items-center justify-center gap-2 active:scale-[0.99] transition-all"
+                className="w-full h-14 bg-[#25D366] text-white rounded-2xl font-display font-bold flex items-center justify-center gap-2 active:scale-[0.99] transition"
               >
                 <MessageCircle size={18} strokeWidth={1.75} />
                 {t('beachSeller.shift.share')}

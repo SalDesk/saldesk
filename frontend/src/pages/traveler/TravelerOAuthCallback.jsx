@@ -52,7 +52,7 @@ export default function TravelerOAuthCallback() {
 
   return (
     <TravelerAuthLayout>
-      <div className="bg-white rounded-3xl shadow-xl shadow-ocean-900/10 p-8 text-center space-y-4">
+      <div className="bg-white rounded-3xl border border-n-200 shadow-sm p-8 text-center space-y-4">
         <div className="flex justify-center"><Logo size="lg" dark /></div>
         {error ? (
           <>

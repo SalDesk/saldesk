@@ -78,7 +78,7 @@ export default function QrCodeTab({ slug, units, bookingLink }) {
           <div className="flex items-center gap-2 flex-wrap">
             {QR_COLORS.map(c => (
               <button key={c} type="button" aria-label={t('marketingPage.qr.colorNamed', { color: c })} aria-pressed={qrColor === c} onClick={() => setQrColor(c)}
-                className={`w-11 h-11 md:w-7 md:h-7 rounded-sm border-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500 ${qrColor === c ? 'border-n-700 scale-110' : 'border-transparent hover:scale-105'}`}
+                className={`w-11 h-11 md:w-7 md:h-7 rounded-sm border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500 ${qrColor === c ? 'border-n-700' : 'border-transparent hover:border-n-300'}`}
                 style={{ backgroundColor: c }} />
             ))}
             <input type="color" aria-label={t('marketingPage.qr.customColor')} value={qrColor} onChange={e => setQrColor(e.target.value)}

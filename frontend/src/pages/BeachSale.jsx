@@ -52,14 +52,14 @@ function Counter({ value, min = 0, max = 99, onChange, label }) {
         <button
           type="button" onClick={() => onChange(Math.max(min, value - 1))}
           disabled={value <= min}
-          className="w-12 h-12 rounded-full border-2 border-n-200 flex items-center justify-center text-n-700 hover:border-turquoise-500 hover:text-turquoise-600 disabled:opacity-30 disabled:cursor-not-allowed active:scale-95 transition-all">
+          className="w-12 h-12 rounded-full border-2 border-n-200 flex items-center justify-center text-n-700 hover:border-turquoise-500 hover:text-turquoise-600 disabled:opacity-30 disabled:cursor-not-allowed active:scale-95 transition">
           <Minus size={18} strokeWidth={2} />
         </button>
         <span className="font-display font-bold text-xl text-n-900 w-8 text-center">{value}</span>
         <button
           type="button" onClick={() => onChange(Math.min(max, value + 1))}
           disabled={value >= max}
-          className="w-12 h-12 rounded-full bg-turquoise-500 text-white flex items-center justify-center hover:bg-turquoise-600 disabled:opacity-30 disabled:cursor-not-allowed active:scale-95 transition-all">
+          className="w-12 h-12 rounded-full bg-turquoise-500 text-white flex items-center justify-center hover:bg-turquoise-600 disabled:opacity-30 disabled:cursor-not-allowed active:scale-95 transition">
           <Plus size={18} strokeWidth={2} />
         </button>
       </div>
@@ -242,7 +242,7 @@ export default function BeachSale() {
   return (
     <div className="min-h-screen bg-n-50 flex flex-col max-w-md md:max-w-2xl lg:max-w-3xl xl:max-w-4xl mx-auto">
       {/* Header */}
-      <header className="bg-gradient-to-br from-ocean-900 to-ocean-700 px-4 py-4 flex items-center gap-3 sticky top-0 z-10 rounded-b-3xl shadow-md">
+      <header className="bg-ocean-900 px-4 py-4 flex items-center gap-3 sticky top-0 z-10 rounded-b-3xl shadow-md">
         {step < 4 && (
           <button
             onClick={() => step > 1 ? setStep(s => s - 1) : navigate('/vendedor')}
@@ -299,7 +299,7 @@ export default function BeachSale() {
                       onClick={() => {
                         setSelectedTour(tour); setSelectedOptionId(maisBarata?.id ?? null); setVehiclesReq(null); setStep(2);
                       }}
-                      className="bg-white rounded-2xl border-2 border-n-200 shadow-sm p-4 flex items-center gap-4 text-left active:scale-[0.99] transition-all hover:border-turquoise-400">
+                      className="bg-white rounded-2xl border-2 border-n-200 shadow-sm p-4 flex items-center gap-4 text-left active:scale-[0.99] transition hover:border-turquoise-400">
                       {tour.images?.[0] ? (
                         <img src={tour.images[0]} alt={tour.name}
                           className="w-16 h-16 rounded-2xl object-cover shrink-0"
@@ -369,7 +369,7 @@ export default function BeachSale() {
                       <button
                         key={o.id} type="button" aria-pressed={activa}
                         onClick={() => { setSelectedOptionId(o.id); setVehiclesReq(null); }}
-                        className={`px-4 py-3 rounded-2xl border-2 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] ${
+                        className={`px-4 py-3 rounded-2xl border-2 flex items-center justify-between gap-3 text-left transition active:scale-[0.99] ${
                           activa
                             ? 'bg-turquoise-500 border-turquoise-500 text-white'
                             : 'bg-white border-n-200 text-n-800 hover:border-turquoise-300'
@@ -399,7 +399,7 @@ export default function BeachSale() {
                       const y = v.month === 0 ? v.year - 1 : v.year;
                       return { year: y, month: m };
                     })}
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition-all"
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition"
                     aria-label={t('beachSeller.prevMonth')}
                   >
                     <ChevronLeft size={18} strokeWidth={2} />
@@ -414,7 +414,7 @@ export default function BeachSale() {
                       const y = v.month === 11 ? v.year + 1 : v.year;
                       return { year: y, month: m };
                     })}
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition-all"
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition"
                     aria-label={t('beachSeller.nextMonth')}
                   >
                     <ChevronRight size={18} strokeWidth={2} />
@@ -446,7 +446,7 @@ export default function BeachSale() {
                             type="button"
                             disabled={isPast}
                             onClick={() => setSelectedDate(d)}
-                            className={`aspect-square rounded-lg flex items-center justify-center text-sm font-body font-semibold transition-all active:scale-95 ${
+                            className={`aspect-square rounded-lg flex items-center justify-center text-sm font-body font-semibold transition active:scale-95 ${
                               isSel
                                 ? 'bg-turquoise-500 text-white'
                                 : isPast
@@ -474,7 +474,7 @@ export default function BeachSale() {
               <div className="grid grid-cols-3 gap-2">
                 {timeSlots.map(slot => (
                   <button key={slot} onClick={() => setSelectedTime(slot)}
-                    className={`py-3 rounded-2xl border-2 font-display font-semibold text-base transition-all active:scale-95 ${
+                    className={`py-3 rounded-2xl border-2 font-display font-semibold text-base transition active:scale-95 ${
                       selectedTime === slot
                         ? 'bg-turquoise-500 border-turquoise-500 text-white'
                         : 'bg-white border-n-200 text-n-700 hover:border-turquoise-300'
@@ -509,7 +509,7 @@ export default function BeachSale() {
             </div>
 
             {/* Total */}
-            <div className="bg-gradient-to-br from-ocean-700 to-turquoise-600 rounded-2xl px-5 py-4 flex items-center justify-between text-white">
+            <div className="bg-ocean-700 rounded-2xl px-5 py-4 flex items-center justify-between text-white">
               <div>
                 <p className="text-white/70 text-xs font-mono uppercase tracking-wide">{t('beachSeller.sale.total')}</p>
                 <p className="font-display font-bold text-2xl mt-0.5">{eur(totalPrice)}</p>
@@ -545,7 +545,7 @@ export default function BeachSale() {
                 }
                 setError(''); setStep(3);
               }}
-              className="w-full h-16 bg-gradient-to-r from-ocean-700 to-turquoise-600 text-white rounded-2xl font-display font-bold text-lg flex items-center justify-center gap-2 active:scale-[0.99] transition-all hover:opacity-90">
+              className="w-full h-16 bg-ocean-700 text-white rounded-2xl font-display font-bold text-lg flex items-center justify-center gap-2 active:scale-[0.99] transition hover:opacity-90">
               {t('beachSeller.sale.next')}
               <ChevronRight size={20} strokeWidth={2} />
             </button>
@@ -653,7 +653,7 @@ export default function BeachSale() {
             <button
               onClick={handleConfirm}
               disabled={saving || !clientName.trim()}
-              className="w-full h-16 bg-sand-500 text-ocean-900 rounded-full font-display font-bold text-lg flex items-center justify-center gap-2 active:scale-[0.99] transition-all hover:bg-sand-600 disabled:opacity-50 disabled:cursor-not-allowed">
+              className="w-full h-16 bg-sand-500 text-ocean-900 rounded-full font-display font-bold text-lg flex items-center justify-center gap-2 active:scale-[0.99] transition hover:bg-sand-600 disabled:opacity-50 disabled:cursor-not-allowed">
               {saving ? (
                 <span className="w-6 h-6 border-3 border-ocean-900/30 border-t-ocean-900 rounded-full animate-spin" />
               ) : (
@@ -678,7 +678,7 @@ export default function BeachSale() {
             </div>
 
             {/* Commission earned */}
-            <div className="bg-gradient-to-br from-ocean-700 to-turquoise-600 rounded-3xl px-8 py-5 w-full">
+            <div className="bg-ocean-700 rounded-3xl px-8 py-5 w-full">
               <p className="text-white/70 text-sm font-body">{t('beachSeller.sale.earned')}</p>
               <p className="font-display font-bold text-4xl text-white mt-1">{eur(successData.commission)}</p>
               <p className="text-white/70 text-xs mt-1">{t('beachSeller.sale.pctOf', { pct: commPct, amount: eur(successData.total) })}</p>
@@ -706,12 +706,12 @@ export default function BeachSale() {
             <div className="flex flex-col gap-3 w-full">
               <button
                 onClick={resetForm}
-                className="w-full h-16 bg-sand-500 text-ocean-900 rounded-full font-display font-bold text-lg active:scale-[0.99] transition-all hover:bg-sand-600">
+                className="w-full h-16 bg-sand-500 text-ocean-900 rounded-full font-display font-bold text-lg active:scale-[0.99] transition hover:bg-sand-600">
                 {t('beachSeller.newBooking')}
               </button>
               <button
                 onClick={() => navigate('/vendedor')}
-                className="w-full h-12 bg-white border-2 border-n-200 text-n-700 rounded-2xl font-body font-semibold text-sm active:scale-[0.99] transition-all hover:border-turquoise-300">
+                className="w-full h-12 bg-white border-2 border-n-200 text-n-700 rounded-2xl font-body font-semibold text-sm active:scale-[0.99] transition hover:border-turquoise-300">
                 {t('beachSeller.sale.viewMine')}
               </button>
               {successData.clientPhone && (
@@ -722,7 +722,7 @@ export default function BeachSale() {
                   )}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full h-12 bg-[#25D366] text-white rounded-2xl font-body font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all hover:bg-[#1FB855]"
+                  className="w-full h-12 bg-[#25D366] text-white rounded-2xl font-body font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition hover:bg-[#1FB855]"
                 >
                   <MessageCircle size={18} strokeWidth={1.75} />
                   {t('beachSeller.sale.sendWhatsapp')}

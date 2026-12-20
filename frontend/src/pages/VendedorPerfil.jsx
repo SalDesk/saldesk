@@ -87,7 +87,7 @@ export default function VendedorPerfil() {
   return (
     <div className="min-h-screen bg-n-50 flex flex-col max-w-md md:max-w-2xl lg:max-w-3xl xl:max-w-4xl mx-auto">
       {/* Header */}
-      <header className="bg-gradient-to-br from-ocean-900 to-ocean-700 px-4 py-4 flex items-center gap-3 sticky top-0 z-10 rounded-b-3xl shadow-md">
+      <header className="bg-ocean-900 px-4 py-4 flex items-center gap-3 sticky top-0 z-10 rounded-b-3xl shadow-md">
         <button
           onClick={() => navigate('/vendedor')}
           className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-colors shrink-0">
@@ -114,7 +114,7 @@ export default function VendedorPerfil() {
                     : <Camera size={32} strokeWidth={1.5} className="text-turquoise-400" />}
                 </div>
                 <button type="button" onClick={() => fileRef.current?.click()}
-                  className="absolute -bottom-1 -right-1 w-9 h-9 bg-sand-500 text-ocean-900 rounded-full flex items-center justify-center shadow-md hover:bg-sand-600 active:scale-95 transition-all">
+                  className="absolute -bottom-1 -right-1 w-9 h-9 bg-sand-500 text-ocean-900 rounded-full flex items-center justify-center shadow-md hover:bg-sand-600 active:scale-95 transition">
                   <Upload size={15} strokeWidth={2} />
                 </button>
                 <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
@@ -164,7 +164,7 @@ export default function VendedorPerfil() {
             <button
               onClick={handleChangePassword}
               disabled={sendingReset}
-              className="w-full h-14 bg-white border-2 border-n-200 text-n-700 rounded-2xl font-body font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all hover:border-turquoise-300 disabled:opacity-50">
+              className="w-full h-14 bg-white border-2 border-n-200 text-n-700 rounded-2xl font-body font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition hover:border-turquoise-300 disabled:opacity-50">
               <Lock size={16} strokeWidth={1.75} />
               {sendingReset ? t('beachSeller.profile.sending') : t('beachSeller.profile.changePassword')}
             </button>
@@ -173,7 +173,7 @@ export default function VendedorPerfil() {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="w-full h-16 bg-sand-500 text-ocean-900 rounded-full font-display font-bold text-lg flex items-center justify-center gap-2 active:scale-[0.99] transition-all hover:bg-sand-600 disabled:opacity-50">
+              className="w-full h-16 bg-sand-500 text-ocean-900 rounded-full font-display font-bold text-lg flex items-center justify-center gap-2 active:scale-[0.99] transition hover:bg-sand-600 disabled:opacity-50">
               {saving ? (
                 <span className="w-6 h-6 border-3 border-ocean-900/30 border-t-ocean-900 rounded-full animate-spin" />
               ) : (

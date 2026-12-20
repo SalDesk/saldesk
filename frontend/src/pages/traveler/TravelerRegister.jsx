@@ -52,7 +52,7 @@ export default function TravelerRegister() {
 
   return (
     <TravelerAuthLayout>
-      <div className="bg-white rounded-3xl shadow-xl shadow-ocean-900/10 p-7">
+      <div className="bg-white rounded-3xl border border-n-200 shadow-sm p-7">
         <p className="text-[11px] font-mono uppercase tracking-wider text-ocean-500 mb-2">Conta de viajante</p>
         <h1 className="font-display font-bold text-xl text-n-900 mb-1">Criar conta</h1>
         <p className="text-xs font-body text-n-500 mb-5">

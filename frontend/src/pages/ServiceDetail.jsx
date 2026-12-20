@@ -260,7 +260,7 @@ function StarRating({ rating, size = 13 }) {
    galeria da pagina de actividade. */
 
 /* ── Modal shell ─────────────────────────────────── */
-const IN  = 'w-full border border-n-300 rounded-xl px-4 py-2.5 font-body text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 bg-white transition-all disabled:bg-n-50 disabled:text-n-500 disabled:cursor-not-allowed';
+const IN  = 'w-full border border-n-300 rounded-xl px-4 py-2.5 font-body text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 bg-white transition disabled:bg-n-50 disabled:text-n-500 disabled:cursor-not-allowed';
 const LB  = 'block text-xs font-body font-semibold text-n-600 mb-1.5';
 const SH  = 'font-display font-semibold text-n-900 text-sm mb-4';
 const SEL = IN + ' appearance-none cursor-pointer';
@@ -270,9 +270,9 @@ function Cnt({ label, val, set, min=0, max=20 }) {
     <div>
       <label className={LB}>{label}</label>
       <div className="flex items-center gap-3">
-        <button type="button" onClick={()=>set(Math.max(min,val-1))} className="w-9 h-9 rounded-full border border-n-300 flex items-center justify-center text-n-500 hover:border-brand-700 hover:text-brand-700 transition-all select-none text-xl font-light leading-none">−</button>
+        <button type="button" onClick={()=>set(Math.max(min,val-1))} className="w-9 h-9 rounded-full border border-n-300 flex items-center justify-center text-n-500 hover:border-brand-700 hover:text-brand-700 transition-colors select-none text-xl font-light leading-none">−</button>
         <span className="flex-1 text-center font-display font-bold text-n-900 text-lg tabular-nums">{val}</span>
-        <button type="button" onClick={()=>set(Math.min(max,val+1))} className="w-9 h-9 rounded-full border border-n-300 flex items-center justify-center text-n-500 hover:border-brand-700 hover:text-brand-700 transition-all select-none text-xl font-light leading-none">+</button>
+        <button type="button" onClick={()=>set(Math.min(max,val+1))} className="w-9 h-9 rounded-full border border-n-300 flex items-center justify-center text-n-500 hover:border-brand-700 hover:text-brand-700 transition-colors select-none text-xl font-light leading-none">+</button>
       </div>
     </div>
   );
@@ -325,7 +325,7 @@ function PO({ lang, v, set, soNoLocal = false, metodos }) {
     <div className="space-y-2.5">
       {options.map(o=>(
         <button key={o.k} type="button" onClick={()=>set(o.k)}
-          className={`w-full text-left p-3.5 rounded-xl border-2 transition-all ${v===o.k?'border-brand-700 bg-brand-50':'border-n-200 hover:border-n-300'}`}>
+          className={`w-full text-left p-3.5 rounded-xl border-2 transition-colors ${v===o.k?'border-brand-700 bg-brand-50':'border-n-200 hover:border-n-300'}`}>
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className={`text-sm font-body font-semibold ${v===o.k?'text-brand-700':'text-n-800'}`}>{o.l}</p>
@@ -381,7 +381,7 @@ export function BS({ resId, lang, type, confirmed, onClose }) {
           : (lang==='en'?'You will receive a confirmation email shortly. The operator will confirm within 24h.':'Receberá um email de confirmação em breve. O operador confirmará a sua reserva em 24h.')}
       </p>
       {resId&&<div className="bg-n-50 border border-n-200 rounded-xl px-4 py-3 inline-block mb-6"><p className="text-xs text-n-400 font-body mb-1">{lang==='en'?'Booking reference':'Referência da reserva'}</p><p className="font-mono font-bold text-n-800 text-sm tracking-widest">{resId.slice(0,8).toUpperCase()}</p></div>}
-      <button onClick={onClose} className="border-2 border-n-200 text-n-700 font-body font-semibold py-3 px-8 rounded-xl hover:border-brand-700 hover:text-brand-700 transition-all">{lang==='en'?'Close':'Fechar'}</button>
+      <button onClick={onClose} className="border-2 border-n-200 text-n-700 font-body font-semibold py-3 px-8 rounded-xl hover:border-brand-700 hover:text-brand-700 transition-colors">{lang==='en'?'Close':'Fechar'}</button>
     </div>
   );
 }
@@ -400,9 +400,9 @@ function MS({ icon, title, step, lang, onClose, children, onPrev, onNext, nextLa
                   <p className="text-xs font-body text-n-400 mt-0.5">{lang==='en'?`Step ${step} of 3`:`Passo ${step} de 3`}</p>
                 </div>
               </div>
-              <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full text-n-400 hover:text-n-700 hover:bg-n-100 transition-all flex-shrink-0"><X size={16} strokeWidth={2.5}/></button>
+              <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full text-n-400 hover:text-n-700 hover:bg-n-100 transition-colors flex-shrink-0"><X size={16} strokeWidth={2.5}/></button>
             </div>
-            <div className="flex gap-1.5">{[1,2,3].map(s=><div key={s} className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${s<=step?'bg-brand-700':'bg-n-200'}`}/>)}</div>
+            <div className="flex gap-1.5">{[1,2,3].map(s=><div key={s} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${s<=step?'bg-brand-700':'bg-n-200'}`}/>)}</div>
           </div>
         )}
         <div className="flex-1 overflow-y-auto">{children}</div>
@@ -410,9 +410,9 @@ function MS({ icon, title, step, lang, onClose, children, onPrev, onNext, nextLa
           <div className="flex-shrink-0 px-5 py-4 border-t border-n-100">
             {err&&<p className="text-xs text-red-600 font-body text-center mb-3 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
             <div className="flex gap-3">
-              {step>1&&<button type="button" onClick={onPrev} className="flex-1 border-2 border-n-200 text-n-700 font-body font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-1.5 hover:border-brand-700 hover:text-brand-700 transition-all"><ChevronLeft size={15} strokeWidth={2.5}/>{lang==='en'?'Back':'Anterior'}</button>}
+              {step>1&&<button type="button" onClick={onPrev} className="flex-1 border-2 border-n-200 text-n-700 font-body font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-1.5 hover:border-brand-700 hover:text-brand-700 transition-colors"><ChevronLeft size={15} strokeWidth={2.5}/>{lang==='en'?'Back':'Anterior'}</button>}
               {!hideNext&&<button type="button" onClick={onNext} disabled={nextDis||sub}
-                className={`font-body font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed bg-brand-700 text-white hover:bg-brand-500 ${step===1?'w-full':'flex-[2]'}`}>
+                className={`font-body font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-brand-700 text-white hover:bg-brand-500 ${step===1?'w-full':'flex-[2]'}`}>
                 {sub?<><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"/>{lang==='en'?'Please wait...':'A aguardar...'}</>:<>{nextLabel}<ArrowRight size={15} strokeWidth={2.5}/></>}
               </button>}
             </div>
@@ -491,8 +491,8 @@ function VoucherField({ slug, unitId, amount, lang, onApplied }) {
           onChange={e => { setCode(e.target.value); if (result) setResult(null); }}
           placeholder="Ex: VERAO2025" disabled={result?.ok} />
         {result?.ok
-          ? <button type="button" onClick={clear} className="px-4 rounded-xl border-2 border-n-200 text-n-600 text-xs font-body font-semibold hover:border-red-300 hover:text-red-600 transition-all">{lang === 'en' ? 'Remove' : 'Remover'}</button>
-          : <button type="button" onClick={apply} disabled={checking || !code.trim()} className="px-4 rounded-xl bg-brand-700 text-white text-xs font-body font-semibold disabled:opacity-40 hover:bg-brand-500 transition-all">{checking ? '...' : (lang === 'en' ? 'Apply' : 'Aplicar')}</button>}
+          ? <button type="button" onClick={clear} className="px-4 rounded-xl border-2 border-n-200 text-n-600 text-xs font-body font-semibold hover:border-red-300 hover:text-red-600 transition-colors">{lang === 'en' ? 'Remove' : 'Remover'}</button>
+          : <button type="button" onClick={apply} disabled={checking || !code.trim()} className="px-4 rounded-xl bg-brand-700 text-white text-xs font-body font-semibold disabled:opacity-40 hover:bg-brand-500 transition-colors">{checking ? '...' : (lang === 'en' ? 'Apply' : 'Aplicar')}</button>}
       </div>
       {result?.ok && <p className="text-xs font-body font-semibold text-green-700 mt-1.5">{lang === 'en' ? `Discount applied: -€${result.discount.toFixed(2)}` : `Desconto aplicado: -€${result.discount.toFixed(2)}`}</p>}
       {result && !result.ok && <p className="text-xs font-body text-red-600 mt-1.5">{result.error}</p>}
@@ -796,11 +796,11 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
         {hasPerPerson&&hasPrivate&&(
           <div className="flex gap-1 p-1 bg-n-100 rounded-xl">
             <button type="button" onClick={()=>setBookingMode('per_person')}
-              className={`flex-1 text-xs font-body font-semibold py-2 rounded-lg transition-all ${bookingMode==='per_person'?'bg-white text-brand-700 shadow-sm':'text-n-500'}`}>
+              className={`flex-1 text-xs font-body font-semibold py-2 rounded-lg transition ${bookingMode==='per_person'?'bg-white text-brand-700 shadow-sm':'text-n-500'}`}>
               {lang==='en'?'Per person':'Por pessoa'}
             </button>
             <button type="button" onClick={()=>setBookingMode('private')}
-              className={`flex-1 text-xs font-body font-semibold py-2 rounded-lg transition-all ${bookingMode==='private'?'bg-white text-brand-700 shadow-sm':'text-n-500'}`}>
+              className={`flex-1 text-xs font-body font-semibold py-2 rounded-lg transition ${bookingMode==='private'?'bg-white text-brand-700 shadow-sm':'text-n-500'}`}>
               {lang==='en'?'Private / group':'Privado / grupo'}
             </button>
           </div>
@@ -897,13 +897,13 @@ function RentACarModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
         <AvisoCotacaoEstadia cot={cot} lang={lang}/>
       </div>
       :step===2?<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Driver details':'Dados do condutor'}</p><GF d={drv} set={sd} lang={lang} emailLocked={!!traveler}><div className="grid grid-cols-2 gap-3"><div><label className={LB}>{lang==='en'?'Licence no.':'Nº carta'} *</label><input className={IN} value={drv.license} onChange={e=>sd(d=>({...d,license:e.target.value}))} required placeholder="PT-123456"/></div><div><label className={LB}>{lang==='en'?'Issuing country':'País emissor'}</label><input className={IN} value={drv.licCountry} onChange={e=>sd(d=>({...d,licCountry:e.target.value}))} placeholder="Portugal"/></div></div><div><label className={LB}>{lang==='en'?'Driver age':'Idade do condutor'}</label><input className={IN} type="number" min={18} max={99} value={drv.age} onChange={e=>sd(d=>({...d,age:e.target.value}))} placeholder="28"/></div></GF>
-        <div><p className="text-xs font-body font-bold text-n-700 mb-3">{lang==='en'?'Extras (optional)':'Extras (opcional)'}</p><div className="grid grid-cols-2 gap-2.5">{CAR_EXTRAS.map(e=><button key={e.k} type="button" onClick={()=>sex(x=>({...x,[e.k]:!x[e.k]}))} className={`p-3 rounded-xl border-2 text-left transition-all ${ext[e.k]?'border-brand-700 bg-brand-50':'border-n-200 hover:border-n-300'}`}><div className="flex items-center gap-2"><div className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-all ${ext[e.k]?'border-brand-700 bg-brand-700':'border-n-300'}`}>{ext[e.k]&&<Check size={10} strokeWidth={3} className="text-white"/>}</div><span className={`text-xs font-body font-semibold ${ext[e.k]?'text-brand-700':'text-n-700'}`}>{lang==='en'?e.en:e.pt}</span></div></button>)}</div></div>
+        <div><p className="text-xs font-body font-bold text-n-700 mb-3">{lang==='en'?'Extras (optional)':'Extras (opcional)'}</p><div className="grid grid-cols-2 gap-2.5">{CAR_EXTRAS.map(e=><button key={e.k} type="button" onClick={()=>sex(x=>({...x,[e.k]:!x[e.k]}))} className={`p-3 rounded-xl border-2 text-left transition-colors ${ext[e.k]?'border-brand-700 bg-brand-50':'border-n-200 hover:border-n-300'}`}><div className="flex items-center gap-2"><div className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${ext[e.k]?'border-brand-700 bg-brand-700':'border-n-300'}`}>{ext[e.k]&&<Check size={10} strokeWidth={3} className="text-white"/>}</div><span className={`text-xs font-body font-semibold ${ext[e.k]?'text-brand-700':'text-n-700'}`}>{lang==='en'?e.en:e.pt}</span></div></button>)}</div></div>
         {isExecutivo&&chauffeurRate>0&&(
           <div>
-            <button type="button" onClick={()=>setDriverIncluded(v=>!v)} className={`w-full p-3 rounded-xl border-2 text-left transition-all ${driverIncluded?'border-brand-700 bg-brand-50':'border-n-200 hover:border-n-300'}`}>
+            <button type="button" onClick={()=>setDriverIncluded(v=>!v)} className={`w-full p-3 rounded-xl border-2 text-left transition-colors ${driverIncluded?'border-brand-700 bg-brand-50':'border-n-200 hover:border-n-300'}`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <div className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-all ${driverIncluded?'border-brand-700 bg-brand-700':'border-n-300'}`}>{driverIncluded&&<Check size={10} strokeWidth={3} className="text-white"/>}</div>
+                  <div className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${driverIncluded?'border-brand-700 bg-brand-700':'border-n-300'}`}>{driverIncluded&&<Check size={10} strokeWidth={3} className="text-white"/>}</div>
                   <span className={`text-xs font-body font-semibold ${driverIncluded?'text-brand-700':'text-n-700'}`}>{lang==='en'?'Chauffeur included':'Motorista incluído'}</span>
                 </div>
                 <span className="text-xs font-mono text-n-500">+{fmtPrice(chauffeurRate,'day',op.currency||'EUR','EUR',lang)}</span>
@@ -952,7 +952,7 @@ function HeroGallery({ images, unitName, onOpen }) {
         {/* Main photo */}
         <div className="col-span-4 md:col-span-2 row-span-2 relative overflow-hidden rounded-none md:rounded-l-2xl cursor-pointer group"
           onClick={() => onOpen(0)}>
-          <img src={main} alt={unitName} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"/>
+          <img src={main} alt={unitName} className="w-full h-full object-cover"/>
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors"/>
         </div>
         {/* Grid thumbs */}
@@ -960,7 +960,7 @@ function HeroGallery({ images, unitName, onOpen }) {
           thumbs[i] ? (
             <div key={i} className={`hidden md:block relative overflow-hidden cursor-pointer group ${i===1?'rounded-tr-2xl':''} ${i===3?'rounded-br-2xl':''}`}
               onClick={() => onOpen(i+1)}>
-              <img src={thumbs[i]} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"/>
+              <img src={thumbs[i]} alt="" className="w-full h-full object-cover"/>
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/15 transition-colors"/>
               {i===3 && imgs.length > 5 && (
                 <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
@@ -978,7 +978,7 @@ function HeroGallery({ images, unitName, onOpen }) {
       </div>
       {/* Ver todas button */}
       <button onClick={() => onOpen(0)}
-        className="absolute bottom-4 right-4 flex items-center gap-1.5 bg-white text-n-800 text-xs font-body font-semibold px-3 py-2 rounded-lg shadow-md hover:shadow-lg transition-all border border-n-200">
+        className="absolute bottom-4 right-4 flex items-center gap-1.5 bg-white text-n-800 text-xs font-body font-semibold px-3 py-2 rounded-lg shadow-md hover:shadow-lg transition border border-n-200">
         <Camera size={14} strokeWidth={1.75}/>
         {imgs.length > 1 ? `Ver todas ${imgs.length} fotos` : 'Ver foto'}
       </button>
@@ -1066,8 +1066,8 @@ function SimilarServices({ units, slug, lang, currency, opCurrency, semTitulo = 
               onKeyDown: (e) => { if (e.key === 'Enter') navigate(`/book/${slug}/servico/${u.id}`); },
             } : {})}
             className={semTitulo
-              ? 'bg-white border border-n-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all motion-reduce:transition-none motion-reduce:hover:translate-y-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2'
-              : 'bg-white border border-n-200 rounded-xl overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer'}>
+              ? 'bg-white border border-n-200 rounded-2xl overflow-hidden shadow-sm hover:border-n-300 transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2'
+              : 'bg-white border border-n-200 rounded-xl overflow-hidden hover:border-n-300 transition-colors cursor-pointer'}>
             <div className={`h-36 bg-cover bg-center ${semTitulo ? 'bg-n-100' : ''}`}
               style={u.images?.[0] ? { backgroundImage: `url(${u.images[0]})` } : (semTitulo ? undefined : { backgroundImage: `url(${FALLBACK_IMGS[0]})` })}/>
             <div className="p-3">
@@ -1475,7 +1475,7 @@ function ServiceDetailPagina() {
 
       {/* ── Navbar ── */}
       {!isWidget && (
-      <nav className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${navScrolled ? 'bg-white shadow-md' : 'bg-white/95 backdrop-blur-sm border-b border-n-100'}`}>
+      <nav className={`fixed top-0 left-0 right-0 z-40 transition duration-300 ${navScrolled ? 'bg-white shadow-md' : 'bg-white/95 backdrop-blur-sm border-b border-n-100'}`}>
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
           {/* Logo + breadcrumb — mesmo logo do Conect, breadcrumb mantido
               (util nesta pagina de detalhe, ausente no Conect por nao ter
@@ -1497,20 +1497,20 @@ function ServiceDetailPagina() {
               minhas reservas / perfil), so acrescentado ao que ja existia. */}
           <div className="flex items-center gap-2 flex-shrink-0">
             <button onClick={() => setCur(c => c==='EUR'?'CVE':'EUR')}
-              className="hidden sm:block text-xs font-body font-bold border border-n-200 text-n-600 rounded-full px-3 py-1.5 hover:border-brand-700 hover:text-brand-700 transition-all">
+              className="hidden sm:block text-xs font-body font-bold border border-n-200 text-n-600 rounded-full px-3 py-1.5 hover:border-brand-700 hover:text-brand-700 transition-colors">
               {currency}
             </button>
             <button onClick={toggleLang}
-              className="hidden sm:flex items-center gap-1 text-xs font-body font-bold border border-n-200 text-n-600 rounded-full px-3 py-1.5 hover:border-brand-700 hover:text-brand-700 transition-all">
+              className="hidden sm:flex items-center gap-1 text-xs font-body font-bold border border-n-200 text-n-600 rounded-full px-3 py-1.5 hover:border-brand-700 hover:text-brand-700 transition-colors">
               <Globe size={12} strokeWidth={1.75}/>
               {lang === 'pt' ? 'EN' : 'PT'}
             </button>
             <button onClick={() => navigate('/viajante')} title={lang==='en'?'My bookings':'As minhas reservas'}
-              className="w-9 h-9 rounded-full border border-n-200 text-n-500 flex items-center justify-center hover:border-brand-700 hover:text-brand-700 transition-all">
+              className="w-9 h-9 rounded-full border border-n-200 text-n-500 flex items-center justify-center hover:border-brand-700 hover:text-brand-700 transition-colors">
               <ShoppingBag size={16} strokeWidth={1.75}/>
             </button>
             <button onClick={() => navigate(traveler ? '/viajante' : '/viajante/entrar')} title={lang==='en'?'Profile':'Perfil'}
-              className="w-9 h-9 rounded-full border border-n-200 text-n-500 flex items-center justify-center hover:border-brand-700 hover:text-brand-700 transition-all">
+              className="w-9 h-9 rounded-full border border-n-200 text-n-500 flex items-center justify-center hover:border-brand-700 hover:text-brand-700 transition-colors">
               <User size={16} strokeWidth={1.75}/>
             </button>
             <button onClick={handleReservarClick}
@@ -1555,11 +1555,11 @@ function ServiceDetailPagina() {
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <button onClick={() => setWishlisted(w => !w)}
-                    className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all ${wishlisted?'bg-red-50 border-red-200 text-red-500':'border-n-200 text-n-400 hover:border-n-300'}`}>
+                    className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors ${wishlisted?'bg-red-50 border-red-200 text-red-500':'border-n-200 text-n-400 hover:border-n-300'}`}>
                     <Heart size={16} strokeWidth={1.75} className={wishlisted?'fill-red-500':''}/>
                   </button>
                   <button onClick={copyLink}
-                    className="w-9 h-9 rounded-full border border-n-200 text-n-400 flex items-center justify-center hover:border-n-300 transition-all">
+                    className="w-9 h-9 rounded-full border border-n-200 text-n-400 flex items-center justify-center hover:border-n-300 transition-colors">
                     {copied ? <Check size={16} strokeWidth={2} className="text-green-600"/> : <Share2 size={16} strokeWidth={1.75}/>}
                   </button>
                 </div>
@@ -1814,8 +1814,8 @@ function ServiceDetailPagina() {
               </p>
               <div className="relative h-44 rounded-2xl overflow-hidden bg-brand-50 border border-brand-100 cursor-pointer group"
                 onClick={() => window.open(`https://maps.google.com?q=${encodeURIComponent((op.address||op.islands?.name||'Cabo Verde')+' Cabo Verde')}`, '_blank')}>
-                <img src="https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=800&q=75" alt="Map" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"/>
-                <div className="absolute inset-0 bg-brand-900/35"/>
+                <img src="https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=800&q=75" alt="Map" className="w-full h-full object-cover"/>
+                <div className="absolute inset-0 bg-brand-900/35 group-hover:bg-brand-900/25 transition-colors"/>
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="bg-white rounded-xl px-4 py-3 text-center shadow-xl">
                     <MapPin size={20} strokeWidth={1.75} className="text-brand-700 mx-auto mb-1"/>
@@ -1850,7 +1850,7 @@ function ServiceDetailPagina() {
                   Facebook
                 </a>
                 <button onClick={copyLink}
-                  className="flex items-center gap-2 border-2 border-n-200 text-n-700 text-sm font-body font-semibold px-5 py-2.5 rounded-xl hover:border-brand-700 hover:text-brand-700 transition-all">
+                  className="flex items-center gap-2 border-2 border-n-200 text-n-700 text-sm font-body font-semibold px-5 py-2.5 rounded-xl hover:border-brand-700 hover:text-brand-700 transition-colors">
                   {copied ? <Check size={16} strokeWidth={2} className="text-green-600"/> : <Copy size={16} strokeWidth={1.75}/>}
                   {copied ? (lang==='en'?'Copied!':'Copiado!') : (lang==='en'?'Copy link':'Copiar link')}
                 </button>
@@ -1880,8 +1880,8 @@ function ServiceDetailPagina() {
                     </div>
                     {/* CVE/EUR toggle */}
                     <div className="flex items-center gap-1 bg-n-100 rounded-full p-0.5">
-                      <button onClick={() => setCur('EUR')} className={`text-xs font-body font-bold px-3 py-1 rounded-full transition-all ${currency==='EUR'?'bg-brand-700 text-white':'text-n-500'}`}>EUR</button>
-                      <button onClick={() => setCur('CVE')} className={`text-xs font-body font-bold px-3 py-1 rounded-full transition-all ${currency==='CVE'?'bg-brand-700 text-white':'text-n-500'}`}>CVE</button>
+                      <button onClick={() => setCur('EUR')} className={`text-xs font-body font-bold px-3 py-1 rounded-full transition-colors ${currency==='EUR'?'bg-brand-700 text-white':'text-n-500'}`}>EUR</button>
+                      <button onClick={() => setCur('CVE')} className={`text-xs font-body font-bold px-3 py-1 rounded-full transition-colors ${currency==='CVE'?'bg-brand-700 text-white':'text-n-500'}`}>CVE</button>
                     </div>
                   </div>
                   {avgRating > 0 && (
@@ -1947,7 +1947,7 @@ function ServiceDetailPagina() {
                   </p>
                   {whatsappUrl && (
                     <a href={whatsappUrl} target="_blank" rel="noopener noreferrer"
-                      className="w-full border-2 border-n-200 text-n-700 font-body font-semibold py-3 rounded-xl flex items-center justify-center gap-2 hover:border-brand-700 hover:text-brand-700 transition-all text-sm">
+                      className="w-full border-2 border-n-200 text-n-700 font-body font-semibold py-3 rounded-xl flex items-center justify-center gap-2 hover:border-brand-700 hover:text-brand-700 transition-colors text-sm">
                       <MessageCircle size={16} strokeWidth={1.75}/>
                       {lang==='en'?'Contact operator':'Contactar operador'}
                     </a>
