@@ -45,3 +45,11 @@ test('rodapes_com_coluna_de_links_levam_a_api', () => {
     assert.ok(/Para programadores/.test(rodape) && /For developers/.test(rodape), `${f} sem texto pt/en`);
   }
 });
+
+test('api_html_lista_as_unidades_de_preco_e_o_php_nao_repete_pedidos_falhados', () => {
+  const h = ler('api.html');
+  ['per_person', 'per_night', 'per_day', 'per_hour'].forEach((u) => assert.ok(h.includes(u), `falta ${u}`));
+  assert.ok(h.includes('touch($cacheFile)'), 'o PHP deve adiar o pedido seguinte quando a API falha');
+  assert.ok(/\?: \[\]/.test(h), 'cache corrompida nao pode dar aviso no foreach');
+});
+

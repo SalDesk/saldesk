@@ -62,7 +62,7 @@ const NAV_ITEMS = [
 
   /* Crescimento */
   { to: '/marketing',   icon: Megaphone, labelKey: 'nav.marketing',      section: 'crescimento', types: ALL, requiredPlan: 'business', feature: 'marketing' },
-  { to: '/integracoes', icon: Globe,     labelKey: 'nav.channelManager', section: 'crescimento', types: ['activity'], requiredPlan: 'pro', feature: 'integracoes' },
+  { to: '/integracoes', icon: Globe,     labelKey: 'nav.integrations',   section: 'crescimento', types: ALL, requiredPlan: 'pro', feature: 'integracoes' },
   { to: '/automacoes',  icon: Zap,       labelKey: 'nav.automations',    section: 'crescimento', types: ALL, requiredPlan: 'pro', feature: 'automacoes' },
   { to: '/fidelidade',  icon: Award,     labelKey: 'nav.loyalty',        section: 'crescimento', types: ALL, requiredPlan: 'pro', feature: 'fidelidade' },
   { to: '/vouchers',    icon: Tag,       labelKey: 'nav.vouchers',       section: 'crescimento', types: ALL, requiredPlan: 'business', feature: 'vouchers' },

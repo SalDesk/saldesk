@@ -8,6 +8,16 @@ const CVE_POR_EUR = 110.265;
 const TIPOS_RESTAURANTE = ['menu_item', 'tasting_menu'];
 const UNIDADE_POR_OMISSAO = { activity: 'per_person', hotel: 'per_night', rentacar: 'per_day', restaurant: 'per_person' };
 const MODOS = { grupo: ['group'], privado: ['private'], ambos: ['group', 'private'] };
+/* Os formularios gravam price_unit sem prefixo (person, night, day, hour); a API devolve sempre per_*. */
+const UNIDADES_INTERNAS = { person: 'per_person', night: 'per_night', day: 'per_day', hour: 'per_hour', session: 'per_session' };
+
+function unidadePreco(valor, tipo) {
+  if (typeof valor === 'string') {
+    if (UNIDADES_INTERNAS[valor]) return UNIDADES_INTERNAS[valor];
+    if (/^per_[a-z]+$/.test(valor)) return valor;
+  }
+  return UNIDADE_POR_OMISSAO[tipo] || 'per_person';
+}
 
 const texto = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 const arred = (n, casas) => { const f = 10 ** casas; return Math.round(n * f) / f; };
@@ -43,7 +53,8 @@ function precos(basePrice, moeda) {
 function descricao(unit, meta) {
   const raw = unit && unit.description;
   if (typeof raw === 'string' && raw.trim() && !raw.startsWith('{')) return { pt: raw.trim(), en: null };
-  return { pt: texto(meta.desc_pt), en: texto(meta.desc_en) };
+  /* os quartos de hotel gravam o texto em meta.description (como le a ServiceDetail) */
+  return { pt: texto(meta.desc_pt) || texto(meta.description), en: texto(meta.desc_en) };
 }
 
 function itensIncluidos(lista) {
@@ -100,7 +111,7 @@ function formatarServico(unit, operator, base) {
     category: tipo === 'restaurant' ? null : (unit.unit_type || null),
     description: descricao(unit, meta),
     images: Array.isArray(unit.images) ? unit.images.filter((i) => typeof i === 'string' && i) : [],
-    price: { ...precos(unit.base_price, operator.currency), unit: unit.price_unit || UNIDADE_POR_OMISSAO[tipo] || 'per_person' },
+    price: { ...precos(unit.base_price, operator.currency), unit: unidadePreco(unit.price_unit, tipo) },
     modes: actividade ? modosDoServico(meta) : [],
     duration_minutes: duracao,
     capacity: Number.isFinite(capacidade) ? capacidade : null,

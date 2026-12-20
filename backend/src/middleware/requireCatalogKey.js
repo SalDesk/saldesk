@@ -17,6 +17,26 @@ function recusar(res, status, code, error) {
   return res.status(status).json({ error, code });
 }
 
+/* Tentativas com chave errada: no maximo 30 por minuto por IP. So as chaves erradas sao travadas;
+   uma chave valida passa sempre, mesmo vinda de um IP com tentativas a mais (varios sites de
+   operadores podem partilhar o mesmo servidor). Em memoria: a API corre num so processo. */
+const MAX_ERRADAS = 30;
+const erradas = new Map();
+const RESPOSTA_LIMITE = { error: 'Demasiados pedidos. Tente de novo dentro de um minuto.', code: 'RATE_LIMITED' };
+
+function chaveErrada(req, res) {
+  const agora = Date.now();
+  const ip = req.ip || 'sem-ip';
+  if (erradas.size > 5000) {
+    for (const [k, v] of erradas) if (agora - v.inicio >= UM_MINUTO) erradas.delete(k);
+  }
+  let e = erradas.get(ip);
+  if (!e || agora - e.inicio >= UM_MINUTO) { e = { n: 0, inicio: agora }; erradas.set(ip, e); }
+  if (e.n >= MAX_ERRADAS) return res.status(429).json(RESPOSTA_LIMITE);
+  e.n += 1;
+  return recusar(res, 401, 'INVALID_KEY', 'Chave da API em falta ou inválida.');
+}
+
 /* last_used_at: no maximo uma escrita por minuto por chave; o pedido nao espera por ela. */
 function registarUso(keyId) {
   const agora = Date.now();
@@ -31,7 +51,7 @@ function registarUso(keyId) {
 async function requireCatalogKey(req, res, next) {
   try {
     const chave = lerChaveDoCabecalho(req.headers && req.headers.authorization);
-    if (!chave) return recusar(res, 401, 'INVALID_KEY', 'Chave da API em falta ou inválida.');
+    if (!chave) return chaveErrada(req, res);
 
     const { data: linha, error } = await supabaseAdmin
       .from('operator_api_keys')
@@ -39,7 +59,7 @@ async function requireCatalogKey(req, res, next) {
       .eq('key_hash', hashChave(chave))
       .maybeSingle();
     if (error) throw error;
-    if (!linha) return recusar(res, 401, 'INVALID_KEY', 'Chave da API em falta ou inválida.');
+    if (!linha) return chaveErrada(req, res);
 
     const { data: operador, error: erroOp } = await supabaseAdmin
       .from('operators')
@@ -47,7 +67,7 @@ async function requireCatalogKey(req, res, next) {
       .eq('id', linha.operator_id)
       .maybeSingle();
     if (erroOp) throw erroOp;
-    if (!operador) return recusar(res, 401, 'INVALID_KEY', 'Chave da API em falta ou inválida.');
+    if (!operador) return chaveErrada(req, res);
 
     if (!isPlanActive(operador)) {
       return recusar(res, 402, 'PLAN_INACTIVE', 'A subscrição SalDesk deste operador está parada.');
@@ -68,8 +88,6 @@ async function requireCatalogKey(req, res, next) {
   }
 }
 
-const RESPOSTA_LIMITE = { error: 'Demasiados pedidos. Tente de novo dentro de um minuto.', code: 'RATE_LIMITED' };
-
 /* 120 pedidos por minuto por chave (corre depois de requireCatalogKey). Em memoria chega: a API
    corre num so processo (pm2 saldesk-api, modo fork). */
 const limiteCatalogo = rateLimit({
@@ -81,17 +99,7 @@ const limiteCatalogo = rateLimit({
   message: RESPOSTA_LIMITE,
 });
 
-/* Tentativas as cegas: no maximo 30 respostas 401 por minuto por IP (corre antes da chave). */
-const limiteChaveErrada = rateLimit({
-  windowMs: UM_MINUTO,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  requestWasSuccessful: (req, res) => res.statusCode !== 401,
-  message: RESPOSTA_LIMITE,
-});
 
-function _limparMemoria() { ultimaEscrita.clear(); }
+function _limparMemoria() { ultimaEscrita.clear(); erradas.clear(); }
 
-module.exports = { requireCatalogKey, limiteCatalogo, limiteChaveErrada, _limparMemoria };
+module.exports = { requireCatalogKey, limiteCatalogo, _limparMemoria };

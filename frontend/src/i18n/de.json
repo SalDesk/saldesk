@@ -3149,6 +3149,7 @@
   },
   "integrationsPage": {
     "subtitle": "Channel Manager — GetYourGuide",
+    "subtitleCatalog": "Katalog-API für Ihre Website",
     "refresh": "Aktualisieren",
     "getyourguideDescription": "Globale Plattform für Aktivitäten und Touren",
     "connected": "Verbunden",

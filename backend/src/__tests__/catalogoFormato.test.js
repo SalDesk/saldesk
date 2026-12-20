@@ -138,3 +138,21 @@ describe('formatarOperador', () => {
     expect(JSON.stringify(o)).not.toMatch(/business|a@b\.cv/);
   });
 });
+
+describe('revisao final', () => {
+  it('price_unit_interno_passa_ao_vocabulario_documentado', () => {
+    const pu = (v, tipo = 'activity') => formatarServico(unit({}, { price_unit: v }), op({ operator_type: tipo }), BASE).price.unit;
+    expect(pu('person')).toBe('per_person');
+    expect(pu('night', 'hotel')).toBe('per_night');
+    expect(pu('day', 'rentacar')).toBe('per_day');
+    expect(pu('hour', 'restaurant')).toBe('per_hour');
+    expect(pu('per_group')).toBe('per_group');
+    expect(pu('xpto', 'hotel')).toBe('per_night');
+  });
+
+  it('quarto_de_hotel_usa_meta_description', () => {
+    const s = formatarServico(unit({ description: 'Quarto com varanda' }, { unit_type: 'Double' }), op({ operator_type: 'hotel' }), BASE);
+    expect(s.description).toEqual({ pt: 'Quarto com varanda', en: null });
+  });
+});
+

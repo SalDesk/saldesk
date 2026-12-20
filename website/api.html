@@ -177,8 +177,8 @@ td code{white-space:nowrap}
     <section id="chave">
       <h2 class="pt">Chave</h2>
       <h2 class="en">Key</h2>
-      <p class="pt">O operador cria a chave no painel da SalDesk, em <strong>Integrações</strong>, nos planos Pro e Business. A chave só aparece uma vez. Se se perder, cria-se uma nova e a anterior deixa de funcionar.</p>
-      <p class="en">The operator creates the key in the SalDesk dashboard, under <strong>Integrations</strong>, on the Pro and Business plans. The key is shown once. If it is lost, create a new one and the old one stops working.</p>
+      <p class="pt">O dono da conta cria a chave no painel da SalDesk, em <strong>Integrações</strong>, nos planos Pro e Business. A chave só aparece uma vez. Se se perder, cria-se uma nova e a anterior deixa de funcionar.</p>
+      <p class="en">The account owner creates the key in the SalDesk dashboard, under <strong>Integrations</strong>, on the Pro and Business plans. The key is shown once. If it is lost, create a new one and the old one stops working.</p>
       <p class="pt">Cada pedido leva a chave neste cabeçalho:</p>
       <p class="en">Every request carries the key in this header:</p>
 <pre><code>Authorization: Bearer sdk_...</code></pre>
@@ -248,12 +248,14 @@ td code{white-space:nowrap}
         <li><code>price</code>: o operador escolhe a moeda; a outra é convertida a 1 EUR = 110,265 CVE. Sem preço, os dois valores vêm <code>null</code>.</li>
         <li><code>booking_url</code> abre a página do serviço; <code>widget_url</code> abre a mesma página para pôr num iframe. Use um destes no botão Reservar.</li>
         <li><code>location</code> e <code>stops[].location</code> vêm <code>null</code> quando o ponto não está preenchido.</li>
+        <li><code>price.unit</code>: <code>per_person</code>, <code>per_night</code>, <code>per_day</code>, <code>per_hour</code> ou <code>per_session</code>.</li>
         <li><code>availability</code> diz se a rota de disponibilidade funciona para este serviço.</li>
       </ul>
       <ul class="en">
         <li><code>price</code>: the operator picks the currency; the other one is converted at 1 EUR = 110.265 CVE. With no price, both values are <code>null</code>.</li>
         <li><code>booking_url</code> opens the service page; <code>widget_url</code> opens the same page for an iframe. Use one of them on the Book button.</li>
         <li><code>location</code> and <code>stops[].location</code> are <code>null</code> when the point is not filled in.</li>
+        <li><code>price.unit</code>: <code>per_person</code>, <code>per_night</code>, <code>per_day</code>, <code>per_hour</code> or <code>per_session</code>.</li>
         <li><code>availability</code> says whether the availability endpoint works for this service.</li>
       </ul>
 
@@ -303,8 +305,8 @@ td code{white-space:nowrap}
           </tbody>
         </table>
       </div>
-      <p class="pt">Quando o operador definiu outra unidade de preço no serviço (por exemplo <code>per_group</code>), <code>price.unit</code> traz essa.</p>
-      <p class="en">When the operator set another price unit on the service (for example <code>per_group</code>), <code>price.unit</code> carries that one.</p>
+      <p class="pt">Quando o operador escolheu outra unidade de preço no serviço (por exemplo por hora), <code>price.unit</code> traz essa.</p>
+      <p class="en">When the operator picked another price unit on the service (for example per hour), <code>price.unit</code> carries that one.</p>
     </section>
 
     <section id="erros">
@@ -322,7 +324,7 @@ td code{white-space:nowrap}
             <tr><td>404</td><td><code>NOT_FOUND</code></td><td>Serviço inexistente, inactivo ou de outro operador; operador com o perfil por completar.</td></tr>
             <tr><td>400</td><td><code>INVALID_MONTH</code>, <code>INVALID_MODE</code></td><td><code>month</code> fora do formato ou <code>mode</code> que o serviço não tem.</td></tr>
             <tr><td>422</td><td><code>AVAILABILITY_NOT_SUPPORTED</code></td><td>Disponibilidade pedida a um operador que não é de actividades.</td></tr>
-            <tr><td>429</td><td><code>RATE_LIMITED</code></td><td>Mais de 120 pedidos por minuto com a mesma chave, ou mais de 30 pedidos com chave errada por minuto do mesmo endereço.</td></tr>
+            <tr><td>429</td><td><code>RATE_LIMITED</code></td><td>Mais de 120 pedidos por minuto com a mesma chave, ou mais de 30 pedidos com chave errada por minuto do mesmo endereço (uma chave certa vinda desse endereço continua a funcionar).</td></tr>
           </tbody>
         </table>
         <table class="en">
@@ -334,7 +336,7 @@ td code{white-space:nowrap}
             <tr><td>404</td><td><code>NOT_FOUND</code></td><td>Service missing, inactive or from another operator; operator profile not complete.</td></tr>
             <tr><td>400</td><td><code>INVALID_MONTH</code>, <code>INVALID_MODE</code></td><td><code>month</code> in the wrong format or a <code>mode</code> the service does not have.</td></tr>
             <tr><td>422</td><td><code>AVAILABILITY_NOT_SUPPORTED</code></td><td>Availability asked for an operator that is not an activity operator.</td></tr>
-            <tr><td>429</td><td><code>RATE_LIMITED</code></td><td>More than 120 requests a minute with the same key, or more than 30 wrong-key requests a minute from the same address.</td></tr>
+            <tr><td>429</td><td><code>RATE_LIMITED</code></td><td>More than 120 requests a minute with the same key, or more than 30 wrong-key requests a minute from the same address (a valid key from that address keeps working).</td></tr>
           </tbody>
         </table>
       </div>
@@ -370,10 +372,12 @@ $services = $fresh ? json_decode(file_get_contents($cacheFile), true) : saldeskG
 
 if ($services !== null &amp;&amp; !$fresh) {
     file_put_contents($cacheFile, json_encode($services));
-} elseif ($services === null) {
-    // API sem resposta: usa a ultima copia, mesmo antiga
-    $services = is_file($cacheFile) ? json_decode(file_get_contents($cacheFile), true) : [];
+} elseif ($services === null &amp;&amp; is_file($cacheFile)) {
+    // API sem resposta (ou chave errada): usa a ultima copia e so volta a tentar daqui a 10 minutos
+    touch($cacheFile);
+    $services = json_decode(file_get_contents($cacheFile), true);
 }
+$services = $services ?: [];
 
 foreach ($services as $s) {
     $name = htmlspecialchars($s['name']['pt']);

@@ -3,22 +3,24 @@ const { supabaseAdmin } = require('../config/supabase');
 const { frontendBase } = require('../utils/urls');
 const { parseUnitMeta, diasLivresDoMes } = require('../helpers/bookingHelpers');
 const { servicoVisivel, formatarOperador, formatarServico, modosDoServico } = require('../helpers/catalogoFormato');
-const { requireCatalogKey, limiteCatalogo, limiteChaveErrada } = require('../middleware/requireCatalogKey');
+const { requireCatalogKey, limiteCatalogo } = require('../middleware/requireCatalogKey');
 
 /* API de catalogo para sites proprios dos operadores (so leitura). Documentacao publica em
    saldesk.cv/api. A reserva e o pagamento continuam na pagina do servico (booking_url/widget_url).
    Nao conta visitas (page_views): so as visitas que chegam pelos links contam, na pagina de reservas. */
 const router = express.Router();
 
-router.use(limiteChaveErrada);
 router.use(requireCatalogKey);
 router.use(limiteCatalogo);
 
 const CAMPOS_UNIDADE = 'id, name, description, unit_type, base_price, price_unit, duration_minutes, capacity, images, languages_offered, lat, lng, updated_at';
 
 const naoEncontrado = (res) => res.status(404).json({ error: 'Serviço não encontrado.', code: 'NOT_FOUND' });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function lerServico(operador, id) {
+  /* id que nao e uuid: 404 sem ir a BD (o Postgres responderia com erro 22P02) */
+  if (typeof id !== 'string' || !UUID.test(id)) return null;
   const { data, error } = await supabaseAdmin
     .from('units')
     .select(CAMPOS_UNIDADE)

@@ -3149,6 +3149,7 @@
   },
   "integrationsPage": {
     "subtitle": "Channel Manager — GetYourGuide",
+    "subtitleCatalog": "Catalogus-API voor uw website",
     "refresh": "Vernieuwen",
     "getyourguideDescription": "Wereldwijd platform voor activiteiten en tours",
     "connected": "Verbonden",

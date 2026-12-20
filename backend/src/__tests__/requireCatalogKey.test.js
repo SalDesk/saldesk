@@ -34,8 +34,8 @@ const CHAVE = 'sdk_' + 'a'.repeat(40);
 const futuro = new Date(Date.now() + 10 * 86400000).toISOString();
 const passado = new Date(Date.now() - 10 * 86400000).toISOString();
 
-async function correr(header) {
-  const req = { headers: header === undefined ? {} : { authorization: header } };
+async function correr(header, ip = '1.1.1.1') {
+  const req = { ip, headers: header === undefined ? {} : { authorization: header } };
   const res = {};
   res.status = jest.fn(() => res);
   res.json = jest.fn(() => res);
@@ -109,3 +109,15 @@ describe('requireCatalogKey', () => {
     expect(typeof usos[0].valores.last_used_at).toBe('string');
   });
 });
+
+describe('tentativas com chave errada', () => {
+  it('a_31a_chave_errada_do_mesmo_IP_da_429_mas_uma_chave_valida_passa', async () => {
+    for (let i = 0; i < 30; i++) expect((await correr('Bearer sdk_errada' + i)).status).toBe(401);
+    const bloqueada = await correr('Bearer sdk_errada31');
+    expect([bloqueada.status, bloqueada.code]).toEqual([429, 'RATE_LIMITED']);
+    const valida = await correr(`Bearer ${CHAVE}`);
+    expect(valida.next).toHaveBeenCalledWith();
+    expect((await correr('Bearer sdk_errada', '2.2.2.2')).status).toBe(401);
+  });
+});
+
