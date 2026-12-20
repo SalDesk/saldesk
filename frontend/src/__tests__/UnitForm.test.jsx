@@ -8,6 +8,7 @@ import {
   rotuloDificuldade, rotuloComodidadeActividade, rotuloTipoUnidade, rotuloComodidade, rotuloZonaMesa, rotuloVistaQuarto,
 } from '../components/units/rotulosUnidades';
 import GenericUnitForm from '../components/units/forms/GenericUnitForm';
+import { UNIT_TYPES_BY_OPERATOR } from '../components/units/forms/editors';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
 /* Sem rede: o unico servico que os formularios tocam (via ImageUploader) e o de upload */
@@ -270,7 +271,7 @@ describe('TourForm', () => {
     expect(screen.getByLabelText('DE').checked).toBe(false);
     expect(opcoes(campo('Categoria')).map(o => o[0])).toEqual([
       'Mergulho', 'Kitesurf', 'Snorkeling', 'Passeio de Barco', 'Quad / Buggy', 'Pesca', 'Surf',
-      'Windsurf', 'Tour', 'Sessao', 'Outro',
+      'Windsurf', 'Tour', 'Transfer', 'Sessao', 'Outro',
     ]);
   });
 
@@ -2247,6 +2248,11 @@ describe('rotulosUnidades', () => {
     expect(rotuloTipoUnidade('Sessao', en, 'en')).toBe('Session');
     expect(rotuloTipoUnidade('Passeio de Barco', en, 'en')).toBe('Boat trip');
     expect(rotuloTipoUnidade('Outra coisa', en, 'en')).toBe('Outra coisa');
+  });
+
+  it('Transfer e um tipo de actividade (tem categoria propria) e mostra-se igual em en', () => {
+    expect(UNIT_TYPES_BY_OPERATOR.activity).toContain('Transfer');
+    expect(rotuloTipoUnidade('Transfer', en, 'en')).toBe('Transfer');
   });
 });
 
