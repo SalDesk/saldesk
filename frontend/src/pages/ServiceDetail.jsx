@@ -1645,7 +1645,7 @@ function ServiceDetailPagina() {
                 <button onClick={handleReservarClick}
                   className="w-full mt-5 bg-brand-700 text-white font-body font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 hover:bg-brand-500 transition-colors text-sm shadow-sm">
                   <Calendar size={16} strokeWidth={1.75}/>
-                  {lang==='en'?'Book Now':'Reservar Agora'}
+                  {lang==='en'?'Book Now':'Reservar agora'}
                   {displayPrice && <span className="opacity-90 font-semibold">· {displayPrice}</span>}
                 </button>
               )}
@@ -1939,7 +1939,7 @@ function ServiceDetailPagina() {
                   <button onClick={handleReservarClick}
                     className="w-full bg-brand-700 text-white font-body font-bold py-4 rounded-xl flex items-center justify-center gap-2 hover:bg-brand-500 transition-colors text-base shadow-sm hover:shadow-md">
                     <Calendar size={18} strokeWidth={1.75}/>
-                    {lang==='en'?'Book Now':'Reservar Agora'}
+                    {lang==='en'?'Book Now':'Reservar agora'}
                   </button>
                   )}
                   <p className="text-center text-xs font-body text-n-400">
@@ -2110,7 +2110,7 @@ function ServiceDetailPagina() {
         <button onClick={handleReservarClick}
           className="flex-1 bg-brand-700 text-white font-body font-semibold py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-brand-500 transition-colors text-sm">
           <Calendar size={16} strokeWidth={1.75}/>
-          {lang==='en'?'Book Now':'Reservar Agora'}
+          {lang==='en'?'Book Now':'Reservar agora'}
         </button>
         )}
         {whatsappUrl && (

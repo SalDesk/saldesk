@@ -168,17 +168,17 @@ describe('Financeiro: página inteira', () => {
   it('abre_cada_sub_separador_de_receitas_sem_rebentar', async () => {
     montar();
     await prontaVisaoGeral();
-    abrir('Por Tour');
+    abrir('Por tour');
     expect(await screen.findByText('Custos operacionais por tour')).toBeInTheDocument();
     abrir('Previsão');
     expect(await screen.findByText('Previsão semanal')).toBeInTheDocument();
     expect(screen.getByText(/Previsão abaixo da média histórica/)).toBeInTheDocument();
     abrir('Caixa');
     expect(await screen.findByText('Pagamentos em dinheiro')).toBeInTheDocument();
-    abrir('Receitas Manuais');
+    abrir('Receitas manuais');
     expect(await screen.findByText('Registar receita')).toBeInTheDocument();
     expect(await screen.findByText('Feira')).toBeInTheDocument();
-    abrir('Visão Geral');
+    abrir('Visão geral');
     expect(await screen.findByText('Receita total')).toBeInTheDocument();
   });
 
@@ -374,11 +374,11 @@ describe('Financeiro: estrutura com o design system', () => {
     await prontaVisaoGeral();
     expect(screen.getAllByRole('tablist')).toHaveLength(2);
     expect(screen.getByRole('tab', { name: 'Receitas' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Visão Geral' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Visão geral' })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByRole('tab', { name: 'Caixa' }));
     expect(await screen.findByText('Pagamentos em dinheiro')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Caixa' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Visão Geral' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tab', { name: 'Visão geral' })).toHaveAttribute('aria-selected', 'false');
     fireEvent.click(screen.getByRole('tab', { name: 'Despesas' }));
     expect(await screen.findByText('Registar despesa')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Despesas' })).toHaveAttribute('aria-selected', 'true');
@@ -433,7 +433,7 @@ describe('Financeiro no estilo Mare', () => {
   it('as_barras_de_separadores_rolam_dentro_do_seu_contentor', async () => {
     montar();
     await prontaVisaoGeral();
-    for (const nome of ['Receitas', 'Visão Geral']) {
+    for (const nome of ['Receitas', 'Visão geral']) {
       const faixa = screen.getAllByRole('tab', { name: nome })[0].closest('[role="tablist"]');
       expect(faixa.parentElement).toHaveClass('overflow-x-auto', 'max-w-full');
     }
@@ -502,7 +502,7 @@ describe('Financeiro no estilo Mare', () => {
     abrir('Caixa');
     await screen.findByText('Pagamentos em dinheiro');
     expect(screen.getByText('Total recebido').closest('article')).toHaveClass(...CARTAO_MARE);
-    abrir('Por Tour');
+    abrir('Por tour');
     await screen.findByText('Custos operacionais por tour');
     expect(screen.getByText('Custos operacionais por tour', { selector: 'h3' }).closest('.border-mare-card')).toHaveClass(...CARTAO_MARE);
     expect(screen.getByText('Receita por tour', { selector: 'h3' }).closest('.border-mare-card')).toHaveClass(...CARTAO_MARE);

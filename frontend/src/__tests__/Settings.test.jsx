@@ -356,10 +356,10 @@ describe('Definições: Perfil Público', () => {
     ['Sáb', 'Dom'].forEach(d => expect(within(cartaoChat).getByRole('checkbox', { name: d })).not.toBeChecked());
     expect(within(cartaoChat).getByLabelText('Abre às')).toHaveValue('09:00');
     expect(within(cartaoChat).getByLabelText('Fecha às')).toHaveValue('18:00');
-    expect(within(cartaoChat).getByLabelText('Mensagem em Português')).toHaveValue('');
-    expect(within(cartaoChat).getByLabelText('Mensagem em Inglês')).toHaveValue('');
+    expect(within(cartaoChat).getByLabelText('Mensagem em português')).toHaveValue('');
+    expect(within(cartaoChat).getByLabelText('Mensagem em inglês')).toHaveValue('');
     /* o texto por omissao aparece como sugestao */
-    expect(within(cartaoChat).getByLabelText('Mensagem em Português')).toHaveAttribute('placeholder', expect.stringContaining('fora do horário de atendimento'));
+    expect(within(cartaoChat).getByLabelText('Mensagem em português')).toHaveAttribute('placeholder', expect.stringContaining('fora do horário de atendimento'));
   });
 
   it('guardar_com_o_chat_ligado_envia_a_configuracao_com_as_alteracoes', async () => {
@@ -370,8 +370,8 @@ describe('Definições: Perfil Público', () => {
     fireEvent.click(within(cartaoChat).getByRole('checkbox', { name: 'Qua' }));
     fireEvent.change(within(cartaoChat).getByLabelText('Abre às'), { target: { value: '08:30' } });
     fireEvent.change(within(cartaoChat).getByLabelText('Fecha às'), { target: { value: '17:00' } });
-    fireEvent.change(within(cartaoChat).getByLabelText('Mensagem em Português'), { target: { value: 'Voltamos segunda.' } });
-    fireEvent.change(within(cartaoChat).getByLabelText('Mensagem em Inglês'), { target: { value: 'Back Monday.' } });
+    fireEvent.change(within(cartaoChat).getByLabelText('Mensagem em português'), { target: { value: 'Voltamos segunda.' } });
+    fireEvent.change(within(cartaoChat).getByLabelText('Mensagem em inglês'), { target: { value: 'Back Monday.' } });
     fireEvent.click(botao('Guardar perfil'));
     await waitFor(() => expect(updateOperator).toHaveBeenCalled());
     expect(ultimoPut().chat_auto_reply).toEqual({
@@ -388,7 +388,7 @@ describe('Definições: Perfil Público', () => {
     expect(within(cartaoChat).getByRole('checkbox', { name: 'Sáb' })).toBeChecked();
     expect(within(cartaoChat).getByRole('checkbox', { name: 'Seg' })).not.toBeChecked();
     expect(within(cartaoChat).getByLabelText('Abre às')).toHaveValue('10:00');
-    expect(within(cartaoChat).getByLabelText('Mensagem em Português')).toHaveValue('PT guardado');
+    expect(within(cartaoChat).getByLabelText('Mensagem em português')).toHaveValue('PT guardado');
     fireEvent.click(ligar);
     fireEvent.click(botao('Guardar perfil'));
     await waitFor(() => expect(updateOperator).toHaveBeenCalled());
@@ -1124,7 +1124,7 @@ describe('Definições: design system (estrutura, Conta e Segurança)', () => {
 describe('Definições: design system (Perfil Público)', () => {
   it('os_campos_tem_nome_acessivel_incluindo_os_pares_PT_EN_com_contexto', async () => {
     const { container } = await abrirPerfil();
-    ['Descrição da empresa', 'Política de cancelamento em Português', 'Política de cancelamento em Inglês',
+    ['Descrição da empresa', 'Política de cancelamento em português', 'Política de cancelamento em inglês',
       'Pergunta 1 PT', 'Pergunta 1 EN', 'Resposta 1 PT', 'Resposta 1 EN', 'Pergunta 2 PT'].forEach(e => expect(screen.getByLabelText(e)).toBeInTheDocument());
     expect(screen.getByLabelText('Ficheiro do logo')).toHaveAttribute('type', 'file');
     expect(container.querySelectorAll('input[type="file"]')).toHaveLength(2);
@@ -1395,7 +1395,7 @@ describe('Definições: estilo Maré (Facturação e Perfil Público)', () => {
     expect(within(secaoDe('Descrição')).getByLabelText('Descrição da empresa').tagName).toBe('TEXTAREA');
     const pol = within(secaoDe('Política de cancelamento'));
     expect(pol.getByLabelText('Cancelamento grátis').tagName).toBe('SELECT');
-    expect(pol.getByLabelText('Política de cancelamento em Português').tagName).toBe('TEXTAREA');
+    expect(pol.getByLabelText('Política de cancelamento em português').tagName).toBe('TEXTAREA');
     const cor = within(secaoDe('Cor da página pública e do widget'));
     expect(cor.getByLabelText('Cor em hexadecimal').tagName).toBe('INPUT');
     expect(fichas(cor.getByLabelText('Escolher cor'))).toEqual(expect.arrayContaining(['h-11', 'md:h-10', 'border-mare-field', 'focus-visible:ring-sand-500']));

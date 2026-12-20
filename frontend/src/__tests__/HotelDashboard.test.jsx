@@ -138,7 +138,7 @@ describe('HotelDashboard (Hoje)', () => {
   it('o mapa continua a mostrar as unidades', async () => {
     renderHotel();
     expect((await screen.findAllByText('Quarto 101')).length).toBeGreaterThan(0);
-    expect(screen.getByText('Mapa de Quartos — Hoje')).toBeInTheDocument();
+    expect(screen.getByText('Mapa de quartos — Hoje')).toBeInTheDocument();
   });
 
   it('os quatro cartões aparecem e a ocupação lê 67% com 2 de 3 quartos', async () => {

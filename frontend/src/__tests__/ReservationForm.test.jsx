@@ -123,7 +123,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       expect(campo('Fonte')).toHaveValue('manual');
       expect(screen.getByText('Código ISO 2')).toBeInTheDocument();
       expect(screen.getByRole('checkbox')).not.toBeChecked();
-      expect(botao('Nova Reserva')).toBeInTheDocument();
+      expect(botao('Nova reserva')).toBeInTheDocument();
       expect(botao('Cancelar')).toBeInTheDocument();
     });
 
@@ -134,7 +134,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       preencher('Check-out', MAIS_QUATRO);
       preencherCliente();
       preencher('Hóspedes', '3');
-      fireEvent.click(botao('Nova Reserva'));
+      fireEvent.click(botao('Nova reserva'));
       expect(props.onSave).toHaveBeenCalledTimes(1);
       expect(props.onSave).toHaveBeenCalledWith({
         unit_id: 'u1',
@@ -165,7 +165,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       preencher('Fonte', 'viator');
       preencher('Notas internas', 'Chega tarde');
       fireEvent.click(screen.getByRole('checkbox'));
-      fireEvent.click(botao('Nova Reserva'));
+      fireEvent.click(botao('Nova reserva'));
       expect(props.onSave).toHaveBeenCalledWith({
         unit_id: 'u1',
         customer_name: 'Maria Silva',
@@ -230,7 +230,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
 
     it('a carregar o botão de submeter fica desactivado', () => {
       renderForm({ loading: true });
-      expect(botao('Nova Reserva')).toBeDisabled();
+      expect(botao('Nova reserva')).toBeDisabled();
     });
 
     it('Cancelar chama onCancel e não submete', () => {
@@ -263,7 +263,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       preencher('Data do tour', AMANHA);
       fireEvent.click(await screen.findByRole('button', { name: /Buggy 1/ }));
       preencherCliente();
-      fireEvent.click(botao('Nova Reserva'));
+      fireEvent.click(botao('Nova reserva'));
       expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ fleet_id: 'f1', unit_id: 't1' }));
       expect(getFleetAvailability).toHaveBeenCalledWith('t1', AMANHA);
     });
@@ -278,7 +278,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       preencher('Notas internas', 'Vegetariano');
       expect(screen.getByText('2 pessoa(s)')).toBeInTheDocument();
       expect(screen.getByText('€50.00')).toBeInTheDocument();
-      fireEvent.click(botao('Nova Reserva'));
+      fireEvent.click(botao('Nova reserva'));
       expect(props.onSave).toHaveBeenCalledWith({
         unit_id: 't1',
         customer_name: 'Maria Silva',
@@ -306,7 +306,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       ]);
       preencher('Horário', '14:00');
       preencherCliente();
-      fireEvent.click(botao('Nova Reserva'));
+      fireEvent.click(botao('Nova reserva'));
       expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({
         unit_id: 't2', check_in: AMANHA, check_out: AMANHA, tour_time: '14:00', start_time: '14:00', notes: 'Hora: 14:00',
       }));
@@ -335,7 +335,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       expect(screen.queryByText('Veículos')).not.toBeInTheDocument();
       preencher('Horário', '09:00');
       preencherCliente();
-      fireEvent.click(botao('Nova Reserva'));
+      fireEvent.click(botao('Nova reserva'));
       const enviado = props.onSave.mock.calls[0][0];
       expect(enviado).toMatchObject({ unit_id: 't3', guests: 2, option_id: 'o1', start_time: '09:00' });
       expect(enviado).not.toHaveProperty('vehicles');
@@ -359,7 +359,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       expect(screen.getByText('5 pessoa(s) · 4 veículo(s)')).toBeInTheDocument();
       preencher('Horário', '09:00');
       preencherCliente();
-      fireEvent.click(botao('Nova Reserva'));
+      fireEvent.click(botao('Nova reserva'));
       expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ unit_id: 't3', guests: 5, option_id: 'o3', vehicles: 4 }));
     });
 
@@ -413,7 +413,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       expect(screen.getByText('€90.00')).toBeInTheDocument();
       preencher('Horário', '09:00');
       preencherCliente();
-      fireEvent.click(botao('Nova Reserva'));
+      fireEvent.click(botao('Nova reserva'));
       expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ option_id: 'o3', vehicles: 1, guests: 1 }));
     });
 
@@ -443,7 +443,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       preencherCliente();
       preencher('Hóspedes', '4');
       expect(screen.queryByText(/pessoa\(s\)/)).not.toBeInTheDocument();
-      fireEvent.click(botao('Nova Reserva'));
+      fireEvent.click(botao('Nova reserva'));
       expect(props.onSave).toHaveBeenCalledWith({
         unit_id: 'm1',
         customer_name: 'Maria Silva',

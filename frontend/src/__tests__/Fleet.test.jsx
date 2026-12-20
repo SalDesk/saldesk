@@ -165,7 +165,7 @@ describe('Frota', () => {
   describe('página e lista', () => {
     it('título, subtítulo "N disponível(is) de M" e botão de criar', async () => {
       await renderPagina();
-      expect(screen.getByRole('heading', { level: 1, name: 'Frota e Equipamento' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Frota e equipamento' })).toBeInTheDocument();
       expect(screen.getByText('1 disponível(is) de 5')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Novo item' })).toBeInTheDocument();
     });
@@ -276,7 +276,7 @@ describe('Frota', () => {
       render(<Fleet />);
       const alerta = await screen.findByRole('alert');
       expect(alerta.textContent).toContain('Não foi possível carregar a frota.');
-      expect(screen.getByRole('heading', { level: 1, name: 'Frota e Equipamento' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Frota e equipamento' })).toBeInTheDocument();
       expect(screen.queryByText('Sem itens de frota registados')).not.toBeInTheDocument();
       expect(document.querySelector('.animate-spin')).toBeNull();
       fireEvent.click(within(alerta).getByRole('button', { name: 'Tentar de novo' }));

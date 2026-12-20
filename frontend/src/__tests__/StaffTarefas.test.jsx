@@ -53,7 +53,7 @@ describe('Tarefas: quadro', () => {
     await montar();
     expect(coluna('Pendente')).toHaveTextContent('2');
     ['Briefing', 'Tarefa atrasada'].forEach(t => expect(within(coluna('Pendente')).getByText(t)).toBeInTheDocument());
-    ['Levar equipamento', 'Texto simples sem JSON'].forEach(t => expect(within(coluna('Em Progresso')).getByText(t)).toBeInTheDocument());
+    ['Levar equipamento', 'Texto simples sem JSON'].forEach(t => expect(within(coluna('Em progresso')).getByText(t)).toBeInTheDocument());
     expect(within(coluna('Concluída')).getByText('Tarefa feita')).toBeInTheDocument();
     expect(within(coluna('Bloqueada')).getByText('Tarefa bloqueada')).toBeInTheDocument();
     expect(screen.getByText('6 tarefa(s)')).toBeInTheDocument();
@@ -100,14 +100,14 @@ describe('Tarefas: quadro', () => {
 
   it('mover_chama_o_servico_certo_e_muda_a_coluna', async () => {
     await montar();
-    fireEvent.click(within(cartaoDe('Briefing')).getByText('Mover para Em Progresso'));
+    fireEvent.click(within(cartaoDe('Briefing')).getByText('Mover para Em progresso'));
     await waitFor(() => expect(startAssignment).toHaveBeenCalledWith('a1'));
-    await waitFor(() => expect(within(coluna('Em Progresso')).getByText('Briefing')).toBeInTheDocument());
+    await waitFor(() => expect(within(coluna('Em progresso')).getByText('Briefing')).toBeInTheDocument());
     fireEvent.click(within(cartaoDe('Levar equipamento')).getByText('Mover para Concluída'));
     await waitFor(() => expect(completeAssignment).toHaveBeenCalledWith('a2'));
     await waitFor(() => expect(within(coluna('Concluída')).getByText('Levar equipamento')).toBeInTheDocument());
     /* confirmed -> em progresso */
-    fireEvent.click(within(cartaoDe('Texto simples sem JSON')).getByText('Mover para Em Progresso'));
+    fireEvent.click(within(cartaoDe('Texto simples sem JSON')).getByText('Mover para Em progresso'));
     await waitFor(() => expect(startAssignment).toHaveBeenCalledWith('a3'));
     /* concluida e bloqueada nao tem botao */
     expect(within(cartaoDe('Tarefa feita')).queryByText(/Mover para/)).toBeNull();
@@ -118,11 +118,11 @@ describe('Tarefas: quadro', () => {
     errosEsperados = true;
     startAssignment.mockRejectedValueOnce({ response: { data: { error: 'Sem permissão' } } });
     await montar();
-    fireEvent.click(within(cartaoDe('Briefing')).getByText('Mover para Em Progresso'));
+    fireEvent.click(within(cartaoDe('Briefing')).getByText('Mover para Em progresso'));
     await waitFor(() => expect(toasts()).toContain('error:Sem permissão'));
     expect(within(coluna('Pendente')).getByText('Briefing')).toBeInTheDocument();
     startAssignment.mockRejectedValueOnce(new Error('x'));
-    fireEvent.click(within(cartaoDe('Briefing')).getByText('Mover para Em Progresso'));
+    fireEvent.click(within(cartaoDe('Briefing')).getByText('Mover para Em progresso'));
     await waitFor(() => expect(toasts()).toContain('error:Erro ao actualizar tarefa'));
   });
 

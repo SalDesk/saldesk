@@ -140,7 +140,7 @@ describe('erros que ficavam calados', () => {
   it('o menu de degustacao mostra o erro de gravar dentro do modal', async () => {
     createUnit.mockRejectedValueOnce(new Error('rede'));
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Menu Degustação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu degustação' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.change(campo(dialogo, 'Nome do menu'), { target: { value: 'Menu Mar' } });
     fireEvent.change(campo(dialogo, 'Preço por pessoa (€)'), { target: { value: '30' } });
@@ -151,7 +151,7 @@ describe('erros que ficavam calados', () => {
   it('o erro de um formulario nao aparece ao abrir outro', async () => {
     createUnit.mockRejectedValueOnce(new Error('rede'));
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Novo Prato' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo prato' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.change(campo(dialogo, 'Nome PT'), { target: { value: 'Bacalhau' } });
     fireEvent.change(campo(dialogo, 'Preço (€)'), { target: { value: '9' } });
@@ -161,7 +161,7 @@ describe('erros que ficavam calados', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0]);
     const outro = await screen.findByRole('dialog');
-    expect(within(outro).getByText('Editar Prato')).toBeInTheDocument();
+    expect(within(outro).getByText('Editar prato')).toBeInTheDocument();
     expect(within(outro).queryByText('Erro ao guardar')).toBeNull();
   });
 });
@@ -169,7 +169,7 @@ describe('erros que ficavam calados', () => {
 describe('preco maior que zero', () => {
   it('um prato a 0 nao se grava e diz porque', async () => {
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Novo Prato' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo prato' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.change(campo(dialogo, 'Nome PT'), { target: { value: 'Agua' } });
     fireEvent.change(campo(dialogo, 'Preço (€)'), { target: { value: '0' } });
@@ -180,7 +180,7 @@ describe('preco maior que zero', () => {
 
   it('um menu de degustacao a 0 nao se grava', async () => {
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Menu Degustação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu degustação' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.change(campo(dialogo, 'Nome do menu'), { target: { value: 'Menu Mar' } });
     fireEvent.change(campo(dialogo, 'Preço por pessoa (€)'), { target: { value: '0' } });
@@ -193,7 +193,7 @@ describe('preco maior que zero', () => {
 describe('menu de degustacao em ingles', () => {
   it('grava o nome e os pratos em ingles na descricao', async () => {
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Menu Degustação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu degustação' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.change(campo(dialogo, 'Nome do menu'), { target: { value: 'Menu Mar' } });
     fireEvent.change(campo(dialogo, 'Nome do menu EN'), { target: { value: 'Sea menu' } });

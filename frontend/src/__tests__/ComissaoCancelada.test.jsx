@@ -63,7 +63,7 @@ describe('comissao cancelada', () => {
   });
   it('portal do vendedor: fora dos totais e com o estado Cancelado', async () => {
     ver(<BeachSeller />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Minhas Comissões' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'As minhas comissões' }));
     const linha = (await screen.findByText('C')).closest('.rounded-2xl');
     expect(linha.textContent).toMatch(/Cancelado/);
     expect(linha.textContent).not.toMatch(/Pendente/);

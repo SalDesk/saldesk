@@ -263,7 +263,7 @@ describe('TourForm em inglês e alemão', () => {
 
   it('em português tudo continua a ler como sempre', () => {
     renderForm(UNIDADE);
-    expect(screen.getByText('Detalhes Operacionais')).toBeInTheDocument();
+    expect(screen.getByText('Detalhes operacionais')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Moderado' }).selected).toBe(true);
     expect(screen.getByRole('option', { name: 'Fácil' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Passeio de Barco' }).selected).toBe(true);

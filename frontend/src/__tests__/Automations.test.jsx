@@ -70,7 +70,7 @@ const separador = (rotulo) => screen.getAllByText(rotulo).find(e => e.closest('b
 describe('Automações: lista de sequências', () => {
   it('mostra_as_sete_sequencias_e_o_subtitulo_com_as_activas', async () => {
     await montar();
-    expect(screen.getByText('Automações de Comunicação')).toBeInTheDocument();
+    expect(screen.getByText('Automações de comunicação')).toBeInTheDocument();
     TITULOS.forEach(t => expect(screen.getByText(t)).toBeInTheDocument());
     expect(screen.queryByText('D+1 — Pedido de avaliação')).not.toBeInTheDocument();
     expect(screen.getByText('Email imediato ao cliente após confirmação')).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe('Automações: lista de sequências', () => {
   it('em_carga_mostra_o_spinner_e_nao_as_sequencias', () => {
     listAutomations.mockReturnValue(new Promise(() => {}));
     const { container } = render(<Automations />);
-    expect(screen.getByText('Automações de Comunicação')).toBeInTheDocument();
+    expect(screen.getByText('Automações de comunicação')).toBeInTheDocument();
     expect(container.querySelector('.animate-spin')).toBeInTheDocument();
     expect(screen.queryByText(T_EMAIL)).not.toBeInTheDocument();
   });

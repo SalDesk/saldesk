@@ -42,12 +42,12 @@ function resumo(atual = {}, variacao = {}) {
 
 /* Textos que antes estavam fixos em portugues dentro do componente */
 const ANTIGOS_POR_TIPO = {
-  hotel:      ['Check-ins hoje', 'Ocupação hoje', 'Mapa de Quartos — Hoje'],
-  rentacar:   ['Alugueres activos', 'Veiculos disponiveis', 'Frota — Estado Actual'],
-  restaurant: ['Reservas hoje', 'Covers hoje', 'Mapa de Mesas — Hoje'],
+  hotel:      ['Check-ins hoje', 'Ocupação hoje', 'Mapa de quartos — Hoje'],
+  rentacar:   ['Alugueres activos', 'Veiculos disponiveis', 'Frota — Estado actual'],
+  restaurant: ['Reservas hoje', 'Covers hoje', 'Mapa de mesas — Hoje'],
 };
 const ANTIGOS_COMUNS = [
-  'Acções Rápidas', 'Clientes', 'Automações', 'Financeiro', 'Unidades',
+  'Acções rápidas', 'Clientes', 'Automações', 'Financeiro', 'Unidades',
   'CRM com histórico e estatísticas', 'Emails e WhatsApp automáticos',
   'Relatórios e exportações', 'Gerir quartos, actividades, etc.',
   'vs mês ant.', 'p.p.',
@@ -55,9 +55,9 @@ const ANTIGOS_COMUNS = [
 
 /* O que cada tipo mostra em portugues (a chave existente diz Viaturas, como o dashboard de rent-a-car) */
 const PORTUGUES_POR_TIPO = {
-  hotel:      ['Check-ins hoje', 'Ocupação hoje', 'Mapa de Quartos — Hoje'],
-  rentacar:   ['Alugueres activos', 'Viaturas disponíveis', 'Frota — Estado Actual'],
-  restaurant: ['Reservas hoje', 'Covers hoje', 'Mapa de Mesas — Hoje'],
+  hotel:      ['Check-ins hoje', 'Ocupação hoje', 'Mapa de quartos — Hoje'],
+  rentacar:   ['Alugueres activos', 'Viaturas disponíveis', 'Frota — Estado actual'],
+  restaurant: ['Reservas hoje', 'Covers hoje', 'Mapa de mesas — Hoje'],
 };
 
 /* O que cada tipo deve mostrar em ingles */
@@ -139,7 +139,7 @@ describe('GenericDashboard (Hoje)', () => {
     expect(screen.getByText('Ocupação')).toBeInTheDocument();
     expect(screen.getByText('41.0%')).toBeInTheDocument();
     /* sem tipo nao ha mapa */
-    expect(screen.queryByText('Mapa de Quartos — Hoje')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mapa de quartos — Hoje')).not.toBeInTheDocument();
     await esperaCarregar();
   });
 
@@ -192,7 +192,7 @@ describe('GenericDashboard (Hoje)', () => {
 
   it('as acções rápidas não repetem as do cabeçalho', async () => {
     renderGenerico(undefined);
-    expect(await screen.findByText('Acções Rápidas')).toBeInTheDocument();
+    expect(await screen.findByText('Acções rápidas')).toBeInTheDocument();
     /* ver calendario e nova reserva ja estao na casca */
     expect(screen.queryByRole('button', { name: /Calendário/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Gerir e acompanhar reservas/ })).not.toBeInTheDocument();
@@ -387,7 +387,7 @@ describe('GenericDashboard (Hoje)', () => {
     renderGenerico('restaurant');
     expect(await screen.findByText('Sem mesas registadas.')).toBeInTheDocument();
     expect(screen.getByText('Covers hoje')).toBeInTheDocument();
-    expect(screen.getByText('Acções Rápidas')).toBeInTheDocument();
+    expect(screen.getByText('Acções rápidas')).toBeInTheDocument();
     await esperaCarregar();
   });
 

@@ -71,7 +71,7 @@ const metrica = (rotulo) => screen.getByText(rotulo).closest('article').querySel
 describe('Parcerias: lista', () => {
   it('lista_parceiros_com_tipo_parceria_comissao_reservas_e_mensagem', async () => {
     await montar();
-    expect(screen.getByText('Parcerias Cross-Selling')).toBeInTheDocument();
+    expect(screen.getByText('Parcerias de cross-selling')).toBeInTheDocument();
     const c = cartao('Hotel Morabeza');
     expect(c).toHaveTextContent('Hotel / Alojamento · Comissão por reserva referenciada');
     expect(c).toHaveTextContent('10% comissão · reserva média €80');
@@ -145,7 +145,7 @@ describe('Parcerias: lista', () => {
   it('em_carga_mostra_o_spinner_e_nao_os_separadores', () => {
     listPartners.mockReturnValue(new Promise(() => {}));
     const { container } = render(<Partners />);
-    expect(screen.getByText('Parcerias Cross-Selling')).toBeInTheDocument();
+    expect(screen.getByText('Parcerias de cross-selling')).toBeInTheDocument();
     expect(container.querySelector('.animate-spin')).toBeInTheDocument();
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Adicionar parceiro' })).not.toBeInTheDocument();
@@ -298,7 +298,7 @@ describe('Parcerias: dashboard', () => {
   it('nota_sobre_automacoes', async () => {
     await abrirDashboard();
     expect(screen.getByText(/Para activar as recomendações automáticas/)).toBeInTheDocument();
-    expect(screen.getByText('Automações de Comunicação')).toBeInTheDocument();
+    expect(screen.getByText('Automações de comunicação')).toBeInTheDocument();
   });
 });
 

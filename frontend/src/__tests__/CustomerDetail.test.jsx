@@ -215,7 +215,7 @@ describe('CustomerDetail', () => {
   it('enviar email chama api.post com assunto e corpo e mostra a confirmação', async () => {
     await abre();
     seccao('Comunicação');
-    expect(screen.getByText('Enviar Email')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Enviar email' })).toBeInTheDocument();
     const para = screen.getByDisplayValue('ana@x.cv');
     expect(para).toHaveAttribute('readonly');
     const form = para.closest('form');
@@ -256,7 +256,7 @@ describe('CustomerDetail', () => {
   it('o botão Email salta para a comunicação', async () => {
     await abre();
     fireEvent.click(screen.getByRole('button', { name: 'Email' }));
-    expect(screen.getByText('Enviar Email')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Enviar email' })).toBeInTheDocument();
   });
 
   it('WhatsApp abre o wa.me com o número só em digitos e a mensagem; os atalhos tem a mesma ligação', async () => {
@@ -291,7 +291,7 @@ describe('CustomerDetail', () => {
     fireEvent.click(tabs[2]);
     expect(screen.getAllByRole('tab')[2]).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByRole('tab')[0]).toHaveAttribute('aria-selected', 'false');
-    expect(screen.getByText('Enviar Email')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Enviar email' })).toBeInTheDocument();
   });
 
   it('nenhuma cor em hexadecimal nem verde solta sobra no HTML (perfil, histórico, comunicação e confirmação)', async () => {

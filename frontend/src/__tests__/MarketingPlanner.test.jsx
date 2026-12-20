@@ -62,7 +62,7 @@ const titulo = () => screen.getByText(/^(Janeiro|Fevereiro|Marco|Abril|Maio|Junh
 describe('Planeador: calendário', () => {
   it('o_calendario_comeca_na_segunda_com_celulas_vazias_antes_do_dia_1', () => {
     const { container } = planner([]);
-    expect(screen.getByText('Planeador de Social Media')).toBeInTheDocument();
+    expect(screen.getByText('Planeador de redes sociais')).toBeInTheDocument();
     expect(titulo()).toBe('Novembro 2026');
     ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].forEach(d => expect(screen.getByText(d)).toBeInTheDocument());
     expect(vazias(container)).toHaveLength(6);
@@ -397,7 +397,7 @@ describe('Planeador: estilo Mare', () => {
     const outro = linhaDoPost(proximos(), 'Texto do post d').parentElement;
     expect(outro.className).toContain('border-mare-card');
     expect(outro.className).toContain('rounded-[18px]');
-    expect(screen.getByText('Planeador de Social Media').className).toContain('text-ocean-900');
+    expect(screen.getByText('Planeador de redes sociais').className).toContain('text-ocean-900');
   });
 
   it('as_datas_e_os_contadores_usam_font_mono', () => {
@@ -510,13 +510,13 @@ describe('Planeador em ingles', () => {
   it('o_template_aplica_os_mesmos_textos_a_publicar_com_o_painel_em_ingles', () => {
     const { h } = modal({ _new: true });
     fireEvent.click(screen.getByRole('button', { name: 'Tour available' }));
-    expect(campo('PT text', 'textarea')).toHaveValue('Novo tour disponível! Reserve já o seu lugar e viva uma experiência única em Cabo Verde.');
-    expect(campo('EN text', 'textarea')).toHaveValue('New tour available! Book your spot now and live a unique experience in Cabo Verde.');
+    expect(campo('PT text', 'textarea')).toHaveValue('Novo tour disponível! Reserve já o seu lugar.');
+    expect(campo('EN text', 'textarea')).toHaveValue('New tour available! Book your spot now.');
     fireEvent.change(campo('Date and time'), { target: { value: '2026-11-20T09:00' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Schedule post' }).closest('form'));
     expect(h.onSave).toHaveBeenCalledWith(expect.objectContaining({
-      text_pt: 'Novo tour disponível! Reserve já o seu lugar e viva uma experiência única em Cabo Verde.',
-      text_en: 'New tour available! Book your spot now and live a unique experience in Cabo Verde.',
+      text_pt: 'Novo tour disponível! Reserve já o seu lugar.',
+      text_en: 'New tour available! Book your spot now.',
     }));
   });
 

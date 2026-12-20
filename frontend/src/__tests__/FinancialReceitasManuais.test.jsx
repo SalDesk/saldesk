@@ -183,7 +183,7 @@ describe('Receitas manuais: registar, editar e eliminar', () => {
     fin.createReceitaManual.mockResolvedValue({ id: 'novo', category: 'Venda ao balcao', amount: 5, date: `${MES}-20`, notes: '' });
     render(<MemoryRouter future={FUTURE}><Financial /></MemoryRouter>);
     await screen.findByText('Carla Dias');
-    fireEvent.click(screen.getAllByText('Receitas Manuais')[0]);
+    fireEvent.click(screen.getAllByText('Receitas manuais')[0]);
     fireEvent.click(await screen.findByText('Registar receita'));
     expect(fin.getResumo).toHaveBeenCalledTimes(1);
     const anual = () => fin.getReceita.mock.calls.filter(c => c[2] === 'month').length;

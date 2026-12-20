@@ -161,7 +161,7 @@ describe('Demand', () => {
     recebe(Array.from({ length: 12 }, (_, i) => ({ periodo: `${ANO}-${String(i + 1).padStart(2, '0')}`, receita: 100 })), []);
     await abre();
     expect(screen.getByText('Sem dados suficientes para identificar épocas altas.')).toBeTruthy();
-    expect(screen.getByText('Sem épocas baixas identificadas — bom desempenho anual!')).toBeTruthy();
+    expect(screen.getByText('Sem épocas baixas identificadas.')).toBeTruthy();
   });
 
   it('grafico_usa_dados_dos_12_meses_e_a_linha_da_media', async () => {
@@ -257,10 +257,10 @@ describe('Demand', () => {
   it('separador_sugestoes_uma_por_mes_alto_ou_baixo_ate_6', async () => {
     await abre();
     await vaiPara('Sugestões');
-    const cartoes = screen.getAllByText(/historicamente/);
+    const cartoes = screen.getAllByText(/costuma/);
     expect(cartoes).toHaveLength(2);
-    expect(cartoes[0].textContent).toBe('Jul é historicamente um mês de alta procura — considera abrir mais vagas e ajustar preços para maximizar receita.');
-    expect(cartoes[1].textContent).toBe('Ago tem historicamente baixa ocupação — cria uma promoção especial ou voucher para atrair mais reservas.');
+    expect(cartoes[0].textContent).toBe('Jul costuma ser um mês de alta procura. Considera abrir mais vagas e rever os preços.');
+    expect(cartoes[1].textContent).toBe('Ago costuma ter pouca ocupação. Uma promoção ou um voucher pode trazer mais reservas.');
     expect(screen.getByText(/Sugestões automáticas/)).toBeTruthy();
   });
 
@@ -271,14 +271,14 @@ describe('Demand', () => {
     recebe(dados, []);
     await abre();
     await vaiPara('Sugestões');
-    expect(screen.getAllByText(/historicamente/)).toHaveLength(6);
+    expect(screen.getAllByText(/costuma/)).toHaveLength(6);
   });
 
   it('sem_dados_historicos_mostra_a_sugestao_unica', async () => {
     recebe([], []);
     await abre();
     await vaiPara('Sugestões');
-    expect(screen.getByText('Sem dados históricos suficientes para gerar sugestões. Adiciona mais reservas ao sistema para desbloquear a análise de sazonalidade.')).toBeTruthy();
+    expect(screen.getByText('Ainda não há dados históricos suficientes para dar sugestões. Aparecem quando houver mais reservas registadas.')).toBeTruthy();
     /* sem melhor mes nao ha comparativo */
     expect(screen.queryByText('Comparativo anual')).toBeNull();
   });
@@ -366,7 +366,7 @@ describe('Demand', () => {
   it('a_sugestao_de_epoca_alta_usa_os_tokens_de_sucesso', async () => {
     await abre();
     fireEvent.click(screen.getByRole('tab', { name: 'Sugestões' }));
-    const alta = screen.getByText(/alta procura — considera/).parentElement;
+    const alta = screen.getByText(/alta procura\. Considera/).parentElement;
     expect(alta.className).toContain('bg-[var(--success-light)]');
     expect(alta.className).toContain('border-[var(--success)]');
   });
@@ -495,7 +495,7 @@ describe('Demand em inglês', () => {
   it('historico_em_ingles_com_os_meses_ingleses', async () => {
     await abreEmIngles();
     expect(screen.getByRole('heading', { level: 1, name: 'Demand forecast' })).toBeInTheDocument();
-    expect(screen.getByText('Seasonality analysis and opportunity spotting')).toBeInTheDocument();
+    expect(screen.getByText('High and low seasons, with suggestions')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Refresh/ })).toBeInTheDocument();
     expect(kpi(`Revenue ${ANO} (year to date)`).textContent).toBe('€620');
     expect(kpi('Change vs last year').textContent).toBe('+3%');
@@ -526,8 +526,8 @@ describe('Demand em inglês', () => {
     await abreEmIngles();
     fireEvent.click(screen.getByRole('tab', { name: 'Suggestions' }));
     expect(screen.getByText('Automatic suggestions')).toBeInTheDocument();
-    expect(screen.getByText(/^Jul is historically a high-demand month/)).toBeInTheDocument();
-    expect(screen.getByText(/^Aug historically has low occupancy/)).toBeInTheDocument();
+    expect(screen.getByText(/^Jul is usually a high-demand month/)).toBeInTheDocument();
+    expect(screen.getByText(/^Aug usually has low occupancy/)).toBeInTheDocument();
     expect(screen.getByText('Year-on-year comparison')).toBeInTheDocument();
     expect(screen.getByText(`Revenue ${ANO}`)).toBeInTheDocument();
     expect(screen.getByText(`Revenue ${ANTERIOR}`)).toBeInTheDocument();
@@ -546,7 +546,7 @@ describe('Demand em inglês', () => {
     expect(await screen.findByText('No financial data available for the period.')).toBeInTheDocument();
     expect(screen.getByText('Not enough data to identify high seasons.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Suggestions' }));
-    expect(screen.getByText(/^Not enough historical data to generate suggestions\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Not enough historical data for suggestions yet\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Next 30 days' }));
     expect(screen.getByText('No confirmed bookings for the next 30 days.')).toBeInTheDocument();
     semPortugues();

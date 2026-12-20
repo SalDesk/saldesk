@@ -204,10 +204,10 @@ describe('Housekeeping', () => {
     expect(within(cartao('Quarto 101')).getByText('1/8')).toBeInTheDocument();
   });
 
-  it('"Marcar como Limpo" poe o quarto limpo e fecha a checklist', async () => {
+  it('"Marcar como limpo" poe o quarto limpo e fecha a checklist', async () => {
     await abre();
     fireEvent.click(within(cartao('Quarto 102')).getByText('0/8').closest('button'));
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar como Limpo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar como limpo' }));
     expect(screen.queryByText('Trocar roupa de cama')).not.toBeInTheDocument();
     expect(seletorDeEstado('Quarto 102').value).toBe('clean');
     expect(chip('Sujos (0)')).toBeInTheDocument();

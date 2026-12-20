@@ -386,9 +386,9 @@ describe('Reservations', () => {
       renderPagina('activity');
       await screen.findByText('Tour');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Nova Reserva' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Nova reserva' }));
       const dialogo = await screen.findByRole('dialog');
-      expect(within(dialogo).getByRole('heading', { name: 'Nova Reserva' })).toBeInTheDocument();
+      expect(within(dialogo).getByRole('heading', { name: 'Nova reserva' })).toBeInTheDocument();
       fireEvent.click(within(dialogo).getByRole('button', { name: 'Fechar' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });

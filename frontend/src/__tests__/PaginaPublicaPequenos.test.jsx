@@ -1,5 +1,5 @@
 /* Pagina publica, problemas pequenos (verificacao de 2026-12-08), do lado do ecra:
-   contador de visitas e "Mais Popular" so com dados reais, sem "Sem cartao de credito",
+   contador de visitas e "Mais popular" so com dados reais, sem "Sem cartao de credito",
    plurais, data das avaliacoes, tipo de operador em ingles, duracao e "/pessoa" nos cartoes,
    idiomas tirados dos servicos e erros do servidor na lingua do turista. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -77,21 +77,21 @@ describe('contador de visitas', () => {
   });
 });
 
-describe('"Mais Popular"', () => {
+describe('"Mais popular"', () => {
   const duas = [unidade('u1', 'Passeio A'), unidade('u2', 'Passeio B')];
 
   it('sem servico mais reservado nao aparece em lado nenhum', async () => {
     simularRede({ units: duas });
     montar();
     await screen.findAllByText('Passeio A');
-    expect(screen.queryAllByText('Mais Popular')).toHaveLength(0);
+    expect(screen.queryAllByText('Mais popular')).toHaveLength(0);
   });
 
   it('aparece so no servico que o servidor indica como mais reservado', async () => {
     simularRede({ units: duas, stats: { popular_unit_id: 'u2' } });
     montar();
     await screen.findAllByText('Passeio A');
-    const selos = screen.getAllByText('Mais Popular');
+    const selos = screen.getAllByText('Mais popular');
     expect(selos.length).toBeGreaterThan(0);
     selos.forEach((s) => {
       const cartao = s.closest('[class*="cursor-pointer"]');

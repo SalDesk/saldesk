@@ -163,7 +163,7 @@ describe('Customers', () => {
 
   it('novo cliente válida nome e email e não grava', async () => {
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Novo Cliente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo cliente' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Criar cliente' }));
     expect(await within(dialogo).findByText('Nome e email são obrigatórios')).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe('Customers', () => {
   it('novo cliente chama createCustomer com o objeto do formulário e mostra o sucesso', async () => {
     await abre();
     const pedidos = listCustomers.mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Novo Cliente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo cliente' }));
     const dialogo = await screen.findByRole('dialog');
     expect(within(dialogo).getByText('Novo cliente')).toBeInTheDocument();
     fireEvent.change(campo(dialogo, 'Nome *'), { target: { value: 'Novo' } });
@@ -197,7 +197,7 @@ describe('Customers', () => {
   it('a categoria do novo cliente alterna e um erro do servidor aparece no modal', async () => {
     createCustomer.mockRejectedValueOnce({ response: { data: { error: 'Duplicado' } } });
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Novo Cliente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo cliente' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.change(campo(dialogo, 'Nome *'), { target: { value: 'A' } });
     fireEvent.change(campo(dialogo, 'Email *'), { target: { value: 'a@x.cv' } });
@@ -215,7 +215,7 @@ describe('Customers', () => {
   it('criar com um email que já existe mostra a recusa do servidor e o modal fica aberto', async () => {
     createCustomer.mockRejectedValueOnce({ response: { status: 409, data: { error: 'Já existe um cliente com este email.', code: 'CUSTOMER_EXISTS', data: { id: 'c1' } } } });
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Novo Cliente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo cliente' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.change(campo(dialogo, 'Nome *'), { target: { value: 'Outra Ana' } });
     fireEvent.change(campo(dialogo, 'Email *'), { target: { value: 'ana@x.cv' } });
@@ -305,7 +305,7 @@ describe('Customers', () => {
   it('nenhuma cor em hexadecimal sobra no HTML (faixa de sucesso e modais)', async () => {
     await abre();
     expect(document.body.innerHTML).not.toContain('[#');
-    fireEvent.click(screen.getByRole('button', { name: 'Novo Cliente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo cliente' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.change(campo(dialogo, 'Nome *'), { target: { value: 'N' } });
     fireEvent.change(campo(dialogo, 'Email *'), { target: { value: 'n@x.cv' } });

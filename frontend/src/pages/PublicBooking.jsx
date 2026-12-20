@@ -267,7 +267,7 @@ function ServiceCard({ unit, slug, currency, lang, opCurrency, isPopular }) {
             {isPopular && (
               <span className="flex items-center gap-1 bg-sand-500 text-white text-xs font-body font-bold px-2.5 py-1 rounded-full shadow-sm">
                 <Star size={11} strokeWidth={2} className="fill-white" />
-                {lang === 'en' ? 'Most Popular' : 'Mais Popular'}
+                {lang === 'en' ? 'Most Popular' : 'Mais popular'}
               </span>
             )}
             {isNew && (
@@ -802,7 +802,7 @@ function PartnersSection({ op, lang }) {
   return (
     <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 border-t border-n-100">
       <h2 className="font-display font-bold text-2xl sm:text-3xl text-n-900 mb-8 text-center">
-        {lang === 'en' ? 'Our Partners' : 'Os Nossos Parceiros'}
+        {lang === 'en' ? 'Our Partners' : 'Os nossos parceiros'}
       </h2>
       <div className="flex flex-wrap items-center justify-center gap-8">
         {partners.map((p, i) => (
@@ -917,7 +917,7 @@ function ExperienceTimelineSection({ op, units, lang }) {
     return [
       { pt: 'Reserva confirmada', en: 'Booking confirmed', descPt: 'Confirmação imediata após a reserva.', descEn: 'Instant confirmation after booking.' },
       { pt: 'Ponto de encontro', en: 'Meeting point', descPt: meta.meeting_point ? `Encontro em ${meta.meeting_point}${meta.start_time ? ` às ${meta.start_time}` : ''}.` : 'Encontro no local e hora combinados.', descEn: meta.meeting_point ? `Meet at ${meta.meeting_point}${meta.start_time ? ` at ${meta.start_time}` : ''}.` : 'Meet at the agreed location and time.' },
-      { pt: 'A experiência', en: 'The experience', descPt: duracaoTimeline ? `Aproximadamente ${duracaoTimeline}.` : 'Uma experiência inesquecível.', descEn: duracaoTimeline ? `Approximately ${duracaoTimeline}.` : 'An unforgettable experience.' },
+      { pt: 'A experiência', en: 'The experience', descPt: duracaoTimeline ? `Aproximadamente ${duracaoTimeline}.` : 'Os detalhes estão na descrição do serviço.', descEn: duracaoTimeline ? `Approximately ${duracaoTimeline}.` : 'See the service description for details.' },
       { pt: 'Regresso', en: 'Return', descPt: 'Regresso ao ponto de partida.', descEn: 'Return to the starting point.' },
     ];
   }
@@ -927,7 +927,7 @@ function ExperienceTimelineSection({ op, units, lang }) {
   return (
     <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
       <h2 className="font-display font-bold text-2xl sm:text-3xl text-n-900 mb-10 text-center">
-        {lang === 'en' ? 'How It Works' : 'Como Funciona'}
+        {lang === 'en' ? 'How It Works' : 'Como funciona'}
       </h2>
       <div className="relative">
         <div className="hidden sm:block absolute top-6 left-0 right-0 h-0.5 bg-n-200" />
@@ -980,7 +980,7 @@ function TourComparisonSection({ units, lang, opCurrency }) {
   return (
     <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
       <h2 className="font-display font-bold text-2xl sm:text-3xl text-n-900 mb-6 text-center">
-        {lang === 'en' ? 'Compare Tours' : 'Comparar Tours'}
+        {lang === 'en' ? 'Compare Tours' : 'Comparar tours'}
       </h2>
       <div className="overflow-x-auto border border-n-200 rounded-lg">
         <table className="w-full text-sm" style={{ minWidth: items.length * 160 + 140 }}>
@@ -1077,7 +1077,7 @@ function FeaturedSection({ units, slug, currency, lang, opType, opCurrency, popu
                 {!!popularUnitId && unit.id === popularUnitId && (
                   <span className="absolute top-3 left-3 flex items-center gap-1 bg-sand-500 text-white text-xs font-body font-bold px-2.5 py-1 rounded-full shadow-sm">
                     <Star size={10} strokeWidth={2} className="fill-white" />
-                    {lang === 'en' ? 'Most Popular' : 'Mais Popular'}
+                    {lang === 'en' ? 'Most Popular' : 'Mais popular'}
                   </span>
                 )}
                 <div className="absolute bottom-3 right-3 bg-white rounded-xl px-3 py-1.5 shadow-md">
@@ -1175,7 +1175,7 @@ function LiveAvailabilitySection({ slug, units, lang, opType, currency, opCurren
     <section className="bg-brand-900 text-white">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
         <p className="text-xs font-body font-bold text-sand-400 uppercase tracking-widest mb-2">
-          {lang === 'en' ? 'Live Availability' : 'Disponibilidade em Tempo Real'}
+          {lang === 'en' ? 'Live Availability' : 'Disponibilidade em tempo real'}
         </p>
         <h2 className="font-display font-bold text-2xl sm:text-3xl text-white mb-2">
           {lang === 'en' ? sectionLabel.en : sectionLabel.pt}
@@ -1365,7 +1365,7 @@ function RestaurantMenuSection({ units, lang, opCurrency, currency, slug }) {
       {tastings.length > 0 && (
         <div>
           <h3 className="font-display font-bold text-lg text-n-900 mb-4 pb-2 border-b border-n-100">
-            {lang === 'en' ? 'Tasting Menus' : 'Menus de Degustação'}
+            {lang === 'en' ? 'Tasting Menus' : 'Menus de degustação'}
           </h3>
           <div className="space-y-3">
             {tastings.map(t => {
@@ -1624,8 +1624,8 @@ function SpecialOfferSection({ lang, goBook, horasCancelamento }) {
             </h2>
             <p className="font-body text-white/60 text-sm leading-relaxed max-w-md mb-4">
               {lang === 'en'
-                ? 'Booking directly eliminates OTA commissions — you always get the best price, guaranteed.'
-                : 'Ao reservar directamente elimina a comissão das plataformas OTA — garante sempre o melhor preço.'}
+                ? 'Booking here skips the OTA platforms: no commission on top, and you always get the best price.'
+                : 'Ao reservar aqui não passa pelas plataformas OTA, por isso não há comissão pelo meio e tem sempre o melhor preço.'}
             </p>
             <ul className="space-y-2">
               {[
@@ -2048,11 +2048,11 @@ export default function PublicBooking() {
                 <button onClick={goBook}
                   className="flex items-center gap-2 bg-sand-500 text-white font-body font-bold px-6 py-3 rounded-full hover:bg-sand-600 transition-all shadow-lg text-sm">
                   <Calendar size={16} strokeWidth={1.75} />
-                  {lang === 'en' ? 'Book Now' : 'Reservar Agora'}
+                  {lang === 'en' ? 'Book Now' : 'Reservar agora'}
                 </button>
                 <button onClick={() => scrollTo('servicos')}
                   className="flex items-center gap-2 bg-white/15 backdrop-blur-sm border border-white/30 text-white font-body font-semibold px-6 py-3 rounded-full hover:bg-white/25 transition-all text-sm">
-                  {lang === 'en' ? 'View Services' : 'Ver Serviços'}
+                  {lang === 'en' ? 'View Services' : 'Ver serviços'}
                 </button>
               </div>
             </div>
@@ -2205,7 +2205,7 @@ export default function PublicBooking() {
                   {lang === 'en' ? 'What we offer' : 'O que oferecemos'}
                 </p>
                 <h2 className="font-display font-bold text-2xl sm:text-3xl text-n-900">
-                  {lang === 'en' ? 'Our Services' : 'Os Nossos Serviços'}
+                  {lang === 'en' ? 'Our Services' : 'Os nossos serviços'}
                 </h2>
               </div>
               <div className="flex items-center gap-1 bg-n-100 rounded-full p-1">
@@ -2344,7 +2344,7 @@ export default function PublicBooking() {
                   {lang === 'en' ? 'Gallery' : 'Galeria'}
                 </p>
                 <h2 className="font-display font-bold text-2xl sm:text-3xl text-n-900">
-                  {lang === 'en' ? 'Photo Gallery' : 'Galeria de Fotos'}
+                  {lang === 'en' ? 'Photo Gallery' : 'Galeria de fotos'}
                 </h2>
               </div>
               {galleryImgs.length > 1 && (
@@ -2625,7 +2625,7 @@ export default function PublicBooking() {
         <section className="py-12 sm:py-16 border-t border-n-100">
           <p className="text-xs font-body font-bold text-brand-700 uppercase tracking-widest mb-2">FAQ</p>
           <h2 className="font-display font-bold text-2xl sm:text-3xl text-n-900 mb-6">
-            {lang === 'en' ? 'Frequently Asked Questions' : 'Perguntas Frequentes'}
+            {lang === 'en' ? 'Frequently Asked Questions' : 'Perguntas frequentes'}
           </h2>
           <div className="space-y-3 max-w-2xl">
             {FAQ_ITEMS.map((item, i) => (
@@ -2784,7 +2784,7 @@ export default function PublicBooking() {
           <button onClick={goBook}
             className="flex-1 bg-brand-700 text-white font-body font-semibold py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-brand-500 transition-colors text-sm">
             <Calendar size={16} strokeWidth={1.75} />
-            {lang === 'en' ? 'Book Now' : 'Reservar Agora'}
+            {lang === 'en' ? 'Book Now' : 'Reservar agora'}
           </button>
           {whatsappUrl && (
             <a href={whatsappUrl} target="_blank" rel="noopener noreferrer"

@@ -164,7 +164,7 @@ describe('RentacarDashboard (Hoje)', () => {
       units: [viatura({ plate: 'R-33-EF', next_revision_km: 10000, current_km: 10400 })],
     });
     renderRentacar();
-    const item = await screen.findByText('R-33-EF: Revisão atrasada (400km)');
+    const item = await screen.findByText('R-33-EF: revisão atrasada (400km)');
     expect(item.closest('li').querySelector('[data-severity="critical"]')).not.toBeNull();
   });
 
@@ -213,7 +213,7 @@ describe('RentacarDashboard (Hoje)', () => {
     renderRentacar();
     expect(await screen.findByText('P-55-IJ')).toBeInTheDocument();
     expect(screen.getByText('Toyota Yaris')).toBeInTheDocument();
-    expect(screen.getByText('Frota — Estado Actual')).toBeInTheDocument();
+    expect(screen.getByText('Frota — Estado actual')).toBeInTheDocument();
   });
 
   it('mostra os quatro cartoes e as viaturas na rua hoje', async () => {
@@ -320,7 +320,7 @@ describe('RentacarDashboard (Hoje)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Abrir reserva/ }));
     expect(await screen.findByTestId('modal-reserva')).toHaveTextContent('c1');
     /* a frota fica */
-    expect(screen.getByText('Frota — Estado Actual')).toBeInTheDocument();
+    expect(screen.getByText('Frota — Estado actual')).toBeInTheDocument();
   });
 
   it('Requer atenção lista o alerta de documento e o aluguer por pagar', async () => {

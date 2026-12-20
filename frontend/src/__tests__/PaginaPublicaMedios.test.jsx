@@ -108,7 +108,7 @@ describe('disponibilidade em tempo real', () => {
   it('um dia passado escrito no campo nunca aparece disponivel e nem pergunta ao servidor', async () => {
     simularRede();
     montar();
-    const titulo = await screen.findByText('Disponibilidade em Tempo Real');
+    const titulo = await screen.findByText('Disponibilidade em tempo real');
     const seccao = titulo.closest('section');
     fireEvent.change(seccao.querySelector('input[type="date"]'), { target: { value: dia(-2) } });
     fireEvent.click(within(seccao).getByRole('button', { name: /Verificar disponibilidade/ }));

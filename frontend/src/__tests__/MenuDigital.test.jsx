@@ -119,7 +119,7 @@ describe('MenuDigital', () => {
   it('o subtítulo e os rotulos contam pratos e menus', async () => {
     await abre();
     expect(screen.getByText('4 prato(s) · 1 menu(s) degustação')).toBeInTheDocument();
-    for (const r of ['Todos (4)', 'Entradas (0)', 'Pratos Principais (1)', 'Sobremesas (1)', 'Bebidas (0)', 'Outros (0)']) {
+    for (const r of ['Todos (4)', 'Entradas (0)', 'Pratos principais (1)', 'Sobremesas (1)', 'Bebidas (0)', 'Outros (0)']) {
       expect(chip(r)).toBeInTheDocument();
     }
   });
@@ -150,7 +150,7 @@ describe('MenuDigital', () => {
   it('o separador de categoria filtra e um prato sem categoria só aparece em Todos', async () => {
     await abre();
     expect(nomesNaGrelha()).toEqual(['Atum Grelhado', 'Pudim', 'Sopa', 'Quebrado']);
-    fireEvent.click(chip('Pratos Principais (1)'));
+    fireEvent.click(chip('Pratos principais (1)'));
     expect(nomesNaGrelha()).toEqual(['Atum Grelhado']);
     fireEvent.click(chip('Sobremesas (1)'));
     expect(nomesNaGrelha()).toEqual(['Pudim']);
@@ -164,7 +164,7 @@ describe('MenuDigital', () => {
     await abre();
     const c = cartao('Atum Grelhado');
     expect(within(c).getByText('€12.50')).toBeInTheDocument();
-    expect(within(c).getByText('Pratos Principais')).toBeInTheDocument();
+    expect(within(c).getByText('Pratos principais')).toBeInTheDocument();
     for (const t of ['Vegan', 'Halal', 'Peixe', 'Soja']) expect(within(c).getByText(t)).toBeInTheDocument();
     expect(within(c).queryByText('Sem glúten')).not.toBeInTheDocument();
     expect(within(c).queryByText('Glúten')).not.toBeInTheDocument();
@@ -180,9 +180,9 @@ describe('MenuDigital', () => {
 
   it('novo prato chama createUnit com o payload de buildDishPayload e entra no topo', async () => {
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Novo Prato' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo prato' }));
     const dialogo = await screen.findByRole('dialog');
-    expect(within(dialogo).getByText('Novo Prato')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Novo prato')).toBeInTheDocument();
     fireEvent.change(campo(dialogo, 'Nome PT'), { target: { value: 'Bacalhau' } });
     fireEvent.change(campo(dialogo, 'Preço (€)'), { target: { value: '9.9' } });
     fireEvent.change(campo(dialogo, 'Categoria'), { target: { value: 'sobremesas' } });
@@ -212,7 +212,7 @@ describe('MenuDigital', () => {
   it('se gravar falhar mostra o erro do servidor, ou o texto por omissao', async () => {
     createUnit.mockRejectedValueOnce({ response: { data: { error: 'Nome inválido' } } });
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Novo Prato' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo prato' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.change(campo(dialogo, 'Nome PT'), { target: { value: 'Bacalhau' } });
     fireEvent.change(campo(dialogo, 'Preço (€)'), { target: { value: '9.9' } });
@@ -227,7 +227,7 @@ describe('MenuDigital', () => {
     await abre();
     fireEvent.click(botoesDe('Atum Grelhado')[1]);
     const dialogo = await screen.findByRole('dialog');
-    expect(within(dialogo).getByText('Editar Prato')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Editar prato')).toBeInTheDocument();
     expect(campo(dialogo, 'Nome PT').value).toBe('Atum Grelhado');
     expect(campo(dialogo, 'Nome EN').value).toBe('Grilled Tuna');
     expect(campo(dialogo, 'Preço (€)').value).toBe('12.5');
@@ -278,7 +278,7 @@ describe('MenuDigital', () => {
 
   it('mostra o menu de degustação com preço, estado, descrição e pratos', async () => {
     await abre();
-    expect(screen.getByText('Menus Degustação')).toBeInTheDocument();
+    expect(screen.getByText('Menus degustação')).toBeInTheDocument();
     expect(screen.getByText('Menu Chef')).toBeInTheDocument();
     expect(screen.getByText('€45.00')).toBeInTheDocument();
     expect(screen.getByText('Inactivo')).toBeInTheDocument();
@@ -288,9 +288,9 @@ describe('MenuDigital', () => {
 
   it('criar um menu de degustação chama createUnit com o payload do menu', async () => {
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Menu Degustação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu degustação' }));
     const dialogo = await screen.findByRole('dialog');
-    expect(within(dialogo).getByText('Novo Menu Degustação')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Novo menu degustação')).toBeInTheDocument();
     fireEvent.change(campo(dialogo, 'Nome do menu'), { target: { value: 'Menu Mar' } });
     fireEvent.change(campo(dialogo, 'Preço por pessoa (€)'), { target: { value: '30' } });
     fireEvent.change(within(dialogo).getByPlaceholderText('Nome do prato'), { target: { value: 'Ceviche' } });
@@ -307,16 +307,16 @@ describe('MenuDigital', () => {
     expect(screen.getByText('Menu Mar')).toBeInTheDocument();
   });
 
-  it('editar um menu de degustação abre o modal com o titulo "Editar Menu" (M maiusculo)', async () => {
+  it('editar um menu de degustação abre o modal com o titulo "Editar menu"', async () => {
     await abre();
     fireEvent.click(screen.getByRole('button', { name: 'Editar menu' }));
     const dialogo = await screen.findByRole('dialog');
-    expect(within(dialogo).getByText('Editar Menu')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Editar menu')).toBeInTheDocument();
   });
 
   it('o X de remover prato do menu e vermelho em repouso, sem cinzento empilhado', async () => {
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Menu Degustação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu degustação' }));
     const dialogo = await screen.findByRole('dialog');
     const x = within(dialogo).getByPlaceholderText('Nome do prato').closest('div.flex.items-center').querySelector('button');
     const fichas = x.className.split(/\s+/);
@@ -328,7 +328,7 @@ describe('MenuDigital', () => {
 
   it('o X de remover prato tem nome, 44 px no telemovel e remove a linha', async () => {
     await abre();
-    fireEvent.click(screen.getByRole('button', { name: 'Menu Degustação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu degustação' }));
     const dialogo = await screen.findByRole('dialog');
     const x = within(dialogo).getByRole('button', { name: 'Remover prato' });
     const fichas = x.className.split(/\s+/);
@@ -370,7 +370,7 @@ describe('MenuDigital', () => {
     expect(screen.getByText('Nenhum prato nesta categoria.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar prato' }));
     const dialogo = await screen.findByRole('dialog');
-    expect(within(dialogo).getByText('Novo Prato')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Novo prato')).toBeInTheDocument();
   });
 
   it('os separadores de categoria são um grupo de botões com aria-pressed', async () => {
@@ -393,13 +393,13 @@ describe('MenuDigital', () => {
   it('nenhuma cor em hexadecimal sobra no HTML (página, formulário de prato e de menu)', async () => {
     await abre();
     expect(document.body.innerHTML).not.toContain('[#');
-    fireEvent.click(screen.getByRole('button', { name: 'Novo Prato' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo prato' }));
     const dialogo = await screen.findByRole('dialog');
     fireEvent.click(caixa(dialogo, 'Peixe'));
     fireEvent.click(caixa(dialogo, 'Vegan'));
     expect(document.body.innerHTML).not.toContain('[#');
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Menu Degustação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu degustação' }));
     await screen.findByRole('dialog');
     expect(document.body.innerHTML).not.toContain('[#');
   });
@@ -415,7 +415,7 @@ describe('MenuDigital', () => {
     useUiStore.setState({ lang: 'pt' });
     await abre();
     expect(document.querySelector('[data-eyebrow]')).toHaveTextContent('Operação');
-    const botao = screen.getByRole('button', { name: /Menu Degustação/ });
+    const botao = screen.getByRole('button', { name: /Menu degustação/ });
     expect(botao.parentElement.className).toContain('flex-wrap');
   });
 
@@ -434,7 +434,7 @@ describe('MenuDigital', () => {
   it('mare: o menu degustacao e o bloco do QR sao cartoes Mare e o inactivo e Badge', async () => {
     useUiStore.setState({ lang: 'pt' });
     await abre();
-    const bloco = screen.getByText('Menus Degustação').closest('[class*="rounded-[18px]"]');
+    const bloco = screen.getByText('Menus degustação').closest('[class*="rounded-[18px]"]');
     expect(bloco.className).toContain('rounded-[18px]');
     const preco = within(bloco).getByText('€45.00');
     expect(preco.className).toContain('font-mono');

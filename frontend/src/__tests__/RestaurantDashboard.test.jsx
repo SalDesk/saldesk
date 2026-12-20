@@ -126,7 +126,7 @@ describe('RestaurantDashboard (Hoje)', () => {
   it('mostra o mapa de mesas', async () => {
     renderRestaurant();
     expect(await screen.findByText('Mesa 1')).toBeInTheDocument();
-    expect(screen.getByText('Mapa de Mesas — Hoje')).toBeInTheDocument();
+    expect(screen.getByText('Mapa de mesas — Hoje')).toBeInTheDocument();
   });
 
   it('clicar numa mesa abre o detalhe e fecha', async () => {
@@ -346,7 +346,7 @@ describe('RestaurantDashboard (Hoje)', () => {
       })],
     });
     renderRestaurant();
-    const mapa = (await screen.findByText('Mapa de Mesas — Hoje')).closest('section');
+    const mapa = (await screen.findByText('Mapa de mesas — Hoje')).closest('section');
     fireEvent.click(await within(mapa).findByText('Mesa 1'));
     const detalhe = screen.getByText(/Turno Jantar/).parentElement;
     expect(within(detalhe).getByText('Lua-de-mel')).toBeInTheDocument();
