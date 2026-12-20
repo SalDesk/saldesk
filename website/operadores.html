@@ -107,7 +107,7 @@
       padding:6px 11px;border-radius:6px;border:none;background:transparent;
       font-family:'DM Mono',monospace;font-size:.72rem;font-weight:500;
       text-transform:uppercase;letter-spacing:.06em;
-      color:rgba(255,255,255,.5);cursor:pointer;transition:all .15s;
+      color:rgba(255,255,255,.5);cursor:pointer;transition:background-color .15s,color .15s;
     }
     .lang-btn.active{background:rgba(255,255,255,.12);color:#fff}
 
@@ -130,6 +130,10 @@
     .hero-bg-slide:nth-child(1) { animation-delay: 0s; }
     .hero-bg-slide:nth-child(2) { animation-delay: 6s; }
     .hero-bg-slide:nth-child(3) { animation-delay: 12s; }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-bg-slide { animation: none; }
+      .hero-bg-slide:first-child { opacity: 1; }
+    }
     @keyframes heroFade {
       0%   { opacity: 0; }
       3%   { opacity: 1; }
@@ -166,7 +170,6 @@
       color: #fff;
       letter-spacing: -1.5px;
       margin-bottom: 14px;
-      text-shadow: 0 2px 16px rgba(6,42,56,.4);
     }
 
     .hero p {
@@ -290,7 +293,7 @@
       color: var(--n500);
       position: relative;
       z-index: 1;
-      transition: all .3s;
+      transition: background-color .3s, border-color .3s, color .3s, box-shadow .3s;
     }
 
     .step-item.done .step-circle {
@@ -428,7 +431,7 @@
     .choice-card{
       display:flex;align-items:center;gap:12px;
       padding:13px 16px;border:1.5px solid var(--n200);border-radius:12px;
-      cursor:pointer;user-select:none;transition:all .15s;background:#fff;
+      cursor:pointer;user-select:none;transition:border-color .15s,background-color .15s,box-shadow .15s;background:#fff;
     }
     .choice-grid.choice-row .choice-card{flex:1 1 140px}
     .choice-card:hover{border-color:var(--ocean-500);background:var(--ocean-50)}
@@ -474,22 +477,21 @@
       font-weight: 600;
       cursor: pointer;
       border: none;
-      transition: all .2s;
+      transition: background .2s, border-color .2s, color .2s, transform .2s;
     }
 
     .btn-primary {
       background: linear-gradient(135deg, var(--ocean-700) 0%, var(--ocean-500) 100%);
       color: #fff;
-      box-shadow: 0 2px 8px rgba(13,84,112,.25);
+      box-shadow: 0 1px 2px rgba(6,42,56,.12);
     }
 
     .btn-primary:hover {
       background: linear-gradient(135deg, var(--ocean-900) 0%, var(--ocean-700) 100%);
-      box-shadow: 0 6px 20px rgba(13,84,112,.38);
       transform: translateY(-1px);
     }
 
-    .btn-primary:active { transform: translateY(0); box-shadow: 0 2px 8px rgba(13,84,112,.25); }
+    .btn-primary:active { transform: translateY(0); }
     .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
 
     .btn-ghost {
@@ -538,6 +540,9 @@
       animation: popInIcon .5s cubic-bezier(.34,1.56,.64,1);
     }
     @keyframes popInIcon { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) {
+      .step-panel.active, .success-icon { animation: none; }
+    }
 
     .success-card h2 {
       font-size: 24px;
@@ -568,11 +573,6 @@
 
     /* ── SIDEBAR ─────────────────────────────────── */
     .sidebar { display: flex; flex-direction: column; gap: 20px; }
-    .sidebar-reveal{opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
-    .sidebar-reveal.visible{opacity:1;transform:none}
-    .sidebar-reveal:nth-child(1){transition-delay:0s}
-    .sidebar-reveal:nth-child(2){transition-delay:.08s}
-    .sidebar-reveal:nth-child(3){transition-delay:.16s}
 
     @media (min-width: 900px) {
       .sidebar { position: sticky; top: 80px; align-self: start; }
@@ -794,10 +794,10 @@
     .footer-links{display:flex;flex-direction:column;gap:10px}
     .footer-link{font-size:.84rem;color:rgba(255,255,255,.4);transition:color .15s}
     .footer-link:hover{color:rgba(255,255,255,.8)}
-    .footer-social{display:flex;gap:12px;margin-top:6px}
-    .footer-social a{display:inline-flex;transition:transform .15s}
-    .footer-social a:hover{transform:translateY(-2px)}
-    .footer-social svg{width:36px;height:36px;display:block}
+    .footer-social{display:flex;gap:16px;margin-top:6px}
+    .footer-social a{display:inline-flex;color:rgba(255,255,255,.4);transition:color .15s}
+    .footer-social a:hover{color:rgba(255,255,255,.8)}
+    .footer-social svg{width:18px;height:18px;display:block}
     .footer-bottom{
       max-width:1100px;margin:0 auto;padding:24px 24px 0;
       border-top:1px solid rgba(255,255,255,.06);
@@ -809,12 +809,10 @@
     .footer-credit:hover{color:rgba(255,255,255,.6)}
     .footer-wa{
       display:inline-flex;align-items:center;gap:8px;
-      padding:9px 18px;border-radius:10px;
-      background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.2);
-      color:#25D366;font-family:'Sora',sans-serif;font-size:.8rem;font-weight:600;
-      transition:background .15s;
+      font-size:.84rem;color:rgba(255,255,255,.4);transition:color .15s;
     }
-    .footer-wa:hover{background:rgba(37,211,102,.15)}
+    .footer-wa:hover{color:rgba(255,255,255,.8)}
+    .footer-wa svg{width:18px;height:18px;flex-shrink:0}
     /* Logos reais das marcas de pagamento aceites (fornecidos pela SISP,
        Pacote de desenvolvimento 4.6) -- exigido pelo checklist de
        validacao de site da SISP. Mesma logica ja usada em index.html:
@@ -1341,7 +1339,7 @@
   <aside class="sidebar">
 
     <!-- Benefits -->
-    <div class="sidebar-card sidebar-card--benefits sidebar-reveal">
+    <div class="sidebar-card sidebar-card--benefits">
       <h3 data-pt="Porquê escolher a SalDesk?" data-en="Why choose SalDesk?">Porquê escolher a SalDesk?</h3>
       <div class="benefit-item">
         <div class="benefit-icon">
@@ -1391,7 +1389,7 @@
     </div>
 
     <!-- Testimonial -->
-    <div class="sidebar-card sidebar-card--testimonial sidebar-reveal">
+    <div class="sidebar-card sidebar-card--testimonial">
       <h3 data-pt="O que dizem os operadores" data-en="What operators say">O que dizem os operadores</h3>
       <div class="testimonial">
         <p data-pt="&ldquo;Com a SalDesk deixámos de perder reservas por WhatsApp. Agora tudo fica registado e a equipa sabe o que fazer sem eu ter de explicar tudo.&rdquo;" data-en="&ldquo;With SalDesk we stopped losing bookings over WhatsApp. Now everything is recorded and the team knows what to do without me having to explain everything.&rdquo;">
@@ -1412,7 +1410,7 @@
     </div>
 
     <!-- Plans quick ref -->
-    <div class="sidebar-card sidebar-card--plans sidebar-reveal">
+    <div class="sidebar-card sidebar-card--plans">
       <h3 data-pt="Planos disponíveis" data-en="Available plans">Planos disponíveis</h3>
       <div style="display:flex;flex-direction:column;gap:0">
         <div class="plan-row">
@@ -1475,30 +1473,12 @@
       <span class="footer-heading" data-pt="Fale connosco" data-en="Get in touch">Fale connosco</span>
       <a href="mailto:hello@saldesk.cv" class="footer-link">hello@saldesk.cv</a>
       <a href="https://wa.me/2389994119" target="_blank" rel="noreferrer" class="footer-wa">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
         +238 999 4119
       </a>
       <div class="footer-social">
-        <a href="https://www.facebook.com/profile.php?id=61589577563497" target="_blank" rel="noreferrer" aria-label="Facebook">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M13.6 21v-6.9h2.3l.35-2.7h-2.65V9.6c0-.78.22-1.31 1.33-1.31h1.42V5.87c-.25-.03-1.08-.1-2.06-.1-2.04 0-3.44 1.24-3.44 3.53v1.97H8.4v2.7h2.45V21h2.75Z"/></svg>
-        </a>
-        <a href="https://www.instagram.com/saldesk.cv/" target="_blank" rel="noreferrer" aria-label="Instagram">
-          <svg viewBox="0 0 24 24">
-  <defs>
-    <radialGradient id="igGradFooter3" cx="30%" cy="107%" r="150%">
-      <stop offset="0%" stop-color="#fdf497"/>
-      <stop offset="5%" stop-color="#fdf497"/>
-      <stop offset="45%" stop-color="#fd5949"/>
-      <stop offset="60%" stop-color="#d6249f"/>
-      <stop offset="90%" stop-color="#285AEB"/>
-    </radialGradient>
-  </defs>
-  <circle cx="12" cy="12" r="12" fill="url(#igGradFooter3)"/>
-  <rect x="7" y="7" width="10" height="10" rx="3" fill="none" stroke="#fff" stroke-width="1.4"/>
-  <circle cx="12" cy="12" r="2.6" fill="none" stroke="#fff" stroke-width="1.4"/>
-  <circle cx="15" cy="9" r="0.8" fill="#fff"/>
-</svg>
-        </a>
+        <a href="https://www.facebook.com/profile.php?id=61589577563497" target="_blank" rel="noreferrer" aria-label="Facebook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg></a>
+        <a href="https://www.instagram.com/saldesk.cv/" target="_blank" rel="noreferrer" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg></a>
       </div>
     </div>
   </div>
@@ -1780,20 +1760,6 @@
       nav.style.background = 'rgba(6,42,56,.92)';
     }
   }, { passive: true });
-
-  /* Entrada suave da sidebar */
-  (function(){
-    const els = document.querySelectorAll('.sidebar-reveal');
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          io.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.1 });
-    els.forEach(el => io.observe(el));
-  })();
 
   /* init */
   updateProgress();

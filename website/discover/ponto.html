@@ -61,7 +61,7 @@
     .nav-links a:hover{color:var(--ocean-700)}
     .nav-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
     .lang-btn{background:var(--n100);border:none;border-radius:100px;padding:3px;display:flex;gap:2px;cursor:pointer}
-    .lang-btn span{font-family:var(--fd);font-size:.6875rem;font-weight:600;padding:7px 10px;border-radius:100px;color:var(--n500);transition:all .15s}
+    .lang-btn span{font-family:var(--fd);font-size:.6875rem;font-weight:600;padding:7px 10px;border-radius:100px;color:var(--n500);transition:background-color .15s,color .15s}
     .lang-btn span.active{background:#fff;color:var(--ocean-700);box-shadow:var(--sh1)}
     @media(max-width:900px){.nav-links{display:none}}
     @media(max-width:480px){
@@ -84,8 +84,7 @@
     .xp-link::after{content:'';position:absolute;inset:0;z-index:1}
     .xp-link:focus-visible{outline:none}
     .xp-img{position:relative;aspect-ratio:3/2;background:linear-gradient(135deg,var(--ocean-700),var(--ocean-900));overflow:hidden}
-    .xp-img img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
-    .xp:hover .xp-img img{transform:scale(1.035)}
+    .xp-img img{width:100%;height:100%;object-fit:cover}
     .xp-img .img-mono{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.24)}
     .xp-photos{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:5px;background:rgba(6,42,56,.66);color:#fff;font-size:.72rem;font-weight:600;padding:3px 8px;border-radius:6px}
     .xp-body{display:flex;flex-direction:column;padding:16px 16px 0;flex:1}
@@ -124,8 +123,7 @@
 
     /* ── PONTOS TURÍSTICOS ── */
     .poi{position:relative;display:block;aspect-ratio:3/4;border-radius:var(--r16);overflow:hidden;background:linear-gradient(135deg,var(--ocean-700),var(--ocean-900));scroll-snap-align:start;flex:0 0 calc((100% - 5 * 18px) / 6)}
-    .poi img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
-    .poi:hover img{transform:scale(1.04)}
+    .poi img{width:100%;height:100%;object-fit:cover}
     .poi .img-mono{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.24)}
     .poi::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(6,42,56,.85),transparent 55%)}
     .poi-txt{position:absolute;left:14px;right:14px;bottom:14px;z-index:1;color:#fff}
@@ -150,7 +148,7 @@
     .footer-links a{font-size:.875rem;color:rgba(255,255,255,.55);transition:color .15s}
     .footer-links a:hover{color:#fff}
     .social-icons{display:flex;gap:8px;margin-top:16px}
-    .sicon{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.5);transition:all .15s}
+    .sicon{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.5);transition:background-color .15s,color .15s}
     .sicon:hover{background:rgba(255,255,255,.12);color:#fff}
     .footer-bottom{display:flex;align-items:center;justify-content:space-between;padding-top:20px;border-top:1px solid rgba(255,255,255,.1);font-size:.75rem;flex-wrap:wrap;gap:8px}
     /* Logos reais das marcas de pagamento aceites (fornecidos pela SISP,

@@ -121,11 +121,6 @@
       width:6px; height:6px;
       background:var(--sand-500);
       border-radius:50%;
-      animation:pulse 2s infinite;
-    }
-    @keyframes pulse {
-      0%,100% { opacity:1 }
-      50% { opacity:0.4 }
     }
 
     .headline {
@@ -290,10 +285,10 @@
       background:rgba(255,255,255,0.09);
       border:1px solid rgba(255,255,255,0.12);
       color:rgba(255,255,255,0.75);
-      transition:background 0.2s, color 0.2s, transform 0.1s;
+      transition:background 0.2s, color 0.2s;
       text-decoration:none;
     }
-    .social-link:hover { background:rgba(255,255,255,0.18); color:#fff; transform:scale(1.08) }
+    .social-link:hover { background:rgba(255,255,255,0.18); color:#fff }
 
     /* ── Footer ── */
     .footer {
@@ -406,7 +401,7 @@
     <div class="social">
       <!-- Instagram -->
       <a href="#" class="social-link" aria-label="Instagram" rel="noopener">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
           <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
           <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>

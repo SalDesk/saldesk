@@ -62,7 +62,7 @@
     .cur-pill{height:38px;padding:0 14px;background:#fff;border:1px solid var(--n200);border-radius:100px;font-family:var(--fd);font-size:.75rem;font-weight:600;cursor:pointer;color:var(--n700);transition:border-color .15s,color .15s}
     .cur-pill:hover{border-color:var(--ocean-300);color:var(--ocean-700)}
     .lang-btn{background:var(--n100);border:none;border-radius:100px;padding:3px;display:flex;gap:2px;cursor:pointer}
-    .lang-btn span{font-family:var(--fd);font-size:.6875rem;font-weight:600;padding:7px 10px;border-radius:100px;color:var(--n500);transition:all .15s}
+    .lang-btn span{font-family:var(--fd);font-size:.6875rem;font-weight:600;padding:7px 10px;border-radius:100px;color:var(--n500);transition:background-color .15s,color .15s}
     .lang-btn span.active{background:#fff;color:var(--ocean-700);box-shadow:var(--sh1)}
     .nav-profile{display:flex;align-items:center;gap:7px;height:38px;border-radius:100px;padding:0 16px 0 6px;cursor:pointer;background:var(--ocean-700);color:#fff;font-family:var(--fd);font-size:.8125rem;font-weight:600;transition:background .15s}
     .nav-profile:hover{background:var(--ocean-800)}
@@ -136,7 +136,7 @@
     .seg .c{color:var(--n400);font-weight:500;margin-left:5px}
     .filters-sep{width:1px;height:26px;background:var(--n200);margin:0 4px}
     .chips-wrap{display:flex;flex-wrap:wrap;gap:8px}
-    .chip{font-family:var(--fb);font-size:.84rem;font-weight:500;padding:8px 15px;border-radius:100px;border:1px solid var(--n200);background:#fff;color:var(--n700);cursor:pointer;transition:all .15s;white-space:nowrap}
+    .chip{font-family:var(--fb);font-size:.84rem;font-weight:500;padding:8px 15px;border-radius:100px;border:1px solid var(--n200);background:#fff;color:var(--n700);cursor:pointer;transition:border-color .15s,color .15s,background-color .15s;white-space:nowrap}
     .chip:hover{border-color:var(--ocean-300);color:var(--ocean-700)}
     .chip.active{border-color:var(--ocean-700);background:var(--ocean-50);color:var(--ocean-800);font-weight:600}
     .chip-count{font-size:.75rem;color:var(--n400);margin-left:4px}
@@ -198,8 +198,7 @@
     .xp-link::after{content:'';position:absolute;inset:0;z-index:1}
     .xp-link:focus-visible{outline:none}
     .xp-img{position:relative;aspect-ratio:3/2;background:linear-gradient(135deg,var(--ocean-700),var(--ocean-900));overflow:hidden}
-    .xp-img img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
-    .xp:hover .xp-img img{transform:scale(1.035)}
+    .xp-img img{width:100%;height:100%;object-fit:cover}
     .xp-img .img-mono{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.24)}
     .xp-heart{position:absolute;top:10px;right:10px;z-index:2;width:34px;height:34px;border-radius:50%;border:none;background:rgba(255,255,255,.95);color:var(--n800);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px rgba(6,42,56,.14)}
     .xp-heart:hover{color:#BE123C}
@@ -249,7 +248,7 @@
 
     @keyframes wish-pop{0%{transform:scale(1)}50%{transform:scale(1.3)}100%{transform:scale(1)}}
 
-    .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-family:var(--fb);font-weight:600;font-size:.8125rem;border-radius:var(--r10);border:none;cursor:pointer;transition:all .15s;text-decoration:none;white-space:nowrap;padding:11px 18px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-family:var(--fb);font-weight:600;font-size:.8125rem;border-radius:var(--r10);border:none;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s;text-decoration:none;white-space:nowrap;padding:11px 18px}
     .btn-primary{background:var(--teal7);color:#fff}
     .btn-primary:hover{background:var(--teal6)}
     .btn-ghost{background:transparent;color:var(--tx-soft);border:1px solid var(--line)}
@@ -285,8 +284,7 @@
 
     /* ── PONTOS TURÍSTICOS ── */
     .poi{position:relative;display:block;aspect-ratio:3/4;border-radius:var(--r16);overflow:hidden;background:linear-gradient(135deg,var(--ocean-700),var(--ocean-900));scroll-snap-align:start;flex:0 0 calc((100% - 5 * 18px) / 6)}
-    .poi img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
-    .poi:hover img{transform:scale(1.04)}
+    .poi img{width:100%;height:100%;object-fit:cover}
     .poi .img-mono{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.24)}
     .poi::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(6,42,56,.85),transparent 55%)}
     .poi-txt{position:absolute;left:14px;right:14px;bottom:14px;z-index:1;color:#fff}
@@ -355,7 +353,7 @@
     .profile-drawer-rail{width:212px;flex-shrink:0;border-right:1px solid var(--line);padding:18px 10px;overflow-y:auto;background:var(--paper2)}
     .profile-drawer-group-label{font-family:var(--fm);font-size:.6875rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--tx-faint);padding:12px 10px 6px}
     .profile-drawer-group-label:first-child{padding-top:2px}
-    .profile-drawer-item{display:flex;align-items:center;gap:9px;width:100%;background:none;border:none;text-align:left;padding:9px 10px;border-radius:8px;font-size:.8125rem;font-weight:500;color:var(--tx-soft);cursor:pointer;transition:all .15s}
+    .profile-drawer-item{display:flex;align-items:center;gap:9px;width:100%;background:none;border:none;text-align:left;padding:9px 10px;border-radius:8px;font-size:.8125rem;font-weight:500;color:var(--tx-soft);cursor:pointer;transition:background-color .15s,color .15s}
     .profile-drawer-item svg{flex-shrink:0}
     .profile-drawer-item:hover{background:#fff;color:var(--tx)}
     .profile-drawer-item.active{background:var(--teal7);color:#fff}
@@ -400,7 +398,7 @@
     .footer-links a{font-size:.875rem;color:rgba(255,255,255,.55);transition:color .15s}
     .footer-links a:hover{color:#fff}
     .social-icons{display:flex;gap:8px;margin-top:16px}
-    .sicon{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.5);transition:all .15s}
+    .sicon{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.5);transition:background-color .15s,color .15s}
     .sicon:hover{background:rgba(255,255,255,.12);color:#fff}
     .footer-bottom{display:flex;align-items:center;justify-content:space-between;padding-top:20px;border-top:1px solid rgba(255,255,255,.1);font-size:.75rem;flex-wrap:wrap;gap:8px}
     /* Logos reais das marcas de pagamento aceites (fornecidos pela SISP,
