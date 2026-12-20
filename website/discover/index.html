@@ -13,9 +13,9 @@
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SalDesk Conect — Catálogo de experiências, Cabo Verde</title>
-  <meta name="description" content="Descubra e reserve directamente hoteis, actividades, rent-a-car e restaurantes em Cabo Verde — a comecar pela Ilha do Sal. Sem comissoes de intermediarios." />
+  <meta name="description" content="Reserve directamente hotéis, actividades, rent-a-car e restaurantes em Cabo Verde, a começar pela Ilha do Sal. Sem comissões de intermediários." />
   <meta property="og:title" content="SalDesk Conect — Cabo Verde" />
-  <meta property="og:description" content="Catalogo publico de operadores turisticos verificados. Reserva directa, sem comissao." />
+  <meta property="og:description" content="Catálogo público de operadores turísticos verificados. Reserva directa, sem comissão." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
@@ -650,7 +650,7 @@
   <div class="container">
     <div class="sec-head">
       <div>
-        <h2><span class="pt">Lugares a não perder</span><span class="en">Places not to miss</span></h2>
+        <h2><span class="pt">Lugares para visitar</span><span class="en">Places to visit</span></h2>
         <p id="poi-count"></p>
       </div>
       <div style="display:flex;gap:8px">
@@ -1075,7 +1075,7 @@ function closeWishlist() {
 function emptyWishlistHtml() {
   return `<div class="state-empty" style="grid-column:auto;padding:40px 20px">
     <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="var(--line-strong)" stroke-width="1.5" style="margin:0 auto 12px"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-    <p style="color:var(--tx-soft);font-size:.8125rem"><span class="pt">A sua lista esta vazia.</span><span class="en">Your wishlist is empty.</span></p>
+    <p style="color:var(--tx-soft);font-size:.8125rem"><span class="pt">A sua lista está vazia.</span><span class="en">Your wishlist is empty.</span></p>
   </div>`;
 }
 
@@ -1663,7 +1663,7 @@ async function loadServices() {
 
   const data = await apiFetch('/discover-units');
   if (!data) {
-    grid.innerHTML = `<div class="state-empty"><h3><span class="pt">Servico indisponivel</span><span class="en">Service unavailable</span></h3><p><span class="pt">Verifique a ligacao e tente novamente.</span><span class="en">Check your connection and try again.</span></p></div>`;
+    grid.innerHTML = `<div class="state-empty"><h3><span class="pt">Serviço indisponível</span><span class="en">Service unavailable</span></h3><p><span class="pt">Verifique a ligação e tente novamente.</span><span class="en">Check your connection and try again.</span></p></div>`;
     if (L() === 'en') fixLang(grid);
     return;
   }
@@ -1879,7 +1879,7 @@ async function renderDashboardSection() {
     <div class="pf-avatar-row">
       ${avatar}
       <div style="min-width:0">
-        <div style="font-family:var(--fb);font-weight:700;font-size:1.0625rem;color:var(--tx)"><span class="pt">Ola, </span><span class="en">Hi, </span>${esc((t.name || '').trim().split(/\s+/)[0] || '')}</div>
+        <div style="font-family:var(--fb);font-weight:700;font-size:1.0625rem;color:var(--tx)"><span class="pt">Olá, </span><span class="en">Hi, </span>${esc((t.name || '').trim().split(/\s+/)[0] || '')}</div>
         <div style="font-size:.8125rem;color:var(--tx-soft)">${esc(t.email || '')}</div>
         ${memberSince ? `<div style="font-size:.75rem;color:var(--tx-faint);margin-top:2px"><span class="pt">Membro desde ${esc(memberSince)}</span><span class="en">Member since ${esc(memberSince)}</span></div>` : ''}
       </div>
@@ -1931,7 +1931,7 @@ async function renderEditProfileSection() {
       <input class="pf-input" id="pf-phone" value="${esc(t.phone || '')}" />
     </div>
     <div class="pf-field">
-      <label class="pf-label"><span class="pt">Pais</span><span class="en">Country</span></label>
+      <label class="pf-label"><span class="pt">País</span><span class="en">Country</span></label>
       <input class="pf-input" id="pf-country" value="${esc(t.country || '')}" />
     </div>
     <div class="pf-field">
