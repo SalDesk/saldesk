@@ -7,6 +7,11 @@ import useUiStore from '../store/uiStore';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
 vi.mock('../services/unitsService', () => ({ listUnits: vi.fn() }));
+/* O cartao da API de catalogo tem o seu proprio teste (CatalogoApiCard.test.jsx) */
+vi.mock('../services/catalogKeysService', () => ({
+  obterChave: vi.fn(() => Promise.resolve({ exists: false, last4: null, created_at: null, last_used_at: null })),
+  criarChave: vi.fn(), apagarChave: vi.fn(),
+}));
 
 const HEX = /#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z])/;
 const NOMEADAS = /(?:^|[\s"'])(?:[a-z-]+:)?(?:text|bg|border|fill|ring)-(?:green|yellow|blue|red|amber)-\d/;

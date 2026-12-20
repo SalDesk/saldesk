@@ -944,6 +944,10 @@
       "MISSING_SUBJECT": "Assunto em falta.",
       "MISSING_TRIGGER_DAYS": "Número de dias em falta.",
       "NOTHING_TO_PAY": "Nada a pagar.",
+      "AVAILABILITY_NOT_SUPPORTED": "A disponibilidade só existe para actividades.",
+      "INVALID_KEY": "Chave da API em falta ou inválida.",
+      "INVALID_MODE": "Este serviço não tem esse modo.",
+      "RATE_LIMITED": "Demasiados pedidos. Tente de novo dentro de um minuto.",
       "NOT_FOUND": "Não encontrado.",
       "NOT_TRAVELER": "Esta conta não é de viajante.",
       "NO_EMAIL": "Cliente sem email.",
@@ -4511,7 +4515,25 @@
     "howConnect": "Para ligar um serviço, abra-o na página de serviços e preencha «{{field}}».",
     "openServices": "Ir para os serviços",
     "loadError": "Não foi possível carregar os serviços.",
-    "retry": "Tentar de novo"
+    "retry": "Tentar de novo",
+    "catalogApi": {
+      "title": "API de catálogo",
+      "description": "Para sites com servidor próprio. O site mostra os seus serviços e o botão Reservar abre a SalDesk.",
+      "docs": "Documentação",
+      "active": "Chave activa",
+      "createdAt": "criada a {{date}}",
+      "lastUsed": "último uso {{when}}",
+      "neverUsed": "ainda não usada",
+      "create": "Criar chave",
+      "createNew": "Criar chave nova",
+      "delete": "Apagar chave",
+      "copy": "Copiar",
+      "copied": "Copiada",
+      "saveNow": "Guarde a chave agora. Não volta a aparecer.",
+      "confirmReplace": "O site que usa a chave actual deixa de funcionar. Continuar?",
+      "noKey": "Sem chave. Crie uma para ligar o site.",
+      "loadError": "Não foi possível carregar a chave."
+    }
   },
   "pageEditor": {
     "title": "Editor da página pública",

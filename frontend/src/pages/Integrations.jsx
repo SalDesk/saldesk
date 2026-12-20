@@ -9,6 +9,7 @@ import Badge from '../components/ui/Badge';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import { mensagemErro } from '../utils/mensagemErro';
 import { eItemDoMenu } from '../utils/tiposMenu';
+import CatalogoApiCard from './integrations/CatalogoApiCard';
 
 /* Estilo Mare: cartao de pagina, titulo de cartao e figuras (codigos) */
 const CARTAO = 'bg-white rounded-[18px] border border-mare-card p-[22px] min-w-0';
@@ -124,6 +125,7 @@ export default function Integrations() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <CartaoGyg servicos={servicos} />
+          <CatalogoApiCard />
         </div>
       )}
     </div>
