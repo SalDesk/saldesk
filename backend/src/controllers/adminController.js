@@ -2501,8 +2501,8 @@ async function rejeitarConect(req, res, next) {
     if (op?.email) {
       enviarEmail({
         to: op.email,
-        subject: `Submissao ao Conect rejeitada — ${unit.name}`,
-        text: `Olá ${op.name},\n\nA submissao de "${unit.name}" ao catálogo público Conect não foi aprovada.${motivo ? `\n\nMotivo: ${motivo}` : ''}\n\nPode corrigir e submeter novamente a partir do painel.\n\nEquipa SalDesk`,
+        subject: `Submissão ao Conect rejeitada — ${unit.name}`,
+        text: `Olá ${op.name},\n\nA submissão de "${unit.name}" ao catálogo público Conect não foi aprovada.${motivo ? `\n\nMotivo: ${motivo}` : ''}\n\nPode corrigir e submeter novamente a partir do painel.\n\nEquipa SalDesk`,
       }).catch(() => {});
     }
 
