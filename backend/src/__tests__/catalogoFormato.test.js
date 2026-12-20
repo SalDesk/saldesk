@@ -156,3 +156,17 @@ describe('revisao final', () => {
   });
 });
 
+describe('duracao', () => {
+  const dur = (meta, extra) => formatarServico(unit(meta, extra), op(), BASE).duration_minutes;
+  it('meta_duration_esta_em_horas_e_tem_prioridade_como_no_Discover', () => {
+    expect(dur({ duration: 7 })).toBe(420);
+    expect(dur({ duration: '6.5' })).toBe(390);
+    expect(dur({ duration: 1.5 }, { duration_minutes: 120 })).toBe(90);
+  });
+  it('sem_meta_usa_a_coluna_em_minutos_e_sem_nada_da_null', () => {
+    expect(dur({}, { duration_minutes: 20 })).toBe(20);
+    expect(dur({})).toBeNull();
+    expect(dur({ duration: 'x' })).toBeNull();
+  });
+});
+

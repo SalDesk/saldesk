@@ -100,9 +100,13 @@ function formatarServico(unit, operator, base) {
   const pagina = `${base}/book/${operator.slug}/servico/${unit.id}`;
   const idiomasMeta = Array.isArray(meta.languages) ? meta.languages.filter(Boolean) : [];
   const idiomasColuna = Array.isArray(unit.languages_offered) ? unit.languages_offered.filter(Boolean) : [];
-  const duracao = Number.isFinite(Number(unit.duration_minutes)) && unit.duration_minutes !== null
-    ? Number(unit.duration_minutes)
-    : (typeof meta.duration === 'number' ? meta.duration : null);
+  /* meta.duration esta em horas (6.5 = 6 h 30) e manda, como no cartao do Discover; a coluna
+     duration_minutes so conta quando o meta nao tem duracao */
+  const horas = meta.duration === null || meta.duration === undefined || meta.duration === '' ? NaN : Number(meta.duration);
+  const minutosColuna = unit.duration_minutes === null || unit.duration_minutes === undefined ? NaN : Number(unit.duration_minutes);
+  const duracao = Number.isFinite(horas) && horas > 0
+    ? Math.round(horas * 60)
+    : (Number.isFinite(minutosColuna) && minutosColuna > 0 ? minutosColuna : null);
   const capacidade = unit.capacity === null || unit.capacity === undefined ? null : Number(unit.capacity);
 
   return {

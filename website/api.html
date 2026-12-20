@@ -189,23 +189,23 @@ td code{white-space:nowrap}
     <section id="rotas">
       <h2 class="pt">Rotas</h2>
       <h2 class="en">Endpoints</h2>
-      <p class="pt">Os valores dos exemplos abaixo são exemplo.</p>
-      <p class="en">The values in the examples below are examples.</p>
+      <p class="pt">Os exemplos são respostas reais da Zy Tours, com os textos encurtados (<code>...</code>).</p>
+      <p class="en">The examples are real Zy Tours responses, with texts shortened (<code>...</code>).</p>
 
       <div class="route"><span class="method">GET</span><code>/catalog/operator</code></div>
-      <p class="pt">Dados do operador dono da chave.</p>
-      <p class="en">Details of the operator that owns the key.</p>
+      <p class="pt">Dados do operador dono da chave. O <code>logo_url</code> pode ser um endereço ou uma imagem embutida (<code>data:image/...</code>); os dois funcionam num <code>&lt;img src&gt;</code>.</p>
+      <p class="en">Details of the operator that owns the key. <code>logo_url</code> can be an address or an embedded image (<code>data:image/...</code>); both work in an <code>&lt;img src&gt;</code>.</p>
 <pre><code>{
   "data": {
-    "slug": "exemplo-tours",
-    "name": "Exemplo Tours",
-    "tagline": "Passeios na ilha do Sal",
-    "logo_url": "https://api.saldesk.cv/uploads/exemplo-logo.png",
+    "slug": "zy-tours",
+    "name": "Zy Tours Sociedade Unipessoal Lda",
+    "tagline": "Descobre lugares incríveis com ofertas exclusivas",
+    "logo_url": "data:image/png;base64,...",
     "operator_type": "activity",
     "currency": "EUR",
     "island": { "name": "Sal", "slug": "sal" },
-    "booking_url": "https://app.saldesk.cv/book/exemplo-tours",
-    "widget_url": "https://app.saldesk.cv/book/exemplo-tours?widget=1"
+    "booking_url": "https://app.saldesk.cv/book/zy-tours",
+    "widget_url": "https://app.saldesk.cv/book/zy-tours?widget=1"
   }
 }</code></pre>
 
@@ -218,30 +218,37 @@ td code{white-space:nowrap}
       <p class="en">One service. An inactive service or one from another operator returns 404.</p>
 <pre><code>{
   "data": {
-    "id": "6f1c2a90-0000-4000-8000-000000000001",
-    "name": { "pt": "Volta à ilha", "en": "Island tour" },
-    "category": "Tour",
-    "description": { "pt": "Saída de Santa Maria às 9h...", "en": "Leaves Santa Maria at 9am..." },
-    "images": ["https://api.saldesk.cv/uploads/exemplo-1.jpg"],
+    "id": "425f7a30-8166-4bf5-963d-9521ba4e5c3b",
+    "name": { "pt": "TOUR – Volta Ilha", "en": null },
+    "category": "Volta à Ilha",
+    "description": {
+      "pt": "Prepare-se para uma viagem inesquecível à descoberta da essência da ilha! ...",
+      "en": "Get ready for an unforgettable journey to discover the essence of the island! ..."
+    },
+    "images": ["https://api.saldesk.cv/uploads/operators/faf7ad98-94a0-46ea-9f26-a3e6e1c4d683/volta-ilha.jpeg"],
     "price": { "from_eur": 35, "from_cve": 3859, "unit": "per_person" },
-    "modes": ["group", "private"],
-    "duration_minutes": 360,
-    "capacity": 12,
+    "modes": ["group"],
+    "duration_minutes": 420,
+    "capacity": 20,
     "languages": ["PT", "EN"],
-    "difficulty": "facil",
-    "included_items": ["Transporte", "Guia"],
-    "important_info": "Levar protector solar.",
+    "difficulty": "Facil",
+    "included_items": ["Guia turístico", "Transporte com ar condicionado"],
+    "important_info": "Não inclui: Buracona (Olho Azul) €3, encontro com tubarões €3, ...",
     "stops": [
-      { "name": "Pedra de Lume", "description": { "pt": "Salinas na cratera.", "en": null },
-        "location": { "lat": 16.7614, "lng": -22.8947 } }
+      {
+        "name": "Salinas de Santa Maria",
+        "description": { "pt": "Visite as tradicionais salinas...", "en": "Visit the traditional salt pans..." },
+        "location": null
+      },
+      ...
     ],
     "location": null,
     "amenities": [],
     "menu_category": null,
-    "booking_url": "https://app.saldesk.cv/book/exemplo-tours/servico/6f1c2a90-0000-4000-8000-000000000001",
-    "widget_url": "https://app.saldesk.cv/book/exemplo-tours/servico/6f1c2a90-0000-4000-8000-000000000001?widget=1",
+    "booking_url": "https://app.saldesk.cv/book/zy-tours/servico/425f7a30-8166-4bf5-963d-9521ba4e5c3b",
+    "widget_url": "https://app.saldesk.cv/book/zy-tours/servico/425f7a30-8166-4bf5-963d-9521ba4e5c3b?widget=1",
     "availability": true,
-    "updated_at": "2026-12-20T10:00:00.000Z"
+    "updated_at": "2026-12-20T13:38:27.089282+00:00"
   }
 }</code></pre>
       <ul class="pt">
@@ -275,7 +282,7 @@ td code{white-space:nowrap}
 <pre><code>{
   "data": {
     "month": "2027-01",
-    "days": ["2027-01-03", "2027-01-04", "2027-01-10"]
+    "days": ["2027-01-01", "2027-01-02", "2027-01-03", "..."]
   }
 }</code></pre>
     </section>
