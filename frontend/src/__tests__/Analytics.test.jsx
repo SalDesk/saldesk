@@ -132,7 +132,7 @@ describe('Analytics', () => {
         <Analytics />
       </MemoryRouter>
     );
-    await screen.findByText('Score de Saúde do Negócio');
+    await screen.findByText('Score de saúde do negócio');
     return r;
   }
 
@@ -141,7 +141,7 @@ describe('Analytics', () => {
     return screen.getByText(titulo, { selector: 'h3' }).closest('section');
   }
   function resumo() {
-    return screen.getByText('Resumo — Últimos 30 dias').parentElement;
+    return screen.getByText('Resumo — últimos 30 dias').parentElement;
   }
   /* valor de um quadro de numeros (MareStat): o rotulo e o valor vivem no mesmo <article> */
   function valor(raiz, rotulo) {
@@ -160,7 +160,7 @@ describe('Analytics', () => {
     return document.querySelector('svg[viewBox="0 0 160 160"]');
   }
   const barra = (rotulo) => screen.getByText(rotulo).parentElement.textContent;
-  const linhaFunil = (rotulo) => within(cartao('Funil de Conversão')).getByText(rotulo).closest('div.flex.items-center.gap-4');
+  const linhaFunil = (rotulo) => within(cartao('Funil de conversão')).getByText(rotulo).closest('div.flex.items-center.gap-4');
 
   it('pede_os_ultimos_30_dias_de_cabo_verde_e_os_servicos', async () => {
     /* 00:30 UTC de 18 de Dezembro ainda e dia 17 em Cabo Verde (UTC-1) */
@@ -210,7 +210,7 @@ describe('Analytics', () => {
     getCustomerOrigins.mockResolvedValue({ ...ORIGENS, repeat_pct: null });
     await abre();
     expect(circuloPreenchido()).toBeNull();
-    expect(within(cartao('Score de Saúde do Negócio')).getByText('Sem dados')).toBeTruthy();
+    expect(within(cartao('Score de saúde do negócio')).getByText('Sem dados')).toBeTruthy();
     expect(screen.getByText(/São precisos pelo menos dois indicadores com dados/)).toBeTruthy();
     expect(valor(cartao('Relatório dos últimos 30 dias'), 'Score de saúde').textContent).toBe('—');
   });
@@ -317,8 +317,8 @@ describe('Analytics', () => {
     getMarketingStats.mockRejectedValue(erroDoServidor('Esta funcionalidade não está incluída no plano actual.', 403, 'PLAN_REQUIRED'));
     await abre();
     expect(screen.getByRole('alert').textContent).toContain('Esta funcionalidade não está incluída no plano actual.');
-    expect(valor(cartao('Taxa de Abandono'), 'Visitas ao perfil').textContent).toBe('—');
-    expect(valor(cartao('Taxa de Abandono'), 'Taxa de abandono').textContent).toBe('—');
+    expect(valor(cartao('Taxa de abandono'), 'Visitas ao perfil').textContent).toBe('—');
+    expect(valor(cartao('Taxa de abandono'), 'Taxa de abandono').textContent).toBe('—');
   });
 
   it('todos_os_servicos_a_falhar_nao_mostram_numeros_inventados', async () => {
@@ -332,7 +332,7 @@ describe('Analytics', () => {
     expect(valor(resumo(), 'Receita').textContent).toBe('—');
     expect(valor(resumo(), 'Novos clientes').textContent).toBe('—');
     expect(screen.getByText('Sem dados de origem disponíveis.')).toBeTruthy();
-    expect(screen.queryByText('Funil de Conversão')).toBeNull();
+    expect(screen.queryByText('Funil de conversão')).toBeNull();
     expect(screen.getByText('Sem serviços registados para comparar.')).toBeTruthy();
   });
 
@@ -345,7 +345,7 @@ describe('Analytics', () => {
 
   it('origens_vem_do_endpoint_por_contagem_com_percentagem_e_nomes_dos_paises', async () => {
     await abre();
-    const lista = screen.getByText('Origem de Clientes').parentElement;
+    const lista = screen.getByText('Origem dos clientes').parentElement;
     const nomes = [...lista.querySelectorAll('span.w-20')].map(s => s.textContent);
     expect(nomes).toEqual(['Portugal', 'Reino Unido', 'Alemanha', 'XX']);
     const pt = screen.getByText('Portugal').parentElement;
@@ -357,7 +357,7 @@ describe('Analytics', () => {
   it('as_origens_mostram_no_maximo_8_paises_e_o_grafico_recebe_os_mesmos_8', async () => {
     getCustomerOrigins.mockResolvedValue({ ...ORIGENS, origins: Array.from({ length: 12 }, (_, i) => ({ country_code: String.fromCharCode(65 + i) + 'Z', count: 12 - i })) });
     await abre();
-    const lista = screen.getByText('Origem de Clientes').parentElement;
+    const lista = screen.getByText('Origem dos clientes').parentElement;
     expect(lista.querySelectorAll('span.w-20')).toHaveLength(8);
     const dados = JSON.parse(graficos('bar')[0].getAttribute('data-data'));
     expect(dados).toHaveLength(8);
@@ -385,7 +385,7 @@ describe('Analytics', () => {
   it('sem_estatisticas_de_marketing_o_funil_nao_aparece', async () => {
     getMarketingStats.mockRejectedValue(new Error('x'));
     await abre();
-    expect(screen.queryByText('Funil de Conversão')).toBeNull();
+    expect(screen.queryByText('Funil de conversão')).toBeNull();
   });
 
   it('relatorio_abre_mailto_com_assunto_e_corpo', async () => {
@@ -396,7 +396,7 @@ describe('Analytics', () => {
     expect(url.startsWith(`mailto:?subject=${encodeURIComponent('SalDesk — Relatório dos últimos 30 dias')}&body=`)).toBe(true);
     const corpo = decodeURIComponent(url.split('&body=')[1]);
     expect(corpo).toBe(
-      'Score de Saúde: 81/100\n' +
+      'Score de saúde: 81/100\n' +
       `Receita: ${eur(1234)}\n` +
       'Reservas: 18\n' +
       'Avaliação global: 4.2\n\n' +
@@ -435,7 +435,7 @@ describe('Analytics', () => {
     for (const [visitas, texto, cor] of casos) {
       getMarketingStats.mockResolvedValue({ ...MARKETING, profile_views: visitas, bookings_direct: 18 });
       await abre();
-      const c = cartao('Taxa de Abandono');
+      const c = cartao('Taxa de abandono');
       expect(valor(c, 'Reservas pela página pública').textContent).toBe('18');
       const v = valor(c, 'Taxa de abandono');
       expect(v.textContent).toBe(texto);
@@ -447,14 +447,14 @@ describe('Analytics', () => {
   it('a_taxa_de_abandono_nunca_sai_de_0_a_100', async () => {
     getMarketingStats.mockResolvedValue({ ...MARKETING, profile_views: 10, bookings_direct: 15 });
     await abre();
-    expect(valor(cartao('Taxa de Abandono'), 'Taxa de abandono').textContent).toBe('0%');
+    expect(valor(cartao('Taxa de abandono'), 'Taxa de abandono').textContent).toBe('0%');
   });
 
   it('as_reservas_de_todos_os_canais_nao_entram_no_abandono', async () => {
     /* o resumo tem 18 reservas (todos os canais); pela pagina so 2 */
     getMarketingStats.mockResolvedValue({ ...MARKETING, profile_views: 100, bookings_direct: 2 });
     await abre();
-    expect(valor(cartao('Taxa de Abandono'), 'Taxa de abandono').textContent).toBe('98%');
+    expect(valor(cartao('Taxa de abandono'), 'Taxa de abandono').textContent).toBe('98%');
   });
 
   it('o_aviso_de_abandono_so_aparece_acima_de_70', async () => {
@@ -464,14 +464,14 @@ describe('Analytics', () => {
     cleanup();
     getMarketingStats.mockResolvedValue({ ...MARKETING, profile_views: 60, bookings_direct: 18 });
     await abre();
-    expect(valor(cartao('Taxa de Abandono'), 'Taxa de abandono').textContent).toBe('70%');
-    expect(tomDoQuadro(valor(cartao('Taxa de Abandono'), 'Taxa de abandono'))).toBe('aviso');
+    expect(valor(cartao('Taxa de abandono'), 'Taxa de abandono').textContent).toBe('70%');
+    expect(tomDoQuadro(valor(cartao('Taxa de abandono'), 'Taxa de abandono'))).toBe('aviso');
     expect(screen.queryByText(/Alta taxa de abandono/)).toBeNull();
   });
 
   it('sem_visitas_o_abandono_mostra_travessao_e_as_reservas_mostram_zero', async () => {
     await abre();
-    const c = cartao('Taxa de Abandono');
+    const c = cartao('Taxa de abandono');
     expect(valor(c, 'Visitas ao perfil').textContent).toBe('0');
     expect(valor(c, 'Reservas pela página pública').textContent).toBe('0');
     expect(valor(c, 'Taxa de abandono').textContent).toBe('—');
@@ -479,7 +479,7 @@ describe('Analytics', () => {
 
   it('popularidade_por_servico_vem_das_reservas_reais_relativas_ao_mais_reservado', async () => {
     await abre();
-    const c = cartao('Taxa de Abandono');
+    const c = cartao('Taxa de abandono');
     const linha = (nome) => within(c).getByText(nome).closest('div.flex.items-center');
     /* 25, 20, 15, 10, 5 reservas sobre o maximo (25): 100, 80, 60, 40, 20; so os 5 mais reservados */
     expect(linha('Passeio').textContent).toContain('100%');
@@ -502,7 +502,7 @@ describe('Analytics', () => {
   it('sem_reservas_em_nenhum_servico_mostra_zero_e_nao_aconselha_melhorar_fotos', async () => {
     getUnidades.mockResolvedValue([{ id: 'u1', name: 'Buggy Tour', num_reservas: 0 }, { id: 'u2', name: 'Mergulho', num_reservas: 0 }]);
     await abre();
-    const c = cartao('Taxa de Abandono');
+    const c = cartao('Taxa de abandono');
     expect(within(c).getByText('Buggy Tour').closest('div.flex.items-center').textContent).toContain('0%');
     expect(within(c).queryByText('melhora fotos')).toBeNull();
   });
@@ -510,7 +510,7 @@ describe('Analytics', () => {
   it('sem_servicos_nao_ha_popularidade', async () => {
     getUnidades.mockResolvedValue([]);
     await abre();
-    expect(within(cartao('Taxa de Abandono')).queryByText(/Por serviço/)).toBeNull();
+    expect(within(cartao('Taxa de abandono')).queryByText(/Por serviço/)).toBeNull();
   });
 
   it('tabela_da_concorrencia_tem_as_cinco_colunas_neutras_e_no_maximo_8_servicos', async () => {
@@ -620,7 +620,7 @@ describe('Analytics', () => {
   it('mostra_o_sobretitulo_da_area_Gestao_tambem_a_carregar', async () => {
     render(<MemoryRouter future={FUTURE}><Analytics /></MemoryRouter>);
     expect(document.querySelector('[data-eyebrow]').textContent).toBe('Gestão');
-    await screen.findByText('Score de Saúde do Negócio');
+    await screen.findByText('Score de saúde do negócio');
     expect(document.querySelector('[data-eyebrow]').textContent).toBe('Gestão');
   });
 
@@ -629,7 +629,7 @@ describe('Analytics', () => {
     const rotulos = [
       [resumo(), ['Receita', 'Reservas', 'Novos clientes', 'Avaliação global']],
       [cartao('Relatório dos últimos 30 dias'), ['Score de saúde', 'Receita', 'Reservas', 'Avaliação global']],
-      [cartao('Taxa de Abandono'), ['Visitas ao perfil', 'Reservas pela página pública', 'Taxa de abandono']],
+      [cartao('Taxa de abandono'), ['Visitas ao perfil', 'Reservas pela página pública', 'Taxa de abandono']],
     ];
     for (const [raiz, lista] of rotulos) {
       for (const r of lista) {
@@ -643,8 +643,8 @@ describe('Analytics', () => {
 
   it('cada_seccao_e_um_cartao_Mare_com_titulo_Sora_de_18px', async () => {
     await abre();
-    const titulos = ['Score de Saúde do Negócio', 'Componentes do Score', 'Origem de Clientes', 'Distribuição por País',
-      'Funil de Conversão', 'Relatório dos últimos 30 dias', 'Taxa de Abandono', 'Análise de Concorrência'];
+    const titulos = ['Score de saúde do negócio', 'Componentes do score', 'Origem dos clientes', 'Distribuição por país',
+      'Funil de conversão', 'Relatório dos últimos 30 dias', 'Taxa de abandono', 'Análise da concorrência'];
     for (const nome of titulos) {
       const h = screen.getByText(nome, { selector: 'h3' });
       expect(h.className).toContain('font-display');
@@ -678,7 +678,7 @@ describe('Analytics', () => {
     mono(within(screen.getByText('Portugal').closest('div.flex')).getByText('42.9%'));
     mono(within(linhaFunil('Reservas pela página pública')).getByText('4.0%'));
     mono(within(linhaDe('Buggy Tour')).getByText('€60'));
-    const pop = within(cartao('Taxa de Abandono')).getByText('Passeio').closest('div.flex.items-center');
+    const pop = within(cartao('Taxa de abandono')).getByText('Passeio').closest('div.flex.items-center');
     mono(within(pop).getByText('100%'));
   });
 
@@ -787,7 +787,7 @@ describe('Analytics em inglês', () => {
   it('a_pagina_inteira_em_ingles_sem_portugues', async () => {
     await abreEmIngles();
     expect(screen.getByRole('heading', { level: 1, name: 'Analytics' })).toBeInTheDocument();
-    expect(screen.getByText('Strategic view of the business')).toBeInTheDocument();
+    expect(screen.getByText('Business indicators')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Refresh/ })).toBeInTheDocument();
     expect(screen.getByText('Good')).toBeInTheDocument();
     for (const r of ['Score components', 'Revenue growth', 'Occupancy rate', 'Reviews', 'Loyalty',

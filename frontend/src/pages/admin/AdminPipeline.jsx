@@ -47,7 +47,7 @@ function KpiCard({ icon: Icon, label, value, sub }) {
 
 function exportPipelineCsv(stats, leads) {
   const lines = [];
-  lines.push('Relatório de Pipeline Comercial — SalDesk');
+  lines.push('Relatório de Pipeline comercial — SalDesk');
   lines.push(`Gerado em,${new Date().toISOString().slice(0, 10)}`);
   lines.push('');
   lines.push('Fase,Total de leads,Tempo médio (dias),Taxa de conversão (%)');
@@ -124,7 +124,7 @@ export default function AdminPipeline() {
   return (
     <div>
       <PageHeader
-        title="Pipeline Comercial"
+        title="Pipeline comercial"
         subtitle="Vista detalhada do funil de conversão de leads em operadores"
         actions={
           <Button variant="secondary" size="sm" icon={Download} onClick={() => exportPipelineCsv(stats, filteredLeads)} disabled={!stats}>

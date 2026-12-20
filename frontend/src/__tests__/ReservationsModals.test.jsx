@@ -513,7 +513,7 @@ describe('Modais de Reservas', () => {
 
     it('sem filtros pede para seleccionar um tour e/ou uma data', () => {
       renderModal();
-      expect(screen.getByRole('heading', { name: 'Manifesto de Participantes' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Manifesto de participantes' })).toBeInTheDocument();
       expect(screen.getByText('Seleccione um tour e/ou uma data para ver o manifesto.')).toBeInTheDocument();
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
     });

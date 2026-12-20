@@ -51,10 +51,10 @@ describe('relatório em PDF', () => {
 
   it('em_portugues_diz_Gerado_em_com_a_data_portuguesa_como_sempre', () => {
     render(<RelatorioPDF {...DADOS} />);
-    expect(screen.getByText('Sal Tours — Relatório Financeiro')).toBeInTheDocument();
+    expect(screen.getByText('Sal Tours — Relatório financeiro')).toBeInTheDocument();
     expect(screen.getByText(`Período: 2026-11-01 → 2026-11-30  ·  Gerado em ${new Date().toLocaleDateString('pt-PT')}`, { normalizer: s => s })).toBeInTheDocument();
-    for (const r of ['Métricas Principais', 'Receita Total', 'Nº Reservas', 'Taxa Ocupação', 'Valor Médio',
-      'Receita por Período', 'Performance por Unidade', 'Top Clientes no Período', 'SalDesk · Gestão Turística · Cabo Verde']) {
+    for (const r of ['Métricas principais', 'Receita total', 'Nº Reservas', 'Taxa de ocupação', 'Valor médio',
+      'Receita por período', 'Desempenho por unidade', 'Melhores clientes no período', 'SalDesk · Gestão turística · Cabo Verde']) {
       expect(screen.getByText(r)).toBeInTheDocument();
     }
     expect(screen.getByText('+12% vs anterior')).toBeInTheDocument();

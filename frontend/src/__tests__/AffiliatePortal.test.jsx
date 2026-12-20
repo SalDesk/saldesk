@@ -79,7 +79,7 @@ describe('Portal do afiliado: idioma ao abrir', () => {
     browserEm('pt-PT');
     abrirPortal();
     expect(screen.getByText('Entrar no portal')).toBeInTheDocument();
-    expect(screen.getByText('Portal do Afiliado')).toBeInTheDocument();
+    expect(screen.getByText('Portal do afiliado')).toBeInTheDocument();
     expect(screen.getByText('Código de afiliado:')).toBeInTheDocument();
     expect(screen.getByText('Email registado')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('o-seu@email.com')).toBeInTheDocument();

@@ -472,7 +472,7 @@ describe('ManifestoModal (o que se imprime segue a lingua do painel)', () => {
     const spy = vi.spyOn(Date.prototype, 'toLocaleDateString');
     render(<ManifestoModal open onClose={vi.fn()} reservations={RESERVAS} units={UNITS} />);
     fireEvent.change(campo('Data'), { target: { value: '2026-11-24' } });
-    expect(screen.getByRole('heading', { name: 'Manifesto de Participantes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Manifesto de participantes' })).toBeInTheDocument();
     expect(screen.getByText('Todos os tours · 24/11/2026')).toBeInTheDocument();
     expect(screen.getByText('2 reservas · 3 participantes')).toBeInTheDocument();
     const celulas = within(screen.getByRole('table')).getAllByRole('row').map((l) => within(l).queryAllByRole('cell').map((c) => c.textContent));

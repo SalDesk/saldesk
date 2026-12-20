@@ -64,7 +64,7 @@ const separador = (rotulo) => screen.getAllByText(rotulo).find(e => e.closest('b
 describe('Fidelidade: cabeçalho, estado e configuração', () => {
   it('mostra_o_cabecalho_e_o_estado_inactivo_por_omissao', async () => {
     await montar();
-    expect(screen.getByText('Programa de Fidelidade')).toBeInTheDocument();
+    expect(screen.getByText('Programa de fidelidade')).toBeInTheDocument();
     expect(screen.getByText('Configure níveis, pontos e recompensas')).toBeInTheDocument();
     expect(screen.getByText('Programa inactivo')).toBeInTheDocument();
     expect(screen.getByText('Active o programa para começar a atribuir pontos aos clientes.')).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe('Fidelidade: cabeçalho, estado e configuração', () => {
   it('em_carga_mostra_o_spinner', () => {
     getLoyaltyConfig.mockReturnValue(new Promise(() => {}));
     const { container } = render(<Loyalty />);
-    expect(screen.getByText('Programa de Fidelidade')).toBeInTheDocument();
+    expect(screen.getByText('Programa de fidelidade')).toBeInTheDocument();
     expect(container.querySelector('.animate-spin')).toBeInTheDocument();
     expect(screen.queryByText('Regra de acumulação')).not.toBeInTheDocument();
   });

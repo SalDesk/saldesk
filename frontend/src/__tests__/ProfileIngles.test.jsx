@@ -63,7 +63,7 @@ describe('Perfil do operador', () => {
 
   it('em pt le como antes', () => {
     montar('pt');
-    for (const txt of ['Perfil do Operador', 'Informações públicas do seu negócio', 'Logotipo', 'Fotos de Capa',
+    for (const txt of ['Perfil do operador', 'Informações públicas do seu negócio', 'Logotipo', 'Fotos de capa',
       'Informações do negócio', 'Configurações', 'Idioma padrão', 'Moeda', 'Guardar alterações',
       'EUR — Euro', 'CVE — Escudo', 'Português', 'English', 'JPG, PNG, WebP — max 5MB']) {
       expect(screen.getByText(txt)).toBeInTheDocument();
@@ -97,7 +97,7 @@ describe('Perfil do operador: estilo Mare', () => {
 
   it('os_blocos_sao_cartoes_Mare_com_titulo_h2', () => {
     montar('pt');
-    ['Logotipo', 'Fotos de Capa', 'Informações do negócio', 'Configurações'].forEach((t) => {
+    ['Logotipo', 'Fotos de capa', 'Informações do negócio', 'Configurações'].forEach((t) => {
       const h2 = screen.getByText(t, { selector: 'h2' });
       const cartao = h2.closest('section');
       ['bg-white', 'rounded-[18px]', 'border', 'border-mare-card', 'min-w-0'].forEach((c) => expect(fichas(cartao)).toContain(c));

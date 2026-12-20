@@ -89,7 +89,7 @@ const EMAIL_TEMPLATES = {
     body:
       'Olá {{nome}},\n\n' +
       'Obrigado por se candidatar e querer conhecer a SalDesk. Vimos que tem um negócio de {{tipo}} em Cabo Verde e ' +
-      'gostaríamos de mostrar como a nossa plataforma pode ajudar a centralizar reservas, equipa e pagamentos num único lugar.\n\n' +
+      'gostaríamos de lhe mostrar como gerir reservas, equipa e pagamentos no SalDesk.\n\n' +
       'Em breve entraremos em contacto para combinar os próximos passos.\n\nCumprimentos,\nEquipa SalDesk',
   },
   agendar_demo: {
@@ -107,7 +107,7 @@ const EMAIL_TEMPLATES = {
     body:
       'Olá {{nome}},\n\n' +
       'Com base na nossa conversa, preparamos uma proposta comercial para o seu negócio de {{tipo}}: planos, preços e ' +
-      'o que a SalDesk pode automatizar desde o primeiro dia (reservas, equipa, finanças e comunicação com clientes).\n\n' +
+      'o que a SalDesk faz por si desde o primeiro dia (reservas, equipa, finanças e mensagens aos clientes).\n\n' +
       'Fico disponível para esclarecer qualquer dúvida e avançar com a activação.\n\nCumprimentos,\nEquipa SalDesk',
   },
   follow_up: {
@@ -115,8 +115,8 @@ const EMAIL_TEMPLATES = {
     subject: 'SalDesk — continuamos disponíveis para ajudar',
     body:
       'Olá {{nome}},\n\n' +
-      'Notamos que ainda não avançamos com os próximos passos. A SalDesk continua disponível para ' +
-      'apresentar a plataforma e esclarecer qualquer dúvida sobre planos, preços ou funcionalidades.\n\n' +
+      'Ainda não marcámos os próximos passos. Se quiser, mostramos-lhe ' +
+      'a plataforma e respondemos às suas dúvidas sobre planos, preços ou funcionalidades.\n\n' +
       'Quando lhe for conveniente, estamos aqui.\n\nCumprimentos,\nEquipa SalDesk',
   },
 };

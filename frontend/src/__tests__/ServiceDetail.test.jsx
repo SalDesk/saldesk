@@ -650,7 +650,7 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     });
     montar();
     await screen.findByText('Passeio de buggy', { selector: 'h1' });
-    fireEvent.click(screen.getAllByRole('button', { name: /Reservar Agora/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Reservar agora/ })[0]);
     expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
     const [entrada, saida] = modal().querySelectorAll('input[type="date"]');
     fireEvent.change(entrada, { target: { value: '2026-11-27' } });
@@ -680,7 +680,7 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     });
     montar();
     await screen.findByText('Passeio de buggy', { selector: 'h1' });
-    fireEvent.click(screen.getAllByRole('button', { name: /Reservar Agora/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Reservar agora/ })[0]);
     expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
     const [entrada, saida] = modal().querySelectorAll('input[type="date"]');
     fireEvent.change(entrada, { target: { value: '2026-11-27' } });
@@ -723,7 +723,7 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     expect(screen.getByRole('link', { name: 'geral@salaventura.cv' })).toHaveAttribute('href', 'mailto:geral@salaventura.cv');
     const coluna = screen.queryByTestId('coluna-reserva');
     if (coluna) expect(within(coluna).queryByRole('button', { name: /^Reservar/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Reservar Agora/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reservar agora/ })).toBeNull();
   });
 
   it('reservas fechadas (subscricao inactiva): o hotel nao abre o modal de reserva', async () => {
@@ -731,7 +731,7 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     montar();
     await screen.findByText('Passeio de buggy', { selector: 'h1' });
     expect((await screen.findAllByTestId('reservas-fechadas')).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /Reservar Agora/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reservar agora/ })).toBeNull();
     expect(screen.queryByText(/Passo \d de 3/)).toBeNull();
   });
 
@@ -739,7 +739,7 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     redeDaReserva({ op: operador({ operator_type: 'rentacar' }), unit: { ...UNIDADE, name: 'Suzuki Jimny', unit_type: 'SUV' } });
     montar();
     await screen.findByText('Suzuki Jimny', { selector: 'h1' });
-    fireEvent.click(screen.getAllByRole('button', { name: /Reservar Agora/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Reservar agora/ })[0]);
     expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
     const [levantamento, devolucao] = modal().querySelectorAll('input[type="date"]');
     fireEvent.change(levantamento, { target: { value: '2026-11-27' } });
@@ -768,7 +768,7 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     redeDaReserva({ op: operador({ operator_type: 'hotel' }), unit: { ...UNIDADE, capacity: 2 } });
     montar();
     await screen.findByText('Passeio de buggy', { selector: 'h1' });
-    fireEvent.click(screen.getAllByRole('button', { name: /Reservar Agora/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Reservar agora/ })[0]);
     expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
     expect(within(modal()).getByText('Adultos (1-2)')).toBeInTheDocument();
     expect(within(modal()).getByText('Crianças (0-0)')).toBeInTheDocument();
@@ -778,7 +778,7 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     redeDaReserva({ op: operador({ operator_type: 'hotel' }), unit: { ...UNIDADE, capacity: null } });
     montar();
     await screen.findByText('Passeio de buggy', { selector: 'h1' });
-    fireEvent.click(screen.getAllByRole('button', { name: /Reservar Agora/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Reservar agora/ })[0]);
     expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
     expect(within(modal()).getByText('Adultos (1-10)')).toBeInTheDocument();
     expect(within(modal()).getByText('Crianças (0-5)')).toBeInTheDocument();
@@ -828,7 +828,7 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     montar();
     await screen.findByText('Passeio de buggy', { selector: 'h1' });
     expect(screen.queryByTestId('coluna-reserva')).toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: /Reservar Agora/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Reservar agora/ })[0]);
     expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
     expect(screen.getByText('Data, horário e grupo')).toBeInTheDocument();
     fireEvent.change(modal().querySelector('input[type="date"]'), { target: { value: '2026-11-27' } });

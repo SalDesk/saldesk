@@ -711,7 +711,7 @@ describe('Calendar', () => {
       await abrePagina();
       fireEvent.click(celulaVazia());
       fireEvent.click(await screen.findByRole('button', { name: 'Criar reserva' }));
-      expect(await screen.findByRole('heading', { name: 'Nova Reserva' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Nova reserva' })).toBeInTheDocument();
       expect(campo('Unidade', 'select')).toHaveValue('u1');
       expect(campo('Check-in')).toHaveValue(DIA15);
       expect(campo('Check-out')).toHaveValue(DIA16);
@@ -722,7 +722,7 @@ describe('Calendar', () => {
       fireEvent.change(campo('Cliente'), { target: { value: 'Maria Teste' } });
       fireEvent.change(campo('Email'), { target: { value: 'maria@teste.cv' } });
       const antes = getCalendar.mock.calls.length;
-      fireEvent.click(screen.getByRole('button', { name: 'Nova Reserva' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Nova reserva' }));
 
       await waitFor(() => expect(createReservation).toHaveBeenCalledTimes(1));
       expect(createReservation).toHaveBeenCalledWith(expect.objectContaining({
@@ -730,7 +730,7 @@ describe('Calendar', () => {
       }));
       /* o calendario recarrega e o formulario fecha */
       await waitFor(() => expect(getCalendar.mock.calls.length).toBe(antes + 1));
-      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nova Reserva' })).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nova reserva' })).not.toBeInTheDocument());
     });
 
     it('um erro ao gravar mostra a mensagem e mantem o formulário aberto sem recarregar', async () => {
@@ -738,13 +738,13 @@ describe('Calendar', () => {
       await abrePagina();
       fireEvent.click(celulaVazia());
       fireEvent.click(await screen.findByRole('button', { name: 'Criar reserva' }));
-      await screen.findByRole('heading', { name: 'Nova Reserva' });
+      await screen.findByRole('heading', { name: 'Nova reserva' });
       fireEvent.change(campo('Cliente'), { target: { value: 'Maria Teste' } });
       fireEvent.change(campo('Email'), { target: { value: 'maria@teste.cv' } });
       const antes = getCalendar.mock.calls.length;
-      fireEvent.click(screen.getByRole('button', { name: 'Nova Reserva' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Nova reserva' }));
       expect(await screen.findByText('Unidade indisponível nessas datas')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'Nova Reserva' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Nova reserva' })).toBeInTheDocument();
       expect(getCalendar.mock.calls.length).toBe(antes);
     });
 
@@ -752,9 +752,9 @@ describe('Calendar', () => {
       await abrePagina();
       fireEvent.click(celulaVazia());
       fireEvent.click(await screen.findByRole('button', { name: 'Criar reserva' }));
-      await screen.findByRole('heading', { name: 'Nova Reserva' });
+      await screen.findByRole('heading', { name: 'Nova reserva' });
       fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nova Reserva' })).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nova reserva' })).not.toBeInTheDocument());
       expect(createReservation).not.toHaveBeenCalled();
     });
 
@@ -780,7 +780,7 @@ describe('Calendar', () => {
       await accaoQueRecarrega(() => fireEvent.click(screen.getByRole('button', { name: 'Dia' })));
       const azul = within(cartaoDoDia('Quarto Azul'));
       fireEvent.click(azul.getByRole('button', { name: 'Nova reserva' }));
-      await screen.findByRole('heading', { name: 'Nova Reserva' });
+      await screen.findByRole('heading', { name: 'Nova reserva' });
       expect(campo('Unidade', 'select')).toHaveValue('u1');
       expect(campo('Check-in')).toHaveValue(hoje);
       expect(campo('Check-out')).toHaveValue(somaDias(hoje, 1));

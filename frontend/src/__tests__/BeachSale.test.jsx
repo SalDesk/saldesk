@@ -176,7 +176,7 @@ describe('BeachSale: opções da actividade', () => {
     fireEvent.click(screen.getByRole('button', { name: '09:00' }));
     fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
     fireEvent.change(await screen.findByPlaceholderText('Nome e apelido do cliente'), { target: { value: 'Ana Lima' } });
-    fireEvent.click(screen.getByRole('button', { name: /Confirmar Reserva/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar reserva/ }));
     await waitFor(() => expect(createReservation).toHaveBeenCalledTimes(1));
     return createReservation.mock.calls[0][0];
   }
@@ -291,13 +291,13 @@ describe('BeachSale: lingua do painel', () => {
     listUnits.mockResolvedValue([GRANDE]);
     render(<MemoryRouter future={FUTURE}><BeachSale /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: /Buggy Tour/ }));
-    expect(await screen.findByText('Passo 2 de 3 — Data e Grupo')).toBeTruthy();
+    expect(await screen.findByText('Passo 2 de 3 — Data e grupo')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'en' }));
     expect(screen.getByText('Step 2 of 3 — Date and group')).toBeTruthy();
     expect(screen.getByText('Group size')).toBeTruthy();
     expect(screen.getAllByText('€1,234').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'pt' }));
-    expect(screen.getByText('Passo 2 de 3 — Data e Grupo')).toBeTruthy();
+    expect(screen.getByText('Passo 2 de 3 — Data e grupo')).toBeTruthy();
     expect(screen.getAllByText('€1234').length).toBeGreaterThan(0);
   });
 
@@ -331,7 +331,7 @@ describe('BeachSale: lingua do painel', () => {
       fireEvent.click(screen.getByRole('button', { name: lang === 'pt' ? /Continuar/ : /Continue/ }));
       fireEvent.change(await screen.findByPlaceholderText(lang === 'pt' ? 'Nome e apelido do cliente' : 'Customer first and last name'), { target: { value: 'Ana Lima' } });
       fireEvent.change(screen.getAllByPlaceholderText('+238 900 0000')[0], { target: { value: tel } });
-      fireEvent.click(screen.getByRole('button', { name: lang === 'pt' ? /Confirmar Reserva/ : /Confirm booking/ }));
+      fireEvent.click(screen.getByRole('button', { name: lang === 'pt' ? /Confirmar reserva/ : /Confirm booking/ }));
       return texto(await screen.findByRole('link', { name: nomeLink }));
     }
     const emPt = await ate(/WhatsApp/, 'pt', '+238 911 1111');
@@ -342,7 +342,7 @@ describe('BeachSale: lingua do painel', () => {
   });
 
   it('uma venda feita em ingles envia o mesmo corpo que em portugues', async () => {
-    const pt = await venderAteAoFim({ continuar: /Continuar/, nome: 'Ana Lima', placeholder: 'Nome e apelido do cliente', confirmar: /Confirmar Reserva/ });
+    const pt = await venderAteAoFim({ continuar: /Continuar/, nome: 'Ana Lima', placeholder: 'Nome e apelido do cliente', confirmar: /Confirmar reserva/ });
     cleanup();
     createReservation.mockClear();
     useUiStore.setState({ lang: 'en' });

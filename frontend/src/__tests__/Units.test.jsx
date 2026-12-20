@@ -78,10 +78,10 @@ function mesa(over) {
 }
 
 const TIPOS = {
-  activity:   { titulo: 'Tours & Actividades', novo: 'Novo Tour', unidade: () => tour(), nome: 'Tour Pedra de Lume' },
-  hotel:      { titulo: 'Quartos & Alojamentos', novo: 'Nova Unidade', unidade: () => quarto(), nome: 'Quarto Mar' },
-  rentacar:   { titulo: 'Frota', novo: 'Nova Viatura', unidade: () => viatura(), nome: 'Suzuki Jimny' },
-  restaurant: { titulo: 'Mesas', novo: 'Nova Mesa', unidade: () => mesa(), nome: 'Mesa 3' },
+  activity:   { titulo: 'Tours & actividades', novo: 'Novo tour', unidade: () => tour(), nome: 'Tour Pedra de Lume' },
+  hotel:      { titulo: 'Quartos & alojamentos', novo: 'Nova unidade', unidade: () => quarto(), nome: 'Quarto Mar' },
+  rentacar:   { titulo: 'Frota', novo: 'Nova viatura', unidade: () => viatura(), nome: 'Suzuki Jimny' },
+  restaurant: { titulo: 'Mesas', novo: 'Nova mesa', unidade: () => mesa(), nome: 'Mesa 3' },
 };
 
 function defineOperador(tipo) {
@@ -199,7 +199,7 @@ describe('Unidades (página e lista)', () => {
       carregaServicos({ units: [quarto()] });
       render(<Units />);
       expect(await screen.findByText('Quarto Mar')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 1, name: 'Quartos & Alojamentos' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Quartos & alojamentos' })).toBeInTheDocument();
     });
 
     it('restaurante esconde pratos e menus de degustação (só lista mesas)', async () => {
@@ -525,7 +525,7 @@ describe('Unidades (página e lista)', () => {
 
     it('guardar chama createUnit(dados) e a nova unidade fica no topo da lista', async () => {
       await renderPagina([tour()]);
-      fireEvent.click(screen.getAllByRole('button', { name: 'Novo Tour' })[0]);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Novo tour' })[0]);
       fireEvent.click(screen.getByRole('button', { name: 'stub-guardar' }));
       await waitFor(() => expect(createUnit).toHaveBeenCalledWith({ name: 'Dados do formulário', base_price: 12 }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -537,7 +537,7 @@ describe('Unidades (página e lista)', () => {
     it('createUnit a falhar mostra o erro no formulário', async () => {
       await renderPagina([tour()]);
       createUnit.mockReset().mockRejectedValue({ response: { data: { error: 'Plano sem espaco' } } });
-      fireEvent.click(screen.getAllByRole('button', { name: 'Novo Tour' })[0]);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Novo tour' })[0]);
       fireEvent.click(screen.getByRole('button', { name: 'stub-guardar' }));
       expect(await screen.findByText('Plano sem espaco')).toBeInTheDocument();
       expect(dialogo()).toBeInTheDocument();
@@ -546,11 +546,11 @@ describe('Unidades (página e lista)', () => {
     it('reabrir o formulário limpa o erro anterior', async () => {
       await renderPagina([tour()]);
       createUnit.mockReset().mockRejectedValue({ response: { data: { error: 'Erro antigo' } } });
-      fireEvent.click(screen.getAllByRole('button', { name: 'Novo Tour' })[0]);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Novo tour' })[0]);
       fireEvent.click(screen.getByRole('button', { name: 'stub-guardar' }));
       await screen.findByText('Erro antigo');
       fireEvent.click(screen.getByRole('button', { name: 'stub-cancelar' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Novo Tour' })[0]);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Novo tour' })[0]);
       expect(screen.queryByText('Erro antigo')).not.toBeInTheDocument();
     });
   });
@@ -698,7 +698,7 @@ describe('Unidades (página e lista)', () => {
       expect(screen.getByText('Crie o seu primeiro tour')).toBeInTheDocument();
       expect(screen.queryByText('Total')).not.toBeInTheDocument();
       /* o primeiro botao com este nome e o do cabecalho da pagina */
-      fireEvent.click(screen.getAllByRole('button', { name: 'Novo Tour' })[0]);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Novo tour' })[0]);
       expect(within(dialogo()).getByTestId('unit-form-stub')).toHaveAttribute('data-operator-type', 'activity');
     });
 
@@ -719,7 +719,7 @@ describe('Unidades (página e lista)', () => {
       render(<Units />);
       expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os serviços.');
       expect(screen.queryByText('Sem resultados')).not.toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 1, name: 'Tours & Actividades' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Tours & actividades' })).toBeInTheDocument();
       listUnits.mockResolvedValue([tour()]);
       fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
       expect(await screen.findByText('Tour Pedra de Lume')).toBeInTheDocument();
@@ -817,11 +817,11 @@ describe('Unidades: pecas do design system', () => {
   it('vazio: abrir pelo botão do vazio limpa o erro anterior, como o do cabeçalho', async () => {
     await renderPagina([], 'activity');
     createUnit.mockReset().mockRejectedValue({ response: { data: { error: 'Erro antigo' } } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Novo Tour' })[1]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Novo tour' })[1]);
     fireEvent.click(screen.getByRole('button', { name: 'stub-guardar' }));
     await screen.findByText('Erro antigo');
     fireEvent.click(screen.getByRole('button', { name: 'stub-cancelar' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Novo Tour' })[1]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Novo tour' })[1]);
     expect(screen.queryByText('Erro antigo')).not.toBeInTheDocument();
   });
 
@@ -832,14 +832,14 @@ describe('Unidades: pecas do design system', () => {
     expect(screen.getByText('Sem resultados')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     const onCreate = vi.fn();
-    rerender(<UnitList {...base} operatorType="hotel" onCreate={onCreate} createLabel="Nova Viatura" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Nova Viatura' }));
+    rerender(<UnitList {...base} operatorType="hotel" onCreate={onCreate} createLabel="Nova viatura" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Nova viatura' }));
     expect(onCreate).toHaveBeenCalledTimes(1);
     /* sem createLabel usa o rotulo por omissao do tipo */
     rerender(<UnitList {...base} operatorType="activity" onCreate={onCreate} />);
-    expect(screen.getByRole('button', { name: 'Novo Tour' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Novo tour' })).toBeInTheDocument();
     rerender(<UnitList {...base} operatorType="hotel" onCreate={onCreate} />);
-    expect(screen.getByRole('button', { name: 'Nova Unidade' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nova unidade' })).toBeInTheDocument();
   });
 
   it('UnitList sem onToggle nem onSubmitConect não rebenta ao clicar em desactivar', async () => {

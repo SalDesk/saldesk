@@ -86,7 +86,7 @@ const NOMEADAS = /(?:^|[\s"'])(?:[a-z-]+:)?(?:text|bg|border)-(?:green|yellow|bl
 
 /* ───────────────────────── caracterizacao ───────────────────────── */
 
-describe('Visão Geral: KPIs e gráficos da página', () => {
+describe('Visão geral: KPIs e gráficos da página', () => {
   it('kpis_receita_directas_ticket_medio_e_margem_sem_custos', async () => {
     exp.listExpenses.mockResolvedValue([]);
     montarPagina();
@@ -103,7 +103,7 @@ describe('Visão Geral: KPIs e gráficos da página', () => {
   });
 
   it('custos_por_tour_nao_entram_na_margem_liquida', async () => {
-    /* os custos por tour (localStorage) ficam no separador Por Tour; a margem e receita - despesas - salarios */
+    /* os custos por tour (localStorage) ficam no separador Por tour; a margem e receita - despesas - salarios */
     localStorage.setItem('saldesk_tour_costs_v1', JSON.stringify({ u1: { guide: 100, transport: 50 } }));
     exp.listExpenses.mockResolvedValue([]);
     montarPagina();
@@ -335,7 +335,7 @@ describe('Gráficos de receitas', () => {
 
 /* ───────────────────────── design system ───────────────────────── */
 
-describe('Visão Geral com o design system', () => {
+describe('Visão geral com o design system', () => {
   it('as_duas_tabelas_tem_role_table_e_as_colunas_esperadas', () => {
     render(<TransacoesTable transacoes={TRANSACOES} currency="EUR" loading={false} />);
     const tabela = screen.getByRole('table');
@@ -396,7 +396,7 @@ describe('Visão Geral com o design system', () => {
   });
 });
 
-/* ───────────────────────── Tarefa 4: Por Tour, Previsao e Caixa ───────────────────────── */
+/* ───────────────────────── Tarefa 4: Por tour, Previsao e Caixa ───────────────────────── */
 
 const CUSTOS = { u1: { guide: 100, transport: 50, tickets: 0, meals: 0, other: 0 } };
 /* funciona antes (fundo da linha) e depois (data-destaque no nome) da migracao */
@@ -408,7 +408,7 @@ function destaqueDaLinha(tr) {
 }
 const montarPorTour = (props = {}) => render(<PorTourTab unidades={UNIDADES} currency="EUR" costs={CUSTOS} onEditCosts={() => {}} {...props} />);
 
-describe('Por Tour', () => {
+describe('Por tour', () => {
   it('calcula_custo_margem_e_percentagem_a_partir_dos_custos_guardados', () => {
     montarPorTour();
     expect(screen.getByText('Custos operacionais por tour')).toBeInTheDocument();
@@ -495,7 +495,7 @@ describe('CostEditModal', () => {
   it('na_pagina_guardar_grava_em_localStorage', async () => {
     montarPagina();
     await paginaPronta();
-    fireEvent.click(screen.getAllByText('Por Tour')[0]);
+    fireEvent.click(screen.getAllByText('Por tour')[0]);
     const linha = (await screen.findAllByText('Tour Ilha')).pop().closest('tr');
     fireEvent.click(within(linha).getByRole('button'));
     const campos = await screen.findAllByRole('spinbutton');
@@ -578,7 +578,7 @@ describe('Caixa', () => {
   });
 });
 
-describe('Por Tour, Previsão e Caixa com o design system', () => {
+describe('Por tour, Previsão e Caixa com o design system', () => {
   it('a_tabela_por_tour_tem_role_table_e_o_destaque_esta_no_nome', () => {
     montarPorTour();
     expect(within(screen.getByRole('table')).getAllByRole('columnheader')).toHaveLength(7);

@@ -142,7 +142,7 @@ describe('Grupos: lista', () => {
     listGroups.mockReturnValue(new Promise(() => {}));
     listUnits.mockReturnValue(new Promise(() => {}));
     render(<Groups />);
-    expect(screen.getByText('Grupos e Eventos Corporativos')).toBeInTheDocument();
+    expect(screen.getByText('Grupos e eventos corporativos')).toBeInTheDocument();
     expect(screen.queryByText('Total cotações')).toBeNull();
   });
 });

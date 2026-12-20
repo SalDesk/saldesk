@@ -51,8 +51,8 @@ describe('BeachSeller', () => {
   it('em portugues fica como sempre, com euros sem separador', async () => {
     ver(<BeachSeller />);
     expect(await screen.findByText('Olá, Zy')).toBeTruthy();
-    expect(screen.getByText('Fim de Turno')).toBeTruthy();
-    expect(screen.getByText('Minhas Comissões')).toBeTruthy();
+    expect(screen.getByText('Fim de turno')).toBeTruthy();
+    expect(screen.getByText('As minhas comissões')).toBeTruthy();
     expect(screen.getAllByText('€1234').length).toBeGreaterThan(0);
     expect(screen.getByText('Passeio: 2026-12-05')).toBeTruthy();
     expect(screen.getByText('Confirmado')).toBeTruthy();
@@ -84,7 +84,7 @@ describe('BeachSeller', () => {
 
   it('em portugues o mes tem os mesmos nomes de sempre', async () => {
     ver(<BeachSeller />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Minhas Comissões' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'As minhas comissões' }));
     const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
     expect(await screen.findByText(`Histórico — ${MESES[new Date().getMonth()]}`)).toBeTruthy();
     expect(screen.getByText(`${MESES[new Date().getMonth()]} ${new Date().getFullYear()}`)).toBeTruthy();

@@ -115,7 +115,7 @@ describe('Feedback', () => {
     expect(kpi('Média geral')).toBe('4.5 / 5');
   });
 
-  it('"Por Tour" agrupa por unidade, ordena por total e mostra taxa e média', async () => {
+  it('"Por tour" agrupa por unidade, ordena por total e mostra taxa e média', async () => {
     await abre();
     const nomes = screen.getAllByText(/^(Kitesurf|Mergulho|Buggy Tour)$/).map(e => e.textContent);
     expect(nomes).toEqual(['Kitesurf', 'Mergulho', 'Buggy Tour']);
@@ -272,7 +272,7 @@ describe('Feedback', () => {
   it('os separadores tem role tab com aria-selected', async () => {
     await abre();
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map(t => t.textContent)).toEqual(['Por Tour', 'Pendentes (9)', 'Template']);
+    expect(tabs.map(t => t.textContent)).toEqual(['Por tour', 'Pendentes (9)', 'Template']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(tabs[1]);
     expect(screen.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');

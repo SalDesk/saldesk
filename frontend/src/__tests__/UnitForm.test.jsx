@@ -147,8 +147,8 @@ describe('UnitForm: despacho por tipo de operador', () => {
     ['hotel', 'Criar quarto', 'Capacidade'],
     ['rentacar', 'Registar viatura', 'Especificações'],
     ['restaurant', 'Criar mesa', 'Opções'],
-    ['transfer', 'Nova Unidade', null],
-    [undefined, 'Nova Unidade', null],
+    ['transfer', 'Nova unidade', null],
+    [undefined, 'Nova unidade', null],
   ])('operatorType %s mostra o botão "%s"', (tipo, rotulo, seccao) => {
     renderForm(tipo);
     expect(botao(rotulo)).toBeInTheDocument();
@@ -179,7 +179,7 @@ const TODOS = [
   ['hotel', 'Criar quarto'],
   ['rentacar', 'Registar viatura'],
   ['restaurant', 'Criar mesa'],
-  ['transfer', 'Nova Unidade'],
+  ['transfer', 'Nova unidade'],
 ];
 
 describe.each(TODOS)('formulário comum (%s)', (tipo, rotuloCriar) => {
@@ -1875,7 +1875,7 @@ describe('formulário genérico', () => {
     const { onSave } = renderForm('transfer');
     escrever(campo('Nome'), 'Transfer aeroporto');
     escrever(campo('Preço base (€)'), '25');
-    fireEvent.click(botao('Nova Unidade'));
+    fireEvent.click(botao('Nova unidade'));
     expect(guardar(onSave)).toStrictEqual({
       name: 'Transfer aeroporto',
       description: '',
@@ -1902,7 +1902,7 @@ describe('formulário genérico', () => {
     escrever(campo('ID produto GetYourGuide'), 'GT');
     escrever(campo('Latitude'), '16.75');
     escrever(campo('Longitude'), '-22.95');
-    fireEvent.click(botao('Nova Unidade'));
+    fireEvent.click(botao('Nova unidade'));
     expect(guardar(onSave)).toStrictEqual({
       name: 'Transfer',
       description: 'Carrinha de 8 lugares',
@@ -1928,18 +1928,18 @@ describe('formulário genérico', () => {
   it('o nome leva required e o navegador impede gravar vazio', () => {
     const { onSave } = renderForm('transfer');
     expect(campo('Nome')).toBeRequired();
-    fireEvent.click(botao('Nova Unidade'));
+    fireEvent.click(botao('Nova unidade'));
     expect(onSave).not.toHaveBeenCalled();
     escrever(campo('Nome'), 'Transfer aeroporto');
     escrever(campo('Preço base (€)'), '25');
-    fireEvent.click(botao('Nova Unidade'));
+    fireEvent.click(botao('Nova unidade'));
     expect(guardar(onSave)).toMatchObject({ name: 'Transfer aeroporto', base_price: 25, price_unit: 'day', capacity: 1 });
   });
 
   it('capacidade abaixo do mínimo (min=1) e travada pelo navegador', () => {
     const { onSave } = renderForm('transfer');
     escrever(campo('Capacidade'), '0');
-    fireEvent.click(botao('Nova Unidade'));
+    fireEvent.click(botao('Nova unidade'));
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -2217,7 +2217,7 @@ describe('formulário genérico com o design system', () => {
     const { onSave, onCancel } = renderForm('transfer');
     escrever(campo('Nome'), 'Transfer');
     escrever(campo('Preço base (€)'), '20');
-    fireEvent.click(botao('Nova Unidade'));
+    fireEvent.click(botao('Nova unidade'));
     expect(guardar(onSave).name).toBe('Transfer');
     expect(guardar(onSave).base_price).toBe(20);
     fireEvent.click(botao('Cancelar'));

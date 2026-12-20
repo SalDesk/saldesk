@@ -13,7 +13,7 @@ const API     = import.meta.env.VITE_API_URL || 'http://localhost:3001/api/v1';
 
 export const MENU_CATEGORY_LABELS = {
   entradas:           { pt: 'Entradas',          en: 'Starters' },
-  pratos_principais:  { pt: 'Pratos Principais',  en: 'Main Courses' },
+  pratos_principais:  { pt: 'Pratos principais',  en: 'Main Courses' },
   sobremesas:         { pt: 'Sobremesas',         en: 'Desserts' },
   bebidas:            { pt: 'Bebidas',            en: 'Drinks' },
   outros:             { pt: 'Outros',             en: 'Others' },
@@ -224,7 +224,7 @@ export function MenuCartPicker({ units, lang, opCurrency, currency, cart, setQty
       {tastings.length > 0 && (
         <div>
           <h3 className={`font-display font-bold text-base mb-3 pb-2 border-b ${headingCls}`}>
-            {lang === 'en' ? 'Tasting Menus' : 'Menus de Degustação'}
+            {lang === 'en' ? 'Tasting Menus' : 'Menus de degustação'}
           </h3>
           <div className="space-y-3">
             {tastings.map(t => {

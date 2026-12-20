@@ -16,7 +16,7 @@
       "crescimento": "Crescimento",
       "configuracao": "Configuração"
     },
-    "toursActivities": "Tours & Atividades",
+    "toursActivities": "Tours & actividades",
     "rooms": "Quartos",
     "fleet": "Frota",
     "tables": "Mesas",
@@ -43,7 +43,7 @@
     "groups": "Grupos",
     "packages": "Pacotes",
     "partnerships": "Parcerias",
-    "pageEditor": "Editor da Página",
+    "pageEditor": "Editor da página",
     "profile": "Perfil",
     "logout": "Sair",
     "viewSite": "Ver o meu site",
@@ -96,18 +96,18 @@
       "colaboradores": "Gere a tua equipa, atribui trabalhos e acompanha o desempenho de cada colaborador.",
       "guias": "Cria perfis de guias, define disponibilidade e acompanha as suas avaliações e missões.",
       "financeiro": "Acede a relatórios financeiros detalhados, exportações e análise de receitas por tour.",
-      "marketing": "Cria campanhas, agenda publicações e monitoriza o desempenho do teu marketing digital.",
-      "analytics": "Analisa tendências, fontes de tráfego e métricas de crescimento do negócio.",
+      "marketing": "Cria campanhas, agenda publicações e vê as estatísticas do teu marketing.",
+      "analytics": "Vê a receita, as reservas, de onde vêm os clientes e a taxa de abandono, com um score de saúde do negócio.",
       "vouchers": "Cria e gere vouchers e códigos de desconto para os teus clientes.",
-      "afiliados": "Expande o teu alcance com um programa de afiliados e comissões automáticas.",
+      "afiliados": "Dá a cada afiliado um link próprio. As comissões das reservas feitas por esse link são calculadas automaticamente.",
       "meteorologia": "Consulta previsões meteorológicas e recebe alertas para dias com tours agendados.",
-      "integracoes": "Liga o teu negócio ao Viator e GetYourGuide e gere reservas de plataformas externas num só lugar.",
+      "integracoes": "Liga os teus serviços à GetYourGuide: as reservas feitas lá entram sozinhas no SalDesk.",
       "automacoes": "Configura sequências de comunicação automática por email e WhatsApp para cada etapa da reserva.",
-      "fidelidade": "Fideliza os teus clientes com um programa de pontos, recompensas e benefícios exclusivos.",
-      "grupos": "Gere grupos corporativos, eventos especiais e reservas em grupo com faturação centralizada.",
-      "pacotes": "Cria pacotes sazonais e combina serviços para aumentar o valor médio por cliente.",
-      "parcerias": "Estabeleça parcerias de cross-selling com outros operadores e partilhe comissões automaticamente.",
-      "previsao": "Usa dados históricos e condições externas para prever a procura e optimizar a disponibilidade.",
+      "fidelidade": "Os clientes ganham pontos em cada reserva, sobem de nível e trocam os pontos por vouchers de desconto.",
+      "grupos": "Regista cotações para grupos e eventos de empresas e acompanha os pagamentos de cada uma.",
+      "pacotes": "Junta vários tours num pacote sazonal com preço especial.",
+      "parcerias": "Faz parcerias com outros operadores SalDesk para venderem os serviços uns dos outros, com as comissões calculadas automaticamente.",
+      "previsao": "Mostra os meses de alta e baixa procura a partir da receita dos últimos 12 meses, com sugestões para cada um.",
       "financeiro-completo": "Controla despesas operacionais, salários e obrigações fiscais com relatórios e exportações completos.",
       "vendedor": "Activa o modo Vendedor de Praia — colaboradores vendem tours no campo com uma app simplificada."
     }
@@ -126,7 +126,7 @@
     "hasAccount": "Já tem conta?",
     "loginTitle": "Entrar na conta",
     "registerTitle": "Criar conta SalDesk",
-    "loginSubtitle": "Gestão Turística · Cabo Verde",
+    "loginSubtitle": "Gestão turística · Cabo Verde",
     "name": "Nome completo",
     "rememberDevice": "Lembrar este dispositivo por 30 dias",
     "sslSecure": "Ligação segura SSL",
@@ -150,7 +150,7 @@
     "footerCredit": "Sistema desenvolvido por",
     "footerOrigin": "Orgulhosamente cabo-verdiano",
     "brandHeadline": "Gestão turística sem comissões OTA",
-    "brandSub": "A plataforma nascida na Ilha do Sal, hoje ao serviço de operadores em todo o Cabo Verde.",
+    "brandSub": "Feita na Ilha do Sal para operadores de todo o Cabo Verde.",
     "brandPoint1": "Reservas directas, sem comissão a intermediários",
     "brandPoint2": "CRM, financeiro e channel manager num só sítio",
     "brandPoint3": "Suporte em português, pensado para Cabo Verde",
@@ -179,7 +179,7 @@
     "finish": "Entrar no Dashboard",
     "operatorTypes": {
       "hotel": "Hotel / Pensão",
-      "activity": "Actividade Turística",
+      "activity": "Actividade turística",
       "rentacar": "Rent-a-Car",
       "restaurant": "Restaurante"
     },
@@ -298,18 +298,18 @@
     "revenue": "Receita",
     "occupancy": "Ocupação",
     "reservations": "Reservas",
-    "directBookings": "Reservas Directas",
+    "directBookings": "Reservas directas",
     "thisMonth": "Este mês",
     "vsLastMonth": "vs mês anterior",
-    "recentReservations": "Reservas Recentes",
-    "quickActions": "Acções Rápidas",
-    "newReservation": "Nova Reserva",
+    "recentReservations": "Reservas recentes",
+    "quickActions": "Acções rápidas",
+    "newReservation": "Nova reserva",
     "todayCheckins": "Check-ins hoje",
     "todayCheckouts": "Check-outs hoje",
     "welcome": "Bem-vindo, {{name}}",
     "typeLabel": {
       "hotel": "Hotel / Alojamento",
-      "activity": "Actividade Turística",
+      "activity": "Actividade turística",
       "rentacar": "Rent-a-Car",
       "restaurant": "Restaurante / Bar"
     },
@@ -321,7 +321,7 @@
       "viewPlans": "Ver planos",
       "lastDay": "Último dia do período de avaliação",
       "daysLeft": "{{days}} dia(s) restante(s) no período de avaliação",
-      "upgradeBody": "Faça upgrade para continuar a usar todas as funcionalidades sem interrupções."
+      "upgradeBody": "Escolha um plano para manter o acesso a tudo quando o período acabar."
     },
     "map": {
       "available": "Disponível",
@@ -366,7 +366,7 @@
       "checkinsToday": "Check-ins hoje",
       "checkoutsToday": "Check-outs hoje",
       "pendingReservations": "Reservas pendentes",
-      "roomMap": "Mapa de Quartos — Hoje",
+      "roomMap": "Mapa de quartos — Hoje",
       "noCheckinToday": "Nenhum check-in agendado para hoje",
       "noCheckoutToday": "Nenhum check-out agendado para hoje",
       "floor": "Andar {{n}}",
@@ -380,7 +380,7 @@
       "revenueMonth": "Receita do mês",
       "activeRentals": "Alugueres activos",
       "inMaintenance": "Em manutenção",
-      "fleetStatus": "Frota — Estado Actual",
+      "fleetStatus": "Frota — Estado actual",
       "pickupsToday": "Levantamentos hoje",
       "returnsToday": "Devoluções hoje",
       "noPickupToday": "Nenhum levantamento agendado para hoje",
@@ -393,8 +393,8 @@
       "service": "Revisão",
       "expired": "{{label}}: {{name}} expirado",
       "expiresIn": "{{label}}: {{name}} expira em {{days}}d",
-      "revisionOverdue": "{{label}}: Revisão atrasada ({{km}}km)",
-      "revisionIn": "{{label}}: Revisão em {{km}}km",
+      "revisionOverdue": "{{label}}: revisão atrasada ({{km}}km)",
+      "revisionIn": "{{label}}: revisão em {{km}}km",
       "insurance": "Seguro",
       "roadTax": "IUC",
       "inspection": "Inspeção",
@@ -406,7 +406,7 @@
       "coversMonth": "Covers do mês",
       "revenueEstimated": "Receita estimada",
       "avgRating": "Avaliação média",
-      "tableMap": "Mapa de Mesas — Hoje",
+      "tableMap": "Mapa de mesas — Hoje",
       "manageTables": "Gerir mesas",
       "lunch": "Almoço · 12h–15h",
       "dinner": "Jantar · 19h–23h",
@@ -472,11 +472,11 @@
     "unitLabelRentacar": "a tua frota",
     "unitLabelRestaurant": "as tuas mesas",
     "resTitle": "Reservas",
-    "resBody": "Todas as reservas num só sítio — directas ou vindas de canais externos.",
+    "resBody": "Aqui estão todas as reservas: as directas e as que chegam de canais externos.",
     "financeTitle": "Financeiro",
     "financeBody": "Acompanha a tua receita, exporta relatórios e vê para onde vai o dinheiro.",
     "siteTitle": "A tua página pública",
-    "siteBody": "Já tens uma página de reservas pronta a partilhar com clientes — sem comissões.",
+    "siteBody": "Já tens uma página de reservas pronta a partilhar com os clientes. As reservas feitas nela não pagam comissão.",
     "bellTitle": "Notificações",
     "bellBody": "Aqui aparecem novas reservas, mensagens e avaliações em tempo real.",
     "doneTitle": "Pronto a começar!",
@@ -502,7 +502,7 @@
     "abandonedHint": "O cliente não concluiu o pagamento. Pode contactá-lo:",
     "paidAfterExpiryHint": "O pagamento entrou depois de o lugar ter sido ocupado. Reembolse ou remarque com o cliente:",
     "title": "Reservas",
-    "new": "Nova Reserva",
+    "new": "Nova reserva",
     "status": {
       "pending": "Pendente",
       "confirmed": "Confirmada",
@@ -546,7 +546,7 @@
     "manifestButton": "Manifesto",
     "voucherSent": "Voucher enviado a {{nome}}.",
     "staffNotes": "Notas da equipa",
-    "editTitle": "Editar Reserva",
+    "editTitle": "Editar reserva",
     "confirmDeleteIrreversible": "Eliminar esta reserva? Esta acção não pode ser desfeita.",
     "none": "Nenhuma",
     "pax": "Pax",
@@ -657,7 +657,7 @@
       "save": "Guardar detalhes"
     },
     "manifest": {
-      "title": "Manifesto de Participantes",
+      "title": "Manifesto de participantes",
       "summary": "{{n}} reservas · {{pax}} participantes",
       "export": "Exportar PDF",
       "empty": "Nenhum participante encontrado.",
@@ -714,7 +714,7 @@
   },
   "units": {
     "title": "Unidades",
-    "new": "Nova Unidade",
+    "new": "Nova unidade",
     "name": "Nome",
     "type": "Tipo",
     "capacity": "Capacidade",
@@ -726,30 +726,30 @@
     "copyLink": "Copiar link",
     "page": {
       "activity": {
-        "title": "Tours & Actividades",
+        "title": "Tours & actividades",
         "subtitle": "{{n}} tour(s) disponível(is)",
-        "newBtn": "Novo Tour",
+        "newBtn": "Novo tour",
         "editPrefix": "Editar tour",
         "deleteMsg": "Eliminar o tour \"{{name}}\"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-o em vez de o eliminar."
       },
       "hotel": {
-        "title": "Quartos & Alojamentos",
+        "title": "Quartos & alojamentos",
         "subtitle": "{{n}} unidade(s) registada(s)",
-        "newBtn": "Nova Unidade",
+        "newBtn": "Nova unidade",
         "editPrefix": "Editar",
         "deleteMsg": "Eliminar a unidade \"{{name}}\"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-a em vez de a eliminar."
       },
       "rentacar": {
         "title": "Frota",
         "subtitle": "{{n}} viatura(s) registada(s)",
-        "newBtn": "Nova Viatura",
+        "newBtn": "Nova viatura",
         "editPrefix": "Editar",
         "deleteMsg": "Eliminar a viatura \"{{name}}\"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-a em vez de a eliminar."
       },
       "restaurant": {
         "title": "Mesas",
         "subtitle": "{{n}} mesa(s) registada(s)",
-        "newBtn": "Nova Mesa",
+        "newBtn": "Nova mesa",
         "editPrefix": "Editar",
         "deleteMsg": "Eliminar a mesa \"{{name}}\"? Esta acção não pode ser desfeita. Se tiver reservas, desactive-a em vez de a eliminar."
       }
@@ -1116,8 +1116,8 @@
       "confirmSameDeadline": "Confirme que o texto abaixo diz o mesmo prazo.",
       "portuguese": "Português",
       "englishEn": "Inglês (EN)",
-      "cancelPolicyPtAria": "Política de cancelamento em Português",
-      "cancelPolicyEnAria": "Política de cancelamento em Inglês",
+      "cancelPolicyPtAria": "Política de cancelamento em português",
+      "cancelPolicyEnAria": "Política de cancelamento em inglês",
       "bookingConfirmation": "Confirmação das reservas",
       "autoConfirm": "Confirmar reservas automaticamente",
       "autoConfirmHint": "As reservas da sua página pública com pagamento no local ficam logo confirmadas, sem precisar de as aceitar. As pagas online ficam confirmadas quando o pagamento é feito. Os cartões do catálogo mostram \"Confirmação imediata\".",
@@ -1137,8 +1137,8 @@
       "opensAt": "Abre às",
       "closesAt": "Fecha às",
       "chatOvernight": "Este horário atravessa a meia-noite: o dia escolhido conta pelo início do turno (ex: o turno de segunda acaba na madrugada de terça).",
-      "messagePtAria": "Mensagem em Português",
-      "messageEnAria": "Mensagem em Inglês",
+      "messagePtAria": "Mensagem em português",
+      "messageEnAria": "Mensagem em inglês",
       "chatBlankHint": "Se deixar uma mensagem em branco, usa-se o texto sugerido.",
       "faqTitle": "FAQ personalizado",
       "faqIntro": "Se adicionar perguntas aqui, substituem as FAQ genéricas na página pública.",
@@ -1425,7 +1425,7 @@
       "identification": "Identificação",
       "description": "Descrição",
       "highlights": "Destaques e o que levar",
-      "operational": "Detalhes Operacionais",
+      "operational": "Detalhes operacionais",
       "languages": "Idiomas",
       "prices": "Preços (€ por pessoa)",
       "tiers": "Escalões de preço privado por nº de pessoas (opcional)",
@@ -1448,7 +1448,7 @@
       "mode": "Modalidade",
       "modeGroup": "Grupo",
       "modePrivate": "Privado",
-      "modeBoth": "Grupo e Privado",
+      "modeBoth": "Grupo e privado",
       "shortPt": "Descrição curta PT",
       "shortEn": "Descrição curta EN",
       "shortPtPh": "Resumo numa frase, mostrado logo abaixo do título...",
@@ -1836,7 +1836,7 @@
     },
     "kanban": {
       "pending": "Pendente",
-      "inProgress": "Em Progresso",
+      "inProgress": "Em progresso",
       "completed": "Concluída",
       "cancelled": "Bloqueada"
     },
@@ -2374,7 +2374,7 @@
       "available": "Prontos a usar",
       "maintenance": "Em manutenção"
     },
-    "title": "Frota e Equipamento",
+    "title": "Frota e equipamento",
     "subtitle": "{{available}} disponível(is) de {{total}}",
     "newItem": "Novo item",
     "empty": "Sem itens de frota registados",
@@ -2617,7 +2617,7 @@
     "sameDay": "Quartos com saída e entrada no mesmo dia:",
     "assignStaff": "Atribuir colaborador...",
     "empty": "Nenhum quarto encontrado",
-    "markClean": "Marcar como Limpo",
+    "markClean": "Marcar como limpo",
     "filters": {
       "all": "Todos ({{n}})",
       "dirty": "Sujos ({{n}})",
@@ -2667,11 +2667,11 @@
       "resultado": "Resultado"
     },
     "revenueTabs": {
-      "geral": "Visão Geral",
-      "portour": "Por Tour",
+      "geral": "Visão geral",
+      "portour": "Por tour",
       "previsao": "Previsão",
       "caixa": "Caixa",
-      "manuais": "Receitas Manuais"
+      "manuais": "Receitas manuais"
     },
     "presets": {
       "last30": "Últimos 30 dias",
@@ -2945,33 +2945,33 @@
       "exportExcel": "Exportar Excel"
     },
     "pdf": {
-      "title": "{{name}} — Relatório Financeiro",
+      "title": "{{name}} — Relatório financeiro",
       "period": "Período: {{start}} → {{end}}",
       "generatedOn": "Gerado em {{date}}",
-      "keyMetrics": "Métricas Principais",
-      "totalRevenue": "Receita Total",
+      "keyMetrics": "Métricas principais",
+      "totalRevenue": "Receita total",
       "bookingsNo": "Nº Reservas",
-      "occupancyRate": "Taxa Ocupação",
-      "averageValue": "Valor Médio",
+      "occupancyRate": "Taxa de ocupação",
+      "averageValue": "Valor médio",
       "vsPrevious": "vs anterior",
-      "revenueByPeriod": "Receita por Período",
+      "revenueByPeriod": "Receita por período",
       "periodColumn": "Período",
       "bookings": "Reservas",
       "revenue": "Receita",
-      "byUnit": "Performance por Unidade",
+      "byUnit": "Desempenho por unidade",
       "unit": "Unidade",
       "bookingsShort": "Res.",
       "occupancyShort": "Ocup.",
-      "topCustomers": "Top Clientes no Período",
+      "topCustomers": "Melhores clientes no período",
       "customer": "Cliente",
       "visits": "Visitas",
       "total": "Total",
-      "footer": "SalDesk · Gestão Turística · Cabo Verde"
+      "footer": "SalDesk · Gestão turística · Cabo Verde"
     }
   },
   "analytics": {
     "title": "Analytics",
-    "subtitle": "Visão estratégica do negócio",
+    "subtitle": "Indicadores do negócio",
     "refresh": "Actualizar",
     "noData": "Sem dados",
     "scoreNoData": "São precisos pelo menos dois indicadores com dados para calcular o score.",
@@ -2983,8 +2983,8 @@
       "moderate": "Moderado",
       "critical": "Crítico"
     },
-    "healthScoreTitle": "Score de Saúde do Negócio",
-    "scoreComponents": "Componentes do Score",
+    "healthScoreTitle": "Score de saúde do negócio",
+    "scoreComponents": "Componentes do score",
     "components": {
       "growth": "Crescimento de receita",
       "occupancy": "Taxa de ocupação",
@@ -2992,17 +2992,17 @@
       "loyalty": "Fidelização"
     },
     "scoreNote": "Score calculado só com dados reais: crescimento da receita e ocupação (últimos 30 dias, face aos 30 anteriores), avaliação global e clientes que voltaram. Os indicadores sem dados ficam de fora e o score é recalculado sobre os restantes.",
-    "summaryTitle": "Resumo — Últimos 30 dias",
+    "summaryTitle": "Resumo — últimos 30 dias",
     "revenue": "Receita",
     "bookings": "Reservas",
     "newCustomers": "Novos clientes",
     "avgRating": "Avaliação global",
-    "customerOrigin": "Origem de Clientes",
+    "customerOrigin": "Origem dos clientes",
     "noOriginData": "Sem dados de origem disponíveis.",
-    "countryDistribution": "Distribuição por País",
+    "countryDistribution": "Distribuição por país",
     "noDataAvailable": "Sem dados disponíveis.",
     "customersTooltip": "{{n}} clientes ({{pct}}%)",
-    "funnelTitle": "Funil de Conversão",
+    "funnelTitle": "Funil de conversão",
     "funnelSteps": {
       "pageViews": "Visitas à página pública",
       "directBookings": "Reservas pela página pública"
@@ -3013,14 +3013,14 @@
     "sendEmail": "Enviar por email",
     "email": {
       "subject": "SalDesk — Relatório dos últimos 30 dias",
-      "healthScore": "Score de Saúde: {{v}}/100",
+      "healthScore": "Score de saúde: {{v}}/100",
       "revenue": "Receita: {{v}}",
       "bookings": "Reservas: {{v}}",
       "avgRating": "Avaliação global: {{v}}",
       "generated": "Gerado em SalDesk — {{date}}"
     },
     "healthScoreShort": "Score de saúde",
-    "abandonmentTitle": "Taxa de Abandono",
+    "abandonmentTitle": "Taxa de abandono",
     "profileVisits": "Visitas ao perfil",
     "abandonmentRate": "Taxa de abandono",
     "highAbandonment": "Alta taxa de abandono ({{n}}%).",
@@ -3028,7 +3028,7 @@
     "byTour": "Por serviço (reservas dos últimos 30 dias)",
     "improvePhotos": "melhora fotos",
     "byTourNote": "Percentagem das reservas do serviço mais reservado nos últimos 30 dias (canceladas não contam).",
-    "competitionTitle": "Análise de Concorrência",
+    "competitionTitle": "Análise da concorrência",
     "competitionDescription": "Comparativo dos seus preços vs mercado (dados introduzidos manualmente)",
     "tour": "Serviço",
     "ownPrice": "Preço SalDesk",
@@ -3064,8 +3064,8 @@
     }
   },
   "demand": {
-    "title": "Previsão de Procura",
-    "subtitle": "Análise de sazonalidade e identificação de oportunidades",
+    "title": "Previsão de procura",
+    "subtitle": "Épocas de alta e baixa procura, com sugestões",
     "refresh": "Actualizar",
     "revenueYtd": "Receita {{year}} (acumulado)",
     "vsLastYear": "Var. vs ano anterior",
@@ -3082,7 +3082,7 @@
     "highSeasons": "Épocas altas",
     "noHighSeasons": "Sem dados suficientes para identificar épocas altas.",
     "lowSeasons": "Épocas baixas",
-    "noLowSeasons": "Sem épocas baixas identificadas — bom desempenho anual!",
+    "noLowSeasons": "Sem épocas baixas identificadas.",
     "confirmedNext30": "Reservas confirmadas — próximos 30 dias",
     "noConfirmed": "Sem reservas confirmadas para os próximos 30 dias.",
     "dayTitle": "{{day}} {{month}}: {{n}} reserva(s)",
@@ -3093,9 +3093,9 @@
     "bookingsCount": "{{n}} reserva(s)",
     "suggestionsIntroBold": "Sugestões automáticas",
     "suggestionsIntro": " baseadas nos dados de receita mensal dos últimos 12 meses. Quanto mais dados tiveres no sistema, mais precisas são as sugestões.",
-    "suggestionHigh": "{{month}} é historicamente um mês de alta procura — considera abrir mais vagas e ajustar preços para maximizar receita.",
-    "suggestionLow": "{{month}} tem historicamente baixa ocupação — cria uma promoção especial ou voucher para atrair mais reservas.",
-    "suggestionNone": "Sem dados históricos suficientes para gerar sugestões. Adiciona mais reservas ao sistema para desbloquear a análise de sazonalidade.",
+    "suggestionHigh": "{{month}} costuma ser um mês de alta procura. Considera abrir mais vagas e rever os preços.",
+    "suggestionLow": "{{month}} costuma ter pouca ocupação. Uma promoção ou um voucher pode trazer mais reservas.",
+    "suggestionNone": "Ainda não há dados históricos suficientes para dar sugestões. Aparecem quando houver mais reservas registadas.",
     "yearComparison": "Comparativo anual",
     "revenueYear": "Receita {{year}}",
     "change": "Variação"
@@ -3120,12 +3120,12 @@
   },
   "profile": {
     "saveError": "Não foi possível guardar o perfil.",
-    "title": "Perfil do Operador",
+    "title": "Perfil do operador",
     "subtitle": "Informações públicas do seu negócio",
     "logo": "Logotipo",
     "logoAlt": "Logo",
     "logoHint": "JPG, PNG, WebP — max 5MB",
-    "covers": "Fotos de Capa",
+    "covers": "Fotos de capa",
     "coversIntro": "Aparecem no carousel da sua página pública de reservas.",
     "coversHint": "Até 5 fotos · primeira = foto principal · JPG, PNG, WebP · max 5MB cada",
     "businessInfo": "Informações do negócio",
@@ -3133,7 +3133,7 @@
     "tradeName": "Nome comercial",
     "tradeNamePlaceholder": "Ex: Zy Tours Sal",
     "tagline": "Tagline",
-    "taglinePlaceholder": "Ex: A melhor experiência em Cabo Verde",
+    "taglinePlaceholder": "Ex: Mergulho e snorkeling em Santa Maria",
     "description": "Descrição",
     "descriptionPlaceholder": "Descreva o seu negócio para os clientes...",
     "phone": "Telefone",
@@ -3179,14 +3179,14 @@
     "fallbackName": "Vendedor",
     "hello": "Olá, {{name}}",
     "readyForNext": "Pronto para a próxima venda?",
-    "shiftEnd": "Fim de Turno",
-    "newBooking": "Nova Reserva",
+    "shiftEnd": "Fim de turno",
+    "newBooking": "Nova reserva",
     "todayBookings": "Hoje · {{n}} reserva(s)",
     "commissionMonth": "Comissão este mês",
     "prevMonth": "Mês anterior",
     "nextMonth": "Mês seguinte",
     "goal": {
-      "title": "Meta Pessoal",
+      "title": "Meta pessoal",
       "recordSales": "Recorde vendas/dia",
       "recordValue": "Recorde valor/dia",
       "today": "Hoje",
@@ -3199,7 +3199,7 @@
     },
     "tabs": {
       "today": "Hoje",
-      "commissions": "Minhas Comissões",
+      "commissions": "As minhas comissões",
       "chat": "Chat"
     },
     "mode": {
@@ -3209,7 +3209,7 @@
     "list": {
       "noneToday": "Sem reservas hoje",
       "noneMonth": "Sem reservas em {{month}}",
-      "noneHint": "Usa o botão \"Nova Reserva\" para registar vendas.",
+      "noneHint": "Usa o botão \"Nova reserva\" para registar vendas.",
       "countToday": "{{n}} reserva(s) hoje",
       "countMonth": "{{n}} reserva(s) em {{month}}",
       "pax": "{{n}} pax",
@@ -3241,7 +3241,7 @@
       "commission": "comissão",
       "todaySales": "Vendas de hoje",
       "share": "Partilhar por WhatsApp",
-      "summaryTitle": "*Resumo do Turno — {{name}}*",
+      "summaryTitle": "*Resumo do turno — {{name}}*",
       "salesLine": "Vendas: {{n}}",
       "totalLine": "Total vendido: {{amount}}",
       "commissionLine": "Comissão gerada: {{amount}}",
@@ -3249,7 +3249,7 @@
     },
     "sale": {
       "stepTour": "Tour",
-      "stepDateGroup": "Data e Grupo",
+      "stepDateGroup": "Data e grupo",
       "stepCustomer": "Cliente",
       "confirmed": "Reserva confirmada",
       "step": "Passo {{step}} de 3 — {{name}}",
@@ -3289,7 +3289,7 @@
       "notes": "Notas especiais (opcional)",
       "notesPh": "Ex: vegetariano, aniversário, necessidades especiais...",
       "commissionPreview": "A tua comissão nesta reserva",
-      "confirm": "Confirmar Reserva",
+      "confirm": "Confirmar reserva",
       "done": "Reserva confirmada!",
       "earned": "Ganhaste nesta reserva",
       "pctOf": "{{pct}}% de {{amount}}",
@@ -3297,7 +3297,7 @@
       "people": "{{n}} pessoa(s)",
       "charged": "Total cobrado",
       "roomSuffix": " — Quarto {{room}}",
-      "viewMine": "Ver Minhas Reservas",
+      "viewMine": "Ver as minhas reservas",
       "sendWhatsapp": "Enviar confirmação por WhatsApp",
       "whatsappConfirm": "Olá {{name}}! A sua reserva para {{tour}} no dia {{date}} às {{time}} está confirmada. Até breve!"
     },
@@ -3320,7 +3320,7 @@
     }
   },
   "automations": {
-    "title": "Automações de Comunicação",
+    "title": "Automações de comunicação",
     "loadError": "Não foi possível carregar as automações.",
     "retry": "Tentar de novo",
     "reviewNote": "O pedido de avaliação depois do tour é enviado, com o link para avaliar, a partir da página",
@@ -3440,14 +3440,14 @@
       "subject": "Assunto do email",
       "varsTitle": "Variáveis disponíveis",
       "varsHint": "Clique numa variável para a copiar e use nas mensagens abaixo",
-      "messagePt": "Mensagem em Português",
-      "messageEn": "Mensagem em Inglês",
+      "messagePt": "Mensagem em português",
+      "messageEn": "Mensagem em inglês",
       "create": "Criar automação",
       "subjectExample": "Ex: A sua reserva foi confirmada"
     }
   },
   "feedbackPage": {
-    "title": "Feedback Pós-Tour",
+    "title": "Feedback pós-tour",
     "subtitle": "Gestão de avaliações e pedidos de feedback",
     "refresh": "Actualizar",
     "kpi": {
@@ -3457,7 +3457,7 @@
       "average": "Média geral"
     },
     "tabs": {
-      "byTour": "Por Tour",
+      "byTour": "Por tour",
       "pending": "Pendentes ({{count}})",
       "template": "Template"
     },
@@ -3573,7 +3573,7 @@
     "agreedPrice": "Preço acordado",
     "country": "País",
     "subtitle": "{{n}} cliente(s) registado(s)",
-    "newCustomer": "Novo Cliente",
+    "newCustomer": "Novo cliente",
     "importCsv": "Importar CSV",
     "metrics": {
       "totalCustomers": "Total clientes",
@@ -3636,7 +3636,7 @@
     "noNotes": "Sem notas",
     "history": "Histórico ({{n}})",
     "noBookings": "Sem reservas",
-    "sendEmailTitle": "Enviar Email",
+    "sendEmailTitle": "Enviar email",
     "emailSent": "Email enviado com sucesso",
     "sendError": "Não foi possível enviar o email. Tente de novo.",
     "removeTag": "Remover etiqueta {{tag}}",
@@ -3791,7 +3791,7 @@
     }
   },
   "vouchersPage": {
-    "title": "Vouchers e Promoções",
+    "title": "Vouchers e promoções",
     "subtitle": "Gerir códigos de desconto",
     "newVoucher": "Novo voucher",
     "status": {
@@ -3887,7 +3887,7 @@
     }
   },
   "loyaltyPage": {
-    "title": "Programa de Fidelidade",
+    "title": "Programa de fidelidade",
     "subtitle": "Configure níveis, pontos e recompensas",
     "levels": {
       "Bronze": "Bronze",
@@ -3969,7 +3969,7 @@
     "emptyCustomers": "Sem clientes encontrados."
   },
   "packagesPage": {
-    "title": "Pacotes Sazonais",
+    "title": "Pacotes sazonais",
     "subtitle": "Combina tours em pacotes com preço especial",
     "newPackage": "Novo pacote",
     "status": {
@@ -4029,13 +4029,13 @@
     }
   },
   "groupsPage": {
-    "title": "Grupos e Eventos Corporativos",
+    "title": "Grupos e eventos corporativos",
     "subtitle": "Cotações e propostas para grupos e empresas",
     "newQuote": "Nova cotação",
     "eventTypes": {
       "team_building": "Team Building",
-      "incentivo": "Viagem de Incentivo",
-      "turismo": "Turismo de Grupo",
+      "incentivo": "Viagem de incentivo",
+      "turismo": "Turismo de grupo",
       "casamento": "Casamento / Evento",
       "outro": "Outro"
     },
@@ -4122,12 +4122,12 @@
     }
   },
   "partnersPage": {
-    "title": "Parcerias Cross-Selling",
+    "title": "Parcerias de cross-selling",
     "subtitle": "Recomendações e comissões entre operadores SalDesk",
     "addPartner": "Adicionar parceiro",
     "types": {
       "hotel": "Hotel / Alojamento",
-      "activity": "Actividade Turística",
+      "activity": "Actividade turística",
       "rentacar": "Rent-a-Car",
       "restaurant": "Restaurante"
     },
@@ -4254,7 +4254,7 @@
     }
   },
   "affiliatesPage": {
-    "title": "Programa de Afiliados",
+    "title": "Programa de afiliados",
     "subtitle": "Gere afiliados e comissões por reservas referenciadas",
     "copied": "Copiado",
     "copy": "Copiar",
@@ -4336,7 +4336,7 @@
     "shareText": "Reserve o seu tour: {{link}}"
   },
   "affiliatePortal": {
-    "header": "Portal do Afiliado",
+    "header": "Portal do afiliado",
     "loginTitle": "Entrar no portal",
     "codeLabel": "Código de afiliado:",
     "emailLabel": "Email registado",
@@ -4447,7 +4447,7 @@
       }
     },
     "planner": {
-      "title": "Planeador de Social Media",
+      "title": "Planeador de redes sociais",
       "newPost": "Novo post",
       "prevMonth": "Mês anterior",
       "nextMonth": "Mês seguinte",
@@ -4514,7 +4514,7 @@
     "retry": "Tentar de novo"
   },
   "pageEditor": {
-    "title": "Editor da Página Pública",
+    "title": "Editor da página pública",
     "subtitle": "Activa, desactiva e reordena as secções da tua página de reservas. Adiciona parceiros, testemunhos e redes sociais.",
     "viewMyPage": "Ver a minha página",
     "sectionsTitle": "Secções da página",
@@ -4522,16 +4522,16 @@
     "sections": {
       "featured": "Destaques",
       "services": "Serviços",
-      "about": "Sobre Nós",
-      "timeline": "Como Funciona",
+      "about": "Sobre nós",
+      "timeline": "Como funciona",
       "gallery": "Galeria",
       "reviews": "Avaliações",
-      "comparison": "Comparação de Serviços",
-      "availability": "Disponibilidade ao Vivo",
-      "contact": "Localização & Contacto",
-      "faq": "Perguntas Frequentes",
+      "comparison": "Comparação de serviços",
+      "availability": "Disponibilidade ao vivo",
+      "contact": "Localização e contacto",
+      "faq": "Perguntas frequentes",
       "partners": "Parceiros",
-      "video_testimonials": "Testemunhos em Vídeo",
+      "video_testimonials": "Testemunhos em vídeo",
       "google_reviews": "Avaliações Google",
       "instagram": "Instagram"
     },
@@ -4602,15 +4602,15 @@
     "disabled": "Desactivadas"
   },
   "menuDigital": {
-    "title": "Menu Digital",
+    "title": "Menu digital",
     "subtitle": "{{dishes}} prato(s) · {{menus}} menu(s) degustação",
-    "tastingMenuButton": "Menu Degustação",
-    "newDish": "Novo Prato",
+    "tastingMenuButton": "Menu degustação",
+    "newDish": "Novo prato",
     "all": "Todos ({{n}})",
     "categoryCount": "{{label}} ({{n}})",
     "categories": {
       "entradas": "Entradas",
-      "pratos_principais": "Pratos Principais",
+      "pratos_principais": "Pratos principais",
       "sobremesas": "Sobremesas",
       "bebidas": "Bebidas",
       "outros": "Outros"
@@ -4677,18 +4677,18 @@
     "edit": "Editar",
     "delete": "Eliminar",
     "editMenu": "Editar menu",
-    "editMenuTitle": "Editar Menu",
+    "editMenuTitle": "Editar menu",
     "deleteMenu": "Eliminar menu",
     "emptyCategory": "Nenhum prato nesta categoria.",
-    "tastingMenusTitle": "Menus Degustação",
+    "tastingMenusTitle": "Menus degustação",
     "inactive": "Inactivo",
-    "qrTitle": "QR Code do Menu",
+    "qrTitle": "QR Code do menu",
     "shareUrl": "URL do menu para partilhar:",
     "copyLink": "Copiar ligação",
     "downloadQr": "Descarregar QR Code",
     "noSlug": "Configure o link do restaurante nas Definições para gerar o QR Code.",
-    "editDish": "Editar Prato",
-    "newTastingMenu": "Novo Menu Degustação",
+    "editDish": "Editar prato",
+    "newTastingMenu": "Novo menu degustação",
     "confirmDeleteTitle": "Confirmar eliminação",
     "deleteBefore": "Eliminar",
     "deleteAfter": "? Esta ação não pode ser desfeita.",

@@ -205,8 +205,8 @@ describe('Sidebar por lingua', () => {
     expect(screen.getByRole('link', { name: /Reservas/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Clientes/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Definições/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Tours & Atividades/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Editor da Página/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Tours & actividades/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Editor da página/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Ver o meu site/ })).toBeInTheDocument();
   });
 

@@ -121,7 +121,7 @@ describe('Pacotes: lista', () => {
     cleanup();
     listPackages.mockReturnValue(new Promise(() => {}));
     render(<Packages />);
-    expect(screen.getByText('Pacotes Sazonais')).toBeInTheDocument();
+    expect(screen.getByText('Pacotes sazonais')).toBeInTheDocument();
     expect(screen.queryByText('Pacotes activos')).toBeNull();
   });
 });

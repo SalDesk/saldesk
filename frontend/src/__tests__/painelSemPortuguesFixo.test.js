@@ -161,10 +161,10 @@ export const PERMITIDOS = {
     { valor: 'Sem vista', motivo: 'chaves do mapa sao valores guardados: gravado em portugues nos metadados da unidade, o rotulo vem de unitForm' },
   ],
   'pages/marketing/PostModal.jsx': [
-    { valor: 'Novo tour disponível! Reserve já o seu lugar e viva uma experiência única em Cabo Verde.', motivo: MOTIVO_POST },
+    { valor: 'Novo tour disponível! Reserve já o seu lugar.', motivo: MOTIVO_POST },
     { valor: 'Últimas vagas para este tour! Não perca a oportunidade de explorar a ilha connosco.', motivo: MOTIVO_POST },
-    { valor: 'Os nossos clientes falam por nós. Obrigado pela sua confiança e avaliações incríveis!', motivo: MOTIVO_POST },
-    { valor: 'Promoção especial disponível! Reserve agora e aproveite as nossas tarifas exclusivas.', motivo: MOTIVO_POST },
+    { valor: 'Os nossos clientes falam por nós. Obrigado pela confiança e pelas avaliações!', motivo: MOTIVO_POST },
+    { valor: 'Promoção especial disponível! Reserve agora com preço reduzido.', motivo: MOTIVO_POST },
     { valor: 'Mais um dia incrível em Cabo Verde. Venha conhecer a nossa ilha e as nossas experiências!', motivo: MOTIVO_POST },
   ],
 };

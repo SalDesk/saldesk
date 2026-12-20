@@ -81,7 +81,7 @@ describe('navConfig', () => {
   });
 
   it('rotulo por tipo', () => {
-    expect(find('activity', '/unidades').label).toBe('Tours & Atividades');
+    expect(find('activity', '/unidades').label).toBe('Tours & actividades');
     expect(find('hotel', '/unidades').label).toBe('Quartos');
     expect(find('rentacar', '/unidades').label).toBe('Frota');
     expect(find('restaurant', '/unidades').label).toBe('Mesas');

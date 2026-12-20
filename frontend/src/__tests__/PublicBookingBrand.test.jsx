@@ -60,7 +60,7 @@ describe('PublicBooking: cor da marca', () => {
       { id: 'u1', name: 'Passeio de buggy', description: 'x', unit_type: 'tour', base_price: 45, capacity: 8, images: [], pricing_rules: [], created_at: '2020-01-01T00:00:00Z' },
     ]);
     montar();
-    expect(await screen.findByText('Os Nossos Serviços')).toBeInTheDocument();
+    expect(await screen.findByText('Os nossos serviços')).toBeInTheDocument();
     expect(document.querySelector('nav')).not.toBeNull();
     expect(document.querySelector('footer')).not.toBeNull();
     expect(screen.getByText('Filtrar')).toBeInTheDocument();

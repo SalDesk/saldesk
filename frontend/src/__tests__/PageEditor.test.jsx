@@ -17,7 +17,7 @@ const SECCOES_POR_OMISSAO = [
   ['comparison', true], ['availability', true], ['contact', true], ['faq', true],
   ['partners', false], ['video_testimonials', false], ['google_reviews', false], ['instagram', false],
 ].map(([key, enabled]) => ({ key, enabled }));
-const ROTULOS = ['Destaques', 'Serviços', 'Sobre Nós', 'Como Funciona', 'Galeria', 'Avaliações', 'Comparação de Serviços', 'Disponibilidade ao Vivo', 'Localização & Contacto', 'Perguntas Frequentes', 'Parceiros', 'Testemunhos em Vídeo', 'Avaliações Google', 'Instagram'];
+const ROTULOS = ['Destaques', 'Serviços', 'Sobre nós', 'Como funciona', 'Galeria', 'Avaliações', 'Comparação de serviços', 'Disponibilidade ao vivo', 'Localização e contacto', 'Perguntas frequentes', 'Parceiros', 'Testemunhos em vídeo', 'Avaliações Google', 'Instagram'];
 const HORARIO_POR_OMISSAO = {
   seg: { open: true, start: '09:00', end: '18:00' }, ter: { open: true, start: '09:00', end: '18:00' }, qua: { open: true, start: '09:00', end: '18:00' },
   qui: { open: true, start: '09:00', end: '18:00' }, sex: { open: true, start: '09:00', end: '18:00' }, sab: { open: true, start: '09:00', end: '18:00' },
@@ -66,15 +66,15 @@ const ultimoPageConfig = () => updateOperator.mock.calls[updateOperator.mock.cal
 describe('Editor da pagina: seccoes e esquema', () => {
   it('mostra_as_14_seccoes_por_omissao_com_as_10_primeiras_activas', () => {
     montar();
-    expect(screen.getByText('Editor da Página Pública')).toBeInTheDocument();
+    expect(screen.getByText('Editor da página pública')).toBeInTheDocument();
     expect(etiquetas()).toEqual(ROTULOS);
     ROTULOS.forEach((r, i) => expect(ativo(interruptorSeccao(r))).toBe(i < 10));
   });
 
   it('usa_as_seccoes_guardadas_e_uma_chave_desconhecida_mostra_a_chave', () => {
     montar({ id: 'o', page_config: { sections: [{ key: 'faq', enabled: true }, { key: 'about', enabled: false }, { key: 'nova', enabled: true }] } });
-    expect(etiquetas()).toEqual(['Perguntas Frequentes', 'Sobre Nós', 'nova']);
-    expect(ativo(interruptorSeccao('Sobre Nós'))).toBe(false);
+    expect(etiquetas()).toEqual(['Perguntas frequentes', 'Sobre nós', 'nova']);
+    expect(ativo(interruptorSeccao('Sobre nós'))).toBe(false);
   });
 
   it('activar_e_mover_seccoes_com_as_setas_desactivadas_nos_extremos', () => {
@@ -478,7 +478,7 @@ describe('Editor da pagina: em ingles', () => {
 
   it('em_portugues_continua_igual', () => {
     montar();
-    expect(screen.getByText('Editor da Página Pública')).toBeInTheDocument();
+    expect(screen.getByText('Editor da página pública')).toBeInTheDocument();
     expect(screen.getByText('Fechado')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Aberto Segunda' })).toBeInTheDocument();
   });
