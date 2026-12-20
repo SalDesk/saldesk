@@ -10,7 +10,7 @@ import Button from '../../components/ui/Button';
 
 function AuthCard({ children }) {
   return (
-    <div className="bg-white rounded-3xl shadow-xl shadow-ocean-900/10 p-7">
+    <div className="bg-white rounded-3xl border border-n-200 shadow-sm p-7">
       {children}
     </div>
   );

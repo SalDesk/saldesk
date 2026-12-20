@@ -156,17 +156,17 @@ function HeroCarousel({ images }) {
       {imgs.length > 1 && (
         <>
           <button onClick={() => setIdx(i => (i - 1 + imgs.length) % imgs.length)}
-            className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center text-white hover:bg-white/30 transition-all">
+            className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center text-white hover:bg-white/30 transition-colors">
             <ChevronLeft size={20} strokeWidth={1.75} />
           </button>
           <button onClick={() => setIdx(i => (i + 1) % imgs.length)}
-            className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center text-white hover:bg-white/30 transition-all">
+            className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center text-white hover:bg-white/30 transition-colors">
             <ChevronRight size={20} strokeWidth={1.75} />
           </button>
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2">
             {imgs.map((_, i) => (
               <button key={i} onClick={() => setIdx(i)}
-                className={`h-1.5 rounded-full transition-all duration-300 ${i === idx ? 'bg-white w-6' : 'bg-white/45 w-1.5'}`} />
+                className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${i === idx ? 'bg-white w-6' : 'bg-white/45 w-1.5'}`} />
             ))}
           </div>
           <div className="absolute bottom-6 right-4 sm:right-6 bg-black/30 backdrop-blur-sm text-white text-xs font-body font-semibold px-2.5 py-1 rounded-full">
@@ -253,12 +253,12 @@ function ServiceCard({ unit, slug, currency, lang, opCurrency, isPopular }) {
   const goDetails = () => navigate(`/book/${slug}/servico/${unit.id}`);
   return (
     <div onClick={goDetails}
-      className="bg-white rounded-xl border border-n-200 shadow-sm overflow-hidden hover:shadow-md hover:-translate-y-1 transition-all duration-200 cursor-pointer">
+      className="bg-white rounded-xl border border-n-200 shadow-sm overflow-hidden hover:border-n-300 transition-colors duration-200 cursor-pointer">
       <div className="relative">
         {unit.images?.[0] ? (
           <div className="h-44 bg-cover bg-center" style={{ backgroundImage: `url(${unit.images[0]})` }} />
         ) : (
-          <div className="h-44 bg-gradient-to-br from-brand-100 to-brand-50 flex items-center justify-center">
+          <div className="h-44 bg-brand-50 flex items-center justify-center">
             <Calendar size={32} strokeWidth={1.25} className="text-brand-300" />
           </div>
         )}
@@ -340,7 +340,7 @@ function WidgetCompacto({ op, units, slug, lang, currency, setCur, toggleLang, i
             <div className="flex items-center gap-1 bg-n-100 rounded-full p-1">
               {['EUR', 'CVE'].map(c => (
                 <button key={c} type="button" onClick={() => setCur(c)} aria-pressed={currency === c}
-                  className={`text-xs font-body font-bold px-3 py-1 rounded-full transition-all ${currency === c ? 'bg-brand-700 text-white' : 'text-n-500'}`}>{c}</button>
+                  className={`text-xs font-body font-bold px-3 py-1 rounded-full transition-colors ${currency === c ? 'bg-brand-700 text-white' : 'text-n-500'}`}>{c}</button>
               ))}
             </div>
           )}
@@ -392,17 +392,17 @@ function Lightbox({ images, idx, onClose, onMove }) {
   return (
     <div className="fixed inset-0 z-[60] bg-black/95 flex items-center justify-center" onClick={onClose}>
       <button onClick={e => { e.stopPropagation(); onMove(-1); }}
-        className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all">
+        className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors">
         <ChevronLeft size={20} strokeWidth={2} />
       </button>
       <img src={images[idx]} alt={`Foto ${idx + 1}`} className="max-w-[90vw] max-h-[85vh] object-contain rounded-lg"
         onClick={e => e.stopPropagation()} />
       <button onClick={e => { e.stopPropagation(); onMove(1); }}
-        className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all">
+        className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors">
         <ChevronRight size={20} strokeWidth={2} />
       </button>
       <button onClick={onClose}
-        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all">
+        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors">
         <X size={18} strokeWidth={2} />
       </button>
       <span className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/60 text-sm font-body">
@@ -742,7 +742,7 @@ export function ChatWidget({ slug, opName, lang }) {
         </div>
       )}
       <button onClick={() => { unlockChatAudio(); setOpen(o => !o); }}
-        className="w-12 h-12 rounded-full bg-brand-700 text-white shadow-lg hover:bg-brand-500 transition-all flex items-center justify-center relative">
+        className="w-12 h-12 rounded-full bg-brand-700 text-white shadow-lg hover:bg-brand-500 transition-colors flex items-center justify-center relative">
         {open ? <X size={20} strokeWidth={2} /> : <MessageCircle size={20} strokeWidth={1.75} />}
         {!open && unread > 0 && (
           <div className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-error text-white rounded-full border-2 border-white flex items-center justify-center text-[10px] font-bold">
@@ -807,7 +807,7 @@ function PartnersSection({ op, lang }) {
       <div className="flex flex-wrap items-center justify-center gap-8">
         {partners.map((p, i) => (
           <a key={i} href={p.url || '#'} target="_blank" rel="noopener noreferrer"
-            className="grayscale hover:grayscale-0 transition-all opacity-70 hover:opacity-100">
+            className="grayscale hover:grayscale-0 transition opacity-70 hover:opacity-100">
             <img src={p.logo_url} alt={p.name || 'Partner'} className="h-12 object-contain" />
           </a>
         ))}
@@ -866,7 +866,7 @@ function InstagramSection({ op, lang }) {
   if (!instagramUrl) return null;
   return (
     <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 border-t border-n-100 text-center">
-      <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-sand-500 via-error to-brand-700 flex items-center justify-center mx-auto mb-4">
+      <div className="w-14 h-14 rounded-full bg-brand-700 flex items-center justify-center mx-auto mb-4">
         <Globe size={24} strokeWidth={1.75} className="text-white" />
       </div>
       <h2 className="font-display font-bold text-2xl sm:text-3xl text-n-900 mb-3">
@@ -1062,14 +1062,14 @@ function FeaturedSection({ units, slug, currency, lang, opType, opCurrency, popu
             <div
               key={unit.id}
               onClick={() => navigate(`/book/${slug}/servico/${unit.id}`)}
-              className="group relative bg-white rounded-2xl overflow-hidden shadow-sm border border-n-100 hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer"
+              className="group relative bg-white rounded-2xl overflow-hidden shadow-sm border border-n-100 hover:border-n-300 transition-colors duration-200 cursor-pointer"
             >
               <div className="relative h-52 overflow-hidden">
                 {unit.images?.[0] ? (
                   <img src={unit.images[0]} alt={unit.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    className="w-full h-full object-cover group-hover:opacity-90 transition-opacity duration-300" />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-brand-100 to-brand-50 flex items-center justify-center">
+                  <div className="w-full h-full bg-brand-50 flex items-center justify-center">
                     <Calendar size={36} strokeWidth={1.25} className="text-brand-300" />
                   </div>
                 )}
@@ -1222,7 +1222,7 @@ function LiveAvailabilitySection({ slug, units, lang, opType, currency, opCurren
                 const isAvail   = a?.disponivel === true;
                 const isUnavail = a?.disponivel === false;
                 return (
-                  <div key={u.id} className={`rounded-xl p-4 border transition-all ${
+                  <div key={u.id} className={`rounded-xl p-4 border transition-colors ${
                     isAvail   ? 'bg-white/10 border-white/20 hover:bg-white/15' :
                     isUnavail ? 'bg-white/5 border-white/10 opacity-60' :
                                 'bg-white/5 border-white/10'
@@ -1310,7 +1310,7 @@ function RestaurantMenuSection({ units, lang, opCurrency, currency, slug }) {
               const desc = lang === 'en' && meta.desc_en ? meta.desc_en : meta.desc_pt;
               return (
                 <div key={unit.id}
-                  className="group rounded-2xl overflow-hidden bg-white border border-n-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-200 flex flex-col">
+                  className="group rounded-2xl overflow-hidden bg-white border border-n-200 shadow-sm hover:border-n-300 transition-colors duration-200 flex flex-col">
                   <div className="relative h-[180px] bg-n-100 shrink-0">
                     {unit.images?.[0] ? (
                       <img src={unit.images[0]} alt={name} className="w-full h-full object-cover" />
@@ -1614,7 +1614,7 @@ function SpecialOfferSection({ lang, goBook, horasCancelamento }) {
   return (
     <section className="bg-sand-50 border-t border-sand-100">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
-        <div className="bg-gradient-to-br from-brand-800 to-brand-900 rounded-2xl p-8 sm:p-12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-8">
+        <div className="bg-brand-900 rounded-2xl p-8 sm:p-12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-8">
           <div className="flex-1">
             <p className="text-xs font-body font-bold text-sand-400 uppercase tracking-widest mb-3">
               {lang === 'en' ? 'Special offer' : 'Oferta especial'}
@@ -1926,7 +1926,7 @@ export default function PublicBooking() {
 
       {/* ── Navbar ── */}
       {!isWidget && (
-      <nav className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${navScrolled ? 'bg-white shadow-md' : 'bg-transparent'}`}>
+      <nav className={`fixed top-0 left-0 right-0 z-40 transition duration-300 ${navScrolled ? 'bg-white shadow-md' : 'bg-transparent'}`}>
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <a href={`/book/${slug}`} className="flex items-center gap-2 flex-shrink-0">
             {op.logo_url ? (
@@ -1947,7 +1947,7 @@ export default function PublicBooking() {
 
           <div className="flex items-center gap-2">
             <button onClick={toggleLang}
-              className={`hidden sm:flex items-center gap-1 text-xs font-body font-bold border rounded-full px-3 py-1.5 transition-all ${navScrolled ? 'border-n-200 text-n-600 hover:border-brand-700 hover:text-brand-700' : 'border-white/30 text-white/80 hover:border-white hover:text-white'}`}>
+              className={`hidden sm:flex items-center gap-1 text-xs font-body font-bold border rounded-full px-3 py-1.5 transition-colors ${navScrolled ? 'border-n-200 text-n-600 hover:border-brand-700 hover:text-brand-700' : 'border-white/30 text-white/80 hover:border-white hover:text-white'}`}>
               <Globe size={12} strokeWidth={1.75} />
               {lang === 'pt' ? 'EN' : 'PT'}
             </button>
@@ -1957,7 +1957,7 @@ export default function PublicBooking() {
               {lang === 'en' ? 'Book Now' : 'Reservar'}
             </button>
             <button onClick={() => setMobileMenu(o => !o)}
-              className={`md:hidden w-9 h-9 flex items-center justify-center rounded-full transition-all ${navScrolled ? 'text-n-700 hover:bg-n-100' : 'text-white hover:bg-white/15'}`}>
+              className={`md:hidden w-9 h-9 flex items-center justify-center rounded-full transition-colors ${navScrolled ? 'text-n-700 hover:bg-n-100' : 'text-white hover:bg-white/15'}`}>
               {mobileMenu ? <X size={18} strokeWidth={2} /> : <Menu size={18} strokeWidth={2} />}
             </button>
           </div>
@@ -2046,12 +2046,12 @@ export default function PublicBooking() {
               </div>
               <div className="flex flex-wrap gap-3">
                 <button onClick={goBook}
-                  className="flex items-center gap-2 bg-sand-500 text-white font-body font-bold px-6 py-3 rounded-full hover:bg-sand-600 transition-all shadow-lg text-sm">
+                  className="flex items-center gap-2 bg-sand-500 text-white font-body font-bold px-6 py-3 rounded-full hover:bg-sand-600 transition-colors shadow-lg text-sm">
                   <Calendar size={16} strokeWidth={1.75} />
                   {lang === 'en' ? 'Book Now' : 'Reservar agora'}
                 </button>
                 <button onClick={() => scrollTo('servicos')}
-                  className="flex items-center gap-2 bg-white/15 backdrop-blur-sm border border-white/30 text-white font-body font-semibold px-6 py-3 rounded-full hover:bg-white/25 transition-all text-sm">
+                  className="flex items-center gap-2 bg-white/15 backdrop-blur-sm border border-white/30 text-white font-body font-semibold px-6 py-3 rounded-full hover:bg-white/25 transition-colors text-sm">
                   {lang === 'en' ? 'View Services' : 'Ver serviços'}
                 </button>
               </div>
@@ -2059,7 +2059,7 @@ export default function PublicBooking() {
           </div>
           <button onClick={() => scrollTo('servicos')}
             aria-label={lang === 'en' ? 'Scroll down' : 'Descer'}
-            className="hidden sm:flex flex-col items-center gap-1 absolute bottom-4 right-6 text-white/70 hover:text-white transition-colors animate-bounce">
+            className="hidden sm:flex flex-col items-center gap-1 absolute bottom-4 right-6 text-white/70 hover:text-white transition-colors">
             <span className="text-xs font-body font-semibold">
               {lang === 'en' ? 'Scroll to explore' : 'Explorar'}
             </span>
@@ -2088,7 +2088,7 @@ export default function PublicBooking() {
             ),
             isVerified && op.booking_open !== false && (
               <span key="abertas" className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse inline-block" />
+                <span className="w-1.5 h-1.5 rounded-full bg-green-400 inline-block" />
                 {lang === 'en' ? 'Booking open' : 'Reservas abertas'}
               </span>
             ),
@@ -2210,9 +2210,9 @@ export default function PublicBooking() {
               </div>
               <div className="flex items-center gap-1 bg-n-100 rounded-full p-1">
                 <button onClick={() => setCur('EUR')}
-                  className={`text-xs font-body font-bold px-4 py-1.5 rounded-full transition-all ${currency === 'EUR' ? 'bg-brand-700 text-white' : 'text-n-500'}`}>EUR</button>
+                  className={`text-xs font-body font-bold px-4 py-1.5 rounded-full transition-colors ${currency === 'EUR' ? 'bg-brand-700 text-white' : 'text-n-500'}`}>EUR</button>
                 <button onClick={() => setCur('CVE')}
-                  className={`text-xs font-body font-bold px-4 py-1.5 rounded-full transition-all ${currency === 'CVE' ? 'bg-brand-700 text-white' : 'text-n-500'}`}>CVE</button>
+                  className={`text-xs font-body font-bold px-4 py-1.5 rounded-full transition-colors ${currency === 'CVE' ? 'bg-brand-700 text-white' : 'text-n-500'}`}>CVE</button>
               </div>
             </div>
 
@@ -2225,12 +2225,12 @@ export default function PublicBooking() {
               {unitCategories.length > 1 && (
                 <div className="flex items-center gap-1 bg-n-100 rounded-full p-1 flex-wrap">
                   <button onClick={() => setCategoryFilter('all')}
-                    className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-all ${categoryFilter === 'all' ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
+                    className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-colors ${categoryFilter === 'all' ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
                     {lang === 'en' ? 'All' : 'Todas'}
                   </button>
                   {unitCategories.map(c => (
                     <button key={c} onClick={() => setCategoryFilter(c)}
-                      className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-all ${categoryFilter === c ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
+                      className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-colors ${categoryFilter === c ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
                       {formatUnitType(c)}
                     </button>
                   ))}
@@ -2238,12 +2238,12 @@ export default function PublicBooking() {
               )}
               <div className="flex items-center gap-1 bg-n-100 rounded-full p-1 flex-wrap">
                 <button onClick={() => setPriceFilter('all')}
-                  className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-all ${priceFilter === 'all' ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
+                  className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-colors ${priceFilter === 'all' ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
                   {lang === 'en' ? 'Any price' : 'Qualquer preço'}
                 </button>
                 {PRICE_RANGES.map(r => (
                   <button key={r.id} onClick={() => setPriceFilter(r.id)}
-                    className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-all ${priceFilter === r.id ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
+                    className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-colors ${priceFilter === r.id ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
                     {lang === 'en' ? r.en : r.pt}
                   </button>
                 ))}
@@ -2251,12 +2251,12 @@ export default function PublicBooking() {
               {hasDuration && (
                 <div className="flex items-center gap-1 bg-n-100 rounded-full p-1 flex-wrap">
                   <button onClick={() => setDurationFilter('all')}
-                    className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-all ${durationFilter === 'all' ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
+                    className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-colors ${durationFilter === 'all' ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
                     {lang === 'en' ? 'Any duration' : 'Qualquer duração'}
                   </button>
                   {DURATION_RANGES.map(r => (
                     <button key={r.id} onClick={() => setDurationFilter(r.id)}
-                      className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-all ${durationFilter === r.id ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
+                      className={`text-xs font-body font-semibold px-3 py-1.5 rounded-full transition-colors ${durationFilter === r.id ? 'bg-brand-700 text-white' : 'text-n-500'}`}>
                       {lang === 'en' ? r.en : r.pt}
                     </button>
                   ))}
@@ -2360,7 +2360,7 @@ export default function PublicBooking() {
                   className={`overflow-hidden rounded-xl cursor-pointer group relative ${i === 0 ? 'col-span-2 row-span-2' : ''}`}
                   style={{ height: i === 0 ? 340 : 163 }}
                   onClick={() => setLbIdx(i)}>
-                  <img src={src} alt={`Foto ${i + 1}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  <img src={src} alt={`Foto ${i + 1}`} className="w-full h-full object-cover" />
                   <div className="absolute inset-0 bg-brand-900/0 group-hover:bg-brand-900/25 transition-colors duration-300" />
                   {i === 4 && galleryImgs.length > 5 && (
                     <div className="absolute inset-0 bg-brand-900/55 flex items-center justify-center">
@@ -2401,7 +2401,7 @@ export default function PublicBooking() {
                       <span className="text-xs font-body font-semibold text-n-600 w-3">{r}</span>
                       <Star size={11} strokeWidth={1.75} className="text-sand-400 fill-sand-400 flex-shrink-0" />
                       <div className="flex-1 bg-n-200 rounded-full h-1.5">
-                        <div className="bg-sand-400 h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
+                        <div className="bg-sand-400 h-full rounded-full transition-[width]" style={{ width: `${pct}%` }} />
                       </div>
                       <span className="text-xs text-n-400 font-body w-4 text-right">{count}</span>
                     </button>
@@ -2798,9 +2798,8 @@ export default function PublicBooking() {
       {/* ── WhatsApp FAB ── */}
       {whatsappUrl && (
         <a href={whatsappUrl} target="_blank" rel="noopener noreferrer"
-          className="fixed bottom-20 sm:bottom-6 right-4 z-30 rounded-full bg-[#25D366] flex items-center justify-center shadow-xl hover:scale-110 transition-transform"
+          className="fixed bottom-20 sm:bottom-6 right-4 z-30 rounded-full bg-[#25D366] flex items-center justify-center shadow-xl hover:bg-[#1EBE5B] transition-colors"
           style={{ width: 52, height: 52 }}>
-          <div className="absolute inset-0 rounded-full bg-[#25D366] animate-ping opacity-25" />
           <MessageCircle size={22} strokeWidth={1.75} className="text-white relative z-10" />
         </a>
       )}

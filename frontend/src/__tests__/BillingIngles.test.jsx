@@ -30,23 +30,23 @@ afterEach(() => {
 describe('Pagamento concluido', () => {
   it('em pt le como antes', async () => {
     montarSucesso('pt', '/billing/success?gateway=sisp');
-    expect(await screen.findByText('Pagamento confirmado!')).toBeInTheDocument();
+    expect(await screen.findByText('Pagamento confirmado')).toBeInTheDocument();
     expect(screen.getByText('A sua subscrição SalDesk está agora activa.')).toBeInTheDocument();
     expect(screen.getByText('Voltar à Facturação')).toBeInTheDocument();
   });
 
   it('em ingles, alemao e neerlandes nao deixa portugues', async () => {
     montarSucesso('en', '/billing/success?gateway=sisp');
-    expect(await screen.findByText('Payment confirmed!')).toBeInTheDocument();
+    expect(await screen.findByText('Payment confirmed')).toBeInTheDocument();
     expect(screen.getByText('Back to Billing')).toBeInTheDocument();
     expect(portuguesNoEcra()).toEqual([]);
     cleanup();
     montarSucesso('de', '/billing/success?gateway=sisp');
-    expect(await screen.findByText('Zahlung bestätigt!')).toBeInTheDocument();
+    expect(await screen.findByText('Zahlung bestätigt')).toBeInTheDocument();
     expect(chavesCruas(['billingResult'])).toEqual([]);
     cleanup();
     montarSucesso('nl', '/billing/success?gateway=sisp');
-    expect(await screen.findByText('Betaling bevestigd!')).toBeInTheDocument();
+    expect(await screen.findByText('Betaling bevestigd')).toBeInTheDocument();
   });
 
   it('o erro tambem segue a lingua', async () => {
@@ -62,7 +62,7 @@ describe('Pagamento concluido', () => {
   it('segue a lingua do painel e nao so o localStorage', async () => {
     localStorage.setItem('sd-lang', 'pt');
     montarSucesso('en', '/billing/success?gateway=sisp');
-    expect(await screen.findByText('Payment confirmed!')).toBeInTheDocument();
+    expect(await screen.findByText('Payment confirmed')).toBeInTheDocument();
     localStorage.removeItem('sd-lang');
   });
 });

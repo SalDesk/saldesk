@@ -66,7 +66,7 @@ function StarBreakdown({ distribution, total }) {
               ))}
             </div>
             <div className="flex-1 h-2 bg-n-100 rounded-full overflow-hidden">
-              <div className="h-full bg-sand-500 rounded-full transition-all"
+              <div className="h-full bg-sand-500 rounded-full transition-[width]"
                 style={{ width: `${pct}%` }} />
             </div>
             <span className="text-xs font-mono tabular-nums text-n-500 w-8 text-right">{count}</span>
@@ -337,7 +337,13 @@ export default function Reviews() {
 
         {/* Star filter */}
         <FilterChips
-          options={[0, 5, 4, 3, 2, 1].map(s => ({ value: s, label: s === 0 ? t('reviewsPage.all') : `${s}★` }))}
+          options={[0, 5, 4, 3, 2, 1].map(s => ({ value: s, label: s === 0 ? t('reviewsPage.all') : (
+            <span className="inline-flex items-center gap-1">
+              <span aria-hidden="true">{s}</span>
+              <Star size={12} strokeWidth={1.75} className="text-sand-500 fill-sand-500" aria-hidden="true" />
+              <span className="sr-only">{s === 1 ? t('review.star1') : t('review.starN', { n: s })}</span>
+            </span>
+          ) }))}
           value={filterStar}
           onChange={s => { setFilterStar(s); setPage(1); }}
         />

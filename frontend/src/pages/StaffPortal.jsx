@@ -88,7 +88,7 @@ function JobsList({ jobs, loading }) {
         <p className="text-xs font-mono font-bold uppercase tracking-wide text-n-500 mb-2">{t('staffPortal.jobs.next')}</p>
         {nextJob ? (
           <button onClick={() => navigate(`/staff/jobs/${nextJob.id}`)}
-            className="w-full bg-gradient-to-br from-ocean-700 to-turquoise-600 rounded-2xl p-4 flex items-center justify-between text-left active:scale-[0.99] transition-all">
+            className="w-full bg-ocean-700 rounded-2xl p-4 flex items-center justify-between text-left active:scale-[0.99] transition">
             <div className="flex items-start gap-3">
               <div className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
                 <MapPin size={18} strokeWidth={1.75} className="text-white" />
@@ -252,21 +252,21 @@ function JobDetail({ staffId, onMudou }) {
         <div className="space-y-2 pt-2">
           {job.status === 'pending' && (
             <button onClick={() => updateStatus('confirm')} disabled={acting}
-              className="w-full h-12 bg-turquoise-600 hover:bg-turquoise-700 text-white rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all disabled:opacity-50">
+              className="w-full h-12 bg-turquoise-600 hover:bg-turquoise-700 text-white rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-50">
               <CheckCircle size={17} strokeWidth={1.75} />
               {acting ? t('staffPortal.job.confirming') : t('staffPortal.job.confirm')}
             </button>
           )}
           {job.status === 'confirmed' && (
             <button onClick={() => updateStatus('start')} disabled={acting}
-              className="w-full h-12 bg-turquoise-600 hover:bg-turquoise-700 text-white rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all disabled:opacity-50">
+              className="w-full h-12 bg-turquoise-600 hover:bg-turquoise-700 text-white rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-50">
               <PlayCircle size={17} strokeWidth={1.75} />
               {acting ? t('staffPortal.job.starting') : t('staffPortal.job.start')}
             </button>
           )}
           {job.status === 'in_progress' && (
             <button onClick={() => updateStatus('complete')} disabled={acting}
-              className="w-full h-12 bg-sand-500 hover:bg-sand-600 text-ocean-900 rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all disabled:opacity-50">
+              className="w-full h-12 bg-sand-500 hover:bg-sand-600 text-ocean-900 rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-50">
               {acting ? t('staffPortal.job.completing') : t('staffPortal.job.markCompleted')}
             </button>
           )}
@@ -365,7 +365,7 @@ function StaffCalendar({ jobs, loading }) {
             const y = v.month === 0 ? v.year - 1 : v.year;
             return { year: y, month: m };
           })}
-          className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition-all"
+          className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition"
           aria-label={t('staffPortal.calendar.prev')}
         >
           <ChevronLeft size={18} strokeWidth={2}/>
@@ -380,7 +380,7 @@ function StaffCalendar({ jobs, loading }) {
             const y = v.month === 11 ? v.year + 1 : v.year;
             return { year: y, month: m };
           })}
-          className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition-all"
+          className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition"
           aria-label={t('staffPortal.calendar.next')}
         >
           <ChevronRight size={18} strokeWidth={2}/>
@@ -409,7 +409,7 @@ function StaffCalendar({ jobs, loading }) {
                   type="button"
                   disabled={!hasJob}
                   onClick={() => hasJob && navigate(`/staff/jobs/${dayJobs[0].id}`)}
-                  className={`aspect-square rounded-xl flex flex-col items-center justify-center text-sm font-body font-semibold transition-all ${
+                  className={`aspect-square rounded-xl flex flex-col items-center justify-center text-sm font-body font-semibold transition ${
                     hasJob ? 'active:scale-95' : 'cursor-default'
                   } ${dayStyle(d)}`}
                 >
@@ -499,7 +499,7 @@ function StaffAvailability({ staffId }) {
               const y = v.month === 0 ? v.year - 1 : v.year;
               return { year: y, month: m };
             })}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition-all"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition"
             aria-label={t('staffPortal.calendar.prev')}
           >
             <ChevronLeft size={18} strokeWidth={2} />
@@ -514,7 +514,7 @@ function StaffAvailability({ staffId }) {
               const y = v.month === 11 ? v.year + 1 : v.year;
               return { year: y, month: m };
             })}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition-all"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-n-500 hover:bg-n-100 active:scale-95 transition"
             aria-label={t('staffPortal.calendar.next')}
           >
             <ChevronRight size={18} strokeWidth={2} />
@@ -545,7 +545,7 @@ function StaffAvailability({ staffId }) {
                     aria-pressed={!isAvailable}
                     title={ausente ? t('staffPortal.availability.onLeave') : undefined}
                     onClick={() => toggle(d)}
-                    className={`aspect-square rounded-xl flex items-center justify-center text-sm font-body font-semibold transition-all active:scale-95 ${
+                    className={`aspect-square rounded-xl flex items-center justify-center text-sm font-body font-semibold transition active:scale-95 ${
                       isPast
                         ? 'text-n-300 cursor-not-allowed'
                         : ausente
@@ -575,7 +575,7 @@ function StaffAvailability({ staffId }) {
       <button
         onClick={handleSave}
         disabled={!hasChanges || saving}
-        className="w-full h-12 bg-sand-500 hover:bg-sand-600 text-ocean-900 rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all disabled:opacity-50">
+        className="w-full h-12 bg-sand-500 hover:bg-sand-600 text-ocean-900 rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-50">
         {saving ? t('staffPortal.availability.saving') : t('staffPortal.availability.save')}
       </button>
     </div>
@@ -803,7 +803,7 @@ function StaffProfile() {
                   : <Camera size={28} strokeWidth={1.5} className="text-ocean-400" />}
               </div>
               <button type="button" onClick={() => fileRef.current?.click()} aria-label={t('staffPortal.profile.uploadPhoto')}
-                className="absolute -bottom-1 -right-1 w-8 h-8 bg-sand-500 text-ocean-900 rounded-full flex items-center justify-center shadow-md hover:bg-sand-600 active:scale-95 transition-all">
+                className="absolute -bottom-1 -right-1 w-8 h-8 bg-sand-500 text-ocean-900 rounded-full flex items-center justify-center shadow-md hover:bg-sand-600 active:scale-95 transition">
                 <Upload size={14} strokeWidth={2} />
               </button>
               <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
@@ -854,7 +854,7 @@ function StaffProfile() {
             <button
               onClick={handleChangePassword}
               disabled={sendingReset}
-              className="w-full h-12 bg-white border border-n-300 text-n-700 rounded-2xl font-body font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all hover:border-turquoise-300 disabled:opacity-50">
+              className="w-full h-12 bg-white border border-n-300 text-n-700 rounded-2xl font-body font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition hover:border-turquoise-300 disabled:opacity-50">
               <Lock size={16} strokeWidth={1.75} />
               {sendingReset ? t('staffPortal.profile.sending') : t('staffPortal.profile.changePassword')}
             </button>
@@ -863,7 +863,7 @@ function StaffProfile() {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="w-full h-12 bg-sand-500 hover:bg-sand-600 text-ocean-900 rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all disabled:opacity-50">
+              className="w-full h-12 bg-sand-500 hover:bg-sand-600 text-ocean-900 rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-50">
               {saving ? t('staffPortal.profile.saving') : t('staffPortal.profile.saveChanges')}
             </button>
           </div>
@@ -929,13 +929,13 @@ export default function StaffPortal() {
   return (
     <div className="min-h-screen bg-n-50 flex flex-col max-w-md mx-auto">
       {/* Header */}
-      <header className="bg-gradient-to-br from-ocean-900 to-ocean-700 px-5 pt-6 pb-5 rounded-b-3xl shadow-lg">
+      <header className="bg-ocean-900 px-5 pt-6 pb-5 rounded-b-3xl shadow-lg">
         <div className="flex items-center justify-between mb-5">
           <Logo white size="sm" />
           <div className="flex items-center gap-2">
           <LanguageToggle variant="white" />
           <button onClick={handleLogout} aria-label={t('staffPortal.logout')} title={t('staffPortal.logout')}
-            className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all">
+            className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 active:scale-95 transition">
             <LogOut size={18} strokeWidth={1.75} className="text-ocean-200" />
           </button>
           </div>

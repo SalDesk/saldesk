@@ -53,7 +53,7 @@ export default function TravelerResetPassword() {
   if (invalid) {
     return (
       <TravelerAuthLayout>
-        <div className="bg-white rounded-3xl shadow-xl shadow-ocean-900/10 p-7 text-center space-y-4">
+        <div className="bg-white rounded-3xl border border-n-200 shadow-sm p-7 text-center space-y-4">
           <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto">
             <AlertTriangle size={22} strokeWidth={1.75} className="text-error" />
           </div>
@@ -74,7 +74,7 @@ export default function TravelerResetPassword() {
 
   return (
     <TravelerAuthLayout>
-      <div className="bg-white rounded-3xl shadow-xl shadow-ocean-900/10 p-7">
+      <div className="bg-white rounded-3xl border border-n-200 shadow-sm p-7">
         <div className="flex items-center gap-3 mb-5">
           <div className="w-9 h-9 bg-ocean-50 rounded-sm flex items-center justify-center shrink-0">
             <Lock size={18} strokeWidth={1.75} className="text-ocean-700" />

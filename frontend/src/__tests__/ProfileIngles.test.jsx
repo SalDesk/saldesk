@@ -83,7 +83,7 @@ describe('Perfil do operador', () => {
     expect(corpo).toMatchObject({ currency: 'CVE' });
     expect(corpo).not.toHaveProperty('language');
     expect(corpo).not.toHaveProperty('timezone');
-    expect(await screen.findByText('Saved!')).toBeInTheDocument();
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
   });
 });
 

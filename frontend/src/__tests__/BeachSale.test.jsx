@@ -315,7 +315,8 @@ describe('BeachSale: lingua do painel', () => {
     fireEvent.change(await screen.findByPlaceholderText('Customer first and last name'), { target: { value: 'Ana Lima' } });
     expect(portuguesNoEcra(['Buggy Tour', 'Ana Lima'])).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /Confirm booking/ }));
-    expect(await screen.findByText('Booking confirmed!')).toBeTruthy();
+    /* o titulo do ecra final e o aviso partilham agora o mesmo texto: procura o titulo */
+    expect((await screen.findAllByText('Booking confirmed')).some(e => e.tagName === 'P' && e.className.includes('text-2xl'))).toBe(true);
     expect(portuguesNoEcra(['Buggy Tour', 'Ana Lima'])).toEqual([]);
     expect(chavesCruas(['beachSeller', 'staff', 'opcoesActividade'])).toEqual([]);
   });
