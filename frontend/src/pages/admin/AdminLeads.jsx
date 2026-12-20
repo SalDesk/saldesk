@@ -90,7 +90,7 @@ const EMAIL_TEMPLATES = {
       'Olá {{nome}},\n\n' +
       'Obrigado por se candidatar e querer conhecer a SalDesk. Vimos que tem um negócio de {{tipo}} em Cabo Verde e ' +
       'gostaríamos de lhe mostrar como gerir reservas, equipa e pagamentos no SalDesk.\n\n' +
-      'Em breve entraremos em contacto para combinar os próximos passos.\n\nCumprimentos,\nEquipa SalDesk',
+      'Em breve entraremos em contacto para combinar os próximos passos.\n\nCumprimentos,\nRits Delgado, Founder',
   },
   agendar_demo: {
     label: 'Agendar demo',
@@ -99,7 +99,7 @@ const EMAIL_TEMPLATES = {
       'Olá {{nome}},\n\n' +
       'Obrigado pela conversa. Para avançarmos, indique 2-3 horários que lhe sejam convenientes nos próximos dias ' +
       'e confirmamos a demonstração da plataforma SalDesk adaptada ao seu negócio de {{tipo}}.\n\n' +
-      'Aguardamos a sua resposta.\n\nCumprimentos,\nEquipa SalDesk',
+      'Aguardamos a sua resposta.\n\nCumprimentos,\nRits Delgado, Founder',
   },
   proposta_comercial: {
     label: 'Proposta comercial',
@@ -108,7 +108,7 @@ const EMAIL_TEMPLATES = {
       'Olá {{nome}},\n\n' +
       'Com base na nossa conversa, preparamos uma proposta comercial para o seu negócio de {{tipo}}: planos, preços e ' +
       'o que a SalDesk faz por si desde o primeiro dia (reservas, equipa, finanças e mensagens aos clientes).\n\n' +
-      'Fico disponível para esclarecer qualquer dúvida e avançar com a activação.\n\nCumprimentos,\nEquipa SalDesk',
+      'Fico disponível para esclarecer qualquer dúvida e avançar com a activação.\n\nCumprimentos,\nRits Delgado, Founder',
   },
   follow_up: {
     label: 'Follow-up',
@@ -117,7 +117,7 @@ const EMAIL_TEMPLATES = {
       'Olá {{nome}},\n\n' +
       'Ainda não marcámos os próximos passos. Se quiser, mostramos-lhe ' +
       'a plataforma e respondemos às suas dúvidas sobre planos, preços ou funcionalidades.\n\n' +
-      'Quando lhe for conveniente, estamos aqui.\n\nCumprimentos,\nEquipa SalDesk',
+      'Quando lhe for conveniente, estamos aqui.\n\nCumprimentos,\nRits Delgado, Founder',
   },
 };
 

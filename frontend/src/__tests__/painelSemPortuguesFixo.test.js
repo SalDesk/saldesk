@@ -126,7 +126,7 @@ export const PERMITIDOS = {
   ],
   'pages/Feedback.jsx': [
     { valor: 'Como correu? Deixe a sua avaliação', motivo: MOTIVO_TEXTO_CLIENTE },
-    { valor: 'Olá {nome_cliente},\\n\\nObrigado por ter escolhido {nome_tour}. Esperamos que tenha corrido bem!\\n\\nA sua opinião ajuda-nos e ajuda outros viajantes a escolher. Demora menos de um minuto:\\n\\n{link_avaliacao}\\n\\nObrigado!', motivo: MOTIVO_TEXTO_CLIENTE },
+    { valor: 'Olá {nome_cliente},\\n\\nObrigado por ter escolhido {nome_tour}. Esperamos que tenha corrido bem.\\n\\nA sua opinião ajuda-nos e ajuda outros viajantes a escolher. Demora menos de um minuto:\\n\\n{link_avaliacao}\\n\\nObrigado.', motivo: MOTIVO_TEXTO_CLIENTE },
   ],
   'components/automations/AutomationForm.jsx': [
     { valor: 'Olá {{nome}},\\n\\nA sua reserva em {{unidade}} está confirmada.\\n\\nCheck-in: {{check_in}}\\nCheck-out: {{check_out}}\\n\\nObrigado!', motivo: MOTIVO_TEXTO_CLIENTE },

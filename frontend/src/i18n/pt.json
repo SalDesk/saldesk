@@ -163,7 +163,7 @@
   },
   "onboarding": {
     "title": "Bem-vindo ao SalDesk",
-    "subtitle": "Configure o seu negócio em menos de 5 minutos",
+    "subtitle": "Configure o seu negócio em 4 passos",
     "step1Title": "Tipo de negócio",
     "step1Subtitle": "Qual é o tipo de operação que gere?",
     "step2Title": "Dados do negócio",
@@ -3983,7 +3983,7 @@
       "bookings": "Reservas por pacotes",
       "revenue": "Receita gerada"
     },
-    "publicNote": "Os pacotes activos aparecem automaticamente na página pública de reservas quando o backend implementar o endpoint",
+    "publicNote": "Por agora, os pacotes não aparecem na página pública de reservas.",
     "empty": {
       "title": "Sem pacotes criados",
       "description": "Cria o primeiro pacote combinando tours com preço especial.",

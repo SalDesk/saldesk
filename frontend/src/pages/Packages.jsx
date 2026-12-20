@@ -241,7 +241,7 @@ export default function Packages() {
       {/* Note about public visibility */}
       <div className="mb-5 px-4 py-3 bg-mare-head border border-mare-card rounded-[14px]">
         <p className="text-sm font-body text-n-700 break-words">
-          {t('packagesPage.publicNote')} <span className="font-mono break-all">/public/:slug/packages</span>.
+          {t('packagesPage.publicNote')}
         </p>
       </div>
 

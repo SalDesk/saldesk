@@ -300,7 +300,7 @@ async function aplicarRecompensaReferencia(operatorId) {
     enviarEmail({
       to: indicador.email,
       subject: 'Ganhou um mês grátis na SalDesk!',
-      text: `Olá ${indicador.name},\n\nBoas notícias: ${referido.name}, que indicou para a SalDesk, tornou-se cliente pagante, ${comoSeUsa}\n\nObrigado pela indicação!\n\nEquipa SalDesk`,
+      text: `Olá ${indicador.name},\n\nBoas notícias: ${referido.name}, que indicou para a SalDesk, tornou-se cliente pagante, ${comoSeUsa}\n\nObrigado pela indicação.\n\nRits Delgado, Founder`,
     }).catch(() => {});
   }
 }
@@ -375,7 +375,7 @@ async function actualizarEstadoPorSubscricao(subscriptionId, novoEstado, motivo)
     const subject = novoEstado === 'suspended' ? 'A sua subscrição SalDesk foi suspensa' : 'A sua subscrição SalDesk foi cancelada';
     enviarEmail({
       to: op.email, subject,
-      text: `Olá ${op.name},\n\n${motivo}\n\nPode reactivar a qualquer momento em Definições > Facturação.\n\nEquipa SalDesk`,
+      text: `Olá ${op.name},\n\n${motivo}\n\nPode reactivar a qualquer momento em Definições > Facturação.\n\nRits Delgado, Founder`,
     }).catch(() => {});
   }
 }
@@ -451,7 +451,7 @@ async function webhookPaypal(req, res, next) {
       if (op?.email) {
         enviarEmail({
           to: op.email, subject: 'Falha no pagamento da subscrição SalDesk',
-          text: `Olá ${op.name},\n\nNão foi possível cobrar a sua subscrição SalDesk este mês. A PayPal vai tentar novamente automaticamente.\n\nSe o cartão mudou, actualize-o directamente na sua conta PayPal.\n\nEquipa SalDesk`,
+          text: `Olá ${op.name},\n\nNão foi possível cobrar a sua subscrição SalDesk este mês. A PayPal vai tentar novamente automaticamente.\n\nSe o cartão mudou, actualize-o directamente na sua conta PayPal.\n\nRits Delgado, Founder`,
         }).catch(() => {});
       }
       return;
