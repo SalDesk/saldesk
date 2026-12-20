@@ -12,8 +12,8 @@ const ESTADOS_AVALIAVEIS = ['confirmed', 'checked_in', 'checked_out'];
 const DEFAULT_TEMPLATE = {
   subject_pt: 'Como correu? Deixe a sua avaliação',
   subject_en: 'How was it? Leave your review',
-  body_pt: 'Olá {nome_cliente},\n\nObrigado por ter escolhido {nome_tour}. Esperamos que tenha corrido bem!\n\nA sua opinião ajuda-nos e ajuda outros viajantes a escolher. Demora menos de um minuto:\n\n{link_avaliacao}\n\nObrigado!',
-  body_en: 'Hello {nome_cliente},\n\nThank you for choosing {nome_tour}. We hope you had a great time!\n\nYour opinion helps us and helps other travellers choose. It takes less than a minute:\n\n{link_avaliacao}\n\nThank you!',
+  body_pt: 'Olá {nome_cliente},\n\nObrigado por ter escolhido {nome_tour}. Esperamos que tenha corrido bem.\n\nA sua opinião ajuda-nos e ajuda outros viajantes a escolher. Demora menos de um minuto:\n\n{link_avaliacao}\n\nObrigado.',
+  body_en: 'Hello {nome_cliente},\n\nThank you for choosing {nome_tour}. We hope you enjoyed it.\n\nYour opinion helps us and helps other travellers choose. It takes less than a minute:\n\n{link_avaliacao}\n\nThank you.',
 };
 
 /* Dia de hoje em Cabo Verde, 'YYYY-MM-DD' */

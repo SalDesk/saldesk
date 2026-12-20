@@ -485,7 +485,7 @@ function operatorWelcomeEmail({ operatorName }) {
   const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá! Bem-vindo à SalDesk. Fico contente por ter a <strong>${operatorNameHtml}</strong> na plataforma.</p>`;
 
   const body = paragraph('Falta só um passo para começarem a receber reservas directas, sem pagar comissão nenhuma: adicionar o vosso primeiro tour/actividade no painel, em "Tours &amp; Actividades".')
-    + paragraph('Leva menos de 5 minutos: nome, foto e preço. Depois já podem partilhar o link de reserva directa com os vossos clientes.');
+    + paragraph('Basta o nome, uma foto e o preço. Depois já podem partilhar o link de reserva directa com os vossos clientes.');
 
   const signOff = paragraph('Se preferirem, posso ajudar a configurar por WhatsApp ou videochamada. Basta responder a este email a dizer que dia e hora vos dá jeito.')
     + `<p style="margin:24px 0 0;font-family:${FONT};font-size:14px;line-height:1.6;color:${INK};">Um abraço,<br>Rits Delgado<br><span style="color:${MUTED};font-size:12px;">Fundador, SalDesk</span></p>`;
@@ -500,7 +500,7 @@ function operatorWelcomeEmail({ operatorName }) {
     '',
     'Falta só um passo para começarem a receber reservas directas, sem pagar comissão nenhuma: adicionar o vosso primeiro tour/actividade no painel, em "Tours & Actividades".',
     '',
-    'Leva menos de 5 minutos: nome, foto e preço. Depois já podem partilhar o link de reserva directa com os vossos clientes.',
+    'Basta o nome, uma foto e o preço. Depois já podem partilhar o link de reserva directa com os vossos clientes.',
     '',
     `Painel: ${ctaUrl}`,
     '',

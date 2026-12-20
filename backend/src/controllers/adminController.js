@@ -393,8 +393,8 @@ async function updateOperator(req, res, next) {
       const suspending = updates.plan_status === 'suspended';
       const subject = suspending ? 'A sua conta SalDesk foi suspensa' : 'A sua conta SalDesk foi reactivada';
       const body = suspending
-        ? `Olá ${current.name},\n\nA sua conta na SalDesk foi suspensa.${reason ? `\n\nMotivo: ${reason}` : ''}\n\nContacte-nos para mais informações.\n\nEquipa SalDesk`
-        : `Olá ${current.name},\n\nA sua conta na SalDesk foi reactivada e já pode aceder normalmente.\n\nEquipa SalDesk`;
+        ? `Olá ${current.name},\n\nA sua conta na SalDesk foi suspensa.${reason ? `\n\nMotivo: ${reason}` : ''}\n\nContacte-nos para mais informações.\n\nRits Delgado, Founder`
+        : `Olá ${current.name},\n\nA sua conta na SalDesk foi reactivada e já pode aceder normalmente.\n\nRits Delgado, Founder`;
       enviarEmail({ to: current.email, subject, text: body }).catch(() => {});
     }
 
@@ -882,9 +882,9 @@ async function sendWaitlistEmail(req, res, next) {
     const list = waitlist || [];
     if (list.length === 0) return res.json({ data: { sent: 0, total: 0 }, message: 'Sem subscritores na waitlist' });
 
-    const subject = (req.body?.subject || '').trim() || 'A SalDesk acabou de ser lançada!';
+    const subject = (req.body?.subject || '').trim() || 'A SalDesk já está disponível';
     const body    = (req.body?.body    || '').trim() ||
-      'Olá!\n\nA SalDesk acabou de ser lançada e já pode começar a usar a plataforma.\n\nAceda em https://saldesk.cv e comece hoje mesmo.\n\nEquipa SalDesk';
+      'Olá,\n\nA SalDesk já está disponível. Pode registar o seu negócio e experimentar 30 dias grátis em https://app.saldesk.cv/register\n\nRits Delgado, Founder';
 
     let sent = 0;
     /* eslint-disable no-await-in-loop */
@@ -1736,9 +1736,9 @@ async function sendLaunchEmail(req, res, next) {
     const list = (waitlist || []).filter(s => s.email);
     if (!list.length) return res.json({ data: { sent: 0, total: 0 }, message: 'Sem subscritores na waitlist' });
 
-    const emailSubject = (subject || '').trim() || 'A SalDesk acabou de ser lancada!';
+    const emailSubject = (subject || '').trim() || 'A SalDesk já está disponível';
     const emailBody    = (body    || '').trim() ||
-      'Olá!\n\nA SalDesk acabou de ser lançada e já pode começar a usar a plataforma gratuitamente.\n\nAceda em https://app.saldesk.cv e comece hoje mesmo.\n\nEquipa SalDesk';
+      'Olá,\n\nA SalDesk já está disponível. Pode registar o seu negócio e experimentar 30 dias grátis em https://app.saldesk.cv/register\n\nRits Delgado, Founder';
 
     let sent = 0;
     for (const sub of list) {
@@ -2502,7 +2502,7 @@ async function rejeitarConect(req, res, next) {
       enviarEmail({
         to: op.email,
         subject: `Submissão ao Conect rejeitada — ${unit.name}`,
-        text: `Olá ${op.name},\n\nA submissão de "${unit.name}" ao catálogo público Conect não foi aprovada.${motivo ? `\n\nMotivo: ${motivo}` : ''}\n\nPode corrigir e submeter novamente a partir do painel.\n\nEquipa SalDesk`,
+        text: `Olá ${op.name},\n\nA submissão de "${unit.name}" ao catálogo público Conect não foi aprovada.${motivo ? `\n\nMotivo: ${motivo}` : ''}\n\nPode corrigir e submeter novamente a partir do painel.\n\nRits Delgado, Founder`,
       }).catch(() => {});
     }
 

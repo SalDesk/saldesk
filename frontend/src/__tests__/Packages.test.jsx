@@ -397,7 +397,7 @@ describe('Pacotes: estilo Mare', () => {
   it('os_cartoes_dos_pacotes_sao_Mare_e_a_nota_publica_e_uma_caixa_interior', async () => {
     await montar();
     eMare(cartao('Pacote Aventura'));
-    const nota = screen.getByText(/\/public\/:slug\/packages/).closest('div');
+    const nota = screen.getByText('Por agora, os pacotes não aparecem na página pública de reservas.').closest('div');
     expect(nota.className).toContain('rounded-[14px]');
     expect(nota.className).toContain('bg-mare-head');
     cleanup();

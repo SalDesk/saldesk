@@ -2272,9 +2272,9 @@ async function submitLead(req, res, next) {
   <p>Recebemos a sua candidatura para aderir à SalDesk.</p>
   <p>A nossa equipa irá entrar em contacto consigo em até 24 horas.</p>
   <p>Enquanto isso, pode explorar a plataforma em <a href="https://saldesk.cv" style="color:#0D5470">saldesk.cv</a>.</p>
-  <br/><p style="color:#6B7280;font-size:13px">Equipa SalDesk · hello@saldesk.cv</p>
+  <br/><p style="color:#6B7280;font-size:13px">Rits Delgado, Founder · hello@saldesk.cv</p>
 </div>`,
-      text: `Olá ${nome}, recebemos a sua candidatura. Entraremos em contacto em até 24 horas. Equipa SalDesk.`,
+      text: `Olá ${nome}, recebemos a sua candidatura. Entraremos em contacto em até 24 horas. Rits Delgado, Founder.`,
     }).catch(err => console.error('[Email] Erro ao enviar confirmacao ao candidato:', err.message));
 
     return res.json({ message: 'Candidatura recebida com sucesso' });

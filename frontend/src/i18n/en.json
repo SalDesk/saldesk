@@ -163,7 +163,7 @@
   },
   "onboarding": {
     "title": "Welcome to SalDesk",
-    "subtitle": "Set up your business in under 5 minutes",
+    "subtitle": "Set up your business in 4 steps",
     "step1Title": "Business type",
     "step1Subtitle": "What type of operation do you manage?",
     "step2Title": "Business details",
@@ -3983,7 +3983,7 @@
       "bookings": "Bookings from packages",
       "revenue": "Revenue generated"
     },
-    "publicNote": "Active packages appear automatically on the public booking page once the backend implements the endpoint",
+    "publicNote": "For now, packages do not appear on the public booking page.",
     "empty": {
       "title": "No packages yet",
       "description": "Create your first package by combining tours at a special price.",
