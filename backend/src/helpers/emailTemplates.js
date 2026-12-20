@@ -161,8 +161,8 @@ function confirmacaoClienteEmail({
     ? `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Hello ${customerName}, your reservation with <strong>${operatorName}</strong> is confirmed. Here is your summary.</p>`
     : `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${customerName}, a sua reserva com <strong>${operatorName}</strong> está confirmada. Aqui fica o resumo.</p>`;
   const introPending = en
-    ? `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Hello ${customerName}, we received your reservation request with <strong>${operatorName}</strong>. Here is a summary — our team will confirm availability shortly.</p>`
-    : `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${customerName}, recebemos o seu pedido de reserva com <strong>${operatorName}</strong>. Aqui fica um resumo — a nossa equipa vai confirmar a disponibilidade em breve.</p>`;
+    ? `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Hello ${customerName}, we received your reservation request with <strong>${operatorName}</strong>. Here is a summary. Our team will confirm availability shortly.</p>`
+    : `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${customerName}, recebemos o seu pedido de reserva com <strong>${operatorName}</strong>. Aqui fica o resumo. A nossa equipa vai confirmar a disponibilidade em breve.</p>`;
   const intro = confirmed ? introConfirmed : introPending;
 
   const resolvedPickupTime = pickupLocation
@@ -184,8 +184,8 @@ function confirmacaoClienteEmail({
   const contact = contactBits.length ? ` (${contactBits.join(' · ')})` : '';
 
   const nextStepsConfirmed = en
-    ? paragraph(`<strong>Good to know:</strong> ${pickupLocation ? 'our team will pick you up at the location and time above — ' : ''}for any questions, contact ${operatorName}${contact}.`)
-    : paragraph(`<strong>A saber:</strong> ${pickupLocation ? 'a nossa equipa vai recolhê-lo(a) no local e hora acima — ' : ''}para qualquer questão, contacte ${operatorName}${contact}.`);
+    ? paragraph(`<strong>Good to know:</strong> ${pickupLocation ? 'our team will pick you up at the location and time above. For' : 'for'} any questions, contact ${operatorName}${contact}.`)
+    : paragraph(`<strong>A saber:</strong> ${pickupLocation ? 'a nossa equipa vai recolhê-lo(a) no local e hora acima. Para' : 'para'} qualquer questão, contacte ${operatorName}${contact}.`);
   const nextStepsPending = en
     ? paragraph(`<strong>Next steps:</strong> our team will review your request and confirm by email. For any questions, contact ${operatorName}${contact}.`)
     : paragraph(`<strong>Próximos passos:</strong> a nossa equipa vai analisar o seu pedido e confirmar por email. Para qualquer questão, contacte ${operatorName}${contact}.`);
@@ -207,8 +207,8 @@ function confirmacaoClienteEmail({
         ? `${pickupLocation ? 'Our team will pick you up at the location and time above. ' : ''}Questions? Contact ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`
         : `Our team will confirm availability shortly. Questions? Contact ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`)
     : (confirmed
-        ? `${pickupLocation ? 'A nossa equipa vai recolhê-lo(a) no local e hora acima. ' : ''}Duvidas? Contacte ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`
-        : `A nossa equipa vai confirmar a disponibilidade em breve. Duvidas? Contacte ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`);
+        ? `${pickupLocation ? 'A nossa equipa vai recolhê-lo(a) no local e hora acima. ' : ''}Dúvidas? Contacte ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`
+        : `A nossa equipa vai confirmar a disponibilidade em breve. Dúvidas? Contacte ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`);
 
   const textLines = en
     ? [
@@ -358,7 +358,7 @@ function passwordResetEmail({ name, link }) {
 
   const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${name || ''}, recebemos um pedido para repor a sua password. Clique no botão abaixo para definir uma nova.</p>`;
 
-  const body = paragraph('Se não foi você a pedir, pode ignorar este email — a sua password actual mantém-se inalterada.');
+  const body = paragraph('Se não foi você a pedir, pode ignorar este email. A sua password actual não muda.');
 
   const html = wrapEmail({
     title: 'Repor a sua password',
@@ -427,10 +427,10 @@ function travelerVerifyEmail({ name, link, lang = 'pt' }) {
 function operatorFirstAccessEmail({ name, operatorName, link }) {
   const subject = `Bem-vindo à SalDesk, ${operatorName}`;
 
-  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá! Sou o Rits, fundador da SalDesk. Configurei pessoalmente o seu painel — é um prazer genuíno ter a <strong>${operatorName}</strong> entre os primeiros operadores na plataforma.</p>`;
+  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá! Sou o Rits, fundador da SalDesk. Configurei pessoalmente o seu painel e fico contente por ter a <strong>${operatorName}</strong> entre os primeiros operadores na plataforma.</p>`;
 
-  const body = paragraph('A ideia da SalDesk nasceu aqui na Ilha do Sal, com um objectivo simples: dar aos operadores turísticos de Cabo Verde uma forma de receber reservas directas, sem pagar comissão a nenhuma OTA. Estou muito contente por poder incluir o seu negócio nesta fase.')
-    + paragraph('Só falta um passo para começar — definir a sua password de acesso.');
+  const body = paragraph('A SalDesk nasceu aqui na Ilha do Sal para que os operadores turísticos de Cabo Verde recebam reservas directas sem pagar comissão a nenhuma OTA.')
+    + paragraph('Para começar, só falta definir a sua password de acesso.');
 
   const signOff = paragraph('Qualquer dúvida, mesmo a mais simples, responda directamente a este email. Vou ler e responder pessoalmente.')
     + `<p style="margin:24px 0 0;font-family:${FONT};font-size:14px;line-height:1.6;color:${INK};">Um abraço,<br>Rits Delgado<br><span style="color:${MUTED};font-size:12px;">Fundador, SalDesk</span></p>`;
@@ -447,13 +447,13 @@ function operatorFirstAccessEmail({ name, operatorName, link }) {
   const text = [
     'Olá!',
     '',
-    `Sou o Rits, fundador da SalDesk. Configurei pessoalmente o seu painel — é um prazer genuíno ter a ${operatorName} entre os primeiros operadores na plataforma.`,
+    `Sou o Rits, fundador da SalDesk. Configurei pessoalmente o seu painel e fico contente por ter a ${operatorName} entre os primeiros operadores na plataforma.`,
     '',
-    'A ideia da SalDesk nasceu aqui na Ilha do Sal, com um objectivo simples: dar aos operadores turísticos de Cabo Verde uma forma de receber reservas directas, sem pagar comissão a nenhuma OTA.',
+    'A SalDesk nasceu aqui na Ilha do Sal para que os operadores turísticos de Cabo Verde recebam reservas directas sem pagar comissão a nenhuma OTA.',
     '',
     `Definir password de acesso: ${link}`,
     '',
-    'Qualquer dúvida, responda directamente a este email — vou ler e responder pessoalmente.',
+    'Qualquer dúvida, responda directamente a este email. Vou ler e responder pessoalmente.',
     '',
     'Um abraço,',
     'Rits Delgado',
@@ -482,12 +482,12 @@ function operatorWelcomeEmail({ operatorName }) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[c]));
 
-  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá! Bem-vindo à SalDesk — fico contente por ter a <strong>${operatorNameHtml}</strong> na plataforma.</p>`;
+  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá! Bem-vindo à SalDesk. Fico contente por ter a <strong>${operatorNameHtml}</strong> na plataforma.</p>`;
 
   const body = paragraph('Falta só um passo para começarem a receber reservas directas, sem pagar comissão nenhuma: adicionar o vosso primeiro tour/actividade no painel, em "Tours &amp; Actividades".')
-    + paragraph('Leva menos de 5 minutos — nome, foto, preço, e já está pronto para partilhar o link de reserva directa com os vossos clientes.');
+    + paragraph('Leva menos de 5 minutos: nome, foto e preço. Depois já podem partilhar o link de reserva directa com os vossos clientes.');
 
-  const signOff = paragraph('Se preferirem, posso ajudar a configurar por WhatsApp ou vídeo-chamada — é só responder a este email a dizer que dia/hora vos dá jeito.')
+  const signOff = paragraph('Se preferirem, posso ajudar a configurar por WhatsApp ou videochamada. Basta responder a este email a dizer que dia e hora vos dá jeito.')
     + `<p style="margin:24px 0 0;font-family:${FONT};font-size:14px;line-height:1.6;color:${INK};">Um abraço,<br>Rits Delgado<br><span style="color:${MUTED};font-size:12px;">Fundador, SalDesk</span></p>`;
 
   const html = wrapEmail({ title: 'Bem-vindo à SalDesk', introHtml: intro, bodyHtml: body, ctaUrl, ctaLabel });
@@ -496,15 +496,15 @@ function operatorWelcomeEmail({ operatorName }) {
   const text = [
     'Olá!',
     '',
-    `Bem-vindo à SalDesk — fico contente por ter a ${operatorName} na plataforma.`,
+    `Bem-vindo à SalDesk. Fico contente por ter a ${operatorName} na plataforma.`,
     '',
     'Falta só um passo para começarem a receber reservas directas, sem pagar comissão nenhuma: adicionar o vosso primeiro tour/actividade no painel, em "Tours & Actividades".',
     '',
-    'Leva menos de 5 minutos — nome, foto, preço, e já está pronto para partilhar o link de reserva directa com os vossos clientes.',
+    'Leva menos de 5 minutos: nome, foto e preço. Depois já podem partilhar o link de reserva directa com os vossos clientes.',
     '',
     `Painel: ${ctaUrl}`,
     '',
-    'Se preferirem, posso ajudar a configurar por WhatsApp ou vídeo-chamada — é só responder a este email.',
+    'Se preferirem, posso ajudar a configurar por WhatsApp ou videochamada. Basta responder a este email.',
     '',
     'Um abraço,',
     'Rits Delgado',

@@ -300,7 +300,7 @@ async function aplicarRecompensaReferencia(operatorId) {
     enviarEmail({
       to: indicador.email,
       subject: 'Ganhou um mês grátis na SalDesk!',
-      text: `Olá ${indicador.name},\n\nBoas noticias: ${referido.name}, que indicou para a SalDesk, tornou-se cliente pagante, ${comoSeUsa}\n\nObrigado por espalhar a palavra!\n\nEquipa SalDesk`,
+      text: `Olá ${indicador.name},\n\nBoas notícias: ${referido.name}, que indicou para a SalDesk, tornou-se cliente pagante, ${comoSeUsa}\n\nObrigado pela indicação!\n\nEquipa SalDesk`,
     }).catch(() => {});
   }
 }
@@ -570,7 +570,7 @@ async function activarPagamentoSisp(payment, transactionID) {
     enviarEmail({
       to: current.email,
       subject: 'Pagamento confirmado — SalDesk',
-      text: `Olá ${current.name},\n\nO seu pagamento de €${payment.amount_eur} (plano ${payment.plan}) via SISP foi confirmado.\n\nEm anexo fica o recibo deste pagamento.\n\nA sua conta está activa até ${paidUntil.split('T')[0]}. Ao contrário do PayPal, o SISP não renova automaticamente -- volte a Definições > Facturação para pagar novamente antes dessa data.\n\nObrigado por usar a SalDesk.`,
+      text: `Olá ${current.name},\n\nO seu pagamento de €${payment.amount_eur} (plano ${payment.plan}) via SISP foi confirmado.\n\nEm anexo fica o recibo deste pagamento.\n\nA sua conta está activa até ${paidUntil.split('T')[0]}. Ao contrário do PayPal, o SISP não renova automaticamente. Volte a Definições > Facturação para pagar novamente antes dessa data.\n\nObrigado por usar a SalDesk.`,
       attachments,
     }).catch(() => {});
   }
