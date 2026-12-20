@@ -49,6 +49,7 @@ const uploadDocumentRoutes = require('./src/routes/uploadDocument');
 const billingRoutes      = require('./src/routes/billing');
 const wandrSyncRoutes    = require('./src/routes/wandrSync');
 const catalogRoutes      = require('./src/routes/catalog');
+const catalogKeysRoutes  = require('./src/routes/catalogKeys');
 const messagingRoutes    = require('./src/routes/messaging');
 const { iniciarCron }    = require('./src/services/cronService');
 const { initSocket }     = require('./src/services/socketService');
@@ -150,6 +151,7 @@ app.use('/api/v1/expenses',     expensesRoutes);
 app.use('/api/v1/billing',      billingRoutes);
 app.use('/api/v1/wandr-sync',   wandrSyncRoutes);
 app.use('/api/v1/catalog',      catalogRoutes);
+app.use('/api/v1/catalog-keys', catalogKeysRoutes);
 app.use('/api/v1/messaging',    messagingRoutes);
 app.post('/webhooks/whatsapp/openwa', require('./src/controllers/messagingWebhookController').openwaWebhook);
 /* WhatsApp Cloud API (Meta): publico, protegido pela assinatura X-Hub-Signature-256 e pelo token de verificacao. */
