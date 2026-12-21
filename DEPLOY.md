@@ -38,7 +38,7 @@ database/001_fase1_schema.sql        — operators, units, pricing_rules, blocke
 database/002_fase2_schema.sql        — reservations, customers
 database/003_fase3_schema.sql        — automations, automation_logs, leads
 database/004_fase2_v2_operators.sql  — campos adicionais em operators (slug, plano)
-database/005_fase5_channels.sql      — operator_channels, integration_logs
+database/005_fase5_channels.sql      — operator_channels (retirada na 084), integration_logs
 database/006_fase5_staff.sql         — staff, staff_availability, job_assignments
 database/007_fase5_messages.sql      — messages, message_groups
 database/008_fase5_fleet.sql         — fleet, fleet_assignments
@@ -104,6 +104,7 @@ chmod +x /root/setup-vps.sh && /root/setup-vps.sh
 ```
 
 O script instala automaticamente: Node.js 20, PM2, Redis, Nginx, Certbot, ufw, fail2ban.
+A API ja nao usa o Redis (as filas bull/ioredis sairam em Dezembro de 2026).
 
 ### 3.2 Verificar instalacoes
 
@@ -111,7 +112,6 @@ O script instala automaticamente: Node.js 20, PM2, Redis, Nginx, Certbot, ufw, f
 node --version     # v20.x.x
 npm --version      # 10.x.x
 pm2 --version      # 5.x.x
-redis-cli ping     # PONG
 nginx -v           # nginx/1.18.x
 certbot --version  # certbot 2.x.x
 ```
@@ -413,14 +413,6 @@ pm2 start ecosystem.config.js --env production
 ```bash
 certbot renew
 systemctl reload nginx
-```
-
-### Redis nao disponivel
-
-```bash
-systemctl status redis-server
-systemctl start redis-server
-redis-cli ping
 ```
 
 ### Espaco em disco
