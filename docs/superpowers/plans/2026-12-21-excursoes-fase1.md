@@ -47,7 +47,7 @@
 
 ---
 
-### Tarefa 1: acertos na migração 085
+### Task 1: acertos na migração 085
 
 **Ficheiros:**
 - Modificar: `database/085_saidas_pickup.sql`
@@ -69,7 +69,7 @@
 - [ ] **Passo 4:** aplicar no `saldesk-testes` só a diferença (coluna e função), com `apply_migration` e o nome `085b_acertos`. Correr de novo. Esperado: 7/7 PASS.
 - [ ] **Passo 5:** commit `feat(excursoes): 085 com capacity_custom e saida na reserva de parceiro`.
 
-### Tarefa 2: módulo `helpers/saidas.js`
+### Task 2: módulo `helpers/saidas.js`
 
 **Ficheiros:**
 - Criar: `backend/src/helpers/saidas.js`
@@ -106,7 +106,7 @@
 - [ ] **Passo 5:** correr os dois ficheiros e depois `npx jest`. Esperado: tudo PASS.
 - [ ] **Passo 6:** commit `feat(excursoes): helpers de saidas e pickups`.
 
-### Tarefa 3: vagas com saídas e regra de capacidade sem horários (erro 1)
+### Task 3: vagas com saídas e regra de capacidade sem horários (erro 1)
 
 **Ficheiros:**
 - Modificar: `backend/src/helpers/bookingHelpers.js`, `backend/src/services/discoverCatalogService.js`
@@ -139,7 +139,7 @@
 - [ ] **Passo 4:** correr `npx jest`. Esperado: tudo PASS, com os testes antigos da regra de um por dia actualizados e cada mudança justificada no commit.
 - [ ] **Passo 5:** commit `fix(actividades): vagas por capacidade sem horarios e saidas nas vagas`.
 
-### Tarefa 4: página pública (pickups, cotação, reserva)
+### Task 4: página pública (pickups, cotação, reserva)
 
 **Ficheiros:**
 - Modificar: `backend/src/controllers/publicController.js`, `backend/src/routes/public.js`
@@ -170,7 +170,7 @@
 - [ ] **Passo 4:** correr `npx jest`. Esperado: tudo PASS.
 - [ ] **Passo 5:** commit `feat(excursoes): pickup e saidas na reserva publica`.
 
-### Tarefa 5: painel e Beach Seller no servidor (erro 3)
+### Task 5: painel e Beach Seller no servidor (erro 3)
 
 **Ficheiros:**
 - Modificar: `backend/src/controllers/reservationsController.js`
@@ -200,7 +200,7 @@
 - [ ] **Passo 4:** correr `npx jest`. Esperado: tudo PASS.
 - [ ] **Passo 5:** commit `fix(reservas): preco do servidor para colaboradores e saidas no painel`.
 
-### Tarefa 6: GYG (erros 1, 2 e 12, e saídas)
+### Task 6: GYG (erros 1, 2 e 12, e saídas)
 
 **Ficheiros:**
 - Modificar: `backend/src/controllers/gygIntegratorController.js`, `backend/src/services/cronService.js`
@@ -228,7 +228,7 @@
 - [ ] **Passo 4:** correr `npx jest`. Esperado: tudo PASS.
 - [ ] **Passo 5:** commit `fix(gyg): saidas, vagas por capacidade, check_out no proprio dia e retidos expirados`.
 
-### Tarefa 7: aviso de vagas à GYG em todos os canais (erro 4)
+### Task 7: aviso de vagas à GYG em todos os canais (erro 4)
 
 **Ficheiros:**
 - Criar: `backend/src/services/gygAviso.js`
@@ -247,7 +247,7 @@
 - [ ] **Passo 4:** correr `npx jest`. Esperado: tudo PASS.
 - [ ] **Passo 5:** commit `fix(gyg): avisar vagas quando qualquer canal muda reservas`.
 
-### Tarefa 8: API de saídas, pontos de pickup e configuração da actividade
+### Task 8: API de saídas, pontos de pickup e configuração da actividade
 
 **Ficheiros:**
 - Criar: `backend/src/controllers/departuresController.js`, `backend/src/routes/departures.js`, `backend/src/controllers/pickupPointsController.js`, `backend/src/routes/pickupPoints.js`
@@ -284,7 +284,7 @@
 - [ ] **Passo 4:** correr `npx jest`. Esperado: tudo PASS.
 - [ ] **Passo 5:** commit `feat(excursoes): API de saidas, pontos de pickup e configuracao da actividade`.
 
-### Tarefa 9: Parcerias com saídas
+### Task 9: Parcerias com saídas
 
 **Ficheiros:**
 - Modificar: `backend/src/controllers/partnerBookingsController.js`
@@ -302,7 +302,7 @@
 - [ ] **Passo 4:** correr `npx jest`. Esperado: tudo PASS.
 - [ ] **Passo 5:** commit `feat(excursoes): reservas de parceiro respeitam as saidas`.
 
-### Tarefa 10: ficha da actividade (painel)
+### Task 10: ficha da actividade (painel)
 
 **Ficheiros:**
 - Criar: `frontend/src/components/units/forms/SaidasPickupSeccao.jsx`
@@ -326,7 +326,7 @@
 - [ ] **Passo 4:** `npx vitest run`. Esperado: tudo PASS, incluindo `i18nParity`.
 - [ ] **Passo 5:** commit `feat(excursoes): saidas e pickup na ficha da actividade`.
 
-### Tarefa 11: gestão das saídas (painel)
+### Task 11: gestão das saídas (painel)
 
 **Ficheiros:**
 - Criar: `frontend/src/components/units/SaidasModal.jsx`
@@ -348,7 +348,7 @@ Os botões "Semana anterior" e "Semana seguinte" mudam o intervalo. O ecrã func
 - [ ] **Passo 4:** `npx vitest run`. Esperado: tudo PASS.
 - [ ] **Passo 5:** commit `feat(excursoes): ecra de saidas por data`.
 
-### Tarefa 12: pickup no painel e no Beach Seller
+### Task 12: pickup no painel e no Beach Seller
 
 **Ficheiros:**
 - Modificar: `frontend/src/components/reservations/ReservationForm.jsx`, `frontend/src/pages/BeachSale.jsx`, i18n
@@ -372,7 +372,7 @@ Os botões "Semana anterior" e "Semana seguinte" mudam o intervalo. O ecrã func
 - [ ] **Passo 4:** `npx vitest run`. Esperado: tudo PASS.
 - [ ] **Passo 5:** commit `feat(excursoes): pickup no painel e no Beach Seller`.
 
-### Tarefa 13: pickup na página pública
+### Task 13: pickup na página pública
 
 **Ficheiros:**
 - Criar: `frontend/src/components/servico/PickupReserva.jsx`
@@ -398,7 +398,7 @@ Os botões "Semana anterior" e "Semana seguinte" mudam o intervalo. O ecrã func
 - [ ] **Passo 4:** `npx vitest run`. Esperado: tudo PASS.
 - [ ] **Passo 5:** commit `feat(excursoes): escolha de pickup na pagina publica`.
 
-### Tarefa 14: o pickup visível depois da reserva
+### Task 14: o pickup visível depois da reserva
 
 **Ficheiros:**
 - Modificar: `frontend/src/pages/reservations/ManifestoModal.jsx` (coluna do hotel: `pickup_name · pickup_time` quando existe, senão o que mostra hoje), o detalhe da reserva no painel (o componente que hoje mostra `notes_guest`; procurar com `grep -rn notes_guest frontend/src/pages`), `backend/src/helpers/emailTemplates.js` (`confirmacaoClienteEmail` e `notificacaoOperadorEmail`: linha "Pickup" com o nome e a hora, com escape de HTML), o local onde esses emails recebem os dados da reserva, i18n
