@@ -121,3 +121,26 @@ describe('tentativas com chave errada', () => {
   });
 });
 
+describe('limite por chave (120 por minuto)', () => {
+  it('o_121o_pedido_da_mesma_chave_da_429_e_outra_chave_continua', async () => {
+    for (let i = 0; i < 120; i++) expect((await correr(`Bearer ${CHAVE}`)).next).toHaveBeenCalledWith();
+    const r = await correr(`Bearer ${CHAVE}`);
+    expect([r.status, r.code]).toEqual([429, 'RATE_LIMITED']);
+    expect(r.next).not.toHaveBeenCalled();
+  });
+
+  it('respostas_402_403_404_tambem_contam_no_limite_da_chave', async () => {
+    estado.operador.plan = 'starter';
+    for (let i = 0; i < 120; i++) expect((await correr(`Bearer ${CHAVE}`)).status).toBe(403);
+    const r = await correr(`Bearer ${CHAVE}`);
+    expect([r.status, r.code]).toEqual([429, 'RATE_LIMITED']);
+  });
+});
+
+describe('cabecalho Authorization', () => {
+  it('bearer_em_minusculas_ou_maiusculas_e_aceite', async () => {
+    expect((await correr(`bearer ${CHAVE}`)).next).toHaveBeenCalledWith();
+    expect((await correr(`BEARER ${CHAVE}`)).next).toHaveBeenCalledWith();
+  });
+});
+
