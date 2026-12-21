@@ -1,4 +1,3 @@
-const rateLimit = require('express-rate-limit');
 const { supabaseAdmin } = require('../config/supabase');
 const { isPlanActive } = require('../helpers/planoActivo');
 const { lerChaveDoCabecalho, hashChave } = require('../helpers/chaveCatalogo');
@@ -37,6 +36,24 @@ function chaveErrada(req, res) {
   return recusar(res, 401, 'INVALID_KEY', 'Chave da API em falta ou inválida.');
 }
 
+/* Pedidos por chave: no maximo 120 por minuto, contando tambem as recusas 402/403/404 (uma chave
+   valida de uma conta parada nao pode bater sem limite). Em memoria: a API corre num so processo
+   (pm2 saldesk-api, modo fork). */
+const MAX_POR_CHAVE = 120;
+const porChave = new Map();
+
+function excedeuPorChave(keyId) {
+  const agora = Date.now();
+  if (porChave.size > 5000) {
+    for (const [k, v] of porChave) if (agora - v.inicio >= UM_MINUTO) porChave.delete(k);
+  }
+  let c = porChave.get(keyId);
+  if (!c || agora - c.inicio >= UM_MINUTO) { c = { n: 0, inicio: agora }; porChave.set(keyId, c); }
+  if (c.n >= MAX_POR_CHAVE) return true;
+  c.n += 1;
+  return false;
+}
+
 /* last_used_at: no maximo uma escrita por minuto por chave; o pedido nao espera por ela. */
 function registarUso(keyId) {
   const agora = Date.now();
@@ -60,6 +77,7 @@ async function requireCatalogKey(req, res, next) {
       .maybeSingle();
     if (error) throw error;
     if (!linha) return chaveErrada(req, res);
+    if (excedeuPorChave(linha.id)) return res.status(429).json(RESPOSTA_LIMITE);
 
     const { data: operador, error: erroOp } = await supabaseAdmin
       .from('operators')
@@ -88,18 +106,6 @@ async function requireCatalogKey(req, res, next) {
   }
 }
 
-/* 120 pedidos por minuto por chave (corre depois de requireCatalogKey). Em memoria chega: a API
-   corre num so processo (pm2 saldesk-api, modo fork). */
-const limiteCatalogo = rateLimit({
-  windowMs: UM_MINUTO,
-  max: 120,
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: (req) => `chave:${req.catalogKeyId}`,
-  message: RESPOSTA_LIMITE,
-});
+function _limparMemoria() { ultimaEscrita.clear(); erradas.clear(); porChave.clear(); }
 
-
-function _limparMemoria() { ultimaEscrita.clear(); erradas.clear(); }
-
-module.exports = { requireCatalogKey, limiteCatalogo, _limparMemoria };
+module.exports = { requireCatalogKey, _limparMemoria };

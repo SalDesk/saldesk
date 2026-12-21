@@ -19,7 +19,7 @@ function ultimos4(chave) {
 /* "Authorization: Bearer sdk_..." -> "sdk_..."; qualquer outra coisa -> null */
 function lerChaveDoCabecalho(header) {
   if (typeof header !== 'string') return null;
-  const m = header.trim().match(/^Bearer\s+(\S+)$/);
+  const m = header.trim().match(/^Bearer\s+(\S+)$/i);
   if (!m || !m[1].startsWith(PREFIXO)) return null;
   return m[1];
 }

@@ -3,7 +3,7 @@ const { supabaseAdmin } = require('../config/supabase');
 const { frontendBase } = require('../utils/urls');
 const { parseUnitMeta, diasLivresDoMes } = require('../helpers/bookingHelpers');
 const { servicoVisivel, formatarOperador, formatarServico, modosDoServico } = require('../helpers/catalogoFormato');
-const { requireCatalogKey, limiteCatalogo } = require('../middleware/requireCatalogKey');
+const { requireCatalogKey } = require('../middleware/requireCatalogKey');
 
 /* API de catalogo para sites proprios dos operadores (so leitura). Documentacao publica em
    saldesk.cv/api. A reserva e o pagamento continuam na pagina do servico (booking_url/widget_url).
@@ -11,7 +11,6 @@ const { requireCatalogKey, limiteCatalogo } = require('../middleware/requireCata
 const router = express.Router();
 
 router.use(requireCatalogKey);
-router.use(limiteCatalogo);
 
 const CAMPOS_UNIDADE = 'id, name, description, unit_type, base_price, price_unit, duration_minutes, capacity, images, languages_offered, lat, lng, updated_at';
 

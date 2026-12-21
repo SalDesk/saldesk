@@ -37,19 +37,20 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-/* Cria ou substitui: a chave anterior deixa de funcionar. */
+/* Cria ou substitui numa so escrita (indice unico em operator_id): a chave anterior deixa de
+   funcionar, e dois cliques seguidos nao dao erro (fica a ultima). */
 router.post('/', async (req, res, next) => {
   try {
-    const { error: erroApagar } = await supabaseAdmin
-      .from('operator_api_keys')
-      .delete()
-      .eq('operator_id', req.operator.id);
-    if (erroApagar) throw erroApagar;
-
     const chave = gerarChave();
     const { data, error } = await supabaseAdmin
       .from('operator_api_keys')
-      .insert({ operator_id: req.operator.id, key_hash: hashChave(chave), key_last4: ultimos4(chave) })
+      .upsert({
+        operator_id: req.operator.id,
+        key_hash: hashChave(chave),
+        key_last4: ultimos4(chave),
+        created_at: new Date().toISOString(),
+        last_used_at: null,
+      }, { onConflict: 'operator_id' })
       .select('key_last4, created_at')
       .single();
     if (error) throw error;

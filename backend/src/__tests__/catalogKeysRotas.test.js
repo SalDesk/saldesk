@@ -13,9 +13,10 @@ jest.mock('../config/supabase', () => {
     b.eq = jest.fn((col, val) => { b.filtros[col] = val; return b; });
     b.delete = jest.fn(() => { b.accao = 'delete'; return b; });
     b.insert = jest.fn((v) => { b.accao = 'insert'; b.valores = v; return b; });
+    b.upsert = jest.fn((v, opcoes) => { b.accao = 'upsert'; b.valores = v; b.opcoes = opcoes; return b; });
     const resolver = () => {
-      estado.ops.push({ accao: b.accao, filtros: { ...b.filtros }, valores: b.valores });
-      if (b.accao === 'insert') {
+      estado.ops.push({ accao: b.accao, filtros: { ...b.filtros }, valores: b.valores, opcoes: b.opcoes });
+      if (b.accao === 'insert' || b.accao === 'upsert') {
         if (estado.erroInsert) return { data: null, error: estado.erroInsert };
         estado.linha = { ...b.valores, created_at: '2026-12-20T12:00:00Z', last_used_at: null };
         return { data: estado.linha, error: null };
@@ -75,8 +76,8 @@ describe('gestao da chave da API de catalogo', () => {
     const { key, last4 } = r.corpo.data;
     expect(key).toMatch(/^sdk_/);
     expect(last4).toBe(key.slice(-4));
-    const insert = estado.ops.find((o) => o.accao === 'insert');
-    expect(insert.valores).toEqual({ operator_id: 'op1', key_hash: hashChave(key), key_last4: key.slice(-4) });
+    const insert = estado.ops.find((o) => o.accao === 'insert' || o.accao === 'upsert');
+    expect(insert.valores).toEqual(expect.objectContaining({ operator_id: 'op1', key_hash: hashChave(key), key_last4: key.slice(-4), last_used_at: null }));
     expect(JSON.stringify(insert.valores)).not.toContain(key);
   });
 
@@ -89,13 +90,14 @@ describe('gestao da chave da API de catalogo', () => {
     expect(r.corpo.data.last4).toHaveLength(4);
   });
 
-  it('POST_com_chave_existente_apaga_a_anterior_antes_de_inserir', async () => {
+  it('POST_substitui_a_chave_numa_so_escrita_por_operador', async () => {
     await chamar('post');
     estado.ops = [];
-    await chamar('post');
-    const accoes = estado.ops.map((o) => o.accao);
-    expect(accoes.indexOf('delete')).toBeLessThan(accoes.indexOf('insert'));
-    expect(estado.ops.find((o) => o.accao === 'delete').filtros).toEqual({ operator_id: 'op1' });
+    const r = await chamar('post');
+    expect(r.status).toBe(201);
+    expect(estado.ops.map((o) => o.accao)).toEqual(['upsert']);
+    expect(estado.ops[0].opcoes).toEqual({ onConflict: 'operator_id' });
+    expect(estado.ops[0].valores.operator_id).toBe('op1');
   });
 
   it('erro_da_BD_ao_inserir_vai_para_next_e_nunca_da_201', async () => {
