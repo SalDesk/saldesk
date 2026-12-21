@@ -75,6 +75,8 @@ descrever('saidas: lugares em simultaneo (BD de testes)', () => {
   afterAll(async () => {
     if (!db) return;
     for (const id of criados.operators) {
+      await db.from('partner_bookings').delete().eq('seller_operator_id', id);
+      await db.from('partner_bookings').delete().eq('provider_operator_id', id);
       await db.from('reservations').delete().eq('operator_id', id);
       await db.from('ota_reservation_holds').delete().eq('operator_id', id);
       await db.from('operators').delete().eq('id', id);
@@ -165,5 +167,39 @@ descrever('saidas: lugares em simultaneo (BD de testes)', () => {
     const { error } = await reserva(opB, unA, saidaA, '16:00', 1);
     expect(error).not.toBeNull();
     expect(error.message).toMatch(/DEPARTURE_MISMATCH/);
+  });
+
+  test('saida nova tem capacity_custom falso', async () => {
+    const op = await novoOperador('custom');
+    const un = await novaActividade(op);
+    const saida = await novaSaida(op, un, '07:00', 6);
+    const { data, error } = await db.from('departures')
+      .select('capacity_custom').eq('id', saida).single();
+    expect(error).toBeNull();
+    expect(data.capacity_custom).toBe(false);
+  });
+
+  test('reserva de parceiro numa saida cheia e recusada pela BD', async () => {
+    const vendedor = await novoOperador('vend');
+    const prestador = await novoOperador('prest');
+    const unV = await novaActividade(vendedor);
+    const unP = await novaActividade(prestador);
+    const { data: rv, error: ev } = await reserva(vendedor, unV, null, '11:00', 1);
+    expect(ev).toBeNull();
+    const saida = await novaSaida(prestador, unP, '11:00', 2);
+    const { error: e0 } = await reserva(prestador, unP, saida, '11:00', 2);
+    expect(e0).toBeNull();
+
+    const { error } = await db.rpc('criar_reserva_parceiro', {
+      p_provider_operator_id: prestador, p_unit_id: unP, p_customer_id: null,
+      p_customer_name: 'Cliente teste', p_customer_email: 'cliente@saldesk.test',
+      p_customer_phone: null, p_service_date: DATA, p_start_time: '11:00', p_guests: 1,
+      p_capacity: 10, p_partner_total: 30, p_notes: null, p_seller_operator_id: vendedor,
+      p_seller_reservation_id: rv.id, p_offer_id: null, p_unit_name: 'Volta a ilha',
+      p_sale_price: 40, p_currency: 'EUR', p_cancel_deadline: null,
+      p_departure_id: saida,
+    });
+    expect(error).not.toBeNull();
+    expect(error.message).toMatch(/DEPARTURE_FULL/);
   });
 });
