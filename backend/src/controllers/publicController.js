@@ -393,9 +393,6 @@ async function criarReserva(req, res, next) {
             voucher_code, ref_code, referred_by, items, driver_included, booking_mode, whatsapp_opt_in,
             payment_method, adults, children, option_id, vehicles, guide_language } = req.body;
 
-    // check_out é opcional — activities/restaurants podem enviar só check_in (data do serviço)
-    const effectiveCheckOut = check_out || check_in;
-
     const { data: operator } = await supabaseAdmin
       .from('operators')
       .select(`id, name, slug, email, phone, currency, language, operator_type, auto_confirm_bookings, ${CAMPOS_PLANO}, ${CAMPOS_CREDENCIAIS}`)
@@ -416,6 +413,9 @@ async function criarReserva(req, res, next) {
     const isRestaurant = operator.operator_type === 'restaurant';
     const isRentacar   = operator.operator_type === 'rentacar';
     const isActivity   = operator.operator_type === 'activity';
+    /* So as estadias tem data de saida. Passeios e mesas sao de um dia: um check_out posterior
+       enviado a mao ocupava a actividade ate essa data. */
+    const effectiveCheckOut = (operator.operator_type === 'hotel' || isRentacar) ? (check_out || check_in) : check_in;
 
     /* Numero de pessoas efectivo -- um so valor para preco, vagas, guests
        guardado e notas. Em actividades, se vierem adults/children, o grupo e
