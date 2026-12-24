@@ -835,6 +835,8 @@
       "INVALID_LEAVE_TYPE": "Invalid leave type.",
       "INVALID_DAYS": "The number of days must be between 0 and 366.",
       "INVALID_UNITS": "One of the selected services does not exist.",
+      "PICKUP_REQUIRED": "Please choose a pickup point.",
+      "INVALID_PICKUP": "This pickup point is not available for this activity.",
       "INVALID_PHOTO": "The photo must be a JPG, PNG or WebP image up to 2 MB.",
       "INVALID_FILE": "Invalid file.",
       "ACCOUNT_EXISTS": "An account already exists for this staff member.",
