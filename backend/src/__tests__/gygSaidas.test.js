@@ -20,7 +20,15 @@ jest.mock('../config/supabase', () => {
     let payload = null;
     const b = {};
     const f = (fn) => { filtros.push(fn); return b; };
-    ['select', 'order', 'limit'].forEach((m) => { b[m] = () => b; });
+    let ordenar = null;
+    let limite = Infinity;
+    b.select = () => b;
+    b.order = (k, { ascending = true } = {}) => {
+      const chave = (r) => String(r[k] || '');
+      ordenar = (x, y) => (chave(x) < chave(y) ? -1 : chave(x) > chave(y) ? 1 : 0) * (ascending ? 1 : -1);
+      return b;
+    };
+    b.limit = (n) => { limite = n; return b; };
     b.eq = (k, v) => f((r) => r[k] === v);
     b.neq = (k, v) => f((r) => r[k] !== v);
     b.in = (k, v) => f((r) => v.includes(r[k]));
@@ -39,7 +47,8 @@ jest.mock('../config/supabase', () => {
       if (accao === 'ler') {
         const falha = typeof mockBd.erroLer === 'function' ? mockBd.erroLer(tabela) : mockBd.erroLer === tabela;
         if (falha) return { data: null, error: { message: `falha em ${tabela}` } };
-        return { data: linhas.filter((r) => filtros.every((fn) => fn(r))).map((r) => ({ ...r })), error: null };
+        const lidas = linhas.filter((r) => filtros.every((fn) => fn(r))).map((r) => ({ ...r }));
+        return { data: (ordenar ? lidas.sort(ordenar) : lidas).slice(0, limite), error: null };
       }
       const achadas = accao === 'mudar' ? linhas.filter((r) => filtros.every((fn) => fn(r))) : [];
       mockBd.escritas.push({ tabela, accao, payload });
@@ -598,6 +607,88 @@ describe('book repetido', () => {
   });
 });
 
+/* O book gravou a reserva mas a actualizacao do retido falhou: a GYG recebeu sucesso e nao repete */
+describe('mudar a quantidade depois de o retido ficar por confirmar', () => {
+  const activas = () => T.tabelas.reservations.filter((r) => ['pending', 'confirmed', 'checked_in'].includes(r.status));
+  const falharRetido = () => {
+    T.gancho = ({ tabela, accao, payload }) => (tabela === 'ota_reservation_holds' && accao === 'mudar' && payload.status === 'booked'
+      ? { message: 'ligacao perdida' } : null);
+  };
+  /* reserve + book; com falha, o retido fica como estava */
+  async function reservarEConfirmar(pessoas, { hora = '14:00', falha = false } = {}) {
+    const r = await reservar({ hora, pessoas });
+    expect(r.corpo?.data).toBeDefined();
+    if (falha) falharRetido();
+    const b = await confirmar({ retidoId: r.corpo.data.reservationReference, pessoas });
+    T.gancho = null;
+    expect(b.corpo?.data).toBeDefined();
+    return { retidoId: r.corpo.data.reservationReference, reservaId: b.corpo.data.bookingReference };
+  }
+
+  describe.each([
+    ['com saidas', () => unidade(), '14:00'],
+    ['com horarios, sem saidas', () => unidade({ uses_departures: false }), '14:00'],
+    ['sem horarios', () => semHorarios({ capacity: 4 }), '00:00'],
+  ])('%s', (_n, criar, hora) => {
+    beforeEach(() => { T.tabelas.units = [criar()]; });
+
+    it.each(['held', 'expired'])('retido em %s: fica so a reserva nova', async (estado) => {
+      const antiga = await reservarEConfirmar(3, { hora, falha: true });
+      const retidoAntigo = linha('ota_reservation_holds', antiga.retidoId);
+      expect(retidoAntigo.status).toBe('held');
+      if (estado === 'expired') Object.assign(retidoAntigo, { status: 'expired', expires_at: PASSADO });
+
+      const nova = await reservarEConfirmar(4, { hora }); // capacidade 4: o retido antigo nao pode contar
+      expect(activas().map((r) => [r.id, r.guests])).toEqual([[nova.reservaId, 4]]);
+      expect(linha('reservations', antiga.reservaId).status).toBe('cancelled');
+      expect(linha('ota_reservation_holds', antiga.retidoId).status).toBe('cancelled');
+    });
+
+    it('duas mudancas seguidas, sempre com o retido por confirmar', async () => {
+      await reservarEConfirmar(3, { hora, falha: true });
+      await reservarEConfirmar(4, { hora, falha: true });
+      const ultima = await reservarEConfirmar(2, { hora });
+      expect(activas().map((r) => [r.id, r.guests])).toEqual([[ultima.reservaId, 2]]);
+      expect(T.tabelas.ota_reservation_holds.map((h) => h.status)).toEqual(['cancelled', 'cancelled', 'booked']);
+    });
+  });
+
+  it('com lugares de sobra tambem fica so a nova, em vez de duas confirmadas', async () => {
+    await reservarEConfirmar(3, { hora: '09:00', falha: true });
+    const nova = await reservarEConfirmar(4, { hora: '09:00' }); // capacidade 10
+    expect(activas().map((r) => [r.id, r.guests])).toEqual([[nova.reservaId, 4]]);
+  });
+
+  it('a reserva activa e encontrada seja qual for o retido de onde veio', async () => {
+    const primeira = await reservarEConfirmar(3);
+    // um retido mais recente da mesma referencia, com a reserva dele ja cancelada
+    T.tabelas.ota_reservation_holds.push(retido({ id: 'h9', external_ref: 'G1', status: 'booked', reservation_id: 'r9', created_at: '2028-01-01T00:00:00' }));
+    T.tabelas.reservations.push(reserva({ id: 'r9', start_time: '14:00:00', status: 'cancelled', ota_hold_id: 'h9' }));
+    const nova = await reservarEConfirmar(4);
+    expect(activas().map((r) => r.id)).toEqual([nova.reservaId]);
+    expect(linha('reservations', primeira.reservaId).status).toBe('cancelled');
+  });
+
+  it('retidos feitos antes do primeiro book: o retido por confirmar nao tira o lugar a reserva nova', async () => {
+    T.tabelas.units = [unidade({ meta: { time_slots: [{ time: '14:00', capacity: 10 }] } })];
+    const [a, b] = [await reservar({ hora: '14:00', pessoas: 3 }), await reservar({ hora: '14:00', pessoas: 4 })];
+    falharRetido();
+    await confirmar({ retidoId: a.corpo.data.reservationReference, pessoas: 3 });
+    // o gatilho conta todos os retidos held, menos o que a reserva converte
+    T.gancho = ({ tabela, accao, payload }) => (tabela === 'reservations' && accao === 'inserir'
+      && T.tabelas.ota_reservation_holds.some((h) => h.status === 'held' && h.id !== payload.ota_hold_id) ? { message: 'DEPARTURE_FULL' } : null);
+    expect((await confirmar({ retidoId: b.corpo.data.reservationReference, pessoas: 4 })).corpo.data).toBeDefined();
+    expect(activas().map((r) => r.guests)).toEqual([4]);
+  });
+
+  it('uma referencia igual de outro operador nao conta', async () => {
+    T.tabelas.ota_reservation_holds = [retido({ external_ref: 'G1', operator_id: 'op2', unit_id: 'u2' })];
+    T.tabelas.reservations = [reserva({ operator_id: 'op2', unit_id: 'u2', ota_hold_id: 'h1' })];
+    await reservarEConfirmar(2);
+    expect(linha('reservations', 'r1').status).toBe('confirmed');
+  });
+});
+
 describe('book', () => {
   it('grava a saida, o retido e check_out no proprio dia, mesmo com um retido antigo', async () => {
     T.tabelas.ota_reservation_holds = [retido({ id: 'h2', external_ref: 'G1', check_out: '2027-03-11', participants: 4 })];
@@ -737,6 +828,31 @@ describe('book', () => {
       recusarNova({ code: 'P0001', message: 'DEPARTURE_FULL' }, () => { vezes += 1; return vezes === 1 ? { message: 'ligacao perdida' } : null; });
       await confirmar();
       intacta();
+    });
+
+    describe('repor nao muda nenhuma linha', () => {
+      /* a nova e recusada e, no mesmo instante, outro muda o estado da antiga */
+      const mudarAntiga = (status) => {
+        T.gancho = ({ tabela, accao }) => {
+          if (tabela !== 'reservations' || accao !== 'inserir') return null;
+          linha('reservations', 'r1').status = status;
+          return { code: 'P0001', message: 'DEPARTURE_FULL' };
+        };
+      };
+
+      it('a antiga ja esta activa: nada a registar', async () => {
+        mudarAntiga('confirmed');
+        expect((await confirmar()).corpo.errorCode).toBe('NO_AVAILABILITY');
+        intacta();
+        expect(erros).not.toHaveBeenCalled();
+      });
+
+      it('a antiga nao esta activa: fica no log para verificar a mao', async () => {
+        mudarAntiga('no_show');
+        expect((await confirmar()).corpo.errorCode).toBe('NO_AVAILABILITY');
+        expect(linha('reservations', 'r1').status).toBe('no_show');
+        expect(erros.mock.calls.flat().join(' ')).toMatch(/r1.*h1.*h2.*no_show.*mao/);
+      });
     });
 
     it('se nem assim volta, o log diz que o cliente ficou sem reserva', async () => {

@@ -14,8 +14,19 @@ const PRODUCAO = 'qicqyqcnmlpynkuwkbpw';
 const temBd = Boolean(URL_TESTE && CHAVE) && !URL_TESTE.includes(PRODUCAO);
 const descrever = temBd ? describe : describe.skip;
 
-const mockLigacao = { db: null };
-jest.mock('../../config/supabase', () => ({ supabaseAdmin: { from: (t) => mockLigacao.db.from(t) } }));
+/* falharRetido: a actualizacao do retido para 'booked' falha, como numa quebra de ligacao */
+const mockLigacao = { db: null, falharRetido: false };
+jest.mock('../../config/supabase', () => ({
+  supabaseAdmin: {
+    from: (t) => {
+      const q = mockLigacao.db.from(t);
+      if (t !== 'ota_reservation_holds' || !mockLigacao.falharRetido) return q;
+      const update = q.update.bind(q);
+      q.update = (v) => (v.status === 'booked' ? { eq: () => Promise.resolve({ error: { message: 'ligacao perdida' } }) } : update(v));
+      return q;
+    },
+  },
+}));
 jest.mock('axios', () => ({ post: jest.fn(() => Promise.resolve({})) }));
 jest.mock('node-cron', () => ({ schedule: jest.fn() }));
 jest.mock('../../helpers/emailHelper', () => ({ enviarEmail: jest.fn(() => Promise.resolve()) }));
@@ -195,6 +206,24 @@ descrever('GYG com saidas (BD de testes)', () => {
     expect(lista).toHaveLength(1);
     expect(lista[0]).toMatchObject({ guests: 4, id: respostas[0].data.bookingReference });
     expect((await reservas(un)).find((x) => x.id === antiga).status).toBe('cancelled');
+  });
+
+  test.each(['held', 'expired'])('mudar quantidade com o retido antigo por confirmar (%s): fica so a reserva nova', async (status) => {
+    const un = await novaActividade(`solto-${status}`);
+    mockLigacao.falharRetido = true;
+    const antiga = await reservarEConfirmar(un, 3).finally(() => { mockLigacao.falharRetido = false; });
+    if (status === 'expired') {
+      const { error } = await db.from('ota_reservation_holds').update({ status }).eq('unit_id', un.id);
+      expect(error).toBeNull();
+    }
+    const { data: soltos } = await db.from('ota_reservation_holds').select('status, reservation_id').eq('unit_id', un.id);
+    expect(soltos).toEqual([{ status, reservation_id: null }]);
+    const nova = await reservarEConfirmar(un, 4); // saida de 4: o retido antigo nao pode contar
+    const lista = await reservas(un);
+    expect(lista.filter((r) => r.status === 'confirmed').map((r) => r.id)).toEqual([nova]);
+    expect(lista.find((r) => r.id === antiga).status).toBe('cancelled');
+    const { data: retidos } = await db.from('ota_reservation_holds').select('status').eq('unit_id', un.id).order('created_at');
+    expect(retidos.map((h) => h.status)).toEqual(['cancelled', 'booked']);
   });
 
   test('uma referencia que nao e um id responde INVALID_RESERVATION', async () => {

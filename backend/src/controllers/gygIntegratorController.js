@@ -371,35 +371,50 @@ async function queryAvailability(req, res, next) {
   }
 }
 
-/* Reserva ainda activa que ja tem esta referencia da GYG, pelo retido que lhe deu origem. Existe no
-   fluxo "mudar quantidade de bilhetes": a GYG volta a chamar reserve e book com o MESMO
-   gygBookingReference. Uma reserva ja cancelada nao conta: e um pedido novo. excluirRetidoId: o retido a
-   confirmar, que um pedido repetido em paralelo pode ja ter confirmado. */
+/* Reserva ainda activa que ja tem esta referencia da GYG, ou null. Existe no fluxo "mudar quantidade de
+   bilhetes": a GYG volta a chamar reserve e book com o MESMO gygBookingReference. Uma reserva ja
+   cancelada nao conta: e um pedido novo.
+   Procura por ota_hold_id em todos os retidos da referencia, seja qual for o estado: a actualizacao do
+   retido depois do book pode ter falhado, e a GYG, que recebeu sucesso, nao repete. As reservas
+   anteriores a 085 nao tem ota_hold_id: para essas vale o reservation_id do retido.
+   excluirRetidoId: o retido a confirmar, que um pedido repetido em paralelo pode ja ter confirmado. */
 async function reservaDaReferencia(operatorId, gygBookingReference, excluirRetidoId = null) {
   let query = supabaseAdmin
     .from('ota_reservation_holds')
-    .select('id, reservation_id')
+    .select('id, status, reservation_id')
     .eq('operator_id', operatorId)
     .eq('channel', 'getyourguide')
-    .eq('external_ref', gygBookingReference)
-    .eq('status', 'booked')
-    .not('reservation_id', 'is', null);
+    .eq('external_ref', gygBookingReference);
   if (excluirRetidoId) query = query.neq('id', excluirRetidoId);
-  const { data: hold, error } = await query
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const { data: retidos, error } = await query;
   if (error) throw error;
-  if (!hold) return null;
-  const { data: reserva, error: errReserva } = await supabaseAdmin
-    .from('reservations')
-    .select('id, operator_id, status, departure_id')
-    .eq('id', hold.reservation_id)
-    .eq('operator_id', operatorId)
-    .in('status', ESTADOS_ACTIVOS)
-    .maybeSingle();
-  if (errReserva) throw errReserva;
-  return reserva ? { ...reserva, hold_id: hold.id } : null;
+
+  const activaPor = async (coluna, ids) => {
+    if (!ids.length) return null;
+    const { data, error: errReserva } = await supabaseAdmin
+      .from('reservations')
+      .select('id, operator_id, status, departure_id, ota_hold_id')
+      .eq('operator_id', operatorId)
+      .in(coluna, ids)
+      .in('status', ESTADOS_ACTIVOS)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (errReserva) throw errReserva;
+    return data;
+  };
+  const lista = retidos || [];
+  const reserva = await activaPor('ota_hold_id', lista.map((h) => h.id))
+    || await activaPor('id', lista.map((h) => h.reservation_id).filter(Boolean));
+  if (!reserva) return null;
+
+  const retido = lista.find((h) => h.id === reserva.ota_hold_id) || lista.find((h) => h.reservation_id === reserva.id);
+  /* Um retido ainda 'held' ocupava os lugares outra vez, ao lado da sua reserva (tambem no gatilho da BD) */
+  if (retido.status === 'held') {
+    const errRetido = await marcarRetidoConfirmado(retido, reserva.id);
+    if (errRetido) throw errRetido;
+  }
+  return { ...reserva, hold_id: retido.id };
 }
 
 /* Soma os "count" de bookingItems e valida que todas as categorias sao
@@ -672,20 +687,34 @@ async function saidaDoRetido(unit, hold, antiga) {
 
 /* Mudanca de quantidade que nao se completou: a reserva antiga volta ao estado que tinha. O gatilho
    da saida tambem corre aqui e pode recusar (outro cliente ficou com o lugar, ou a saida fechou):
-   nesse caso volta sem departure_id, porque o cliente nunca pode ficar sem reserva. */
-async function reporReservaAntiga(antiga) {
+   nesse caso volta sem departure_id, porque o cliente nunca pode ficar sem reserva. hold: o retido novo. */
+async function reporReservaAntiga(antiga, hold) {
   const repor = (extra = {}) => supabaseAdmin.from('reservations')
     .update({ status: antiga.status, updated_at: new Date().toISOString(), ...extra })
     .eq('id', antiga.id)
     .eq('operator_id', antiga.operator_id)
-    .eq('status', 'cancelled'); // se afinal continuava activa, nada muda
+    .eq('status', 'cancelled') // se afinal continuava activa, nada muda
+    .select('id');
 
-  let { error } = await repor();
-  if (!error) return;
-  const recusada = erroDeLugar(error);
-  console.error(`[GYG] Reserva ${antiga.id} nao voltou a primeira${recusada ? ', fica sem saida' : ''}:`, error.message);
-  ({ error } = await repor(recusada ? { departure_id: null } : {}));
-  if (error) console.error(`[GYG] Reserva ${antiga.id} ficou cancelada sem substituta, repor a mao:`, error.message);
+  let { data, error } = await repor();
+  if (error) {
+    const recusada = erroDeLugar(error);
+    console.error(`[GYG] Reserva ${antiga.id} nao voltou a primeira${recusada ? ', fica sem saida' : ''}:`, error.message);
+    ({ data, error } = await repor(recusada ? { departure_id: null } : {}));
+  }
+  if (error) {
+    console.error(`[GYG] Reserva ${antiga.id} ficou cancelada sem substituta, repor a mao:`, error.message);
+    return;
+  }
+  if (data?.length) return;
+
+  /* Nenhuma linha mudou: so esta certo se a reserva estiver activa */
+  const { data: actual, error: errLeitura } = await supabaseAdmin.from('reservations')
+    .select('status').eq('id', antiga.id).eq('operator_id', antiga.operator_id).maybeSingle();
+  if (errLeitura || !ESTADOS_ACTIVOS.includes(actual?.status)) {
+    console.error(`[GYG] Reserva ${antiga.id} (retido ${antiga.hold_id}) nao foi reposta depois de falhar o book do retido ${hold.id}; estado: ${
+      actual?.status || errLeitura?.message || 'nao encontrada'}. Verificar a mao.`);
+  }
 }
 
 /* Reserva que nasceu deste retido, em qualquer estado, ou null. As anteriores a 085 nao tem ota_hold_id:
@@ -741,19 +770,21 @@ async function gravarReserva(hold, antiga, linha) {
     throw falha;
   }
   if (gravada) return { reserva: gravada, nova: gravada.id === linha.id, substituida: porRepor };
-  if (porRepor) await reporReservaAntiga(porRepor);
+  if (porRepor) await reporReservaAntiga(porRepor, hold);
   /* reservations_no_overlap (database/040), ou a saida cheia ou fechada (gatilho da 085) -- a
      unidade ficou indisponivel entre o hold ser criado e este booking ser confirmado. */
   if (falha.code === '23P01' || erroDeLugar(falha)) return { semLugar: true };
   throw falha;
 }
 
+// Devolve o erro (ja no log), se houver
 async function marcarRetidoConfirmado(hold, reservaId) {
   const { error } = await supabaseAdmin
     .from('ota_reservation_holds')
     .update({ status: 'booked', reservation_id: reservaId, updated_at: new Date().toISOString() })
     .eq('id', hold.id);
   if (error) console.error(`[GYG] Retido ${hold.id} da reserva ${reservaId} nao ficou como confirmado:`, error.message);
+  return error;
 }
 
 /* A substituicao ficou feita: so agora o retido antigo, as atribuicoes e os servicos de parceiros da
