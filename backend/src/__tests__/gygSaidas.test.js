@@ -1,7 +1,9 @@
 /* GetYourGuide com saidas: vagas anunciadas, reserve, book e a mudanca de quantidade.
    Os helpers de vagas, saidas e preco sao os reais; a base de dados e uma lista em memoria que
    aplica os filtros das consultas. mockBd.gancho simula o gatilho da saida (migracao 085) e outras
-   recusas da BD: recebe cada escrita e devolve um erro, ou lanca. */
+   recusas da BD: recebe cada escrita e devolve um erro, ou lanca. Com { perdida: erro } a escrita
+   fica feita e so a resposta se perde. A unicidade de ota_hold_id (reservations_ota_hold_unico) e
+   sempre aplicada. */
 jest.mock('axios', () => ({ post: jest.fn(() => Promise.resolve({})) }));
 jest.mock('../helpers/avisosReserva', () => ({ avisarNovaReserva: jest.fn(() => Promise.resolve()) }));
 jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(() => Promise.resolve({ id: 'cli1' })) }));
@@ -35,21 +37,28 @@ jest.mock('../config/supabase', () => {
     const executar = () => {
       const linhas = (mockBd.tabelas[tabela] = mockBd.tabelas[tabela] || []);
       if (accao === 'ler') {
-        if (mockBd.erroLer === tabela) return { data: null, error: { message: `falha em ${tabela}` } };
+        const falha = typeof mockBd.erroLer === 'function' ? mockBd.erroLer(tabela) : mockBd.erroLer === tabela;
+        if (falha) return { data: null, error: { message: `falha em ${tabela}` } };
         return { data: linhas.filter((r) => filtros.every((fn) => fn(r))).map((r) => ({ ...r })), error: null };
       }
       const achadas = accao === 'mudar' ? linhas.filter((r) => filtros.every((fn) => fn(r))) : [];
       mockBd.escritas.push({ tabela, accao, payload });
       const recusa = mockBd.gancho && mockBd.gancho({ tabela, accao, payload, linha: achadas[0] });
-      if (recusa) return { data: null, error: recusa };
+      if (recusa && !recusa.perdida) return { data: null, error: recusa };
       if (accao === 'inserir') {
+        if (tabela === 'reservations' && linhas.some((r) => r.ota_hold_id && r.ota_hold_id === payload.ota_hold_id)) {
+          return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "reservations_ota_hold_unico"' } };
+        }
         mockBd.seq += 1;
-        const nova = { id: `${tabela}-${mockBd.seq}`, ...(tabela === 'departures' ? { status: 'open' } : {}), ...payload };
+        const nova = {
+          id: `${tabela}-${mockBd.seq}`, created_at: `2027-01-01T00:00:${String(mockBd.seq).padStart(2, '0')}`,
+          ...(tabela === 'departures' ? { status: 'open' } : {}), ...payload,
+        };
         linhas.push(nova);
-        return { data: [{ ...nova }], error: null };
+        return recusa ? { data: null, error: recusa.perdida } : { data: [{ ...nova }], error: null };
       }
       achadas.forEach((r) => Object.assign(r, payload));
-      return { data: achadas.map((r) => ({ ...r })), error: null };
+      return recusa ? { data: null, error: recusa.perdida } : { data: achadas.map((r) => ({ ...r })), error: null };
     };
     const uma = async () => { const { data, error } = executar(); return { data: data ? data[0] || null : null, error }; };
     b.single = uma;
@@ -65,6 +74,8 @@ const {
   queryAvailability, createReservation, cancelReservation, createBooking, notifyAvailabilityChanged,
 } = require('../controllers/gygIntegratorController');
 const { obterOuCriarCliente } = require('../helpers/customerHelper');
+const { avisarNovaReserva } = require('../helpers/avisosReserva');
+const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { aoCancelarReservaDoVendedor } = require('../helpers/cancelamentoParceiro');
 const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 
@@ -78,11 +89,12 @@ function unidade({ meta = {}, ...extra } = {}) {
   return {
     id: 'u1', operator_id: 'op1', status: 'active', base_price: 40, capacity: 8, uses_departures: true,
     pickup_mode: 'shared', pricing_rules: [], ota_product_ids: { getyourguide: 'P1' },
-    operators: { id: 'op1', currency: 'EUR' },
+    operators: { id: 'op1', currency: 'EUR', operator_type: 'activity' },
     description: JSON.stringify({ time_slots: HORARIOS, ...meta }), ...extra,
   };
 }
 const semHorarios = (extra = {}) => unidade({ ...extra, meta: { time_slots: [], ...extra.meta }, uses_departures: false });
+const quarto = (extra = {}) => semHorarios({ capacity: 2, operators: { id: 'op1', currency: 'EUR', operator_type: 'hotel' }, ...extra });
 const reserva = (extra = {}) => ({
   id: 'r1', operator_id: 'op1', unit_id: 'u1', check_in: DIA, check_out: DIA, start_time: '09:00:00', guests: 3,
   is_group_booking: false, status: 'confirmed', source: 'getyourguide', departure_id: null, ...extra,
@@ -424,6 +436,168 @@ describe('reserve', () => {
   });
 });
 
+/* Quartos e viaturas: uma reserva por periodo, como antes das saidas */
+describe.each(['hotel', 'rentacar'])('unidade de %s', (operator_type) => {
+  const operators = { id: 'op1', currency: 'EUR', operator_type };
+  // cinco noites: 10 a 14; sai a 15
+  const cincoNoites = () => reserva({ start_time: null, guests: 1, check_out: '2027-03-15', source: 'direct' });
+  const reservarEm = (dia, ref = 'G1') => chamar(createReservation, {
+    body: { data: { productId: 'P1', dateTime: `${dia}T00:00:00-01:00`, gygBookingReference: ref, bookingItems: [{ category: 'ADULT', count: 1 }] } },
+  });
+  beforeEach(() => {
+    T.tabelas.units = [quarto({ operators })];
+    T.tabelas.reservations = [cincoNoites()];
+  });
+
+  it('uma reserva de varias noites ocupa todas as noites anunciadas, e um retido a sua', async () => {
+    T.tabelas.ota_reservation_holds = [retido({ start_time: null, participants: 1, check_in: '2027-03-16', check_out: '2027-03-17' })];
+    T.tabelas.blocked_dates = [{ id: 'b1', unit_id: 'u1', date: '2027-03-18' }];
+    expect(Object.values(await vagas('2027-03-19'))).toEqual([0, 0, 0, 0, 0, 2, 0, 2, 0, 2]);
+    expect((await consultar()).corpo.data.availabilities[0]).toEqual({
+      productId: 'P1', dateTime: `${DIA}T00:00:00-01:00`, vacancies: 0, openingTimes: [{ fromTime: '00:00', toTime: '23:59' }], cutoffSeconds: 0,
+    });
+  });
+
+  it('reserve recusa a meio da estadia; no dia da saida aceita e guarda check_out no dia seguinte', async () => {
+    expect((await reservarEm('2027-03-12')).corpo.errorCode).toBe('NO_AVAILABILITY');
+    expect((await reservarEm('2027-03-15')).corpo.data).toBeDefined();
+    expect(novoRetido()).toMatchObject({ check_in: '2027-03-15', check_out: '2027-03-16', total_price: 40 });
+    await confirmar({ retidoId: novoRetido().id, pessoas: 1 });
+    expect(T.tabelas.reservations[1]).toMatchObject({ check_in: '2027-03-15', check_out: '2027-03-16' });
+  });
+
+  it('uma pessoa ocupa a unidade toda, mesmo com capacidade para mais', async () => {
+    T.tabelas.reservations = [reserva({ start_time: null, guests: 1, check_out: '2027-03-11' })];
+    expect((await reservarEm(DIA)).corpo.errorCode).toBe('NO_AVAILABILITY');
+  });
+});
+
+describe('dois reserve ao mesmo tempo para os ultimos lugares', () => {
+  const activos = () => T.tabelas.ota_reservation_holds.filter((h) => h.status === 'held');
+  const criterio = [
+    ['com horarios', () => unidade({ uses_departures: false }), '14:00', {}],
+    ['sem horarios', () => semHorarios({ capacity: 4 }), '00:00', {}],
+    ['grupo com horarios', () => unidade({ uses_departures: false, meta: GRUPO }), '14:00', { grupo: 2 }],
+    ['grupo sem horarios', () => semHorarios({ meta: GRUPO }), '00:00', { grupo: 2 }],
+  ];
+
+  it.each(criterio)('%s: so o primeiro fica', async (_n, criar, hora, extra) => {
+    T.tabelas.units = [criar()];
+    const respostas = await Promise.all(['G1', 'G2'].map((ref) => reservar({ hora, pessoas: 3, ref, ...extra })));
+    expect(respostas.map((r) => r.corpo.errorCode)).toEqual([undefined, 'NO_AVAILABILITY']);
+    expect(activos().map((h) => h.external_ref)).toEqual(['G1']);
+    expect(T.tabelas.ota_reservation_holds.map((h) => h.status)).toEqual(['held', 'cancelled']);
+  });
+
+  it('os dois ficam quando ha lugar para ambos', async () => {
+    T.tabelas.units = [unidade({ uses_departures: false })];
+    const respostas = await Promise.all(['G1', 'G2'].map((ref) => reservar({ hora: '14:00', pessoas: 2, ref })));
+    expect(respostas.every((r) => r.corpo.data)).toBe(true);
+    expect(activos()).toHaveLength(2);
+  });
+
+  it('uma reserva directa gravada entretanto tambem conta', async () => {
+    T.tabelas.units = [unidade({ uses_departures: false })];
+    T.gancho = ({ tabela, accao }) => {
+      if (tabela === 'ota_reservation_holds' && accao === 'inserir') T.tabelas.reservations.push(reserva({ start_time: '14:00:00', guests: 2, source: 'public' }));
+      return null;
+    };
+    expect((await reservar({ hora: '14:00', pessoas: 3 })).corpo.errorCode).toBe('NO_AVAILABILITY');
+    expect(activos()).toHaveLength(0);
+  });
+
+  it('mudanca de quantidade numa actividade com saidas: a recontagem nao conta a reserva antiga', async () => {
+    T.tabelas.departures = [saida({ start_time: '14:00', capacity: 5 })];
+    T.tabelas.reservations = [reserva({ start_time: '14:00:00', guests: 3 })];
+    T.tabelas.ota_reservation_holds = [retido({ external_ref: 'G1', status: 'booked', reservation_id: 'r1' })];
+    expect((await reservar({ hora: '14:00', pessoas: 5 })).corpo.data).toBeDefined();
+    expect(activos()).toHaveLength(1);
+  });
+
+  it('se a recontagem falha, o retido e cancelado e o erro segue', async () => {
+    T.tabelas.units = [unidade({ uses_departures: false })];
+    T.erroLer = (tabela) => tabela === 'reservations' && T.tabelas.ota_reservation_holds.length > 0;
+    expect((await reservar({ hora: '14:00' })).lancou).toMatchObject({ message: 'falha em reservations' });
+    expect(novoRetido().status).toBe('cancelled');
+  });
+});
+
+describe('book repetido', () => {
+  const contarAvisos = () => [avisarNovaReserva, criarNotificacaoViajante].map((m) => m.mock.calls.length);
+  beforeEach(() => { T.tabelas.ota_reservation_holds = [retido({ id: 'h2', external_ref: 'G1', participants: 4 })]; });
+
+  it('em sequencia: a mesma resposta, uma so reserva e um so aviso', async () => {
+    const primeira = await confirmar();
+    expect(contarAvisos()).toEqual([1, 1]);
+    const segunda = await confirmar();
+    expect(segunda).toEqual(primeira);
+    expect(T.tabelas.reservations).toHaveLength(1);
+    expect(contarAvisos()).toEqual([1, 1]);
+  });
+
+  it.each([['com saidas', {}], ['sem saidas', { uses_departures: false }]])('em paralelo (%s): uma so reserva e um so aviso', async (_n, extra) => {
+    T.tabelas.units = [unidade(extra)];
+    const [a, b] = await Promise.all([confirmar(), confirmar()]);
+    expect(a.corpo.data).toBeDefined();
+    expect(b).toEqual(a);
+    expect(T.tabelas.reservations).toHaveLength(1);
+    expect(T.tabelas.reservations[0].ota_hold_id).toBe('h2');
+    expect(contarAvisos()).toEqual([1, 1]);
+  });
+
+  it('retido que ficou held depois da reserva: responde sucesso e corrige o retido', async () => {
+    T.gancho = ({ tabela, accao }) => (tabela === 'ota_reservation_holds' && accao === 'mudar' ? { message: 'ligacao perdida' } : null);
+    const primeira = await confirmar();
+    expect(linha('ota_reservation_holds', 'h2').status).toBe('held');
+    T.gancho = null;
+    linha('ota_reservation_holds', 'h2').expires_at = PASSADO; // a repeticao pode chegar depois do prazo
+    expect(await confirmar()).toEqual(primeira);
+    expect(linha('ota_reservation_holds', 'h2')).toMatchObject({ status: 'booked', reservation_id: primeira.corpo.data.bookingReference });
+    expect(T.tabelas.reservations).toHaveLength(1);
+    expect(contarAvisos()).toEqual([1, 1]);
+  });
+
+  it('reserva antiga sem ota_hold_id: encontra-a pelo retido', async () => {
+    T.tabelas.reservations = [reserva({ guests: 4 })];
+    Object.assign(linha('ota_reservation_holds', 'h2'), { status: 'booked', reservation_id: 'r1' });
+    const r = await confirmar();
+    expect(r.corpo.data.bookingReference).toBe('r1');
+    expect(r.corpo.data.tickets.map((t) => t.ticketCode)).toEqual([1, 2, 3, 4].map((n) => `SALDESK-r1-${n}`));
+    expect(T.escritas).toEqual([]);
+  });
+
+  it('com outra referencia, ou com a reserva ja cancelada, responde INVALID_RESERVATION', async () => {
+    await confirmar();
+    expect((await confirmar({ ref: 'G9' })).corpo.errorCode).toBe('INVALID_RESERVATION');
+    T.tabelas.reservations[0].status = 'cancelled';
+    expect((await confirmar()).corpo).toEqual({ errorCode: 'INVALID_RESERVATION', errorMessage: 'The specified reservation does not exist or is not in a valid state.' });
+    expect(T.tabelas.reservations).toHaveLength(1);
+  });
+
+  it('retido cancelado continua a responder INVALID_RESERVATION', async () => {
+    linha('ota_reservation_holds', 'h2').status = 'cancelled';
+    expect((await confirmar()).corpo.errorCode).toBe('INVALID_RESERVATION');
+    expect(T.tabelas.reservations).toHaveLength(0);
+  });
+
+  it('resposta do insert perdida: a reserva gravada vale, com os avisos', async () => {
+    T.gancho = ({ tabela, accao }) => (tabela === 'reservations' && accao === 'inserir' ? { perdida: { message: 'TypeError: fetch failed', code: '' } } : null);
+    const r = await confirmar();
+    expect(T.tabelas.reservations).toHaveLength(1);
+    expect(r.corpo.data.bookingReference).toBe(T.tabelas.reservations[0].id);
+    expect(linha('ota_reservation_holds', 'h2').status).toBe('booked');
+    expect(contarAvisos()).toEqual([1, 1]);
+  });
+
+  it('uma leitura falhada do retido ou da reserva nao passa por reserva invalida nem grava', async () => {
+    T.erroLer = 'ota_reservation_holds';
+    expect((await confirmar()).lancou).toMatchObject({ message: 'falha em ota_reservation_holds' });
+    T.erroLer = 'reservations';
+    expect((await confirmar()).lancou).toMatchObject({ message: 'falha em reservations' });
+    expect(T.escritas).toEqual([]);
+  });
+});
+
 describe('book', () => {
   it('grava a saida, o retido e check_out no proprio dia, mesmo com um retido antigo', async () => {
     T.tabelas.ota_reservation_holds = [retido({ id: 'h2', external_ref: 'G1', check_out: '2027-03-11', participants: 4 })];
@@ -596,6 +770,68 @@ describe('book', () => {
     it('uma reserva ja cancelada nunca e reactivada', async () => {
       linha('reservations', 'r1').status = 'cancelled';
       recusarNova({ code: 'P0001', message: 'DEPARTURE_FULL' });
+      expect((await confirmar()).corpo.errorCode).toBe('NO_AVAILABILITY');
+      expect(linha('reservations', 'r1').status).toBe('cancelled');
+    });
+
+    const semResposta = { message: 'TypeError: fetch failed', code: '' };
+    const activasAgora = () => T.tabelas.reservations.filter((r) => r.status === 'confirmed').map((r) => r.guests);
+
+    it('resposta do cancelamento perdida: a antiga volta', async () => {
+      let vezes = 0;
+      T.gancho = ({ tabela, accao }) => { if (tabela === 'reservations' && accao === 'mudar') { vezes += 1; if (vezes === 1) return { perdida: semResposta }; } return null; };
+      expect((await confirmar()).lancou).toBe(semResposta);
+      intacta();
+    });
+
+    it('resposta do insert perdida: fica a nova e a antiga nao volta', async () => {
+      T.gancho = ({ tabela, accao }) => (tabela === 'reservations' && accao === 'inserir' ? { perdida: semResposta } : null);
+      const r = await confirmar();
+      expect(activasAgora()).toEqual([4]);
+      expect(r.corpo.data.bookingReference).toBe(T.tabelas.reservations[1].id);
+      expect(linha('ota_reservation_holds', 'h1').status).toBe('cancelled');
+      expect(cancelarAtribuicoesDaReserva).toHaveBeenCalledTimes(1);
+      expect(avisarNovaReserva).toHaveBeenCalledTimes(1);
+    });
+
+    it('insert perdido e leitura falhada: nao repoe as cegas, regista e devolve o erro', async () => {
+      let inseriu = false;
+      T.gancho = ({ tabela, accao }) => { if (tabela === 'reservations' && accao === 'inserir') { inseriu = true; return semResposta; } return null; };
+      T.erroLer = (tabela) => inseriu && tabela === 'reservations';
+      expect((await confirmar()).lancou).toBe(semResposta);
+      expect(linha('reservations', 'r1').status).toBe('cancelled');
+      expect(erros.mock.calls.flat().join(' ')).toMatch(/h2.*r1.*mao/);
+    });
+
+    it('repetida em sequencia: a nova fica, sem a cancelar nem avisar outra vez', async () => {
+      const primeira = await confirmar();
+      expect(await confirmar()).toEqual(primeira);
+      expect(activasAgora()).toEqual([4]);
+      expect(avisarNovaReserva).toHaveBeenCalledTimes(1);
+      expect(aoCancelarReservaDoVendedor).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['pelo indice unico', null],
+      ['pela saida cheia', { code: 'P0001', message: 'DEPARTURE_FULL' }], // o gatilho corre antes do indice
+    ])('repetida em paralelo, a segunda recusada %s: uma so reserva activa', async (_n, recusa) => {
+      T.gancho = ({ tabela, accao }) => (recusa && tabela === 'reservations' && accao === 'inserir'
+        && T.tabelas.reservations.some((r) => r.ota_hold_id === 'h2') ? recusa : null);
+      const [a, b] = await Promise.all([confirmar(), confirmar()]);
+      expect(a.corpo.data).toBeDefined();
+      expect(b).toEqual(a);
+      expect(activasAgora()).toEqual([4]);
+      expect(linha('reservations', 'r1').status).toBe('cancelled');
+      expect(avisarNovaReserva).toHaveBeenCalledTimes(1);
+      expect(aoCancelarReservaDoVendedor).toHaveBeenCalledTimes(1);
+    });
+
+    it('a antiga cancelada por outro entretanto nao volta quando a nova e recusada', async () => {
+      T.gancho = ({ tabela, accao }) => {
+        if (tabela !== 'reservations') return null;
+        return accao === 'inserir' ? { code: 'P0001', message: 'DEPARTURE_FULL' } : null;
+      };
+      obterOuCriarCliente.mockImplementationOnce(async () => { linha('reservations', 'r1').status = 'cancelled'; return { id: 'cli1' }; });
       expect((await confirmar()).corpo.errorCode).toBe('NO_AVAILABILITY');
       expect(linha('reservations', 'r1').status).toBe('cancelled');
     });

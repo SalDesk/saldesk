@@ -49,6 +49,11 @@ async function obterOuCriarCliente(operatorId, { name, email, phone, country_cod
     .select()
     .single();
 
+  /* Outro pedido criou o mesmo cliente entre a procura e o insert (ex.: book repetido da GYG) */
+  if (error && error.code === '23505') {
+    const criado = await procurarClientePorEmail(operatorId, emailNorm);
+    if (criado) return criado;
+  }
   if (error) throw error;
   return data;
 }

@@ -27,6 +27,7 @@ jest.mock('../../services/pedidoAvaliacaoService', () => ({ enviarPedidosAutomat
 
 const { queryAvailability, createReservation, createBooking } = require('../../controllers/gygIntegratorController');
 const { expirarRetidosGyg } = require('../../services/cronService');
+const { avisarNovaReserva } = require('../../helpers/avisosReserva');
 
 jest.setTimeout(60000);
 
@@ -35,14 +36,14 @@ descrever('GYG com saidas (BD de testes)', () => {
   const criados = { users: [], operators: [] };
   const DATA = '2027-04-20';
 
-  async function novaActividade(sufixo, { slots, ...extra } = {}) {
+  async function novaActividade(sufixo, { slots, tipo = 'activity', ...extra } = {}) {
     const marca = `${sufixo}-${Date.now()}`;
     const email = `teste-gyg-${marca}@saldesk.test`;
     const { data: u, error: eu } = await db.auth.admin.createUser({ email, email_confirm: true });
     if (eu) throw eu;
     criados.users.push(u.user.id);
     const { data: op, error: eo } = await db.from('operators').insert({
-      user_id: u.user.id, name: `Teste GYG ${sufixo}`, slug: `teste-gyg-${marca}`, operator_type: 'activity', email,
+      user_id: u.user.id, name: `Teste GYG ${sufixo}`, slug: `teste-gyg-${marca}`, operator_type: tipo, email,
     }).select('id').single();
     if (eo) throw eo;
     criados.operators.push(op.id);
@@ -160,6 +161,61 @@ descrever('GYG com saidas (BD de testes)', () => {
     const respostas = await Promise.all(['a', 'b', 'c'].map((s) => reservar(un, 3, { ref: `${un.ref}-${s}` })));
     expect(respostas.filter((r) => r.data)).toHaveLength(1);
     expect(respostas.filter((r) => r.errorCode === 'NO_AVAILABILITY')).toHaveLength(2);
+  });
+
+  test.each([['com horarios', '09:00', {}], ['sem horarios', '00:00', { slots: [] }]])(
+    'sem saidas, %s: tres reserve ao mesmo tempo para os ultimos lugares, so um fica', async (nome, hora, extra) => {
+      const un = await novaActividade(nome.replace(' ', '-'), { uses_departures: false, ...extra });
+      const respostas = await Promise.all(['a', 'b', 'c'].map((s) => reservar(un, 3, { hora, ref: `${un.ref}-${s}` })));
+      expect(respostas.filter((r) => r.data)).toHaveLength(1);
+      const { data } = await db.from('ota_reservation_holds').select('status').eq('unit_id', un.id).eq('status', 'held');
+      expect(data).toHaveLength(1);
+    });
+
+  test.each([['com saidas', {}], ['sem saidas', { uses_departures: false }]])('book repetido em paralelo e em sequencia (%s): uma so reserva', async (nome, extra) => {
+    const un = await novaActividade(`repete-${nome.replace(' ', '-')}`, extra);
+    const r = await reservar(un, 2);
+    avisarNovaReserva.mockClear();
+    const respostas = await Promise.all([1, 2, 3].map(() => confirmar(un, r.data.reservationReference, 2)));
+    respostas.push(await confirmar(un, r.data.reservationReference, 2));
+    expect(respostas[0].data).toBeDefined();
+    respostas.forEach((x) => expect(x).toEqual(respostas[0]));
+    expect(await reservas(un)).toHaveLength(1);
+    expect(avisarNovaReserva).toHaveBeenCalledTimes(1);
+  });
+
+  test('mudar quantidade com o book repetido em paralelo: fica so a reserva nova', async () => {
+    const un = await novaActividade('repete-muda');
+    const antiga = await reservarEConfirmar(un, 3);
+    const r = await reservar(un, 4);
+    const respostas = await Promise.all([1, 2].map(() => confirmar(un, r.data.reservationReference, 4)));
+    expect(respostas[0].data).toBeDefined();
+    expect(respostas[1]).toEqual(respostas[0]);
+    const lista = await activas(un);
+    expect(lista).toHaveLength(1);
+    expect(lista[0]).toMatchObject({ guests: 4, id: respostas[0].data.bookingReference });
+    expect((await reservas(un)).find((x) => x.id === antiga).status).toBe('cancelled');
+  });
+
+  test('uma referencia que nao e um id responde INVALID_RESERVATION', async () => {
+    const un = await novaActividade('invalida');
+    expect((await confirmar(un, 'nao-existe', 1)).errorCode).toBe('INVALID_RESERVATION');
+  });
+
+  test('quarto reservado por cinco noites: todas ocupadas, e a noite nova guarda o dia seguinte', async () => {
+    const un = await novaActividade('quarto', { slots: [], uses_departures: false, tipo: 'hotel' });
+    const { error } = await db.from('reservations').insert({
+      operator_id: un.operator_id, unit_id: un.id, customer_name: 'Hospede', customer_email: 'hospede@saldesk.test',
+      check_in: '2027-04-16', check_out: '2027-04-21', guests: 1, total_price: 200, status: 'confirmed',
+    });
+    expect(error).toBeNull();
+    const { data } = await chamar(queryAvailability, {
+      query: { productId: un.produto, fromDateTime: '2027-04-15T00:00:00-01:00', toDateTime: '2027-04-21T23:59:59-01:00' },
+    });
+    expect(data.availabilities.map((a) => a.vacancies)).toEqual([4, 0, 0, 0, 0, 0, 4]);
+    expect((await reservar(un, 1, { hora: '00:00' })).errorCode).toBe('NO_AVAILABILITY'); // dia 20, ultima noite
+    const { data: retidos } = await db.from('ota_reservation_holds').select('id').eq('unit_id', un.id);
+    expect(retidos).toHaveLength(0);
   });
 
   test('saida fechada: anuncia 0, recusa o reserve, e o book responde NO_AVAILABILITY', async () => {
