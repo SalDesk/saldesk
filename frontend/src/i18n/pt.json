@@ -94,6 +94,7 @@
     "fallback": "Funcionalidade disponível num plano superior.",
     "features": {
       "colaboradores": "Gere a tua equipa, atribui trabalhos e acompanha o desempenho de cada colaborador.",
+      "rh": "Vê os pedidos de férias da equipa e os documentos e certificações quase a caducar.",
       "guias": "Cria perfis de guias, define disponibilidade e acompanha as suas avaliações e missões.",
       "financeiro": "Acede a relatórios financeiros detalhados, exportações e análise de receitas por tour.",
       "marketing": "Cria campanhas, agenda publicações e vê as estatísticas do teu marketing.",

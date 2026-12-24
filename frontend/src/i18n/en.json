@@ -94,6 +94,7 @@
     "fallback": "Feature available on a higher plan.",
     "features": {
       "colaboradores": "Manage your team, assign jobs and track how each staff member performs.",
+      "rh": "See staff leave requests, plus documents and certifications about to expire.",
       "guias": "Create guide profiles, set availability and track their reviews and assignments.",
       "financeiro": "Access detailed financial reports, exports and revenue analysis per tour.",
       "marketing": "Create campaigns, schedule posts and see your marketing stats.",

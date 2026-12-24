@@ -57,8 +57,8 @@ const NAV_ITEMS = [
   { to: '/analytics',     icon: Activity,      labelKey: 'nav.analytics', section: 'gestao', types: ALL, requiredPlan: 'business', feature: 'analytics' },
   { to: '/previsao',      icon: LineChart,     labelKey: 'nav.forecast',  section: 'gestao', types: ['activity'], requiredPlan: 'pro', feature: 'previsao' },
   { to: '/meteorologia',  icon: CloudSun,      labelKey: 'nav.weather',   section: 'gestao', types: ['activity'], requiredPlan: 'business', feature: 'meteorologia' },
-  { to: '/colaboradores', icon: UsersRound,    labelKey: 'nav.staff',     section: 'gestao', types: ALL, requiredPlan: 'business', feature: 'colaboradores' },
-  { to: '/rh',            icon: ClipboardList, labelKey: 'nav.hr',        section: 'gestao', types: ALL, requiredPlan: 'business', feature: 'colaboradores' },
+  { to: '/colaboradores', icon: UsersRound,    labelKey: 'nav.staff',     section: 'gestao', types: ALL },
+  { to: '/rh',            icon: ClipboardList, labelKey: 'nav.hr',        section: 'gestao', types: ALL, requiredPlan: 'business', feature: 'rh' },
 
   /* Crescimento */
   { to: '/marketing',   icon: Megaphone, labelKey: 'nav.marketing',      section: 'crescimento', types: ALL, requiredPlan: 'business', feature: 'marketing' },
