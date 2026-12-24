@@ -2,7 +2,8 @@ const { supabaseAdmin } = require('../config/supabase');
 const { estadoInicialReserva } = require('../helpers/politicaOperador');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { frontendBase } = require('../utils/urls');
-const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes, perdeuOLugar } = require('../helpers/bookingHelpers');
+const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes, perdeuOLugar, verificarLugarDia, normalizarHora } = require('../helpers/bookingHelpers');
+const { obterOuCriarSaida, saidasEmLote, erroDeLugar, pickupsDaActividade, resolverPickup, ERROS_PICKUP } = require('../helpers/saidas');
 const { obterOuCriarCliente, procurarClientePorEmail } = require('../helpers/customerHelper');
 const chatSessao = require('../helpers/chatPublicoSessao');
 const { enviarEmail } = require('../helpers/emailHelper');
@@ -181,7 +182,8 @@ async function verificarDisponibilidadePublica(req, res, next) {
 
     const co = effectiveCheckOut || effectiveCheckIn;
     /* Actividades: a mesma regra do calendario da pagina (diasLivresDoMes) -- com horarios ha
-       vagas enquanto algum horario tiver lugar; sem horarios, uma reserva por dia. Dias passados
+       vagas enquanto algum horario tiver lugar; sem horarios, enquanto a soma de pessoas do dia
+       nao chegar a capacidade (uma reserva privada ocupa o dia inteiro). Dias passados
        nunca estao livres. Os outros tipos mantem a regra das datas (e contam os retidos da GYG). */
     let disponivel;
     if (operator.operator_type === 'activity') {
@@ -305,6 +307,71 @@ async function getAvailabilityMonth(req, res, next) {
   }
 }
 
+/* Data e hora opcionais das leituras de pickup e da cotacao. A hora so conta em actividades com
+   horarios e tem de ser um deles. Devolve { date, startTime } ou { erro } (corpo do 400). */
+function lerDataEHora(query, meta) {
+  const date = query.date || null;
+  if (date !== null && !dataValida(date)) {
+    return { erro: { error: 'Data inválida', message_en: 'Invalid date', code: 'INVALID_DATES' } };
+  }
+  const slots = Array.isArray(meta.time_slots) ? meta.time_slots : [];
+  if (!query.time || !slots.length) return { date, startTime: null };
+  const slot = slots.find((s) => normalizarHora(s.time) === normalizarHora(query.time));
+  if (!slot) {
+    return { erro: { error: 'Horário inválido para esta actividade', message_en: 'Invalid time for this activity', code: 'INVALID_TIME_SLOT' } };
+  }
+  return { date, startTime: slot.time };
+}
+
+/* ─── Locais de recolha de uma actividade ───
+   GET /:slug/units/:unitId/pickups?date=&time=&mode=&lang=
+   So leitura: nunca cria a saida. remaining so tem valor quando a quota se aplica mesmo
+   (actividade com saidas, em modo quota, com data e hora escolhidas). ─── */
+async function getPickups(req, res, next) {
+  try {
+    const { slug, unitId } = req.params;
+    const { data: operator } = await supabaseAdmin
+      .from('operators')
+      .select('id, operator_type')
+      .eq('slug', slug)
+      .eq('onboarding_complete', true)
+      .maybeSingle();
+    if (!operator || operator.operator_type !== 'activity') {
+      return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
+    }
+    const { data: unit } = await supabaseAdmin
+      .from('units')
+      .select('id, description, uses_departures')
+      .eq('id', unitId)
+      .eq('operator_id', operator.id)
+      .eq('status', 'active')
+      .maybeSingle();
+    if (!unit) {
+      return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
+    }
+
+    const { date, startTime, erro } = lerDataEHora(req.query, parseUnitMeta(unit));
+    if (erro) return res.status(400).json(erro);
+
+    const comSaida = !!(unit.uses_departures && date && startTime);
+    let saida = null;
+    if (comSaida) {
+      const diaSeguinte = new Date(Date.parse(`${date}T00:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const saidas = await saidasEmLote(supabaseAdmin, unit.id, date, diaSeguinte);
+      saida = (saidas[date] || {})[normalizarHora(startTime)] || null;
+    }
+    const pontos = await pickupsDaActividade(supabaseAdmin, unit.id, {
+      saida, startTime, lang: req.query.lang === 'en' ? 'en' : 'pt',
+    });
+    const priceBasis = req.query.mode === 'private' ? 'vehicle' : 'person';
+    return res.json({
+      data: pontos.map((p) => ({ ...p, remaining: comSaida ? p.remaining : null, price_basis: priceBasis })),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 /* ─── Disponibilidade de mesa (restaurante) — devolve a lista real de mesas
    livres (nome, zona, capacidade, fotos); o cliente escolhe a mesa exacta
    a partir daqui, validada de novo (contra corrida) em criarReserva ─── */
@@ -385,13 +452,20 @@ async function validarItensPedido(operatorId, items) {
   return { cleanItems, dishMap, totalPrice };
 }
 
+/* Apaga uma reserva acabada de gravar que nao pode ficar (perdeu o lugar, ou falhou a verificacao) */
+async function desfazerReserva(id, operatorId) {
+  const { error } = await supabaseAdmin.from('reservations').delete().eq('id', id).eq('operator_id', operatorId);
+  if (error) console.error('[Reserva] Falha ao desfazer a reserva', id, error.message);
+}
+
 async function criarReserva(req, res, next) {
   try {
     const { unit_id, customer_name, customer_email, customer_phone,
             customer_country, check_in, check_out, guests, notes,
             party_size, tour_time, reservation_time, zone_preference,
             voucher_code, ref_code, referred_by, items, driver_included, booking_mode, whatsapp_opt_in,
-            payment_method, adults, children, option_id, vehicles, guide_language } = req.body;
+            payment_method, adults, children, option_id, vehicles, guide_language,
+            pickup_point_id } = req.body;
 
     // check_out é opcional — activities/restaurants podem enviar só check_in (data do serviço)
     const effectiveCheckOut = check_out || check_in;
@@ -494,6 +568,7 @@ async function criarReserva(req, res, next) {
     let isGroupBooking = false;
     let precoAct = null;
     let metaActividade = {};
+    let pickup = null; // colunas pickup_* da reserva, calculadas no servidor (resolverPickup)
 
     /* Duplicados (duplo clique, voltar atras, rede lenta): a mesma reserva ja feita nos ultimos
        30 minutos devolve-se em vez de criar outra. Os lugares retidos do mesmo cliente ainda por
@@ -514,6 +589,7 @@ async function criarReserva(req, res, next) {
         customerName: customer_name,
         driverIncluded: isRentacar && !!driver_included,
         opcao: nomeOpcao(precoAct),
+        pickupPointId: pickup && pickup.pickup_point_id,
         temPedido: isRestaurant && Array.isArray(items) && items.length > 0,
       });
       excluirRetidos = recentes.retidosProprios.map((r) => r.id);
@@ -630,6 +706,17 @@ async function criarReserva(req, res, next) {
         if (temOpcoes) isGroupBooking = precoAct.mode === 'private';
       }
 
+      /* Local de recolha (so actividades): obrigatorio quando ha locais e nao ha ponto de encontro.
+         Em privado o preco e por viatura (uma, se a opcao nao for por veiculo). */
+      const escolherPickup = async (startTime) => {
+        if (!isActivity) return null;
+        const escolha = await resolverPickup(supabaseAdmin, unitRow, unitMeta, {
+          pickupPointId: pickup_point_id, startTime, pessoas: partyEfectivo, privado: isGroupBooking, viaturas: precoAct.vehicles,
+        });
+        pickup = escolha.pickup;
+        return escolha.error ? { ...ERROS_PICKUP[escolha.error.code], code: escolha.error.code } : null;
+      };
+
       if (activitySlots.length > 0) {
         const slotEscolhido = activitySlots.find((s) => String(s.time).slice(0, 5) === String(tour_time || '').slice(0, 5));
         if (!slotEscolhido) {
@@ -640,14 +727,22 @@ async function criarReserva(req, res, next) {
         if (slotJaComecou(check_in, slotEscolhido.time)) {
           return res.status(409).json({ error: 'Este horário já começou', code: 'UNAVAILABLE' });
         }
+        const erroPickup = await escolherPickup(slotEscolhido.time);
+        if (erroPickup) return res.status(400).json(erroPickup);
         await procurarDuplicados(slotEscolhido.time);
         verificarLugar = async () => (
           await verificarDisponibilidadeSlot(supabaseAdmin, unit_id, check_in, slotEscolhido.time, Number(partyEfectivo), Number(slotEscolhido.capacity) || 0, naoContam(), isGroupBooking)
             ? null : { error: 'Sem vagas neste horário', code: 'UNAVAILABLE' });
       } else {
+        capacidadeSlot = isActivity ? Number(unitRow.capacity) || 0 : 0;
+        const erroPickup = await escolherPickup(null);
+        if (erroPickup) return res.status(400).json(erroPickup);
         await procurarDuplicados(null);
+        /* Actividade sem horarios: varias reservas no mesmo dia ate a capacidade */
         verificarLugar = async () => (
-          await verificarDisponibilidade(supabaseAdmin, unit_id, check_in, effectiveCheckOut, naoContam(), { comHolds: true })
+          await (isActivity
+            ? verificarLugarDia(supabaseAdmin, unitRow, check_in, Number(partyEfectivo), isGroupBooking, naoContam())
+            : verificarDisponibilidade(supabaseAdmin, unit_id, check_in, effectiveCheckOut, naoContam(), { comHolds: true }))
             ? null : { error: 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
       }
       const semLugar = await verificarLugar();
@@ -706,7 +801,8 @@ async function criarReserva(req, res, next) {
     if (desconto.error) {
       return res.status(400).json({ error: desconto.error.message_pt, message_en: desconto.error.message_en, code: 'INVALID_VOUCHER' });
     }
-    const finalTotal = desconto.total;
+    /* O pickup soma-se depois da oferta ou do voucher, que nao o descontam */
+    const finalTotal = pickup ? Math.round((desconto.total + pickup.pickup_total) * 100) / 100 : desconto.total;
     const voucherId = desconto.voucherId;
 
     /* A mesma reserva sem cartao e com o mesmo total: devolve-se, sem inserir nem avisar.
@@ -783,6 +879,14 @@ async function criarReserva(req, res, next) {
        (e o uso do voucher) so acontecem quando o pagamento for confirmado. */
     const adiar = eMetodoCartao(payment_method) && finalTotal > 0;
 
+    /* Saida (actividade + dia + hora): so se cria agora, quando a reserva vai mesmo ser gravada.
+       Com ela, os lugares e a quota do pickup sao verificados pelo gatilho da BD (migracao 085). */
+    let departureId = null;
+    if (isActivity && unit.uses_departures && activitySlotTime) {
+      const saida = await obterOuCriarSaida(supabaseAdmin, unit, metaActividade, check_in, activitySlotTime);
+      departureId = saida ? saida.id : null;
+    }
+
     // Os lugares retidos antigos do mesmo cliente dao lugar a esta reserva (ja nao contaram nas vagas)
     if (recentes.retidosProprios.length) {
       const { error: errSubstituir } = await supabaseAdmin
@@ -820,10 +924,9 @@ async function criarReserva(req, res, next) {
            essa constraint é exclusiva (uma so reserva por intervalo), o que
            está certo para uma mesa mas errado para um slot de tour com
            capacidade partilhada. A verificacao de capacidade do slot ja foi
-           feita acima (verificarDisponibilidadeSlot); nao ha protecao extra
-           ao nivel da BD para actividades, mesmo perfil de risco de corrida
-           que ja existia antes disto (verificarDisponibilidade tambem nunca
-           teve rede de seguranca na BD). */
+           feita acima (verificarDisponibilidadeSlot); a corrida pelo ultimo
+           lugar fica com o gatilho da BD quando ha saida (departure_id) e
+           com perdeuOLugar, depois do insert, nas restantes. */
         duration_minutes: isRestaurant ? DEFAULT_SEATING_MINUTES : null,
         driver_included: isRentacar ? !!driver_included && chauffeurPrice > 0 : false,
         chauffeur_price: chauffeurPrice,
@@ -833,6 +936,8 @@ async function criarReserva(req, res, next) {
         whatsapp_opt_in_source: whatsapp_opt_in === true ? 'form' : null,
         whatsapp_opt_in_at: whatsapp_opt_in === true ? new Date().toISOString() : null,
         voucher_id: voucherId,
+        ...(departureId ? { departure_id: departureId } : {}),
+        ...(pickup || {}),
         ...(adiar ? { payment_method, hold_expires_at: fimDaRetencao() } : {}),
       })
       .select()
@@ -846,18 +951,33 @@ async function criarReserva(req, res, next) {
       if (error.code === '23P01') {
         return res.status(409).json({ error: isRestaurant ? 'Sem mesas disponíveis para esta data/hora' : 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
       }
+      /* Saida cheia ou fechada, ou pickup sem lugares (gatilho da 085) */
+      const semLugar = erroDeLugar(error);
+      if (semLugar) {
+        const { status, ...corpo } = semLugar;
+        return res.status(status).json(corpo);
+      }
       throw error;
     }
 
-    /* Actividades (lugares partilhados, sem restricao na BD): duas reservas ao mesmo tempo podem
+    /* Actividades sem saida (lugares partilhados, sem restricao na BD): duas reservas ao mesmo tempo podem
        passar a verificacao de vagas. Ja gravada, esta confirma que ficou com o lugar; se outra
-       gravada antes o ocupou, e desfeita (ainda sem avisos, uso de voucher nem pagamento). */
-    if (!isRestaurant && !isEstadia
-      && await perdeuOLugar(supabaseAdmin, data, { slotTime: activitySlotTime, capacidade: capacidadeSlot })) {
-      await supabaseAdmin.from('reservations').delete().eq('id', data.id);
-      return res.status(409).json(activitySlotTime
-        ? { error: 'Sem vagas neste horário', message_en: 'No places left at this time', code: 'UNAVAILABLE' }
-        : { error: 'Unidade indisponível nas datas seleccionadas', message_en: 'Not available on the selected dates', code: 'UNAVAILABLE' });
+       gravada antes o ocupou, e desfeita (ainda sem avisos, uso de voucher nem pagamento).
+       Se a propria verificacao falhar, tambem: nunca fica uma reserva que o cliente nao sabe que tem. */
+    if (!isRestaurant && !isEstadia && !departureId) {
+      let perdeu;
+      try {
+        perdeu = await perdeuOLugar(supabaseAdmin, data, { slotTime: activitySlotTime, capacidade: capacidadeSlot });
+      } catch (errVerificar) {
+        await desfazerReserva(data.id, operator.id);
+        throw errVerificar;
+      }
+      if (perdeu) {
+        await desfazerReserva(data.id, operator.id);
+        return res.status(409).json(activitySlotTime
+          ? { error: 'Sem vagas neste horário', message_en: 'No places left at this time', code: 'UNAVAILABLE' }
+          : { error: 'Unidade indisponível nas datas seleccionadas', message_en: 'Not available on the selected dates', code: 'UNAVAILABLE' });
+      }
     }
 
     if (voucherId && !adiar) {
@@ -1573,9 +1693,10 @@ async function verifyGuestChat(req, res, next) {
 }
 
 /* ─── Cotacao de actividade (mesmo calculo que criarReserva) ───
-   GET /:slug/units/:unitId/quote?adults=&children=&mode=&voucher=&option=&vehicles=&glang=&date=
+   GET /:slug/units/:unitId/quote?adults=&children=&mode=&voucher=&option=&vehicles=&glang=&date=&time=&pickup=
    O valor mostrado na pagina tem de ser igual ao cobrado: usa precoActividade e
-   escolhe entre a oferta (so com date) e o voucher por escolherDesconto, como criarReserva. */
+   escolhe entre a oferta (so com date) e o voucher por escolherDesconto, como criarReserva. O pickup
+   soma-se depois do desconto. So leitura: nunca cria a saida. */
 async function cotarActividade(req, res, next) {
   try {
     const { slug, unitId } = req.params;
@@ -1591,7 +1712,6 @@ async function cotarActividade(req, res, next) {
     const optionId = texto(req.query.option);
     const vehicles = texto(req.query.vehicles);
     const guideLanguage = texto(req.query.glang);
-    const date = texto(req.query.date);
 
     const { data: operator } = await supabaseAdmin
       .from('operators')
@@ -1613,6 +1733,8 @@ async function cotarActividade(req, res, next) {
     }
 
     const meta = parseUnitMeta(unit);
+    const { date, startTime, erro } = lerDataEHora(req.query, meta);
+    if (erro) return res.status(400).json(erro);
     // Com opcoes o modo vem da opcao: o pedido privado sem tabela privada nao se recusa
     const temOpcoes = opcoesDaActividade(meta).length > 0;
     if (!temOpcoes && mode === 'private' && !temPrecoPrivadoConfigurado(meta)) {
@@ -1629,12 +1751,26 @@ async function cotarActividade(req, res, next) {
 
     // A oferta so se aplica com uma data escolhida
     const desconto = await escolherDesconto({
-      operatorId: operator.id, unitId: unit.id, meta, total: preco.total, date: date || null, voucherCode,
+      operatorId: operator.id, unitId: unit.id, meta, total: preco.total, date, voucherCode,
     });
-    const lines = desconto.line ? [...preco.lines, desconto.line] : preco.lines;
+    const lines = desconto.line ? [...preco.lines, desconto.line] : [...preco.lines];
+
+    const pessoas = adults + children;
+    const privado = preco.mode === 'private';
+    const { pickup, error: erroPickup } = await resolverPickup(supabaseAdmin, unit, meta, {
+      pickupPointId: texto(req.query.pickup), startTime, pessoas, privado, viaturas: preco.vehicles,
+    });
+    const comPickup = (valor) => (pickup ? Math.round((valor + pickup.pickup_total) * 100) / 100 : valor);
+    if (pickup) {
+      lines.push({ type: 'pickup', description: pickup.pickup_name, quantity: privado ? preco.vehicles || 1 : pessoas, total: pickup.pickup_total });
+    }
+    const mensagens = erroPickup && ERROS_PICKUP[erroPickup.code];
+    const error = desconto.error
+      || (mensagens ? { code: erroPickup.code, message_pt: mensagens.error, message_en: mensagens.message_en } : null);
 
     return res.json({ data: {
-      lines, total: desconto.total, before: desconto.before, error: desconto.error, voucher_ignored: desconto.voucherIgnored,
+      lines, total: comPickup(desconto.total), before: desconto.before === null ? null : comPickup(desconto.before),
+      error, voucher_ignored: desconto.voucherIgnored,
       voucher_error: desconto.voucherError || null,
     } });
   } catch (err) { next(err); }
@@ -2330,6 +2466,7 @@ module.exports = {
   verificarDisponibilidadePublica,
   getSlotAvailability,
   getAvailabilityMonth,
+  getPickups,
   verificarDisponibilidadeRestaurantePublica,
   criarReserva,
   discover,

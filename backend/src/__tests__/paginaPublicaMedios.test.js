@@ -169,7 +169,7 @@ describe('corrida pelo ultimo lugar', () => {
     );
     expect(r.status).toBe(409);
     expect(r.corpo).toMatchObject({ code: 'UNAVAILABLE', error: 'Sem vagas neste horário' });
-    expect(estado.apagadas).toEqual([{ tabela: 'reservations', id: 'r1' }]);
+    expect(estado.apagadas).toEqual([{ tabela: 'reservations', id: 'r1', operator_id: 'op1' }]);
     expect(notificacaoOperadorEmail).not.toHaveBeenCalled();
   });
 

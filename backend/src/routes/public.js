@@ -6,6 +6,7 @@ const {
   verificarDisponibilidadePublica,
   getSlotAvailability,
   getAvailabilityMonth,
+  getPickups,
   cotarActividade,
   cotarEstadia,
   verificarDisponibilidadeRestaurantePublica,
@@ -78,6 +79,7 @@ router.get('/:slug/units/:unitId/reviews', getUnitReviews);
    como as outras leituras -- ver server.js */
 router.get('/:slug/units/:unitId/slot-availability', getSlotAvailability);
 router.get('/:slug/units/:unitId/availability-month', getAvailabilityMonth);
+router.get('/:slug/units/:unitId/pickups', getPickups);
 router.get('/:slug/units/:unitId/quote', cotarActividade);
 router.get('/:slug/units/:unitId/quote-stay', cotarEstadia);
 router.post('/:slug/units/:unitId/reviews/:reviewId/helpful', publicLimiter, marcarReviewUtil);

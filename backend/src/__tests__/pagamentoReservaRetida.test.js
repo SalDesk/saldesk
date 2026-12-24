@@ -183,6 +183,13 @@ describe('prepararPagamento', () => {
     expect(reserva().status).toBe('cancelled');
   });
 
+  test.each(['DEPARTURE_FULL', 'DEPARTURE_CLOSED', 'PICKUP_FULL'])('reposicao recusada pelo gatilho da saida (%s): HOLD_EXPIRED', async (message) => {
+    Object.assign(reserva(), { status: 'cancelled', cancel_reason: 'payment_not_completed' });
+    mockBD.falharUpdate = () => ({ code: 'P0001', message });
+    expect(await prepararPagamento(supabaseAdmin, 'r1', AGORA)).toEqual({ ok: false, code: 'HOLD_EXPIRED' });
+    expect(reserva().status).toBe('cancelled');
+  });
+
   test('substituida por uma reserva mais recente: HOLD_EXPIRED', async () => {
     Object.assign(reserva(), { status: 'cancelled', cancel_reason: 'replaced' });
     expect(await prepararPagamento(supabaseAdmin, 'r1', AGORA)).toEqual({ ok: false, code: 'HOLD_EXPIRED' });

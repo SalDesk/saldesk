@@ -5,6 +5,7 @@ const {
   parseUnitMeta, hojeEHoraCaboVerde, slotJaComecou, normalizarHora,
 } = require('./bookingHelpers');
 const { padraoEmail, mesmoEmail } = require('./emailPadrao');
+const { erroDeLugar } = require('./saidas');
 const { criarAviso, textoAviso } = require('./textosAvisos');
 
 const MINUTOS_RETENCAO = 30;
@@ -134,8 +135,8 @@ const opcaoDaLinha = (r) => {
      total tambem for igual (o chamador compara depois de calcular o preco e o voucher);
    - igualCartao: a mesma reserva com cartao e lugar ainda retido -- renova-se o prazo.
    "A mesma" inclui o nome do cliente (o mesmo email pode reservar para outras pessoas), o
-   motorista e a opcao da actividade (nova.opcao, o nome da opcao); um pedido com
-   pre-pedido nunca e repetido. */
+   motorista, a opcao da actividade (nova.opcao, o nome da opcao) e o local de recolha;
+   um pedido com pre-pedido nunca e repetido. */
 function classificarRecentes(recentes, nova, agora = new Date()) {
   const linhas = recentes || [];
   const retidosProprios = linhas.filter((r) => retencaoActiva(r, agora)
@@ -148,6 +149,7 @@ function classificarRecentes(recentes, nova, agora = new Date()) {
     && nomeNormal(r.customer_name) === nomeNormal(nova.customerName)
     && !!r.driver_included === !!nova.driverIncluded
     && opcaoDaLinha(r) === opcaoNormal(nova.opcao)
+    && (r.pickup_point_id || null) === (nova.pickupPointId || null)
     && metodoDaLinha(r) === (nova.metodo || null);
   return {
     igualSemCartao: linhas.find((r) => igual(r) && metodoDaLinha(r) === null),
@@ -206,8 +208,8 @@ async function decidirPagamento(supabase, reservationId, agora, podeRepetir) {
       .select('id')
       .maybeSingle();
     if (errRepor) {
-      // 23P01: a restricao de exclusao da BD diz que o lugar ja e de outra reserva.
-      if (errRepor.code === '23P01') return { ok: false, code: 'HOLD_EXPIRED' };
+      // 23P01 (restricao de exclusao) ou erro da saida (cheia, fechada, quota do pickup): sem lugar.
+      if (errRepor.code === '23P01' || erroDeLugar(errRepor)) return { ok: false, code: 'HOLD_EXPIRED' };
       throw errRepor;
     }
     return reposta ? { ok: true } : { ok: false, code: 'HOLD_EXPIRED' };

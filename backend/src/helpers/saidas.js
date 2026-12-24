@@ -12,6 +12,12 @@ const ERROS_LUGAR = {
   CAPACITY_BELOW_BOOKED: { error: 'A capacidade não pode ficar abaixo dos lugares já reservados.', message_en: 'Capacity cannot go below the places already booked.' },
 };
 
+// Codigos de erro de resolverPickup, com o texto para o cliente
+const ERROS_PICKUP = {
+  PICKUP_REQUIRED: { error: 'Escolha um local de recolha.', message_en: 'Please choose a pickup point.' },
+  INVALID_PICKUP: { error: 'Este local de recolha não está disponível nesta actividade.', message_en: 'This pickup point is not available for this activity.' },
+};
+
 function arredondar(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
@@ -127,6 +133,7 @@ async function pickupsDaActividade(supabase, unitId, { saida, startTime, lang } 
   });
 }
 
+// Sem startTime (actividade sem horarios) nao ha hora de recolha: pickup_time fica null.
 async function resolverPickup(supabase, unit, meta, { pickupPointId, saida, startTime, pessoas, privado, viaturas } = {}) {
   const { data, error } = await supabase.from('unit_pickups')
     .select('pickup_point_id, minutes_before, price, quota, '
@@ -147,7 +154,7 @@ async function resolverPickup(supabase, unit, meta, { pickupPointId, saida, star
     pickup: {
       pickup_point_id: escolhido.pickup_point_id,
       pickup_name: escolhido.pickup_points.name_pt,
-      pickup_time: horaRecolha(startTime, escolhido.minutes_before),
+      pickup_time: startTime ? horaRecolha(startTime, escolhido.minutes_before) : null,
       pickup_price,
       pickup_total: precoPickup(escolhido, { pessoas, privado, viaturas }),
     },
@@ -156,5 +163,5 @@ async function resolverPickup(supabase, unit, meta, { pickupPointId, saida, star
 
 module.exports = {
   horaRecolha, precoPickup, capacidadeEfectiva, saidasEmLote, obterOuCriarSaida,
-  erroDeLugar, pickupsDaActividade, resolverPickup,
+  erroDeLugar, pickupsDaActividade, resolverPickup, ERROS_PICKUP,
 };

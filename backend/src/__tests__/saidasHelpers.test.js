@@ -1,4 +1,4 @@
-const { horaRecolha, precoPickup, capacidadeEfectiva, erroDeLugar } = require('../helpers/saidas');
+const { horaRecolha, precoPickup, capacidadeEfectiva, erroDeLugar, resolverPickup } = require('../helpers/saidas');
 
 describe('saidas: funcoes puras', () => {
   test('horaRecolha subtrai minutos e da a volta a meia-noite', () => {
@@ -28,5 +28,24 @@ describe('saidas: funcoes puras', () => {
     expect(erroDeLugar({ message: 'CAPACITY_BELOW_BOOKED' }).code).toBe('CAPACITY_BELOW_BOOKED');
     expect(erroDeLugar({ message: 'x' })).toBeNull();
     expect(erroDeLugar(null)).toBeNull();
+  });
+});
+
+describe('resolverPickup', () => {
+  function bd(linhas) {
+    const b = { select: () => b, eq: () => b, then: (ok, ko) => Promise.resolve({ data: linhas, error: null }).then(ok, ko) };
+    return { from: () => b };
+  }
+  const LINHA = { pickup_point_id: 'p1', minutes_before: 30, price: '5.00', quota: null, pickup_points: { name_pt: 'Hotel A', active: true } };
+  const unit = { id: 'u1', operator_id: 'op1' };
+
+  test('sem hora de inicio a hora de recolha fica a null', async () => {
+    const { pickup } = await resolverPickup(bd([LINHA]), unit, {}, { pickupPointId: 'p1', pessoas: 2 });
+    expect(pickup).toEqual({ pickup_point_id: 'p1', pickup_name: 'Hotel A', pickup_time: null, pickup_price: 5, pickup_total: 10 });
+  });
+
+  test('com hora de inicio subtrai os minutos', async () => {
+    const { pickup } = await resolverPickup(bd([LINHA]), unit, {}, { pickupPointId: 'p1', startTime: '09:00', pessoas: 2 });
+    expect(pickup.pickup_time).toBe('08:30');
   });
 });
