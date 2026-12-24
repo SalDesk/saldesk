@@ -8,6 +8,7 @@ jest.mock('../helpers/bookingHelpers', () => ({
   verificarDisponibilidadeSlot: jest.fn(() => Promise.resolve(true)),
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),
   verificarDisponibilidadeMesa: jest.fn(() => Promise.resolve(true)),
+  verificarLugarDia: jest.fn(() => Promise.resolve(true)),
 }));
 jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(), actualizarStatsCheckout: jest.fn() }));
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn(() => Promise.resolve()) }));
@@ -58,7 +59,7 @@ jest.mock('../config/supabase', () => {
 });
 
 const { actualizar, orcamentoEdicao, enviarVoucher } = require('../controllers/reservationsController');
-const { verificarDisponibilidadeSlot, verificarDisponibilidade, verificarDisponibilidadeMesa } = require('../helpers/bookingHelpers');
+const { verificarDisponibilidadeSlot, verificarDisponibilidade, verificarDisponibilidadeMesa, verificarLugarDia } = require('../helpers/bookingHelpers');
 const { enviarEmail } = require('../helpers/emailHelper');
 const { confirmacaoClienteEmail } = require('../helpers/emailTemplates');
 
@@ -105,6 +106,7 @@ beforeEach(() => {
   verificarDisponibilidadeSlot.mockResolvedValue(true);
   verificarDisponibilidade.mockResolvedValue(true);
   verificarDisponibilidadeMesa.mockResolvedValue(true);
+  verificarLugarDia.mockResolvedValue(true);
 });
 
 describe('editar pessoas e data: lugares como na criacao', () => {
@@ -170,10 +172,11 @@ describe('editar pessoas e data: lugares como na criacao', () => {
     expect(corpo.code).toBe('INVALID_TIME_SLOT');
   });
 
-  it('passeio sem horarios usa a regra do dia, sem contar a propria reserva', async () => {
+  it('passeio sem horarios usa a capacidade do dia, sem contar a propria reserva', async () => {
     mockEstado.reserva.unit_id = 'livre';
     await chamar(actualizar, { check_in: '2026-12-23' });
-    expect(verificarDisponibilidade).toHaveBeenCalledWith(expect.anything(), 'livre', '2026-12-23', '2026-12-23', 'r1', { comHolds: true });
+    expect(verificarLugarDia).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'livre' }), '2026-12-23', 2, false, 'r1');
+    expect(verificarDisponibilidade).not.toHaveBeenCalled();
   });
 
   it('so notas ou contacto: nao verifica lugares nem mexe no preco', async () => {

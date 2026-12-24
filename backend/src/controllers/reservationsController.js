@@ -1,6 +1,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { cancelarPorReserva: cancelarMensagensDaReserva } = require('../messaging/outbox');
-const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, normalizarHora, hojeEHoraCaboVerde, diaBloqueado } = require('../helpers/bookingHelpers');
+const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, normalizarHora, hojeEHoraCaboVerde, diaBloqueado, verificarLugarDia, perdeuOLugar } = require('../helpers/bookingHelpers');
+const { obterOuCriarSaida, resolverPickup, basePickup, precoPickup, horaRecolha, erroDeLugar, ERROS_PICKUP } = require('../helpers/saidas');
 const { opcoesDaActividade, opcaoEscolhida, opcaoMaisBarata, linhasNotasOpcao } = require('../helpers/opcoesActividade');
 const { obterOuCriarCliente, actualizarStatsCheckout } = require('../helpers/customerHelper');
 const { enviarEmail } = require('../helpers/emailHelper');
@@ -92,13 +93,19 @@ async function listar(req, res, next) {
   }
 }
 
+/* Apaga uma reserva acabada de gravar que nao pode ficar (perdeu o lugar, ou falhou a verificacao) */
+async function desfazerReserva(operatorId, id) {
+  const { error } = await supabaseAdmin.from('reservations').delete().eq('id', id).eq('operator_id', operatorId);
+  if (error) throw error;
+}
+
 async function criar(req, res, next) {
   try {
     const { unit_id, customer_name, customer_email, customer_phone, customer_country,
             check_in, check_out, guests, notes, notes_internal, notes_guest,
             total_amount, source, payment_method, payment_status, fleet_id,
             start_time, duration_minutes, driver_included, booking_mode, whatsapp_opt_in,
-            option_id, vehicles } = req.body;
+            option_id, vehicles, pickup_point_id } = req.body;
 
     if (!unit_id || !customer_name || !customer_email || !check_in || !check_out) {
       return res.status(400).json({ error: 'Campos obrigatórios em falta', code: 'MISSING_FIELDS' });
@@ -132,6 +139,7 @@ async function criar(req, res, next) {
        detectar conflito. Staff continua a escolher a mesa directamente. */
     const isRestaurant = unit.operators?.operator_type === 'restaurant';
     const isRentacar   = unit.operators?.operator_type === 'rentacar';
+    const isActivity   = unit.operators?.operator_type === 'activity';
     if (isRestaurant && !start_time) {
       return res.status(400).json({ error: 'Hora da reserva é obrigatória', code: 'MISSING_FIELDS' });
     }
@@ -170,6 +178,7 @@ async function criar(req, res, next) {
     }
 
     let activitySlotTime = null;
+    let capacidadeLugar = Number(unit.capacity) || 0; // a do horario, quando ha horarios
     let disponivel;
     if (isRestaurant) {
       disponivel = await verificarDisponibilidadeMesa(supabaseAdmin, unit_id, check_in, start_time, finalDuration);
@@ -179,7 +188,11 @@ async function criar(req, res, next) {
         return res.status(400).json({ error: 'Horário inválido para esta actividade', code: 'INVALID_TIME_SLOT' });
       }
       activitySlotTime = slotEscolhido.time;
-      disponivel = await verificarDisponibilidadeSlot(supabaseAdmin, unit_id, check_in, slotEscolhido.time, Number(guests || 1), Number(slotEscolhido.capacity) || 0, null, isGroupBooking);
+      capacidadeLugar = Number(slotEscolhido.capacity) || 0;
+      disponivel = await verificarDisponibilidadeSlot(supabaseAdmin, unit_id, check_in, slotEscolhido.time, Number(guests || 1), capacidadeLugar, null, isGroupBooking);
+    } else if (isActivity) {
+      /* Actividade sem horarios: varias reservas no mesmo dia ate a capacidade */
+      disponivel = await verificarLugarDia(supabaseAdmin, unit, check_in, Number(numPessoas), isGroupBooking);
     } else {
       disponivel = await verificarDisponibilidade(supabaseAdmin, unit_id, check_in, check_out, null, { comHolds: true });
     }
@@ -217,7 +230,25 @@ async function criar(req, res, next) {
       }
     }
 
-    const finalPrice = (total_amount !== undefined && total_amount !== null) ? Number(total_amount) : total;
+    /* Local de recolha (so actividades). No painel nunca e obrigatorio: so se recusa um local que a
+       actividade nao tem. O preco e por pessoa ou por viatura (basePickup). */
+    let pickup = null;
+    if (isActivity && pickup_point_id) {
+      const base = precoOpcao || { mode: isGroupBooking ? 'private' : 'per_person', vehicles: null };
+      const escolha = await resolverPickup(supabaseAdmin, unit, unitMetaCriar, {
+        pickupPointId: pickup_point_id, startTime: activitySlotTime, pessoas: Number(numPessoas),
+        privado: basePickup(base) === 'vehicle', viaturas: base.vehicles,
+      });
+      if (escolha.error) {
+        return res.status(400).json({ ...ERROS_PICKUP[escolha.error.code], code: escolha.error.code });
+      }
+      pickup = escolha.pickup;
+      total = arred2(total + pickup.pickup_total);
+    }
+
+    /* So o dono da conta pode escrever outro total (final, ja com a recolha). O de um colaborador
+       e sempre o do servidor. */
+    const finalPrice = (req.operator && total_amount !== undefined && total_amount !== null) ? Number(total_amount) : total;
     const finalSource = source || 'admin';
     // Opcao e veiculos escritos pelo servidor, a seguir as notas do operador (mesmo formato da reserva publica)
     const finalNotes = [notes, ...linhasNotasOpcao(precoOpcao)].filter(Boolean).join(' | ') || null;
@@ -233,6 +264,13 @@ async function criar(req, res, next) {
       phone: customer_phone,
       country_code: customer_country
     });
+
+    /* Saida (actividade + dia + hora): so se cria agora, quando a reserva vai mesmo ser gravada.
+       Com ela, os lugares e a quota da recolha sao verificados pelo gatilho da BD (migracao 085). */
+    let departureId = null;
+    if (isActivity && unit.uses_departures && activitySlotTime) {
+      departureId = (await obterOuCriarSaida(supabaseAdmin, unit, unitMetaCriar, check_in, activitySlotTime)).id;
+    }
 
     const { data, error } = await supabaseAdmin
       .from('reservations')
@@ -264,6 +302,8 @@ async function criar(req, res, next) {
         whatsapp_opt_in: whatsapp_opt_in === true,
         whatsapp_opt_in_source: whatsapp_opt_in === true ? 'operator' : null,
         whatsapp_opt_in_at: whatsapp_opt_in === true ? new Date().toISOString() : null,
+        ...(departureId ? { departure_id: departureId } : {}),
+        ...(pickup || {}),
       })
       .select('*, units(name, unit_type), fleet(name, capacity)')
       .single();
@@ -276,7 +316,31 @@ async function criar(req, res, next) {
       if (error.code === '23P01') {
         return res.status(409).json({ error: isRestaurant ? 'Mesa indisponível nesse horário' : 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
       }
+      /* Saida cheia ou fechada, ou recolha sem lugares (gatilho da 085) */
+      const semLugar = erroDeLugar(error);
+      if (semLugar) {
+        const { status, ...corpo } = semLugar;
+        return res.status(status).json(corpo);
+      }
       throw error;
+    }
+
+    /* Actividade sem saida (lugares partilhados, sem restricao na BD): duas reservas ao mesmo tempo
+       podem passar a verificacao. Ja gravada, esta confirma que ficou com o lugar; senao e desfeita
+       antes da comissao, dos avisos e dos emails. */
+    if (isActivity && !departureId) {
+      let perdeu;
+      try {
+        perdeu = await perdeuOLugar(supabaseAdmin, data, { slotTime: activitySlotTime, capacidade: capacidadeLugar });
+      } catch (errVerificar) {
+        await desfazerReserva(getOperatorId(req), data.id)
+          .catch((e) => console.error('[Reserva] Falha ao desfazer a reserva', data.id, e.message));
+        throw errVerificar;
+      }
+      if (perdeu) {
+        await desfazerReserva(getOperatorId(req), data.id);
+        return res.status(409).json({ error: activitySlotTime ? 'Sem vagas neste horário' : 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
+      }
     }
 
     // Comissao automatica se quem criou a reserva for um vendedor com % definida
@@ -321,7 +385,6 @@ async function criar(req, res, next) {
        para outros tipos de operador ou quando o campo nao foi preenchido. */
     let guestMeta = {};
     try { guestMeta = JSON.parse(notes_guest || '{}'); } catch { /* texto livre antigo, ignora */ }
-    const isActivity = unit.operators?.operator_type === 'activity';
     const pickupLocation = (isActivity && guestMeta.hotel)
       ? `${guestMeta.hotel}${guestMeta.room ? ` — Quarto/Apto ${guestMeta.room}` : ''}`
       : undefined;
@@ -410,7 +473,9 @@ async function obter(req, res, next) {
    e recalculado com o mesmo motor (decisao do dono 2026-12-14). Mantem o preco: reservas de
    parceiro e OTA (preco do canal), com voucher (o desconto nao fica guardado) e actividades com
    opcoes (a opcao escolhida nao fica guardada). Antes editar nao verificava lugares (overbooking),
-   reagendar passeios usava a regra de hotel e arrastar no Calendario ignorava a unidade. */
+   reagendar passeios usava a regra de hotel e arrastar no Calendario ignorava a unidade.
+   Saidas e recolha: uma mudanca de data, hora ou servico (ou mais pessoas) liga a reserva a saida
+   certa; o local de recolha nao se escolhe aqui, so acompanha as pessoas, a hora e o servico. */
 const FONTES_PRECO_DO_CANAL = ['partner', 'viator', 'getyourguide', 'booking_com', 'airbnb', 'conect'];
 const ESTADOS_QUE_OCUPAM = ['pending', 'confirmed', 'checked_in'];
 const arred2 = (n) => Math.round(n * 100) / 100;
@@ -421,13 +486,29 @@ function somarDiasData(d, n) {
   x.setUTCDate(x.getUTCDate() + n);
   return x.toISOString().slice(0, 10);
 }
+const SEM_PICKUP = { pickup_point_id: null, pickup_name: null, pickup_time: null, pickup_price: null, pickup_total: null };
 const falha = (status, error, code) => ({ falha: { status, corpo: { error, code } } });
 
+/* Hora de recolha depois de mudar a hora do servico: os minutos que a reserva ja tinha; sem eles
+   (reserva que nao tinha hora) os do local nesta actividade. */
+async function novaHoraRecolha(actual, unit, meta, hora) {
+  if (!hora) return null;
+  if (actual.start_time && actual.pickup_time) {
+    const min = (t) => { const [h, m] = normalizarHora(t).split(':').map(Number); return h * 60 + m; };
+    return horaRecolha(hora, (min(actual.start_time) - min(actual.pickup_time) + 1440) % 1440);
+  }
+  if (!actual.pickup_point_id) return null;
+  const { pickup } = await resolverPickup(supabaseAdmin, unit, meta, { pickupPointId: actual.pickup_point_id, startTime: hora });
+  return pickup ? pickup.pickup_time : null;
+}
+
+/* So le: a saida nova vai em `saida` (argumentos de obterOuCriarSaida) para quem grava a criar.
+   A pre-visualizacao do preco usa este mesmo plano. */
 async function planearEdicao(operatorId, id, body) {
   const { check_in, check_out, guests, start_time, unit_id } = body;
   const { data: actual, error: errActual } = await supabaseAdmin
     .from('reservations')
-    .select('id, unit_id, source, status, check_in, check_out, guests, start_time, duration_minutes, is_group_booking, total_price, amount_paid, payment_status, voucher_id, driver_included')
+    .select('id, unit_id, source, status, check_in, check_out, guests, start_time, duration_minutes, is_group_booking, total_price, amount_paid, payment_status, voucher_id, driver_included, departure_id, pickup_point_id, pickup_name, pickup_time, pickup_price')
     .eq('id', id)
     .eq('operator_id', operatorId)
     .single();
@@ -485,6 +566,7 @@ async function planearEdicao(operatorId, id, body) {
   }
   const meta = parseUnitMeta(unit);
   const isRestaurant = unit.operators?.operator_type === 'restaurant';
+  const isActivity = unit.operators?.operator_type === 'activity';
   const slots = !isRestaurant && Array.isArray(meta.time_slots) ? meta.time_slots : [];
   const updates = {};
 
@@ -501,16 +583,21 @@ async function planearEdicao(operatorId, id, body) {
   }
   if (isRestaurant && !horaPedida) return falha(400, 'Hora da reserva é obrigatória', 'MISSING_FIELDS');
 
-  /* O que obriga a verificar lugares: num horario, as pessoas contam; numa mesa, a hora; nos
-     dias/noites exclusivos (hotel, rent-a-car, passeio sem horarios), so datas e unidade */
+  /* O que obriga a verificar lugares: num horario ou num dia de passeio, outro lugar (dia, hora,
+     servico) ou mais pessoas -- baixar ou manter no mesmo lugar nunca e recusado, como no gatilho
+     da 085; numa mesa, a hora; nas noites/dias exclusivos (hotel, rent-a-car), so datas e unidade */
+  const mudouLugar = novoCheckIn !== actual.check_in || mudouUnidade || (mudouHora && !!slot);
+  const maisPessoas = novasPessoas > Number(actual.guests);
+  const ocupa = ESTADOS_QUE_OCUPAM.includes(actual.status);
+  const diaPartilhado = isActivity && slots.length === 0;
   const precisaVerificar = isRestaurant
     ? (mudouData || mudouUnidade || mudouHora)
-    : slot
-      ? (mudouData || mudouUnidade || mudouHora || mudouPessoas)
+    : slot || diaPartilhado
+      ? (mudouLugar || maisPessoas)
       : (mudouData || mudouUnidade);
 
   /* Uma reserva cancelada/terminada nao ocupa lugares: muda sem verificar */
-  if (ESTADOS_QUE_OCUPAM.includes(actual.status) && precisaVerificar) {
+  if (ocupa && precisaVerificar) {
     let disponivel;
     if (isRestaurant) {
       disponivel = await verificarDisponibilidadeMesa(supabaseAdmin, novaUnidade, novoCheckIn, horaPedida, Number(actual.duration_minutes) || DEFAULT_SEATING_MINUTES, id);
@@ -518,6 +605,8 @@ async function planearEdicao(operatorId, id, body) {
       disponivel = await verificarDisponibilidadeSlot(supabaseAdmin, novaUnidade, novoCheckIn, normalizarHora(String(slot.time)), novasPessoas, Number(slot.capacity) || 0, id, actual.is_group_booking === true);
     } else if (horaLegada) {
       disponivel = !(await diaBloqueado(supabaseAdmin, novaUnidade, novoCheckIn));
+    } else if (diaPartilhado) {
+      disponivel = await verificarLugarDia(supabaseAdmin, unit, novoCheckIn, novasPessoas, actual.is_group_booking === true, id);
     } else {
       disponivel = await verificarDisponibilidade(supabaseAdmin, novaUnidade, novoCheckIn, novoCheckOut, id, { comHolds: true });
     }
@@ -531,12 +620,51 @@ async function planearEdicao(operatorId, id, body) {
   if (mudouUnidade) updates.unit_id = novaUnidade;
   if (mudouHora && (isRestaurant || slot)) updates.start_time = isRestaurant ? horaPedida : normalizarHora(String(slot.time));
 
+  /* Saida: com outro dia, hora ou servico passa a nova; uma reserva ainda sem saida ganha-a tambem
+     ao aumentar as pessoas (ao baixar fica como esta). Hora antiga, servico sem saidas ou estado que
+     nao ocupa lugar: sem saida. O gatilho nao ve mudancas de data ou hora, por isso o departure_id
+     antigo nunca pode ficar. */
+  let saida = null;
+  if (mudouLugar || maisPessoas) {
+    if (isActivity && unit.uses_departures && slot && ocupa) {
+      if (mudouLugar || !actual.departure_id) saida = { unit, meta, date: novoCheckIn, time: slot.time };
+    } else if (actual.departure_id && (mudouLugar || !unit.uses_departures)) {
+      updates.departure_id = null;
+    }
+  }
+
+  /* Recolha: ao mudar de servico so fica se o novo tiver o mesmo local. O preco e o total dela so
+     mudam com o total da reserva (mais abaixo): ate la fazem parte do total ja combinado. */
+  const porViatura = basePickup({ mode: actual.is_group_booking ? 'private' : 'per_person' }) === 'vehicle';
+  const horaFinal = updates.start_time || normalizarHora(actual.start_time);
+  let pickupNovo = null; // preco e total da recolha se o preco for refeito
+  if (mudouUnidade && (actual.pickup_point_id || actual.pickup_name)) {
+    const { pickup } = actual.pickup_point_id
+      ? await resolverPickup(supabaseAdmin, unit, meta, {
+        pickupPointId: actual.pickup_point_id, startTime: horaFinal, pessoas: novasPessoas, privado: porViatura,
+      })
+      : { pickup: null };
+    if (pickup) {
+      updates.pickup_name = pickup.pickup_name;
+      updates.pickup_time = pickup.pickup_time;
+      pickupNovo = { pickup_price: pickup.pickup_price, pickup_total: pickup.pickup_total };
+    } else {
+      Object.assign(updates, SEM_PICKUP);
+      preco.pickup_removido = true;
+    }
+  } else if (actual.pickup_name) {
+    if (updates.start_time) updates.pickup_time = await novaHoraRecolha(actual, unit, meta, updates.start_time);
+    if (actual.pickup_price !== null && actual.pickup_price !== undefined) {
+      pickupNovo = { pickup_total: precoPickup({ price: actual.pickup_price }, { pessoas: novasPessoas, privado: porViatura }) };
+    }
+  }
+
   /* Preco: muda com pessoas ou unidade, e com as datas so quando ha noites/dias a contar (num
      passeio de um dia a data nao muda o preco). Mesas nao tem preco. */
   const diaUnico = novoCheckOut === novoCheckIn;
   if ((mudouPessoas || mudouUnidade || (mudouData && !diaUnico)) && !isRestaurant) {
     if (FONTES_PRECO_DO_CANAL.includes(actual.source)) preco.motivo = 'source';
-    else if (!ESTADOS_QUE_OCUPAM.includes(actual.status)) preco.motivo = 'status';
+    else if (!ocupa) preco.motivo = 'status';
     /* A pagina publica cobra criancas, ofertas e idioma, que nao ficam guardados: nao se refaz */
     else if (actual.source === 'public' && diaUnico) preco.motivo = 'public';
     else if (actual.voucher_id) preco.motivo = 'voucher';
@@ -561,6 +689,10 @@ async function planearEdicao(operatorId, id, body) {
         total += motorista;
       }
       if (!semPreco && Number.isFinite(Number(total))) {
+        if (pickupNovo) {
+          Object.assign(updates, pickupNovo);
+          total += pickupNovo.pickup_total;
+        }
         preco.novo = arred2(Number(total));
         preco.recalculado = true;
         updates.total_price = preco.novo;
@@ -578,7 +710,7 @@ async function planearEdicao(operatorId, id, body) {
       }
     }
   }
-  return { updates, preco };
+  return { updates, preco, saida };
 }
 
 /* A comissao do vendedor e uma percentagem do preco: se o preco da reserva muda, a comissao ainda
@@ -656,6 +788,11 @@ async function actualizar(req, res, next) {
       }
     }
 
+    if (plano.saida) {
+      const { unit, meta, date, time } = plano.saida;
+      updates.departure_id = (await obterOuCriarSaida(supabaseAdmin, unit, meta, date, time)).id;
+    }
+
     const { data, error } = await supabaseAdmin
       .from('reservations')
       .update(updates)
@@ -667,6 +804,12 @@ async function actualizar(req, res, next) {
     if (error) {
       if (error.code === '23P01') {
         return res.status(409).json({ error: 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
+      }
+      /* Saida cheia ou fechada, ou recolha sem lugares (gatilho da 085) */
+      const semLugar = erroDeLugar(error);
+      if (semLugar) {
+        const { status, ...corpo } = semLugar;
+        return res.status(status).json(corpo);
       }
       throw error;
     }
