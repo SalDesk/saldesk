@@ -4,7 +4,7 @@ const { enviarEmail } = require('../helpers/emailHelper');
 const { staffInviteEmail } = require('../helpers/emailTemplates');
 const { emailJaRegistado } = require('../helpers/erroContaExistente');
 const {
-  NOTA_AUSENCIA, erro, dataValida, fotoValida, FOTO_INVALIDA, camposColaborador, limiteAtingido, temHistorico,
+  NOTA_AUSENCIA, erro, dataValida, fotoValida, FOTO_INVALIDA, camposColaborador, cargoForaDoPlano, limiteAtingido, temHistorico,
   contaSoDeColaborador, staffPertenceAoOperador,
 } = require('../helpers/colaborador');
 
@@ -43,6 +43,8 @@ async function criar(req, res, next) {
   try {
     const { campos, falha } = await camposColaborador(req.body, req.operator.id, { criar: true });
     if (falha) return responder(res, falha);
+    const foraDoPlano = cargoForaDoPlano(req.operator, campos.role);
+    if (foraDoPlano) return responder(res, foraDoPlano);
     const limite = await limiteAtingido(req.operator);
     if (limite) return responder(res, limite);
     delete campos.status; // um colaborador novo entra sempre activo
@@ -58,7 +60,7 @@ async function criar(req, res, next) {
 async function actualizar(req, res, next) {
   try {
     const { data: actual, error: erroLer } = await supabaseAdmin
-      .from('staff').select('id, email, status, user_id').eq('id', req.params.id).eq('operator_id', req.operator.id).maybeSingle();
+      .from('staff').select('id, email, role, status, user_id').eq('id', req.params.id).eq('operator_id', req.operator.id).maybeSingle();
     if (erroLer) throw erroLer;
     if (!actual) return res.status(404).json({ error: 'Não encontrado', code: 'NOT_FOUND' });
 
@@ -74,7 +76,14 @@ async function actualizar(req, res, next) {
       }
       delete campos.email;
     }
-    if (campos.status === 'active' && actual.status !== 'active') {
+    /* Passar a vendedor ou reactivar um vendedor; quem ja o era pode continuar a ser editado */
+    const cargo = campos.role ?? actual.role;
+    const reactiva = campos.status === 'active' && actual.status !== 'active';
+    if (cargo !== actual.role || reactiva) {
+      const foraDoPlano = cargoForaDoPlano(req.operator, cargo);
+      if (foraDoPlano) return responder(res, foraDoPlano);
+    }
+    if (reactiva) {
       const limite = await limiteAtingido(req.operator);
       if (limite) return responder(res, limite);
     }

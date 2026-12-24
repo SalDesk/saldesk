@@ -13,6 +13,7 @@
   "customers": { "title": "Kunden", "name": "Name", "email": "E-Mail", "phone": "Telefon", "nationality": "Nationalität", "visits": "Besuche", "totalSpent": "Gesamtausgaben", "firstVisit": "Erster Besuch", "lastVisit": "Letzter Besuch", "notes": "Notizen", "tags": "Tags" },
   "errors": { "generic": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.", "network": "Verbindungsfehler. Überprüfen Sie Ihre Internetverbindung.", "unauthorized": "Sitzung abgelaufen. Bitte melden Sie sich erneut an.", "notFound": "Nicht gefunden.", "validation": "Bitte überprüfen Sie die Felder und versuchen Sie es erneut.", "code": {
       "STAFF_LIMIT": "Der Starter-Plan erlaubt bis zu 2 aktive Mitarbeitende.",
+      "SELLER_PLAN": "Die Funktion Strandverkäufer ist in den Tarifen Pro und Business enthalten.",
       "STAFF_EMAIL_LOCKED": "Diese Person hat bereits ein Zugangskonto mit der aktuellen E-Mail, daher kann die E-Mail nicht geändert werden.",
       "STAFF_HAS_HISTORY": "Für diese Person sind Einsätze, Gehälter, Provisionen oder Verkäufe erfasst. Um den Verlauf zu behalten, bearbeiten Sie das Profil und setzen Sie den Status auf inaktiv.",
       "STAFF_INACTIVE": "Diese Person ist inaktiv.",
@@ -600,6 +601,7 @@
       "namePlaceholder": "Vor- und Nachname",
       "role": "Funktion",
       "previousRole": "{{role}} (frühere Funktion)",
+      "roleHigherPlans": "{{role}} (Tarife Pro und Business)",
       "status": "Status",
       "phone": "Telefon",
       "email": "E-Mail",

@@ -35,7 +35,7 @@ export default function Staff() {
   const lang = useLingua();
   const { operator } = useAuthStore();
   const ROLES = ROLES_BY_TYPE[operator?.operator_type] || ROLES_DEFAULT;
-  const { plan } = usePlan();
+  const { plan, canAccess } = usePlan();
 
   const [tab, setTab]               = useState('staff');
   const [staffList, setStaffList]   = useState([]);
@@ -253,6 +253,7 @@ export default function Staff() {
             loading={formLoading}
             error={formError}
             roles={ROLES}
+            semVendedor={!canAccess('vendedor')}
           />
         )}
       </Modal>
