@@ -823,6 +823,7 @@
     "validation": "Please check the fields and try again.",
     "code": {
       "STAFF_LIMIT": "The Starter plan allows up to 2 active staff members.",
+      "SELLER_PLAN": "The Beach Seller role is included in the Pro and Business plans.",
       "STAFF_EMAIL_LOCKED": "This staff member already has an access account with the current email, so the email cannot be changed.",
       "STAFF_HAS_HISTORY": "This staff member has jobs, salaries, commissions or sales on record. To keep that history, edit the profile and set the status to inactive.",
       "STAFF_INACTIVE": "This staff member is inactive.",
@@ -1882,6 +1883,7 @@
       "namePlaceholder": "First and last name",
       "role": "Role",
       "previousRole": "{{role}} (previous role)",
+      "roleHigherPlans": "{{role}} (Pro and Business plans)",
       "status": "Status",
       "phone": "Phone",
       "email": "Email",

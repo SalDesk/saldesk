@@ -154,6 +154,28 @@ describe('criar e editar', () => {
     const r = await chamar(s.actualizar, { op: { ...OP, plan: 'starter' }, params: { id: 'a3' }, body: { status: 'active' } });
     expect(codigo(r)).toBe('403 STAFF_LIMIT');
   });
+  it('vendedor de praia: recusado no Starter, aceite no Pro e no Business', async () => {
+    mockBd.staff = mockBd.staff.filter((x) => x.id === 'b1');
+    const vendedor = { role: ' Vendedor de Praia ' };
+    expect(codigo(await novo(vendedor, { ...OP, plan: 'starter' }))).toBe('403 SELLER_PLAN');
+    expect((await novo({ role: 'Guia' }, { ...OP, plan: 'starter' })).statusCode).toBe(201);
+    expect((await novo(vendedor, { ...OP, plan: 'pro' })).statusCode).toBe(201);
+    expect((await novo(vendedor, { ...OP, plan: 'business' })).statusCode).toBe(201);
+  });
+  it('vendedor de praia no Starter: nem por mudanca de cargo nem por reactivacao', async () => {
+    const op = { ...OP, plan: 'starter' };
+    const editar = (id, body) => chamar(s.actualizar, { op, params: { id }, body });
+    expect(codigo(await editar('a1', { role: 'Vendedor de Praia' }))).toBe('403 SELLER_PLAN');
+    expect(mockBd.staff.find((x) => x.id === 'a1').role).not.toBe('Vendedor de Praia');
+
+    /* quem ja era vendedor (conta que desceu de plano) continua editavel e pode mudar de cargo */
+    mockBd.staff = mockBd.staff.filter((x) => x.id === 'a1');
+    Object.assign(mockBd.staff[0], { role: 'Vendedor de Praia', status: 'active' });
+    expect((await editar('a1', { role: 'Vendedor de Praia', phone: '9' })).statusCode).toBe(200);
+    expect((await editar('a1', { status: 'inactive' })).statusCode).toBe(200);
+    expect(codigo(await editar('a1', { status: 'active' }))).toBe('403 SELLER_PLAN');
+    expect((await editar('a1', { status: 'active', role: 'Guia' })).statusCode).toBe(200);
+  });
   it('editar com data vazia grava null (antes dava "Nao encontrado")', async () => {
     const r = await chamar(s.actualizar, { params: { id: 'a1' }, body: { hire_date: '', name: ' Ana B ' } });
     expect(r.body.data).toMatchObject({ hire_date: null, name: 'Ana B' });

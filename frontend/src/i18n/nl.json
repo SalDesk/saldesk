@@ -13,6 +13,7 @@
   "customers": { "title": "Klanten", "name": "Naam", "email": "E-mail", "phone": "Telefoon", "nationality": "Nationaliteit", "visits": "Bezoeken", "totalSpent": "Totaal uitgegeven", "firstVisit": "Eerste bezoek", "lastVisit": "Laatste bezoek", "notes": "Notities", "tags": "Tags" },
   "errors": { "generic": "Er is een fout opgetreden. Probeer het opnieuw.", "network": "Verbindingsfout. Controleer uw internetverbinding.", "unauthorized": "Sessie verlopen. Meld u opnieuw aan.", "notFound": "Niet gevonden.", "validation": "Controleer de velden en probeer het opnieuw.", "code": {
       "STAFF_LIMIT": "Het Starter-abonnement staat maximaal 2 actieve medewerkers toe.",
+      "SELLER_PLAN": "De functie strandverkoper zit in de abonnementen Pro en Business.",
       "STAFF_EMAIL_LOCKED": "Deze medewerker heeft al een toegangsaccount met het huidige e-mailadres, dus het e-mailadres kan niet worden gewijzigd.",
       "STAFF_HAS_HISTORY": "Deze medewerker heeft geregistreerde opdrachten, salarissen, commissies of verkopen. Bewerk het profiel en zet de status op inactief om die geschiedenis te behouden.",
       "STAFF_INACTIVE": "Deze medewerker is inactief.",
@@ -600,6 +601,7 @@
       "namePlaceholder": "Voor- en achternaam",
       "role": "Functie",
       "previousRole": "{{role}} (vorige functie)",
+      "roleHigherPlans": "{{role}} (Pro en Business)",
       "status": "Status",
       "phone": "Telefoon",
       "email": "E-mail",
