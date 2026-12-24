@@ -140,6 +140,9 @@ async function criar(req, res, next) {
     const isRestaurant = unit.operators?.operator_type === 'restaurant';
     const isRentacar   = unit.operators?.operator_type === 'rentacar';
     const isActivity   = unit.operators?.operator_type === 'activity';
+    /* Uma actividade e de um so dia, seja qual for o check_out enviado: com noites, o preco passava
+       a ser por dia em vez de por pessoa. */
+    const checkOut = isActivity ? check_in : check_out;
     if (isRestaurant && !start_time) {
       return res.status(400).json({ error: 'Hora da reserva é obrigatória', code: 'MISSING_FIELDS' });
     }
@@ -194,7 +197,7 @@ async function criar(req, res, next) {
       /* Actividade sem horarios: varias reservas no mesmo dia ate a capacidade */
       disponivel = await verificarLugarDia(supabaseAdmin, unit, check_in, Number(numPessoas), isGroupBooking);
     } else {
-      disponivel = await verificarDisponibilidade(supabaseAdmin, unit_id, check_in, check_out, null, { comHolds: true });
+      disponivel = await verificarDisponibilidade(supabaseAdmin, unit_id, check_in, checkOut, null, { comHolds: true });
     }
     if (!disponivel) {
       return res.status(409).json({ error: isRestaurant ? 'Mesa indisponível nesse horário' : activitySlots.length ? 'Sem vagas neste horário' : 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
@@ -207,13 +210,18 @@ async function criar(req, res, next) {
     // quem cria a reserva).
     let dias = 0;
     let total;
-    if (precoOpcao) {
-      total = precoOpcao.total;
-    } else if (isGroupBooking || check_out === check_in) {
-      // Operadores nao sao recusados (error ignorado): so o total partilhado.
-      total = precoActividade(unit, unitMetaCriar, { adults: numPessoas, children: 0, mode: isGroupBooking ? 'private' : 'per_person', semSuplemento: true }).total;
+    if (precoOpcao || isGroupBooking || checkOut === check_in) {
+      const precoAct = precoOpcao
+        || precoActividade(unit, unitMetaCriar, { adults: numPessoas, children: 0, mode: isGroupBooking ? 'private' : 'per_person', semSuplemento: true });
+      /* O dono nunca e recusado pelo preco (pode escrever o total). Um colaborador nao pode: sem
+         preco valido a reserva dele ficava confirmada a 0. */
+      if (req.staff && isActivity && precoAct.error) {
+        const { code, message_pt, message_en } = precoAct.error;
+        return res.status(400).json({ error: message_pt, message_en, code });
+      }
+      total = precoAct.total;
     } else {
-      const calc = calcularPreco(unit, check_in, check_out);
+      const calc = calcularPreco(unit, check_in, checkOut);
       total = calc.total;
       dias = calc.dias;
     }
@@ -283,7 +291,7 @@ async function criar(req, res, next) {
         customer_phone: customer_phone || null,
         customer_country: customer_country || null,
         check_in,
-        check_out,
+        check_out: checkOut,
         guests: guests || 1,
         total_price: finalPrice,
         status: 'confirmed',
@@ -395,7 +403,7 @@ async function criar(req, res, next) {
       customerName: customer_name,
       tourName: unit.name,
       checkIn: check_in,
-      checkOut: check_out,
+      checkOut,
       guests: guests || 1,
       total: finalPrice,
       currency,
@@ -417,7 +425,7 @@ async function criar(req, res, next) {
         operatorName: operatorData.name,
         tourName: unit.name,
         checkIn: check_in,
-        checkOut: check_out,
+        checkOut,
         guests: guests || 1,
         total: finalPrice,
         currency,
@@ -659,21 +667,22 @@ async function planearEdicao(operatorId, id, body) {
     }
   }
 
-  /* Preco: muda com pessoas ou unidade, e com as datas so quando ha noites/dias a contar (num
-     passeio de um dia a data nao muda o preco). Mesas nao tem preco. */
-  const diaUnico = novoCheckOut === novoCheckIn;
-  if ((mudouPessoas || mudouUnidade || (mudouData && !diaUnico)) && !isRestaurant) {
+  /* Preco: muda com pessoas ou unidade, e com as datas so quando ha noites/dias a contar. Uma
+     actividade cobra-se sempre por pessoa ou grupo, mesmo numa reserva antiga ou da GYG gravada
+     com mais de um dia: a data nao muda o preco. Mesas nao tem preco. */
+  const semNoites = isActivity || novoCheckOut === novoCheckIn;
+  if ((mudouPessoas || mudouUnidade || (mudouData && !semNoites)) && !isRestaurant) {
     if (FONTES_PRECO_DO_CANAL.includes(actual.source)) preco.motivo = 'source';
     else if (!ocupa) preco.motivo = 'status';
     /* A pagina publica cobra criancas, ofertas e idioma, que nao ficam guardados: nao se refaz */
-    else if (actual.source === 'public' && diaUnico) preco.motivo = 'public';
+    else if (actual.source === 'public' && semNoites) preco.motivo = 'public';
     else if (actual.voucher_id) preco.motivo = 'voucher';
     else if (opcoesDaActividade(meta).length > 0) preco.motivo = 'options';
     else {
       let total;
       let dias = 0;
       let semPreco = false;
-      if (actual.is_group_booking || diaUnico) {
+      if (actual.is_group_booking || semNoites) {
         const calc = precoActividade(unit, meta, { adults: novasPessoas, children: 0, mode: actual.is_group_booking ? 'private' : 'per_person', semSuplemento: true });
         /* Grupo privado sem escalao para este numero de pessoas: o motor da 0, mantem-se o preco */
         semPreco = calc.error?.code === 'NO_PRICE_FOR_GROUP';

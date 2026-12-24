@@ -105,6 +105,7 @@ jest.mock('../config/supabase', () => {
 
 const { criar, actualizar, orcamentoEdicao } = require('../controllers/reservationsController');
 const { enviarEmail } = require('../helpers/emailHelper');
+const { obterOuCriarCliente } = require('../helpers/customerHelper');
 const { confirmacaoClienteEmail, notificacaoOperadorEmail } = require('../helpers/emailTemplates');
 
 const DIA = '2027-03-10';
@@ -195,6 +196,51 @@ describe('criar: preco', () => {
   it('o total enviado pelo dono ja inclui a recolha', async () => {
     await reservar({ total_amount: 100, pickup_point_id: 'A' });
     expect(bd().reservations[0]).toMatchObject({ total_price: 100, pickup_price: 5, pickup_total: 10 });
+  });
+});
+
+describe('criar: o vendedor nao fica com um preco errado', () => {
+  const MAIOR = { time_slots: [{ time: '09:00', capacity: 20 }], price_tiers: [{ pax_min: 1, pax_max: 4, price: 150 }] };
+
+  it.each([
+    ['grupo privado sem escalao', 'NO_PRICE_FOR_GROUP', { guests: 6, booking_mode: 'private' }, 0],
+    ['mais pessoas do que a lotacao', 'CAPACITY_EXCEEDED', { guests: 12 }, 480],
+  ])('%s: o vendedor recebe 400 e nada e gravado; o dono continua a poder', async (_n, codigo, corpo, totalDono) => {
+    bd().units = [unidade(MAIOR)];
+    expect(await reservar(corpo, VENDEDOR)).toMatchObject({ status: 400, corpo: { code: codigo, error: expect.any(String), message_en: expect.any(String) } });
+    expect(obterOuCriarCliente).not.toHaveBeenCalled();
+    expect(bd().departures).toHaveLength(0);
+    expect(bd().reservations).toHaveLength(0);
+    semAvisos();
+
+    expect((await reservar(corpo)).status).toBe(201);
+    expect(bd().reservations[0].total_price).toBe(totalDono);
+    bd().reservations = [];
+    await reservar({ ...corpo, total_amount: 300 });
+    expect(bd().reservations[0].total_price).toBe(300);
+  });
+
+  it('opcao com mais pessoas do que a lotacao: o vendedor tambem e recusado', async () => {
+    bd().units = [unidade({ ...MAIOR, options: [{ id: 'o1', name_pt: 'Lugar', type: 'per_person', price: 30 }] })];
+    expect(await reservar({ guests: 12, option_id: 'o1' }, VENDEDOR)).toMatchObject({ status: 400, corpo: { code: 'CAPACITY_EXCEEDED' } });
+    expect(bd().reservations).toHaveLength(0);
+  });
+
+  it.each([['vendedor', VENDEDOR], ['dono', DONO]])('%s com check_out no dia seguinte: actividade de um dia, cobrada por pessoa', async (_n, quem) => {
+    for (const time_slots of [HORARIOS, []]) {
+      bd().reservations = [];
+      bd().units = [unidade({ time_slots }, { uses_departures: time_slots.length > 0 })];
+      expect((await reservar({ guests: 8, check_out: OUTRO_DIA }, quem)).status).toBe(201);
+      expect(bd().reservations[0]).toMatchObject({ total_price: 320, check_in: DIA, check_out: DIA });
+    }
+    expect(confirmacaoClienteEmail).toHaveBeenLastCalledWith(expect.objectContaining({ total: 320, checkOut: DIA }));
+    expect(notificacaoOperadorEmail).toHaveBeenLastCalledWith(expect.objectContaining({ checkOut: DIA }));
+  });
+
+  it.each(['hotel', 'rentacar'])('%s continua a cobrar por noite, com as datas enviadas', async (operator_type) => {
+    bd().units = [unidade({ time_slots: [] }, { uses_departures: false, operators: { operator_type } })];
+    await reservar({ guests: 2, check_out: '2027-03-13' }, VENDEDOR);
+    expect(bd().reservations[0]).toMatchObject({ total_price: 120, check_out: '2027-03-13' });
   });
 });
 
@@ -459,6 +505,39 @@ describe('editar: numero de pessoas', () => {
     expect((await editar({ check_in: OUTRO_DIA })).status).toBe(200);
     Object.assign(r1(), { check_in: DIA, check_out: DIA, guests: 3 });
     expect((await editar({ check_in: OUTRO_DIA })).status).toBe(409);
+  });
+});
+
+describe('editar: reserva antiga de actividade com mais de um dia', () => {
+  beforeEach(() => {
+    bd().departures = [saida('d1')];
+    bd().reservations = [reservaBase({ departure_id: 'd1', check_out: OUTRO_DIA })];
+  });
+
+  it('mais pessoas: preco por pessoa, e a duracao fica', async () => {
+    const { corpo } = await editar({ guests: 8 });
+    expect(corpo.preco).toMatchObject({ novo: 320, recalculado: true });
+    expect(r1()).toMatchObject({ guests: 8, total_price: 320, check_in: DIA, check_out: OUTRO_DIA });
+  });
+
+  it('so a data: o preco nao muda e a duracao fica', async () => {
+    r1().total_price = 75;
+    const { corpo } = await editar({ check_in: OUTRO_DIA });
+    expect(corpo.preco.recalculado).toBe(false);
+    expect(r1()).toMatchObject({ total_price: 75, check_in: OUTRO_DIA, check_out: '2027-03-12' });
+  });
+
+  it('da pagina publica: mantem o preco, como as de um dia', async () => {
+    r1().source = 'public';
+    expect((await editar({ guests: 8 })).corpo.preco).toMatchObject({ recalculado: false, motivo: 'public' });
+    expect(r1().total_price).toBe(80);
+  });
+
+  it.each(['hotel', 'rentacar'])('%s continua a refazer o preco por noite', async (operator_type) => {
+    bd().units = [unidade({ time_slots: [] }, { uses_departures: false, operators: { operator_type } })];
+    Object.assign(r1(), { departure_id: null, start_time: null, total_price: 40 });
+    await editar({ check_out: '2027-03-13' });
+    expect(r1()).toMatchObject({ total_price: 120, check_out: '2027-03-13' });
   });
 });
 
