@@ -3,7 +3,7 @@ const { estadoInicialReserva } = require('../helpers/politicaOperador');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { frontendBase } = require('../utils/urls');
 const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes, perdeuOLugar, verificarLugarDia, normalizarHora } = require('../helpers/bookingHelpers');
-const { obterOuCriarSaida, saidasEmLote, erroDeLugar, pickupsDaActividade, resolverPickup, basePickup, ERROS_PICKUP } = require('../helpers/saidas');
+const { obterOuCriarSaida, saidasEmLote, erroDeLugar, pickupsDaActividade, resolverPickup, basePickup, pickupTemLugar, ERROS_PICKUP } = require('../helpers/saidas');
 const { obterOuCriarCliente, procurarClientePorEmail } = require('../helpers/customerHelper');
 const chatSessao = require('../helpers/chatPublicoSessao');
 const { enviarEmail } = require('../helpers/emailHelper');
@@ -220,7 +220,8 @@ async function verificarDisponibilidadePublica(req, res, next) {
    configurados, TourForm's TimeSlotsEditor) — devolve lugares restantes em
    cada slot, nunca so um booleano, para o selector desactivar slots ja
    esgotados sem inventar disponibilidade. Unidades sem time_slots definido
-   continuam com o fluxo antigo (verificarDisponibilidadePublica). So
+   continuam com o fluxo antigo (verificarDisponibilidadePublica). Com saidas,
+   privateMax e o maior grupo privado que cabe em cada horario. So
    responde por unidades do operador do :slug (como getAvailabilityMonth). ─── */
 async function getSlotAvailability(req, res, next) {
   try {
@@ -242,7 +243,7 @@ async function getSlotAvailability(req, res, next) {
 
     const { data: unit } = await supabaseAdmin
       .from('units')
-      .select('id, description')
+      .select('id, description, uses_departures')
       .eq('id', unitId)
       .eq('operator_id', operator.id)
       .eq('status', 'active')
@@ -258,7 +259,9 @@ async function getSlotAvailability(req, res, next) {
     const disponiveis = await listarSlotsComDisponibilidade(supabaseAdmin, unitId, date, slots);
     const agora = new Date();
     return res.json({
-      data: disponiveis.map((s) => (slotJaComecou(date, s.time, agora) ? { ...s, remaining: 0, started: true } : s)),
+      data: disponiveis
+        .map((s) => (unit.uses_departures ? { ...s, privateMax: s.capacity } : s))
+        .map((s) => (slotJaComecou(date, s.time, agora) ? { ...s, remaining: 0, started: true } : s)),
     });
   } catch (err) {
     next(err);
@@ -463,7 +466,30 @@ async function desfazerReserva(id, operatorId) {
   if (error) console.error('[Reserva] Falha ao desfazer a reserva', id, error.message);
 }
 
+/* Repoe os lugares retidos que uma reserva recusada tinha substituido, com o prazo que ja tinham.
+   Uma a uma (a recusa de uma nao impede as outras) e sem lancar: quem chama ja esta a responder
+   com a recusa original. */
+async function reporSubstituidas(ids, operatorId) {
+  for (const id of ids) {
+    try {
+      const { error } = await supabaseAdmin
+        .from('reservations')
+        .update({ status: 'pending', cancel_reason: null, updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .eq('operator_id', operatorId)
+        .eq('status', 'cancelled')
+        .eq('cancel_reason', 'replaced');
+      if (error) throw error;
+    } catch (err) {
+      console.error('[Reserva] Falha ao repor a reserva retida', id, err.message);
+    }
+  }
+}
+
 async function criarReserva(req, res, next) {
+  /* Desde que os lugares retidos do cliente sao substituidos ate a nova reserva ter o lugar seguro,
+     qualquer recusa ou erro tem de os repor. Fora desse intervalo nao faz nada. */
+  let reporRetidos = async () => {};
   try {
     const { unit_id, customer_name, customer_email, customer_phone,
             customer_country, check_in, check_out, guests, notes,
@@ -891,17 +917,25 @@ async function criarReserva(req, res, next) {
     if (isActivity && unit.uses_departures && activitySlotTime) {
       const saida = await obterOuCriarSaida(supabaseAdmin, unit, metaActividade, check_in, activitySlotTime);
       departureId = saida ? saida.id : null;
+      /* A quota do pickup verifica-se antes de substituir os lugares retidos do cliente */
+      if (pickup && !(await pickupTemLugar(supabaseAdmin, saida, pickup.pickup_point_id, partyEfectivo, excluirRetidos))) {
+        const { status, ...corpo } = erroDeLugar({ message: 'PICKUP_FULL' });
+        return res.status(status).json(corpo);
+      }
     }
 
     // Os lugares retidos antigos do mesmo cliente dao lugar a esta reserva (ja nao contaram nas vagas)
     if (recentes.retidosProprios.length) {
-      const { error: errSubstituir } = await supabaseAdmin
+      const { data: substituidas, error: errSubstituir } = await supabaseAdmin
         .from('reservations')
         .update({ status: 'cancelled', cancel_reason: 'replaced', updated_at: new Date().toISOString() })
         .in('id', excluirRetidos)
         .eq('status', 'pending')
-        .eq('payment_status', 'pending');
+        .eq('payment_status', 'pending')
+        .select('id');
       if (errSubstituir) throw errSubstituir;
+      const ids = (substituidas || []).map((r) => r.id);
+      reporRetidos = () => reporSubstituidas(ids, operator.id);
     }
 
     const { data, error } = await supabaseAdmin
@@ -950,6 +984,8 @@ async function criarReserva(req, res, next) {
       .single();
 
     if (error) {
+      await reporRetidos();
+      reporRetidos = async () => {};
       /* reservations_no_overlap (040) e reservations_no_overlap_time (048) --
          ganham a corrida a uma segunda reserva concorrente para a mesma
          unidade/datas/horario, mesmo que ambas tenham passado pela
@@ -980,11 +1016,13 @@ async function criarReserva(req, res, next) {
       }
       if (perdeu) {
         await desfazerReserva(data.id, operator.id);
+        await reporRetidos();
         return res.status(409).json(activitySlotTime
           ? { error: 'Sem vagas neste horário', message_en: 'No places left at this time', code: 'UNAVAILABLE' }
           : { error: 'Unidade indisponível nas datas seleccionadas', message_en: 'Not available on the selected dates', code: 'UNAVAILABLE' });
       }
     }
+    reporRetidos = async () => {}; // a nova reserva tem o lugar: as antigas ficam substituidas
 
     if (voucherId && !adiar) {
       registarUsoVoucher(voucherId).catch(err => console.error('[Voucher] Erro ao registar uso:', err.message));
@@ -1047,6 +1085,7 @@ async function criarReserva(req, res, next) {
       message: jaConfirmada ? 'Reserva confirmada.' : 'Reserva submetida com sucesso. Aguarde confirmação.'
     });
   } catch (err) {
+    await reporRetidos();
     next(err);
   }
 }

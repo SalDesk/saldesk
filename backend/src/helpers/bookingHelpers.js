@@ -445,9 +445,13 @@ async function saidasActivas(supabase, unitOuId, dataInicio, dataFimExclusiva) {
   if (unit.uses_departures === false) return {};
   const mapa = await saidasEmLote(supabase, unit.id, dataInicio, dataFimExclusiva);
   if (unit.uses_departures || !Object.keys(mapa).length) return mapa;
-  const { data: unidade, error } = await supabase.from('units').select('uses_departures').eq('id', unit.id).maybeSingle();
+  return await usaSaidas(supabase, unit.id) ? mapa : {};
+}
+
+async function usaSaidas(supabase, unitId) {
+  const { data, error } = await supabase.from('units').select('uses_departures').eq('id', unitId).maybeSingle();
   if (error) throw error;
-  return unidade && unidade.uses_departures ? mapa : {};
+  return !!(data && data.uses_departures);
 }
 
 // Fim efectivo (exclusivo) de um intervalo de reserva ou retido: actividades gravam
@@ -531,7 +535,8 @@ async function verificarLugarDia(supabase, unit, date, pessoas, privado, excluir
 // actividade nesse dia, dada a capacidade configurada desse slot.
 // isGroupBooking=true ignora partySize/capacidade -- uma reserva de grupo
 // (preco fixo, tour privado) so cabe se o slot estiver COMPLETAMENTE livre
-// (0 ocupados), independentemente do numero de pessoas do grupo.
+// (0 ocupados), independentemente do numero de pessoas do grupo. Excepcao: com
+// uses_departures o grupo tem de caber na capacidade, porque o gatilho da saida (085) recusa mais.
 // Com uma saida (helpers/saidas.js) nesse dia e hora, vale a capacidade e o estado da saida: uma
 // saida fechada nunca tem lugar.
 async function verificarDisponibilidadeSlot(supabase, unitId, date, time, partySize, capacidade, excluirReservaId = null, isGroupBooking = false) {
@@ -541,8 +546,9 @@ async function verificarDisponibilidadeSlot(supabase, unitId, date, time, partyS
   const efectiva = capacidadeEfectiva({ capacity: capacidade }, (saidas[date] || {})[normalizarHora(time)]);
   if (efectiva.closed) return false;
   const ocupados = await ocupacaoDoSlot(supabase, unitId, date, time, excluirReservaId);
-  if (isGroupBooking) return ocupados === 0;
-  return ocupados + partySize <= (Number(efectiva.capacity) || 0);
+  const lotacao = Number(efectiva.capacity) || 0;
+  if (isGroupBooking) return ocupados === 0 && (partySize <= lotacao || !(await usaSaidas(supabase, unitId)));
+  return ocupados + partySize <= lotacao;
 }
 
 // Lugares restantes em cada slot configurado de uma unidade, para um dia --
@@ -656,7 +662,7 @@ async function diasBloqueadosEmLote(supabase, unitId, dataInicio, dataFimExclusi
 // Com time_slots: o dia esta livre se algum slot ainda nao comecou e tem
 // lugar (per_person: capacidade - ocupados >= pax; private: 0 ocupados, e
 // Infinity -- reserva privada -- conta como ocupado); com saidas, vale a
-// capacidade e o estado da saida. Sem time_slots: a regra de cabeNoDia
+// capacidade e o estado da saida, e o grupo privado tambem tem de caber nela. Sem time_slots: a regra de cabeNoDia
 // (soma de pessoas do dia contra units.capacity).
 // Dias passados e bloqueados nunca estao livres. Devolve { month, days }
 // com so os dias livres presentes ({ 'YYYY-MM-DD': true }).
@@ -693,8 +699,9 @@ async function diasLivresDoMes(supabase, unit, meta, { month, pax = 1, mode = 'p
       const efectiva = capacidadeEfectiva(s, (saidas[dia] || {})[hora]);
       if (efectiva.closed) return false;
       const ocupados = doDia[hora] || 0;
-      if (mode === 'private') return ocupados === 0;
-      return (Number(efectiva.capacity) || 0) - ocupados >= pax;
+      const lotacao = Number(efectiva.capacity) || 0;
+      if (mode === 'private') return ocupados === 0 && (!unit.uses_departures || pax <= lotacao);
+      return lotacao - ocupados >= pax;
     });
     if (livre) days[dia] = true;
   }

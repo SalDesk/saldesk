@@ -163,6 +163,22 @@ describe('Coluna de reserva da actividade', () => {
     expect(horarios).toHaveAttribute('aria-live', 'polite');
   });
 
+  it('privado_com_saidas_respeita_o_maximo_do_horario', async () => {
+    simularRede({ horarios: { '2026-11-25': [
+      { time: '09:00', capacity: 1, remaining: 1, privateAvailable: true, privateMax: 1 },
+      { time: '14:00', capacity: 2, remaining: 2, privateAvailable: true, privateMax: 2 },
+      { time: '18:00', capacity: 1, remaining: 1, privateAvailable: true }, /* sem saidas: sem maximo */
+    ] } });
+    montarColuna({ temPrivado: true, meta: { time_slots: [{ time: '09:00' }, { time: '14:00' }, { time: '18:00' }], price_private: 300 } });
+    fireEvent.click(screen.getByRole('button', { name: 'Privado / grupo' }));
+    fireEvent.click(await esperarDiaLivre('2026-11-25'));
+    const h = (t) => document.querySelector(`[data-horario="${t}"]`);
+    await waitFor(() => expect(h('14:00')).toBeEnabled()); /* 2 pessoas */
+    expect(h('09:00')).toBeDisabled();
+    expect(within(h('09:00')).getByText('Indisponível')).toBeInTheDocument();
+    expect(h('18:00')).toBeEnabled();
+  });
+
   it('um_so_horario_fica_escolhido', async () => {
     simularRede({ horarios: { '2026-11-25': [
       { time: '09:00', capacity: 10, remaining: 10, privateAvailable: true },

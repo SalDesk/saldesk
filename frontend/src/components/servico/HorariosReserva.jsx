@@ -1,11 +1,12 @@
 /* Horarios do dia escolhido (slot-availability). Por pessoa, um horario serve quando tem
-   lugares para o grupo todo; privado, quando ninguem o reservou ainda. Horarios ja
+   lugares para o grupo todo; privado, quando ninguem o reservou ainda e o grupo cabe em
+   privateMax (so vem do servidor em actividades com saidas). Horarios ja
    comecados (started) vem do servidor com remaining 0 e ficam esgotados. Uma falha do pedido mostra-se como falha, com "Tentar de novo". */
 import FalhaComRepetir from './FalhaComRepetir';
 
 export function horarioDisponivel(h, pax, modo) {
   if (!h || h.started) return false;
-  if (modo === 'private') return !!h.privateAvailable;
+  if (modo === 'private') return !!h.privateAvailable && (h.privateMax == null || pax <= h.privateMax);
   return Number(h.remaining) >= Math.max(1, pax);
 }
 

@@ -261,6 +261,19 @@ describe('verificarDisponibilidadeSlot com saidas', () => {
     expect(await verificarDisponibilidadeSlot(sb, 'u1', DIA, '09:00', 1, 10, null, true)).toBe(false);
   });
 
+  it('privado: com saidas o grupo tem de caber na capacidade; sem saidas basta o horario vazio', async () => {
+    const cabe = (pessoas) => verificarDisponibilidadeSlot(sb, 'u1', DIA, '09:00', pessoas, 10, null, true);
+    expect(await cabe(10)).toBe(true);
+    expect(await cabe(11)).toBe(false); /* saida ainda por criar: vale a capacidade do horario */
+    BD.departures = [saida({ capacity: 12 })];
+    expect(await cabe(12)).toBe(true);
+    expect(await cabe(13)).toBe(false);
+    BD.units = [{ id: 'u1', capacity: 10, uses_departures: false }];
+    expect(await cabe(13)).toBe(true);
+    BD.reservations = [reserva({ guests: 1, start_time: '09:00:00' })];
+    expect(await cabe(1)).toBe(false);
+  });
+
   it('sem saida mantem a capacidade passada', async () => {
     BD.reservations = [reserva({ guests: 2, start_time: '09:00:00' })];
     expect(await verificarDisponibilidadeSlot(sb, 'u1', DIA, '09:00', 8, 10)).toBe(true);

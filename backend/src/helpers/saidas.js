@@ -169,7 +169,25 @@ async function resolverPickup(supabase, unit, meta, { pickupPointId, saida, star
   };
 }
 
+/* Quota do pickup numa saida em modo quota: a mesma conta do gatilho verificar_lugares_reserva (085),
+   para recusar antes de mexer noutras reservas. excluir: ids que nao contam (lugares retidos do proprio
+   cliente que esta reserva substitui). A corrida entre dois clientes continua a ser do gatilho. */
+async function pickupTemLugar(supabase, saida, pickupPointId, pessoas, excluir = []) {
+  if (!saida || saida.pickup_mode !== 'quota' || !pickupPointId) return true;
+  const { data: ligacao, error } = await supabase.from('unit_pickups').select('quota')
+    .eq('unit_id', saida.unit_id).eq('operator_id', saida.operator_id)
+    .eq('pickup_point_id', pickupPointId).maybeSingle();
+  if (error) throw error;
+  if (!ligacao || ligacao.quota == null) return true;
+  const { data: reservas, error: er } = await supabase.from('reservations').select('id, guests')
+    .eq('departure_id', saida.id).eq('operator_id', saida.operator_id).eq('pickup_point_id', pickupPointId)
+    .in('status', ['pending', 'confirmed', 'checked_in']);
+  if (er) throw er;
+  const ocupados = (reservas || []).filter((r) => !excluir.includes(r.id)).reduce((soma, r) => soma + r.guests, 0);
+  return ocupados + (Number(pessoas) || 0) <= ligacao.quota;
+}
+
 module.exports = {
   horaRecolha, basePickup, precoPickup, capacidadeEfectiva, saidasEmLote, obterOuCriarSaida,
-  erroDeLugar, pickupsDaActividade, resolverPickup, ERROS_PICKUP,
+  erroDeLugar, pickupsDaActividade, resolverPickup, pickupTemLugar, ERROS_PICKUP,
 };

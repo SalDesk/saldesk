@@ -15,7 +15,7 @@ jest.mock('../services/pushService', () => ({ notifyOperator: jest.fn(), notifyS
 jest.mock('../services/socketService', () => ({ emitToOperator: jest.fn() }));
 jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViajante: jest.fn(() => Promise.resolve()) }));
 
-const mockBd = { tabelas: {}, apagadas: [], erroInsert: null, falharDepoisDoInsert: null, concorrente: null, inseriu: false, seq: 0 };
+const mockBd = { tabelas: {}, apagadas: [], erroInsert: null, falharDepoisDoInsert: null, concorrente: null, erroRepor: null, noInsert: [], inseriu: false, seq: 0 };
 
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
@@ -42,6 +42,7 @@ jest.mock('../config/supabase', () => {
     const executar = () => {
       const linhas = (mockBd.tabelas[tabela] = mockBd.tabelas[tabela] || []);
       if (accao === 'inserir') {
+        if (tabela === 'reservations') mockBd.noInsert = linhas.map((r) => ({ ...r })); // como estava a BD no insert
         if (tabela === 'reservations' && mockBd.erroInsert) return { data: null, error: mockBd.erroInsert };
         mockBd.seq += 1;
         const nova = { id: `${tabela}-${mockBd.seq}`, created_at: new Date().toISOString(), payment_status: 'pending', status: 'open', ...payload };
@@ -56,6 +57,7 @@ jest.mock('../config/supabase', () => {
         mockBd.apagadas.push(...achadas);
         mockBd.tabelas[tabela] = linhas.filter((r) => !achadas.includes(r));
       }
+      if (accao === 'mudar' && payload.status === 'pending' && mockBd.erroRepor) return { data: null, error: mockBd.erroRepor };
       if (accao === 'mudar') achadas.forEach((r) => Object.assign(r, payload));
       return { data: achadas, error: null };
     };
@@ -68,7 +70,7 @@ jest.mock('../config/supabase', () => {
   return { supabaseAdmin: { from: jest.fn((t) => construir(t)) } };
 });
 
-const { criarReserva, cotarActividade, getPickups } = require('../controllers/publicController');
+const { criarReserva, cotarActividade, getPickups, getSlotAvailability, getAvailabilityMonth } = require('../controllers/publicController');
 const { enviarEmail } = require('../helpers/emailHelper');
 
 const DIA = '2027-03-10';
@@ -92,7 +94,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2027-03-01T10:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] });
   jest.clearAllMocks();
   Object.assign(mockBd, {
-    apagadas: [], erroInsert: null, falharDepoisDoInsert: null, concorrente: null, inseriu: false, seq: 0,
+    apagadas: [], erroInsert: null, falharDepoisDoInsert: null, concorrente: null, erroRepor: null, noInsert: [], inseriu: false, seq: 0,
     tabelas: {
       operators: [{
         id: 'op1', slug: 'demo', name: 'Sal Aventura', email: 'op@exemplo.cv', currency: 'EUR', operator_type: 'activity',
@@ -310,6 +312,133 @@ describe('reserva com saida e pickup', () => {
     expect((await reservar({ pickup_point_id: 'A' })).status).toBe(200);
     expect((await reservar({ pickup_point_id: 'C' })).status).toBe(201);
     expect(reservas().map((r) => r.pickup_point_id)).toEqual(['A', 'C']);
+  });
+});
+
+describe('trocar uma reserva retida por outra', () => {
+  const PRAZO = '2027-03-01T10:20:00.000Z';
+  const RETIDA = {
+    id: 'antiga', operator_id: 'op1', unit_id: 'u1', customer_name: 'Ana', customer_email: 'ana@exemplo.cv', source: 'public',
+    check_in: DIA, check_out: DIA, start_time: '09:00', guests: 2, is_group_booking: false, total_price: 90, notes: null,
+    status: 'pending', payment_status: 'pending', payment_method: 'paypal', hold_expires_at: PRAZO, cancel_reason: null,
+    created_at: '2027-03-01T09:50:00.000Z', departure_id: 'd1', pickup_point_id: 'A',
+  };
+  const intacta = { status: 'pending', cancel_reason: null, hold_expires_at: PRAZO };
+  const antiga = () => reservas().find((r) => r.id === 'antiga');
+  const activas = () => reservas().filter((r) => r.status !== 'cancelled').map((r) => r.id);
+  const substituidaNoInsert = () => mockBd.noInsert.find((r) => r.id === 'antiga');
+
+  beforeEach(() => {
+    mockBd.tabelas.units = [unidade({}, { pickup_mode: 'quota' })];
+    mockBd.tabelas.unit_pickups = [pickup('A', { quota: 4 }), pickup('B', { quota: 3 })];
+    mockBd.tabelas.departures = [{ id: 'd1', unit_id: 'u1', operator_id: 'op1', date: DIA, start_time: '09:00', capacity: 10, status: 'open', pickup_mode: 'quota' }];
+    mockBd.tabelas.reservations = [{ ...RETIDA }];
+  });
+
+  it('pickup novo sem lugares: 409 PICKUP_FULL e a retida fica como estava', async () => {
+    reservas().push({ ...RETIDA, id: 'x', customer_email: 'x@exemplo.cv', customer_name: 'X', pickup_point_id: 'B', status: 'confirmed', payment_method: 'cash' });
+    const r = await reservar({ pickup_point_id: 'B' });
+    expect(r.status).toBe(409);
+    expect(r.corpo).toEqual({
+      error: 'Este local de recolha já não tem lugares suficientes.', message_en: 'This pickup point no longer has enough places.', code: 'PICKUP_FULL',
+    });
+    expect(mockBd.inseriu).toBe(false);
+    expect(mockBd.noInsert).toEqual([]);
+    expect(antiga()).toEqual(RETIDA);
+  });
+
+  it('grupo que cresce acima da quota: 409 e a retida fica; ate a quota troca, sem contar a propria', async () => {
+    expect(await reservar({ adults: 5, pickup_point_id: 'A' })).toMatchObject({ status: 409, corpo: { code: 'PICKUP_FULL' } });
+    expect(antiga()).toEqual(RETIDA);
+    expect((await reservar({ adults: 4, pickup_point_id: 'A' })).status).toBe(201);
+    expect(antiga()).toMatchObject({ status: 'cancelled', cancel_reason: 'replaced' });
+    expect(activas()).toHaveLength(1);
+  });
+
+  it('quota so conta no modo quota da saida', async () => {
+    mockBd.tabelas.departures[0].pickup_mode = 'shared';
+    expect((await reservar({ adults: 6, pickup_point_id: 'B' })).status).toBe(201);
+  });
+
+  it.each(['PICKUP_FULL', 'DEPARTURE_FULL'])('%s no insert: a retida volta a pendente com o mesmo prazo', async (codigo) => {
+    mockBd.erroInsert = { code: 'P0001', message: codigo };
+    expect(await reservar({ pickup_point_id: 'B' })).toMatchObject({ status: 409, corpo: { code: codigo } });
+    expect(substituidaNoInsert()).toMatchObject({ status: 'cancelled', cancel_reason: 'replaced' });
+    expect(antiga()).toMatchObject(intacta);
+  });
+
+  it('erro inesperado no insert: a retida volta e o erro sobe', async () => {
+    mockBd.erroInsert = { code: '08006', message: 'sem ligacao' };
+    expect((await reservar({ pickup_point_id: 'B' })).lancou.message).toBe('sem ligacao');
+    expect(antiga()).toMatchObject(intacta);
+  });
+
+  it('se repor a retida falhar, o cliente recebe na mesma a recusa original', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockBd.erroInsert = { code: 'P0001', message: 'PICKUP_FULL' };
+    mockBd.erroRepor = { code: 'P0001', message: 'DEPARTURE_FULL' };
+    expect(await reservar({ pickup_point_id: 'B' })).toMatchObject({ status: 409, corpo: { code: 'PICKUP_FULL' } });
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('repor'), 'antiga', 'DEPARTURE_FULL');
+    log.mockRestore();
+  });
+
+  it('so repoe as que esta reserva cancelou', async () => {
+    reservas().push({ ...RETIDA, id: 'mais-antiga', status: 'cancelled', cancel_reason: 'replaced' });
+    mockBd.erroInsert = { code: 'P0001', message: 'DEPARTURE_FULL' };
+    await reservar({ pickup_point_id: 'B' });
+    expect(activas()).toEqual(['antiga']);
+  });
+
+  describe('sem saida', () => {
+    beforeEach(() => {
+      mockBd.tabelas.units = [unidade({ time_slots: [] }, { uses_departures: false })];
+      Object.assign(reservas()[0], { departure_id: null, start_time: null });
+    });
+
+    it('erro depois do insert: a nova e apagada e a retida volta', async () => {
+      mockBd.falharDepoisDoInsert = 'ota_reservation_holds';
+      expect((await reservar({ tour_time: undefined, pickup_point_id: 'B' })).lancou.message).toBe('falha de leitura');
+      expect(substituidaNoInsert().status).toBe('cancelled');
+      expect(activas()).toEqual(['antiga']);
+      expect(antiga()).toMatchObject(intacta);
+    });
+
+    it('perdeu a corrida pelo lugar: a nova e apagada e a retida volta', async () => {
+      mockBd.concorrente = { id: 'outra', unit_id: 'u1', check_in: DIA, start_time: null, guests: 10, status: 'confirmed', created_at: '2027-02-01T00:00:00Z' };
+      expect((await reservar({ tour_time: undefined, pickup_point_id: 'B' })).status).toBe(409);
+      expect(activas()).toEqual(['antiga', 'outra']);
+      expect(antiga()).toMatchObject(intacta);
+    });
+  });
+
+  it('troca aceite: a retida antiga continua substituida', async () => {
+    expect((await reservar({ pickup_point_id: 'B' })).status).toBe(201);
+    expect(antiga()).toMatchObject({ status: 'cancelled', cancel_reason: 'replaced' });
+    expect(activas()).toHaveLength(1);
+  });
+});
+
+describe('grupo privado maior do que a saida', () => {
+  const META = { time_slots: [{ time: '09:00', capacity: 4 }], price_private: 100, meeting_point: 'Pontao' };
+  const privada = (adults) => reservar({ adults, booking_mode: 'private' });
+  const mes = async (pax) => (await chamar(getAvailabilityMonth, { query: { month: DIA.slice(0, 7), pax: String(pax), mode: 'private' } })).corpo.data.days[DIA];
+  const horario = async () => (await chamar(getSlotAvailability, { query: { date: DIA } })).corpo.data[0];
+
+  it('com saidas: recusada antes de gravar, e a pagina sabe o maximo', async () => {
+    mockBd.tabelas.units = [unidade(META)];
+    expect(await privada(5)).toMatchObject({ status: 409, corpo: { code: 'UNAVAILABLE' } });
+    expect(mockBd.tabelas.departures).toHaveLength(0);
+    expect(await mes(5)).toBeUndefined();
+    expect(await mes(4)).toBe(true);
+    expect(await horario()).toMatchObject({ privateAvailable: true, privateMax: 4 });
+    expect((await privada(4)).status).toBe(201);
+  });
+
+  it('sem saidas: tudo como antes', async () => {
+    mockBd.tabelas.units = [unidade(META, { uses_departures: false })];
+    expect(await mes(5)).toBe(true);
+    expect(await horario()).toEqual({ time: '09:00', capacity: 4, remaining: 4, privateAvailable: true, closed: false });
+    expect((await privada(5)).status).toBe(201);
   });
 });
 
