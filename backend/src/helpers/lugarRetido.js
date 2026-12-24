@@ -1,7 +1,7 @@
 /* Lugar retido: reservas publicas pagas com cartao (PayPal/SISP) guardam o lugar 30 minutos.
    Passado o prazo sem pagamento, expiram como "Pagamento nao concluido". */
 const {
-  verificarDisponibilidade, verificarDisponibilidadeMesa, verificarDisponibilidadeSlot,
+  verificarDisponibilidade, verificarDisponibilidadeMesa, verificarDisponibilidadeSlot, verificarLugarDia,
   parseUnitMeta, hojeEHoraCaboVerde, slotJaComecou, normalizarHora,
 } = require('./bookingHelpers');
 const { padraoEmail, mesmoEmail } = require('./emailPadrao');
@@ -41,8 +41,10 @@ async function lugarAindaLivre(supabase, reserva, agora = new Date()) {
     );
   }
 
-  const { data: unit } = await supabase
-    .from('units').select('id, description').eq('id', reserva.unit_id).single();
+  const { data: unit, error } = await supabase
+    .from('units').select('id, description, capacity, uses_departures, operators(operator_type)')
+    .eq('id', reserva.unit_id).maybeSingle();
+  if (error) throw error;
   const slots = parseUnitMeta(unit).time_slots;
 
   // Actividade com horarios
@@ -56,7 +58,14 @@ async function lugarAindaLivre(supabase, reserva, agora = new Date()) {
     );
   }
 
-  // Alojamento / actividade sem horarios
+  // Actividade sem horarios: soma de pessoas do dia contra a capacidade
+  if (unit?.operators?.operator_type === 'activity' && !(Array.isArray(slots) && slots.length)) {
+    return verificarLugarDia(
+      supabase, unit, reserva.check_in, reserva.guests, reserva.is_group_booking === true, reserva.id,
+    );
+  }
+
+  // Alojamento e rent-a-car
   return verificarDisponibilidade(supabase, reserva.unit_id, reserva.check_in, reserva.check_out, reserva.id, { comHolds: true });
 }
 

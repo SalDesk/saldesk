@@ -5,8 +5,10 @@ const {
   verificarLugarDia, ocupacaoDiasEmLote, diasLivresDoMes, listarSlotsComDisponibilidade,
   verificarDisponibilidadeSlot, perdeuOLugar,
 } = require('../helpers/bookingHelpers');
+const { lugarAindaLivre } = require('../helpers/lugarRetido');
 
 const BD = {};
+let tabelaComErro = null; /* as consultas a esta tabela respondem { data: null, error } */
 
 function fakeSupabase() {
   function construir(tabela) {
@@ -28,9 +30,12 @@ function fakeSupabase() {
       return b;
     };
     const linhas = () => (BD[tabela] || []).filter((r) => filtros.every((f) => f(r)));
-    b.maybeSingle = () => Promise.resolve({ data: linhas()[0] || null, error: null });
+    const resposta = (dados) => (tabela === tabelaComErro
+      ? { data: null, error: { message: `falha em ${tabela}` } }
+      : { data: dados(), error: null });
+    b.maybeSingle = () => Promise.resolve(resposta(() => linhas()[0] || null));
     b.single = b.maybeSingle;
-    b.then = (ok, ko) => Promise.resolve({ data: linhas(), error: null }).then(ok, ko);
+    b.then = (ok, ko) => Promise.resolve(resposta(linhas)).then(ok, ko);
     return b;
   }
   return { from: jest.fn((t) => construir(t)) };
@@ -57,6 +62,7 @@ const saida = (extra = {}) => ({
 
 let sb;
 beforeEach(() => {
+  tabelaComErro = null;
   BD.reservations = [];
   BD.ota_reservation_holds = [];
   BD.blocked_dates = [];
@@ -307,5 +313,75 @@ describe('perdeuOLugar sem horario', () => {
     expect(await perdeuOLugar(sb, esta, {})).toBe(true);
     expect(await perdeuOLugar(sb, esta, { capacidade: 0 })).toBe(true);
     expect(await perdeuOLugar(sb, antes, {})).toBe(false);
+  });
+});
+
+/* Um erro da BD nunca pode ser lido como "ha lugar" */
+describe('erros da BD', () => {
+  const unit = { id: 'u1', capacity: 10 };
+  const meta = { time_slots: [{ time: '09:00', capacity: 10 }] };
+
+  it.each(['reservations', 'ota_reservation_holds', 'blocked_dates'])('verificarLugarDia rejeita com erro em %s', async (tabela) => {
+    tabelaComErro = tabela;
+    await expect(verificarLugarDia(sb, unit, DIA, 1, false)).rejects.toMatchObject({ message: `falha em ${tabela}` });
+  });
+
+  it.each(['reservations', 'ota_reservation_holds'])('ocupacaoDiasEmLote rejeita com erro em %s', async (tabela) => {
+    tabelaComErro = tabela;
+    await expect(ocupacaoDiasEmLote(sb, 'u1', DIA, '2027-03-11')).rejects.toMatchObject({ message: `falha em ${tabela}` });
+  });
+
+  it('diasLivresDoMes rejeita com erro nos dias bloqueados', async () => {
+    tabelaComErro = 'blocked_dates';
+    await expect(diasLivresDoMes(sb, unit, {}, { month: '2027-03', agora: AGORA })).rejects.toMatchObject({ message: 'falha em blocked_dates' });
+  });
+
+  it('com saidas, um erro a ler units.uses_departures rejeita', async () => {
+    BD.departures = [saida({ status: 'closed' })];
+    tabelaComErro = 'units';
+    await expect(verificarDisponibilidadeSlot(sb, 'u1', DIA, '09:00', 1, 10)).rejects.toMatchObject({ message: 'falha em units' });
+    await expect(diasLivresDoMes(sb, { id: 'u1' }, meta, { month: '2027-03', agora: AGORA })).rejects.toMatchObject({ message: 'falha em units' });
+  });
+});
+
+/* Pagamento tardio: o lugar da reserva expirada ainda existe? */
+describe('lugarAindaLivre sem horarios', () => {
+  const unidade = (tipo) => [{ id: 'u1', capacity: 10, uses_departures: false, description: '{}', operators: { operator_type: tipo } }];
+  const minha = (extra = {}) => reserva({ id: 'minha', guests: 6, ...extra });
+
+  beforeEach(() => { BD.units = unidade('activity'); });
+
+  it('a segunda familia do dia ainda tem lugar, sem contar a propria reserva', async () => {
+    const r = minha();
+    BD.reservations = [reserva({ guests: 4 }), r];
+    expect(await lugarAindaLivre(sb, r, AGORA)).toBe(true);
+  });
+
+  it('dia cheio: ja nao ha lugar', async () => {
+    const r = minha({ status: 'cancelled' });
+    BD.reservations = [reserva({ guests: 5 }), r];
+    expect(await lugarAindaLivre(sb, r, AGORA)).toBe(false);
+  });
+
+  it('reserva privada precisa do dia vazio', async () => {
+    const r = minha({ guests: 2, is_group_booking: true });
+    BD.reservations = [reserva({ guests: 1 })];
+    expect(await lugarAindaLivre(sb, r, AGORA)).toBe(false);
+    BD.reservations = [];
+    expect(await lugarAindaLivre(sb, r, AGORA)).toBe(true);
+  });
+
+  it.each(['hotel', 'rentacar'])('%s mantem uma reserva por periodo', async (tipo) => {
+    BD.units = unidade(tipo);
+    const r = minha({ guests: 1, check_out: '2027-03-12' });
+    BD.reservations = [reserva({ guests: 1, check_out: '2027-03-12' })];
+    expect(await lugarAindaLivre(sb, r, AGORA)).toBe(false);
+    BD.reservations = [];
+    expect(await lugarAindaLivre(sb, r, AGORA)).toBe(true);
+  });
+
+  it('erro a ler a unidade rejeita', async () => {
+    tabelaComErro = 'units';
+    await expect(lugarAindaLivre(sb, minha(), AGORA)).rejects.toMatchObject({ message: 'falha em units' });
   });
 });

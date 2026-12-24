@@ -155,6 +155,9 @@ async function getDiscoverCatalog({ type } = {}) {
     if (dias[dateStr] >= capacidade) markBlocked(r.unit_id, dateStr);
   };
   (upcomingRes || []).forEach((r) => {
+    /* Fora das actividades, uma reserva com check_out ate hoje (inclui as mesas de hoje, gravadas
+       com check_out = check_in) nao conta. */
+    if (!capacidadeActividade[r.unit_id] && r.check_out <= windowStartStr) return;
     /* Tours/actividades sao reservas de um so dia (check_in === check_out) --
        sem normalizar, o "end" ficava igual ao "d" inicial e o while nunca
        corria, deixando esse dia por marcar como bloqueado (mesmo bug ja

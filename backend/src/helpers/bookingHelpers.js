@@ -425,12 +425,13 @@ async function retidosGygDoDia(supabase, unitId, date) {
 // existem -- ao contrario da ocupacao por reserva, isto e um UNICO dia, nao
 // um intervalo, por isso uma consulta pequena e directa.
 async function diaBloqueado(supabase, unitId, date) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('blocked_dates')
     .select('id')
     .eq('unit_id', unitId)
     .eq('date', date)
     .limit(1);
+  if (error) throw error; // um erro nunca pode ser lido como "dia livre"
   return (data?.length || 0) > 0;
 }
 
@@ -444,7 +445,8 @@ async function saidasActivas(supabase, unitOuId, dataInicio, dataFimExclusiva) {
   if (unit.uses_departures === false) return {};
   const mapa = await saidasEmLote(supabase, unit.id, dataInicio, dataFimExclusiva);
   if (unit.uses_departures || !Object.keys(mapa).length) return mapa;
-  const { data: unidade } = await supabase.from('units').select('uses_departures').eq('id', unit.id).maybeSingle();
+  const { data: unidade, error } = await supabase.from('units').select('uses_departures').eq('id', unit.id).maybeSingle();
+  if (error) throw error;
   return unidade && unidade.uses_departures ? mapa : {};
 }
 
@@ -457,13 +459,14 @@ function fimEfectivo(r) {
 // Retidos da GYG validos (held, por expirar) que cobrem algum dia de [dataInicio, dataFimExclusiva),
 // com ou sem hora.
 async function retidosGygQueCobrem(supabase, unitId, dataInicio, dataFimExclusiva) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('ota_reservation_holds')
     .select('check_in, check_out, participants, is_group_booking')
     .eq('unit_id', unitId)
     .eq('status', 'held')
     .gt('expires_at', new Date().toISOString())
     .lt('check_in', dataFimExclusiva);
+  if (error) throw error;
   return (data || []).filter((h) => fimEfectivo(h) > dataInicio);
 }
 
@@ -480,9 +483,10 @@ async function ocupacaoDias(supabase, unitId, dataInicio, dataFimExclusiva, excl
     .gte('check_in', dataInicio)
     .lt('check_in', dataFimExclusiva);
   query = aplicarExclusao(query, excluirReservaId);
-  const [{ data: reservas }, retidos] = await Promise.all([
+  const [{ data: reservas, error }, retidos] = await Promise.all([
     query, retidosGygQueCobrem(supabase, unitId, dataInicio, dataFimExclusiva),
   ]);
+  if (error) throw error;
 
   const mapa = {};
   const soma = (dia, pessoas, privado) => {
@@ -637,12 +641,13 @@ async function ocupacaoSlotsEmLote(supabase, unitId, dataInicio, dataFimExclusiv
 // para zerar TODOS os slots de um dia bloqueado, mesmo intervalo que
 // ocupacaoSlotsEmLote ja cobre para reservas.
 async function diasBloqueadosEmLote(supabase, unitId, dataInicio, dataFimExclusiva) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('blocked_dates')
     .select('date')
     .eq('unit_id', unitId)
     .gte('date', dataInicio)
     .lt('date', dataFimExclusiva);
+  if (error) throw error;
   return new Set((data || []).map((b) => b.date));
 }
 

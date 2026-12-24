@@ -20,6 +20,10 @@ jest.mock('../config/supabase', () => {
       return b;
     };
     ['gte', 'lte', 'lt', 'gt'].forEach((m) => { b[m] = () => b; });
+    if (tabela === 'reservations') {
+      b.gt = (k, v) => { filtros.push((r) => r[k] > v); return b; };
+      b.gte = (k, v) => { filtros.push((r) => r[k] >= v); return b; };
+    }
     b.range = (de, ate) => { intervalo = [de, ate]; return b; };
     const resolver = () => {
       let linhas = (BD[tabela] || []).filter((r) => filtros.every((f) => f(r)));
@@ -137,5 +141,20 @@ describe('next_available', () => {
     BD.reservations = [res('c1', { guests: 1, check_out: amanha })];
     const c1 = (await getDiscoverCatalog()).find((c) => c.unit_id === 'c1');
     expect(c1.next_available).toBe(amanha);
+  });
+
+  /* As mesas gravam check_out = check_in: uma mesa reservada hoje continua a nao tirar o dia ao prato */
+  test('reserva_de_mesa_de_hoje_nao_bloqueia_o_dia_do_restaurante', async () => {
+    BD.reservations = [res('mesa1', { guests: 2 })];
+    const prato = (await getDiscoverCatalog()).find((c) => c.unit_id === 'prato1');
+    expect(prato.next_available).toBe(hoje);
+  });
+
+  test('hotel_e_rent_a_car_com_reserva_que_acaba_hoje_ficam_livres_hoje', async () => {
+    BD.operators = [op('hot', { operator_type: 'hotel' }), op('car', { operator_type: 'rentacar' })];
+    BD.units = [unidade('h1', 'hot'), unidade('c1', 'car')];
+    BD.reservations = [res('h1'), res('c1')];
+    const cat = await getDiscoverCatalog();
+    expect(cat.map((c) => c.next_available)).toEqual([hoje, hoje]);
   });
 });

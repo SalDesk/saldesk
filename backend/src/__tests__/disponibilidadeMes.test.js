@@ -6,13 +6,18 @@ jest.mock('../config/supabase', () => {
     const b = { filtros: {} };
     ['select', 'order', 'in', 'limit', 'gte', 'lte', 'lt', 'gt', 'neq', 'not'].forEach((m) => { b[m] = jest.fn(() => b); });
     b.eq = jest.fn((k, v) => { b.filtros[k] = v; return b; });
+    /* units devolve so as colunas pedidas, como a BD */
+    let colunas = '*';
+    b.select = jest.fn((c) => { colunas = c || '*'; return b; });
+    const soColunas = (u) => (colunas.includes('*') ? u
+      : Object.fromEntries(colunas.split(',').map((c) => c.trim()).filter((c) => c in u).map((c) => [c, u[c]])));
     const resolver = () => {
       estado.consultas.push(tabela);
       if (tabela === 'operators') return { data: estado.operador && b.filtros.slug === estado.operador.slug ? estado.operador : null, error: null };
       if (tabela === 'units') {
         const u = estado.unidade;
         const doOperador = !('operator_id' in b.filtros) || (u && b.filtros.operator_id === u.operator_id);
-        return { data: u && doOperador ? u : null, error: null };
+        return { data: u && doOperador ? soColunas(u) : null, error: null };
       }
       if (tabela === 'reservations') return { data: estado.reservas, error: null };
       if (tabela === 'blocked_dates') return { data: estado.bloqueados, error: null };
@@ -164,6 +169,26 @@ describe('getAvailabilityMonth', () => {
     const res = resposta();
     await getAvailabilityMonth({ params: { slug: 'outro', unitId: 'u1' }, query: { month: '2026-12' } }, res, jest.fn());
     expect(res.status).toHaveBeenCalledWith(404);
+  });
+
+  it('sem_horarios_usa_a_capacidade_da_unidade', async () => {
+    jest.useFakeTimers().setSystemTime(AGORA);
+    estado.unidade = { id: 'u1', operator_id: 'op1', capacity: 10, uses_departures: false, description: '{}' };
+    estado.reservas = [{ check_in: '2026-12-10', start_time: null, guests: 4, is_group_booking: false }];
+    const pedir = async (pax) => {
+      const res = resposta();
+      await getAvailabilityMonth({ params: { slug: 'demo', unitId: 'u1' }, query: { month: '2026-12', pax } }, res, jest.fn());
+      return res.json.mock.calls[0][0].data.days;
+    };
+    const seis = await pedir('6');
+    const sete = await pedir('7');
+    const { supabaseAdmin: sb } = require('../config/supabase');
+    const lidas = sb.from.mock.results.map((r) => r.value).filter((b, i) => sb.from.mock.calls[i][0] === 'units').pop().select.mock.calls[0][0];
+    jest.useRealTimers();
+    expect(seis['2026-12-10']).toBe(true);
+    expect(sete['2026-12-10']).toBeUndefined();
+    expect(sete['2026-12-11']).toBe(true);
+    expect(lidas).toContain('uses_departures');
   });
 
   it('devolve_data_com_dias', async () => {

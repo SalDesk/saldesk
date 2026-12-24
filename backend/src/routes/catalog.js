@@ -12,7 +12,7 @@ const router = express.Router();
 
 router.use(requireCatalogKey);
 
-const CAMPOS_UNIDADE = 'id, name, description, unit_type, base_price, price_unit, duration_minutes, capacity, images, languages_offered, lat, lng, updated_at';
+const CAMPOS_UNIDADE = 'id, name, description, unit_type, base_price, price_unit, duration_minutes, capacity, uses_departures, images, languages_offered, lat, lng, updated_at';
 
 const naoEncontrado = (res) => res.status(404).json({ error: 'Serviço não encontrado.', code: 'NOT_FOUND' });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -289,7 +289,7 @@ async function getAvailabilityMonth(req, res, next) {
 
     const { data: unit } = await supabaseAdmin
       .from('units')
-      .select('id, description')
+      .select('id, description, capacity, uses_departures')
       .eq('id', unitId)
       .eq('operator_id', operator.id)
       .eq('status', 'active')

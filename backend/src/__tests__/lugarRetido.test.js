@@ -3,6 +3,7 @@ jest.mock('../helpers/bookingHelpers', () => ({
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),
   verificarDisponibilidadeMesa: jest.fn(() => Promise.resolve(true)),
   verificarDisponibilidadeSlot: jest.fn(() => Promise.resolve(true)),
+  verificarLugarDia: jest.fn(() => Promise.resolve(true)),
   parseUnitMeta: jest.fn(),
   hojeEHoraCaboVerde: jest.fn(() => ({ hoje: '2026-12-01', hora: '10:00' })),
   slotJaComecou: jest.fn(() => false),
@@ -151,5 +152,14 @@ describe('lugarAindaLivre', () => {
     bh.parseUnitMeta.mockReturnValue({});
     expect(await lugarAindaLivre(sb, base, agora)).toBe(true);
     expect(bh.verificarDisponibilidade).toHaveBeenCalledWith(sb, 'u1', '2026-12-05', '2026-12-05', 'r1', { comHolds: true });
+  });
+
+  test('actividade sem slots usa verificarLugarDia com as pessoas e o modo da reserva', async () => {
+    const unit = { id: 'u1', capacity: 10, operators: { operator_type: 'activity' } };
+    const { sb } = mockSupabase({ unit });
+    bh.parseUnitMeta.mockReturnValue({});
+    expect(await lugarAindaLivre(sb, { ...base, is_group_booking: true }, agora)).toBe(true);
+    expect(bh.verificarLugarDia).toHaveBeenCalledWith(sb, unit, '2026-12-05', 2, true, 'r1');
+    expect(bh.verificarDisponibilidade).not.toHaveBeenCalled();
   });
 });
