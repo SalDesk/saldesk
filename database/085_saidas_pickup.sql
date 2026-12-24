@@ -131,6 +131,8 @@ alter table public.reservations
   add column pickup_price    numeric(10,2) check (pickup_price is null or pickup_price >= 0),
   add column pickup_total    numeric(10,2) check (pickup_total is null or pickup_total >= 0);
 create index reservations_departure_idx on public.reservations (departure_id) where departure_id is not null;
+-- Um retido da GYG da origem a uma so reserva: um book repetido nao grava outra.
+create unique index reservations_ota_hold_unico on public.reservations (ota_hold_id) where ota_hold_id is not null;
 
 alter table public.ota_reservation_holds
   add column departure_id uuid references public.departures(id) on delete restrict;
