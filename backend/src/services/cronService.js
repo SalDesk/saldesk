@@ -289,12 +289,34 @@ async function expirarRetencoes() {
   }
 }
 
+/* Retidos da GetYourGuide (reserve sem book) fora do prazo passam a 'expired'. Devolve quantos mudaram;
+   se falhar, fica no log e a corrida seguinte volta a tentar. */
+async function expirarRetidosGyg() {
+  try {
+    const agora = new Date().toISOString();
+    const { data, error } = await supabaseAdmin
+      .from('ota_reservation_holds')
+      .update({ status: 'expired', updated_at: agora })
+      .eq('status', 'held')
+      .lt('expires_at', agora)
+      .select('id');
+    if (error) throw error;
+    const n = (data || []).length;
+    if (n) console.log(`[Cron] ${n} retido(s) da GetYourGuide expirado(s).`);
+    return n;
+  } catch (err) {
+    console.error('[Cron] Erro ao expirar retidos da GetYourGuide:', err.message);
+    return 0;
+  }
+}
+
 function iniciarCron() {
   cron.schedule('0 * * * *', processarAutomacoes, { timezone: 'Atlantic/Cape_Verde' });
   cron.schedule('0 8 * * *', processarAlertasExpiracaoRH, { timezone: 'Atlantic/Cape_Verde' });
   cron.schedule('0 10 * * *', processarPedidosAvaliacao, { timezone: 'Atlantic/Cape_Verde' });
   cron.schedule('*/5 * * * *', expirarRetencoes, { timezone: 'Atlantic/Cape_Verde' });
-  console.log('[Cron] Servicos iniciados — automacoes (1h) + alertas RH (diario 08h) + pedidos de avaliacao (diario 10h) + expiracao de retencoes (5min)');
+  cron.schedule('*/5 * * * *', expirarRetidosGyg, { timezone: 'Atlantic/Cape_Verde' });
+  console.log('[Cron] Servicos iniciados — automacoes (1h) + alertas RH (diario 08h) + pedidos de avaliacao (diario 10h) + expiracao de retencoes e de retidos GYG (5min)');
 }
 
-module.exports = { iniciarCron, processarAutomacoes, processarAlertasExpiracaoRH, processarPedidosAvaliacao, expirarRetencoes };
+module.exports = { iniciarCron, processarAutomacoes, processarAlertasExpiracaoRH, processarPedidosAvaliacao, expirarRetencoes, expirarRetidosGyg };

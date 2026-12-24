@@ -112,6 +112,7 @@ describe('GYG book que substitui uma reserva', () => {
       { data: HOLD, error: null },
       { data: { id: 'h1', reservation_id: 'rAntiga' }, error: null },
     ];
+    estado.respostas['reservations.select'] = { data: { id: 'rAntiga', operator_id: 'op1', status: 'confirmed', departure_id: null }, error: null };
     estado.respostas['operators.select'] = { data: OPERADOR, error: null };
   });
 

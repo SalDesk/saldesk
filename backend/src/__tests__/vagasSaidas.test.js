@@ -3,7 +3,7 @@
    antes, uma so reserva ocupava o dia inteiro). Base falsa em memoria que aplica os filtros. */
 const {
   verificarLugarDia, ocupacaoDiasEmLote, diasLivresDoMes, listarSlotsComDisponibilidade,
-  verificarDisponibilidadeSlot, perdeuOLugar,
+  verificarDisponibilidadeSlot, perdeuOLugar, ocupacaoSlotsEmLote,
 } = require('../helpers/bookingHelpers');
 const { lugarAindaLivre } = require('../helpers/lugarRetido');
 
@@ -342,6 +342,13 @@ describe('erros da BD', () => {
   it.each(['reservations', 'ota_reservation_holds'])('ocupacaoDiasEmLote rejeita com erro em %s', async (tabela) => {
     tabelaComErro = tabela;
     await expect(ocupacaoDiasEmLote(sb, 'u1', DIA, '2027-03-11')).rejects.toMatchObject({ message: `falha em ${tabela}` });
+  });
+
+  it.each(['reservations', 'ota_reservation_holds'])('com horarios, um erro em %s rejeita', async (tabela) => {
+    tabelaComErro = tabela;
+    const falha = { message: `falha em ${tabela}` };
+    await expect(verificarDisponibilidadeSlot(sb, 'u1', DIA, '09:00', 1, 10)).rejects.toMatchObject(falha);
+    await expect(ocupacaoSlotsEmLote(sb, 'u1', DIA, '2027-03-11')).rejects.toMatchObject(falha);
   });
 
   it('diasLivresDoMes rejeita com erro nos dias bloqueados', async () => {

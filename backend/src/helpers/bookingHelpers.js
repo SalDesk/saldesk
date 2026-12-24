@@ -23,8 +23,7 @@ function aplicarExclusao(query, excluirReservaId) {
 // Normaliza para "dia seguinte" so para efeitos de comparacao (o que fica
 // gravado na BD continua check_in === check_out, sem alteracao).
 // comHolds: conta tambem os lugares retidos pela GetYourGuide (ota_reservation_holds 'held', por
-// expirar). Pedido pela reserva publica e pelo painel; a propria GYG (reserve) nao o pede, porque o
-// seu retido pode ser o que esta a ser convertido.
+// expirar). Pedido pela reserva publica e pelo painel.
 async function verificarDisponibilidade(supabase, unitId, checkIn, checkOut, excluirReservaId = null, { comHolds = false } = {}) {
   const effectiveCheckOut = checkOut > checkIn ? checkOut : addDays(checkIn, 1);
 
@@ -397,7 +396,8 @@ async function ocupacaoDoSlot(supabase, unitId, date, time, excluirReservaId = n
     .in('status', ['pending', 'confirmed', 'checked_in']);
   query = aplicarExclusao(query, excluirReservaId);
 
-  const [{ data }, retidos] = await Promise.all([query, retidosGygDoDia(supabase, unitId, date)]);
+  const [{ data, error }, retidos] = await Promise.all([query, retidosGygDoDia(supabase, unitId, date)]);
+  if (error) throw error; // um erro nunca pode ser lido como "vazio"
   const hora = normalizarHora(time);
   const doSlot = (data || []).filter((r) => normalizarHora(r.start_time) === hora);
   const retidosDoSlot = retidos.filter((h) => normalizarHora(h.start_time) === hora);
@@ -409,7 +409,7 @@ async function ocupacaoDoSlot(supabase, unitId, date, time, excluirReservaId = n
 // Lugares retidos pela GetYourGuide num dia (reserve() feito, book() ainda nao): ocupam vagas ate
 // expirarem, como em ocupacaoSlotsEmLote. So os que tem hora (horarios de actividades).
 async function retidosGygDoDia(supabase, unitId, date) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('ota_reservation_holds')
     .select('start_time, participants, is_group_booking')
     .eq('unit_id', unitId)
@@ -417,6 +417,7 @@ async function retidosGygDoDia(supabase, unitId, date) {
     .eq('status', 'held')
     .gt('expires_at', new Date().toISOString())
     .not('start_time', 'is', null);
+  if (error) throw error;
   return data || [];
 }
 
@@ -602,8 +603,8 @@ async function listarSlotsComDisponibilidade(supabase, unitId, date, slots) {
 // Ocupacao de cada slot de uma unidade, para um INTERVALO de dias -- uma so
 // consulta a BD para o intervalo inteiro (nao uma por dia), reduzida em JS.
 // Usado pela GetYourGuide (queryAvailability), que pede disponibilidade de
-// varios dias de uma vez -- mesmo principio de diasIndisponiveisEmLote
-// (gygIntegratorController.js), so que por slot em vez de por dia inteiro.
+// varios dias de uma vez -- mesmo principio de ocupacaoDiasEmLote, so que
+// por slot em vez de por dia inteiro.
 // Devolve { "YYYY-MM-DD": { "HH:MM": ocupados, ... }, ... }.
 async function ocupacaoSlotsEmLote(supabase, unitId, dataInicio, dataFimExclusiva) {
   /* Inclui tambem HOLDS activos (ota_reservation_holds, status='held', ainda
@@ -612,8 +613,7 @@ async function ocupacaoSlotsEmLote(supabase, unitId, dataInicio, dataFimExclusiv
      virou reservation, so acontece em book()), mostrando um slot como livre
      quando ja tinha um hold pendente a ocupa-lo. Bug real encontrado a
      testar reserve() seguido de get-availabilities directamente (2026-08-25).
-     Mesmo principio ja usado em ocupacaoSlotComHolds (gygIntegratorController.js),
-     agora tambem na versao em lote/intervalo. */
+     Mesmo principio de ocupacaoDoSlot, na versao em lote/intervalo. */
   const agora = new Date().toISOString();
   const [resReservas, resHolds] = await Promise.all([
     supabase.from('reservations').select('check_in, start_time, guests, is_group_booking')
@@ -625,6 +625,8 @@ async function ocupacaoSlotsEmLote(supabase, unitId, dataInicio, dataFimExclusiv
       .gte('check_in', dataInicio).lt('check_in', dataFimExclusiva)
       .not('start_time', 'is', null),
   ]);
+  const erroLeitura = resReservas.error || resHolds.error;
+  if (erroLeitura) throw erroLeitura;
 
   const mapa = {};
   const acumula = (r, guests) => {
@@ -755,7 +757,7 @@ async function perdeuOLugar(supabase, reserva, { slotTime = null, capacidade = 0
 }
 
 module.exports = {
-  perdeuOLugar, verificarLugarDia, ocupacaoDiasEmLote,
+  perdeuOLugar, verificarLugarDia, ocupacaoDiasEmLote, capacidadeDoDia,
   verificarDisponibilidade, calcularPreco,
   verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta,
   verificarDisponibilidadeSlot, listarSlotsComDisponibilidade,

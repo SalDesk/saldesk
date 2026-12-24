@@ -1,0 +1,199 @@
+/* GetYourGuide contra a BD de testes: o controlador real (reserve e book) com os gatilhos da
+   migracao 085, e o cron dos retidos vencidos. Corre so quando existe backend/.env.test (projecto
+   Supabase saldesk-testes); sem esse ficheiro os testes ficam saltados. Nunca aponta para producao
+   nem chama a GYG: axios, emails e avisos sao simulados. */
+const path = require('path');
+const fs = require('fs');
+const { createClient } = require('@supabase/supabase-js');
+
+const ficheiro = path.join(__dirname, '..', '..', '..', '.env.test');
+const env = fs.existsSync(ficheiro) ? require('dotenv').parse(fs.readFileSync(ficheiro)) : {};
+const URL_TESTE = env.TEST_SUPABASE_URL;
+const CHAVE = env.TEST_SUPABASE_SERVICE_KEY;
+const PRODUCAO = 'qicqyqcnmlpynkuwkbpw';
+const temBd = Boolean(URL_TESTE && CHAVE) && !URL_TESTE.includes(PRODUCAO);
+const descrever = temBd ? describe : describe.skip;
+
+const mockLigacao = { db: null };
+jest.mock('../../config/supabase', () => ({ supabaseAdmin: { from: (t) => mockLigacao.db.from(t) } }));
+jest.mock('axios', () => ({ post: jest.fn(() => Promise.resolve({})) }));
+jest.mock('node-cron', () => ({ schedule: jest.fn() }));
+jest.mock('../../helpers/emailHelper', () => ({ enviarEmail: jest.fn(() => Promise.resolve()) }));
+jest.mock('../../helpers/avisosReserva', () => ({ avisarNovaReserva: jest.fn(() => Promise.resolve()) }));
+jest.mock('../../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViajante: jest.fn(() => Promise.resolve()) }));
+jest.mock('../../messaging/service', () => ({ enfileirarAutomacao: jest.fn() }));
+jest.mock('../../messaging/context', () => ({ nomeDoGuia: jest.fn() }));
+jest.mock('../../services/pedidoAvaliacaoService', () => ({ enviarPedidosAutomaticos: jest.fn() }));
+
+const { queryAvailability, createReservation, createBooking } = require('../../controllers/gygIntegratorController');
+const { expirarRetidosGyg } = require('../../services/cronService');
+
+jest.setTimeout(60000);
+
+descrever('GYG com saidas (BD de testes)', () => {
+  let db;
+  const criados = { users: [], operators: [] };
+  const DATA = '2027-04-20';
+
+  async function novaActividade(sufixo, { slots, ...extra } = {}) {
+    const marca = `${sufixo}-${Date.now()}`;
+    const email = `teste-gyg-${marca}@saldesk.test`;
+    const { data: u, error: eu } = await db.auth.admin.createUser({ email, email_confirm: true });
+    if (eu) throw eu;
+    criados.users.push(u.user.id);
+    const { data: op, error: eo } = await db.from('operators').insert({
+      user_id: u.user.id, name: `Teste GYG ${sufixo}`, slug: `teste-gyg-${marca}`, operator_type: 'activity', email,
+    }).select('id').single();
+    if (eo) throw eo;
+    criados.operators.push(op.id);
+    const { data: unit, error } = await db.from('units').insert({
+      operator_id: op.id, name: 'Volta a ilha', unit_type: 'Tour', base_price: 40, capacity: 4, status: 'active',
+      uses_departures: true, ota_product_ids: { getyourguide: `TESTE-${marca}` },
+      description: JSON.stringify({ time_slots: slots || [{ time: '09:00', capacity: 4 }, { time: '14:00', capacity: 4 }] }), ...extra,
+    }).select('id, operator_id, ota_product_ids').single();
+    if (error) throw error;
+    return { ...unit, produto: unit.ota_product_ids.getyourguide, ref: `GYG-${marca}` };
+  }
+
+  async function chamar(fn, pedido) {
+    const res = {};
+    res.status = jest.fn(() => res);
+    res.json = jest.fn(() => res);
+    const next = jest.fn();
+    await fn({ query: {}, body: {}, ...pedido }, res, next);
+    if (next.mock.calls.length) throw next.mock.calls[0][0];
+    return res.json.mock.calls[0][0];
+  }
+  const reservar = (un, pessoas, { hora = '09:00', ref = un.ref } = {}) => chamar(createReservation, {
+    body: { data: { productId: un.produto, dateTime: `${DATA}T${hora}:00-01:00`, gygBookingReference: ref, bookingItems: [{ category: 'ADULT', count: pessoas }] } },
+  });
+  const confirmar = (un, retidoId, pessoas, { ref = un.ref } = {}) => chamar(createBooking, {
+    body: {
+      data: {
+        reservationReference: retidoId, gygBookingReference: ref, comment: 'teste', bookingItems: [{ category: 'ADULT', count: pessoas }],
+        travelers: [{ email: 'cliente@saldesk.test', firstName: 'Cliente', lastName: 'Teste', phoneNumber: '1' }],
+      },
+    },
+  });
+  async function reservarEConfirmar(un, pessoas, opcoes) {
+    const r = await reservar(un, pessoas, opcoes);
+    expect(r.errorCode).toBeUndefined();
+    const b = await confirmar(un, r.data.reservationReference, pessoas, opcoes);
+    expect(b.errorCode).toBeUndefined();
+    return b.data.bookingReference;
+  }
+  async function reservas(un) {
+    const { data, error } = await db.from('reservations')
+      .select('id, status, guests, check_in, check_out, start_time, departure_id, ota_hold_id').eq('unit_id', un.id);
+    if (error) throw error;
+    return data;
+  }
+  const activas = async (un) => (await reservas(un)).filter((r) => r.status === 'confirmed');
+
+  beforeAll(() => {
+    db = createClient(URL_TESTE, CHAVE, { auth: { persistSession: false } });
+    mockLigacao.db = db;
+    ['GYG_NOTIFY_AVAILABILITY_URL', 'GYG_NOTIFY_USERNAME', 'GYG_NOTIFY_PASSWORD'].forEach((k) => { delete process.env[k]; });
+  });
+
+  afterAll(async () => {
+    if (!db) return;
+    for (const id of criados.operators) {
+      await db.from('reservations').delete().eq('operator_id', id);
+      await db.from('ota_reservation_holds').delete().eq('operator_id', id);
+      await db.from('operators').delete().eq('id', id);
+    }
+    for (const id of criados.users) await db.auth.admin.deleteUser(id);
+  });
+
+  test('duas reservas GYG no mesmo dia em horarios diferentes sao aceites', async () => {
+    const un = await novaActividade('horas');
+    await reservarEConfirmar(un, 2, { ref: `${un.ref}-a` });
+    await reservarEConfirmar(un, 2, { hora: '14:00', ref: `${un.ref}-b` });
+    const lista = await activas(un);
+    expect(lista.map((r) => r.start_time).sort()).toEqual(['09:00:00', '14:00:00']);
+    lista.forEach((r) => {
+      expect(r).toMatchObject({ check_in: DATA, check_out: DATA });
+      expect(r.departure_id).toBeTruthy();
+      expect(r.ota_hold_id).toBeTruthy();
+    });
+  });
+
+  test('sem horarios: duas reservas no mesmo dia ate a capacidade', async () => {
+    const un = await novaActividade('dia', { slots: [], uses_departures: false });
+    await reservarEConfirmar(un, 2, { hora: '00:00', ref: `${un.ref}-a` });
+    await reservarEConfirmar(un, 2, { hora: '00:00', ref: `${un.ref}-b` });
+    expect((await reservar(un, 1, { hora: '00:00', ref: `${un.ref}-c` })).errorCode).toBe('NO_AVAILABILITY');
+    expect(await activas(un)).toHaveLength(2);
+  });
+
+  test('mudar quantidade de 3 para 4 numa saida de 4 e aceite', async () => {
+    const un = await novaActividade('muda');
+    const antiga = await reservarEConfirmar(un, 3);
+    const nova = await reservarEConfirmar(un, 4);
+    const lista = await reservas(un);
+    expect(lista.find((r) => r.id === antiga).status).toBe('cancelled');
+    expect(lista.find((r) => r.id === nova)).toMatchObject({ status: 'confirmed', guests: 4, departure_id: lista.find((r) => r.id === antiga).departure_id });
+    const { data: retidos } = await db.from('ota_reservation_holds').select('status, reservation_id, departure_id').eq('unit_id', un.id).order('created_at');
+    expect(retidos.map((h) => [h.status, h.departure_id !== null])).toEqual([['cancelled', true], ['booked', false]]);
+    expect(retidos[1].reservation_id).toBe(nova);
+  });
+
+  test('mudar quantidade: se outro ocupa o lugar entretanto, a reserva antiga fica de pe', async () => {
+    const un = await novaActividade('repor');
+    const antiga = await reservarEConfirmar(un, 3);
+    const r = await reservar(un, 4);
+    const [{ departure_id: saida }] = await reservas(un);
+    const { error } = await db.from('reservations').insert({
+      operator_id: un.operator_id, unit_id: un.id, departure_id: saida, customer_name: 'Outro', customer_email: 'outro@saldesk.test',
+      check_in: DATA, check_out: DATA, start_time: '09:00', guests: 1, total_price: 40, status: 'confirmed',
+    });
+    expect(error).toBeNull();
+    expect((await confirmar(un, r.data.reservationReference, 4)).errorCode).toBe('NO_AVAILABILITY');
+    const lista = await activas(un);
+    expect(lista).toHaveLength(2);
+    expect(lista.find((x) => x.id === antiga)).toMatchObject({ guests: 3, departure_id: saida });
+  });
+
+  test('duas reservas ao mesmo tempo para os ultimos lugares: so uma entra', async () => {
+    const un = await novaActividade('corrida');
+    const respostas = await Promise.all(['a', 'b', 'c'].map((s) => reservar(un, 3, { ref: `${un.ref}-${s}` })));
+    expect(respostas.filter((r) => r.data)).toHaveLength(1);
+    expect(respostas.filter((r) => r.errorCode === 'NO_AVAILABILITY')).toHaveLength(2);
+  });
+
+  test('saida fechada: anuncia 0, recusa o reserve, e o book responde NO_AVAILABILITY', async () => {
+    const un = await novaActividade('fechada');
+    const r = await reservar(un, 2);
+    const { error } = await db.from('departures').update({ status: 'closed' }).eq('unit_id', un.id);
+    expect(error).toBeNull();
+    const { data } = await chamar(queryAvailability, {
+      query: { productId: un.produto, fromDateTime: `${DATA}T00:00:00-01:00`, toDateTime: `${DATA}T23:59:59-01:00` },
+    });
+    expect(data.availabilities.map((a) => a.vacancies)).toEqual([0, 4]);
+    expect((await reservar(un, 1, { ref: `${un.ref}-b` })).errorCode).toBe('NO_AVAILABILITY');
+    expect((await confirmar(un, r.data.reservationReference, 2)).errorCode).toBe('NO_AVAILABILITY');
+    expect(await reservas(un)).toHaveLength(0);
+  });
+
+  test('expirarRetidosGyg passa a expired so os vencidos', async () => {
+    const un = await novaActividade('expira');
+    const base = { operator_id: un.operator_id, unit_id: un.id, check_in: DATA, check_out: DATA, participants: 1 };
+    const antes = new Date(Date.now() - 60000).toISOString();
+    const depois = new Date(Date.now() + 3600000).toISOString();
+    const { error } = await db.from('ota_reservation_holds').insert([
+      { ...base, external_ref: 'vencido', status: 'held', expires_at: antes },
+      { ...base, external_ref: 'valido', status: 'held', expires_at: depois },
+      { ...base, external_ref: 'confirmado', status: 'booked', expires_at: antes },
+      { ...base, external_ref: 'cancelado', status: 'cancelled', expires_at: antes },
+    ]);
+    expect(error).toBeNull();
+    const registo = jest.spyOn(console, 'log').mockImplementation(() => {});
+    expect(await expirarRetidosGyg()).toBeGreaterThanOrEqual(1);
+    registo.mockRestore();
+    const { data } = await db.from('ota_reservation_holds').select('external_ref, status').eq('unit_id', un.id);
+    expect(Object.fromEntries(data.map((h) => [h.external_ref, h.status]))).toEqual({
+      vencido: 'expired', valido: 'held', confirmado: 'booked', cancelado: 'cancelled',
+    });
+  });
+});
