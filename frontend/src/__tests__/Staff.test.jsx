@@ -153,6 +153,21 @@ describe('Staff: página inteira', () => {
     expect(screen.queryByRole('dialog')).toBeNull(); /* nao abre o formulario */
   });
 
+  it('vendedor_de_praia_so_se_escolhe_no_pro_e_no_business', async () => {
+    listStaff.mockResolvedValue([COLABORADORES[0]]);
+    for (const plan of ['starter', 'pro', 'business']) {
+      useAuthStore.setState({ operator: { id: 'op1', operator_type: 'activity', plan } });
+      await montar();
+      fireEvent.click(screen.getByRole('button', { name: /Novo colaborador/ }));
+      const dlg = await screen.findByRole('dialog');
+      const opcao = [...dlg.querySelectorAll('option')].find((o) => o.value === 'Vendedor de Praia');
+      expect(opcao.disabled).toBe(plan === 'starter');
+      expect(opcao.textContent).toBe(plan === 'starter' ? 'Vendedor de Praia (planos Pro e Business)' : 'Vendedor de Praia');
+      expect([...dlg.querySelectorAll('option')].find((o) => o.value === 'Guia').disabled).toBe(false);
+      cleanup();
+    }
+  });
+
   it('criar_conta_do_cartao_chama_createStaffAccount_e_avisa', async () => {
     createStaffAccount.mockResolvedValue({ user_id: 'u3' });
     await montar();

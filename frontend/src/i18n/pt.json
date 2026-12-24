@@ -94,6 +94,7 @@
     "fallback": "Funcionalidade disponível num plano superior.",
     "features": {
       "colaboradores": "Gere a tua equipa, atribui trabalhos e acompanha o desempenho de cada colaborador.",
+      "rh": "Vê os pedidos de férias da equipa e os documentos e certificações quase a caducar.",
       "guias": "Cria perfis de guias, define disponibilidade e acompanha as suas avaliações e missões.",
       "financeiro": "Acede a relatórios financeiros detalhados, exportações e análise de receitas por tour.",
       "marketing": "Cria campanhas, agenda publicações e vê as estatísticas do teu marketing.",
@@ -822,6 +823,7 @@
     "validation": "Verifique os campos e tente novamente.",
     "code": {
       "STAFF_LIMIT": "O plano Starter permite até 2 colaboradores activos.",
+      "SELLER_PLAN": "O cargo Vendedor de Praia está incluído nos planos Pro e Business.",
       "STAFF_EMAIL_LOCKED": "Este colaborador já tem conta de acesso com o email actual, por isso o email não pode ser alterado.",
       "STAFF_HAS_HISTORY": "Este colaborador tem trabalhos, salários, comissões ou vendas registados. Para não perder esse histórico, edite a ficha e mude o estado para inactivo.",
       "STAFF_INACTIVE": "Este colaborador está inactivo.",
@@ -1888,6 +1890,7 @@
       "namePlaceholder": "Nome e apelido",
       "role": "Cargo",
       "previousRole": "{{role}} (cargo anterior)",
+      "roleHigherPlans": "{{role}} (planos Pro e Business)",
       "status": "Estado",
       "phone": "Telefone",
       "email": "Email",

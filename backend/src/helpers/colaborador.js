@@ -2,6 +2,8 @@ const { supabaseAdmin } = require('../config/supabase');
 
 /* Igual a STARTER_STAFF_LIMIT no ecra (pages/staff/shared.jsx). Contam os activos. */
 const LIMITE_STARTER = 2;
+/* O mesmo valor que CARGO_VENDEDOR no ecra: e este cargo que abre a app de venda na praia */
+const CARGO_VENDEDOR = 'Vendedor de Praia';
 const MAX_FOTO = 2.8 * 1024 * 1024; // 2 MB de imagem em base64
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -84,6 +86,13 @@ async function camposColaborador(body, operatorId, { criar = false } = {}) {
   return { campos: c };
 }
 
+/* O cargo de vendedor de praia so existe nos planos Pro e Business */
+function cargoForaDoPlano(operator, cargo) {
+  return operator.plan === 'starter' && cargo === CARGO_VENDEDOR
+    ? erro(403, 'SELLER_PLAN', 'O cargo Vendedor de Praia está incluído nos planos Pro e Business.')
+    : null;
+}
+
 /* Plano Starter com os lugares de colaborador activo todos ocupados */
 async function limiteAtingido(operator) {
   if (operator.plan !== 'starter') return null;
@@ -125,6 +134,6 @@ async function staffPertenceAoOperador(staffId, operatorId) {
 }
 
 module.exports = {
-  NOTA_AUSENCIA, erro, dataValida, fotoValida, FOTO_INVALIDA, camposColaborador, limiteAtingido, temHistorico,
+  NOTA_AUSENCIA, erro, dataValida, fotoValida, FOTO_INVALIDA, camposColaborador, cargoForaDoPlano, limiteAtingido, temHistorico,
   contaSoDeColaborador, staffPertenceAoOperador,
 };

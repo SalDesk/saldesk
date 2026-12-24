@@ -20,7 +20,7 @@ const FOCO = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring
 
 /* ── StaffForm ── */
 /* As opcoes de cargo, zona e dia gravam sempre o valor da lista (portugues); so o texto mostrado muda com a lingua. */
-function StaffForm({ member, onSave, onCancel, loading, error, roles }) {
+function StaffForm({ member, onSave, onCancel, loading, error, roles, semVendedor = false }) {
   const t = useT();
   const lang = useLingua();
   const [form, setForm] = useState({
@@ -125,7 +125,12 @@ function StaffForm({ member, onSave, onCancel, loading, error, roles }) {
           {member?.role && !roles.includes(member.role) && (
             <option value={member.role}>{t('staff.form.previousRole', { role: rotuloCargo(member.role, t, lang) })}</option>
           )}
-          {roles.map(r => <option key={r} value={r}>{rotuloCargo(r, t, lang)}</option>)}
+          {roles.map(r => {
+            /* Quem ja e vendedor mantem o cargo ao editar (conta que desceu de plano) */
+            const fechado = semVendedor && r === CARGO_VENDEDOR && member?.role !== CARGO_VENDEDOR;
+            const nome = rotuloCargo(r, t, lang);
+            return <option key={r} value={r} disabled={fechado}>{fechado ? t('staff.form.roleHigherPlans', { role: nome }) : nome}</option>;
+          })}
         </Select>
         {member && (
           <Select label={t('staff.form.status')} aria-label={t('staff.form.status')} value={form.status} onChange={set('status')}>

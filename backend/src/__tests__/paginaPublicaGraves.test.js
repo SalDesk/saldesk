@@ -223,3 +223,20 @@ describe('3. reserva publica validada', () => {
     expect(estado.inseridas[0]).toMatchObject({ guests: 2, total_price: 260 });
   });
 });
+
+describe('actividade: um so dia, seja qual for a data de fim enviada', () => {
+  beforeEach(() => {
+    estado.operador = { ...estado.operador, operator_type: 'activity' };
+    estado.unidade = { id: 'u1', name: 'Volta a ilha', base_price: 40, operator_id: 'op1', status: 'active', unit_type: 'tour', capacity: 10, pricing_rules: [], description: '{}' };
+  });
+  it.each([1, 2, 3650])('fim %i dia(s) depois: preco por pessoa', async (n) => {
+    const r = await reservar({ check_in: dia(1), check_out: dia(1 + n), guests: 8 });
+    expect(r.status).toBe(201);
+    expect(estado.inseridas[0].total_price).toBe(320);
+  });
+  it.each([1, 3650])('fim %i dia(s) depois: so ocupa o dia do passeio', async (n) => {
+    const r = await reservar({ check_in: dia(1), check_out: dia(1 + n), guests: 8 });
+    expect(r.status).toBe(201);
+    expect(estado.inseridas[0]).toMatchObject({ check_in: dia(1), check_out: dia(1) });
+  });
+});

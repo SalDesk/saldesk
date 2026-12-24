@@ -3,7 +3,9 @@ import useAuthStore from '../store/authStore';
 export const PLAN_LEVEL = { starter: 1, pro: 2, business: 3 };
 
 export const FEATURE_PLAN = {
-  colaboradores:         'business',
+  /* Em todos os planos; o Starter fica com 2 activos (STARTER_STAFF_LIMIT e, no servidor, LIMITE_STARTER). */
+  colaboradores:         'starter',
+  rh:                    'business',
   guias:                 'business',
   financeiro:            'business',
   marketing:             'business',

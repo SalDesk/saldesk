@@ -6,6 +6,7 @@ import {
   filterNavItems,
   sectionIdOfPath,
 } from '../components/layout/navConfig';
+import { FEATURE_PLAN, FEATURE_DESCRIPTION_KEYS } from '../hooks/usePlan';
 import { getT } from '../i18n';
 
 /* Conjuntos de rotas copiados do TYPE_NAV antigo (Sidebar.jsx) */
@@ -99,7 +100,25 @@ describe('navConfig', () => {
     expect(find('activity', '/automacoes')).toMatchObject({ requiredPlan: 'pro', feature: 'automacoes' });
     expect(find('activity', '/guias').requiredPlan).toBe('business');
     expect(find('activity', '/guias').feature).toBe('guias');
-    expect(find('hotel', '/rh').feature).toBe('colaboradores');
+    expect(find('hotel', '/rh')).toMatchObject({ requiredPlan: 'business', feature: 'rh' });
+  });
+
+  it('colaboradores abertos em todos os planos e tipos; recursos humanos so no Business', () => {
+    const nivel = { starter: 1, pro: 2, business: 3 };
+    const acesso = (plano) => (chave) => nivel[plano] >= nivel[FEATURE_PLAN[chave] || chave];
+    ['activity', 'hotel', 'rentacar', 'restaurant'].forEach((tipo) => {
+      ['starter', 'pro', 'business'].forEach((plano) => {
+        expect(isLocked(find(tipo, '/colaboradores'), acesso(plano))).toBe(false);
+        expect(isLocked(find(tipo, '/rh'), acesso(plano))).toBe(plano !== 'business');
+      });
+    });
+  });
+
+  it('cada funcionalidade do menu tem descricao para o aviso de upgrade', () => {
+    flat('activity').filter((i) => i.feature).forEach((i) => {
+      expect(FEATURE_DESCRIPTION_KEYS[i.feature]).toBe(`plan.features.${i.feature}`);
+    });
+    expect(FEATURE_DESCRIPTION_KEYS.colaboradores).toBe('plan.features.colaboradores');
   });
 
   it('PLAN_BADGE identico ao antigo', () => {
