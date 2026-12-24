@@ -3,7 +3,7 @@ const { estadoInicialReserva } = require('../helpers/politicaOperador');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { frontendBase } = require('../utils/urls');
 const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes, perdeuOLugar, verificarLugarDia, normalizarHora } = require('../helpers/bookingHelpers');
-const { obterOuCriarSaida, saidasEmLote, erroDeLugar, pickupsDaActividade, resolverPickup, ERROS_PICKUP } = require('../helpers/saidas');
+const { obterOuCriarSaida, saidasEmLote, erroDeLugar, pickupsDaActividade, resolverPickup, basePickup, ERROS_PICKUP } = require('../helpers/saidas');
 const { obterOuCriarCliente, procurarClientePorEmail } = require('../helpers/customerHelper');
 const chatSessao = require('../helpers/chatPublicoSessao');
 const { enviarEmail } = require('../helpers/emailHelper');
@@ -324,7 +324,7 @@ function lerDataEHora(query, meta) {
 }
 
 /* ─── Locais de recolha de uma actividade ───
-   GET /:slug/units/:unitId/pickups?date=&time=&mode=&lang=
+   GET /:slug/units/:unitId/pickups?date=&time=&mode=&option=&lang=
    So leitura: nunca cria a saida. remaining so tem valor quando a quota se aplica mesmo
    (actividade com saidas, em modo quota, com data e hora escolhidas). ─── */
 async function getPickups(req, res, next) {
@@ -350,7 +350,8 @@ async function getPickups(req, res, next) {
       return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
     }
 
-    const { date, startTime, erro } = lerDataEHora(req.query, parseUnitMeta(unit));
+    const meta = parseUnitMeta(unit);
+    const { date, startTime, erro } = lerDataEHora(req.query, meta);
     if (erro) return res.status(400).json(erro);
 
     const comSaida = !!(unit.uses_departures && date && startTime);
@@ -363,7 +364,11 @@ async function getPickups(req, res, next) {
     const pontos = await pickupsDaActividade(supabaseAdmin, unit.id, {
       saida, startTime, lang: req.query.lang === 'en' ? 'en' : 'pt',
     });
-    const priceBasis = req.query.mode === 'private' ? 'vehicle' : 'person';
+    /* Com uma opcao escolhida manda a opcao, como na cotacao; sem opcao, o mode pedido */
+    const mode = req.query.mode === 'private' ? 'private' : 'per_person';
+    const optionId = typeof req.query.option === 'string' ? req.query.option.trim() : '';
+    const preco = precoActividade(unit, meta, { adults: 1, mode, optionId });
+    const priceBasis = basePickup(preco.option ? preco : { mode });
     return res.json({
       data: pontos.map((p) => ({ ...p, remaining: comSaida ? p.remaining : null, price_basis: priceBasis })),
     });
@@ -707,11 +712,12 @@ async function criarReserva(req, res, next) {
       }
 
       /* Local de recolha (so actividades): obrigatorio quando ha locais e nao ha ponto de encontro.
-         Em privado o preco e por viatura (uma, se a opcao nao for por veiculo). */
+         O preco e por pessoa ou por viatura (basePickup). */
       const escolherPickup = async (startTime) => {
         if (!isActivity) return null;
         const escolha = await resolverPickup(supabaseAdmin, unitRow, unitMeta, {
-          pickupPointId: pickup_point_id, startTime, pessoas: partyEfectivo, privado: isGroupBooking, viaturas: precoAct.vehicles,
+          pickupPointId: pickup_point_id, startTime, pessoas: partyEfectivo,
+          privado: basePickup(precoAct) === 'vehicle', viaturas: precoAct.vehicles,
         });
         pickup = escolha.pickup;
         return escolha.error ? { ...ERROS_PICKUP[escolha.error.code], code: escolha.error.code } : null;
@@ -1756,13 +1762,13 @@ async function cotarActividade(req, res, next) {
     const lines = desconto.line ? [...preco.lines, desconto.line] : [...preco.lines];
 
     const pessoas = adults + children;
-    const privado = preco.mode === 'private';
+    const porViatura = basePickup(preco) === 'vehicle';
     const { pickup, error: erroPickup } = await resolverPickup(supabaseAdmin, unit, meta, {
-      pickupPointId: texto(req.query.pickup), startTime, pessoas, privado, viaturas: preco.vehicles,
+      pickupPointId: texto(req.query.pickup), startTime, pessoas, privado: porViatura, viaturas: preco.vehicles,
     });
     const comPickup = (valor) => (pickup ? Math.round((valor + pickup.pickup_total) * 100) / 100 : valor);
     if (pickup) {
-      lines.push({ type: 'pickup', description: pickup.pickup_name, quantity: privado ? preco.vehicles || 1 : pessoas, total: pickup.pickup_total });
+      lines.push({ type: 'pickup', description: pickup.pickup_name, quantity: porViatura ? preco.vehicles || 1 : pessoas, total: pickup.pickup_total });
     }
     const mensagens = erroPickup && ERROS_PICKUP[erroPickup.code];
     const error = desconto.error

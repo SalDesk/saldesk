@@ -28,6 +28,14 @@ function horaRecolha(startTime, minutesBefore) {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/* Base do preco do pickup, a partir do resultado de precoActividade: por viatura quando a propria
+   reserva tem preco por viatura (privada, ou opcao por veiculo), senao por pessoa. So decide o
+   preco: a opcao por veiculo continua a partilhar os lugares da saida. */
+function basePickup(preco) {
+  return preco && (preco.mode === 'private' || preco.vehicles != null) ? 'vehicle' : 'person';
+}
+
+// privado: cobrar por viatura (basePickup === 'vehicle'); sem viaturas conta 1.
 function precoPickup(unitPickup, { pessoas, privado, viaturas } = {}) {
   const preco = Number(unitPickup?.price) || 0;
   const multiplicador = privado ? Math.max(1, Number(viaturas) || 1) : (Number(pessoas) || 0);
@@ -162,6 +170,6 @@ async function resolverPickup(supabase, unit, meta, { pickupPointId, saida, star
 }
 
 module.exports = {
-  horaRecolha, precoPickup, capacidadeEfectiva, saidasEmLote, obterOuCriarSaida,
+  horaRecolha, basePickup, precoPickup, capacidadeEfectiva, saidasEmLote, obterOuCriarSaida,
   erroDeLugar, pickupsDaActividade, resolverPickup, ERROS_PICKUP,
 };

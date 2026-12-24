@@ -1,4 +1,4 @@
-const { horaRecolha, precoPickup, capacidadeEfectiva, erroDeLugar, resolverPickup } = require('../helpers/saidas');
+const { horaRecolha, precoPickup, capacidadeEfectiva, erroDeLugar, resolverPickup, basePickup } = require('../helpers/saidas');
 
 describe('saidas: funcoes puras', () => {
   test('horaRecolha subtrai minutos e da a volta a meia-noite', () => {
@@ -12,6 +12,13 @@ describe('saidas: funcoes puras', () => {
     expect(precoPickup({ price: 20 }, { pessoas: 6, privado: true, viaturas: 2 })).toBe(40);
     expect(precoPickup({ price: 20 }, { pessoas: 6, privado: true })).toBe(20);
     expect(precoPickup({ price: 3.333 }, { pessoas: 3, privado: false })).toBe(10);
+  });
+
+  test('basePickup: por viatura em privado ou com opcao por veiculo, senao por pessoa', () => {
+    expect(basePickup({ mode: 'private', vehicles: null })).toBe('vehicle');
+    expect(basePickup({ mode: 'per_person', vehicles: 2 })).toBe('vehicle');
+    expect(basePickup({ mode: 'per_person', vehicles: null })).toBe('person');
+    expect(basePickup({ mode: 'per_person' })).toBe('person');
   });
 
   test('capacidadeEfectiva usa a saida quando existe', () => {

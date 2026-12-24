@@ -313,6 +313,50 @@ describe('reserva com saida e pickup', () => {
   });
 });
 
+describe('base do preco do pickup conforme a opcao', () => {
+  const OPCOES = [
+    { id: 'jipe', name_pt: 'Jipe', type: 'per_vehicle', price: 90, seats: 4 },
+    { id: 'grupo', name_pt: 'Grupo', type: 'per_group', price: 200 },
+    { id: 'pessoa', name_pt: 'Lugar', type: 'per_person', price: 30 },
+  ];
+  beforeEach(() => {
+    mockBd.tabelas.units = [unidade({ options: OPCOES })];
+    mockBd.tabelas.unit_pickups = [pickup('A', { price: 20 })];
+  });
+
+  it.each([
+    /* opcao, linha da cotacao (quantidade, total), total da reserva, ocupa a saida inteira */
+    ['jipe', 'vehicle', 2, 40, 220, false],
+    ['grupo', 'vehicle', 1, 20, 220, true],
+    ['pessoa', 'person', 6, 120, 300, false],
+  ])('opcao %s: pickup por %s', async (opcao, base, quantidade, totalPickup, total, privada) => {
+    const lista = (await listar({ date: DIA, time: '09:00', option: opcao })).corpo.data;
+    expect(lista[0].price_basis).toBe(base);
+
+    const { data } = (await cotar({ adults: '6', option: opcao, vehicles: '2', pickup: 'A' })).corpo;
+    expect(data.lines[data.lines.length - 1]).toEqual({ type: 'pickup', description: 'Hotel A', quantity: quantidade, total: totalPickup });
+    expect(data.total).toBe(total);
+
+    expect((await reservar({ adults: 6, option_id: opcao, vehicles: 2, pickup_point_id: 'A' })).status).toBe(201);
+    expect(reservas()[0]).toMatchObject({ pickup_price: 20, pickup_total: totalPickup, total_price: total, is_group_booking: privada });
+  });
+
+  it('a opcao por veiculo continua a partilhar os lugares da saida', async () => {
+    expect((await reservar({ adults: 6, option_id: 'jipe', pickup_point_id: 'A' })).status).toBe(201);
+    const outra = { customer_name: 'Rui', customer_email: 'rui@exemplo.cv', option_id: 'jipe', pickup_point_id: 'A' };
+    expect((await reservar({ ...outra, adults: 4 })).status).toBe(201);
+    expect(reservas().map((r) => r.guests)).toEqual([6, 4]);
+  });
+
+  it('sem opcao, ou com uma opcao desconhecida, a lista segue o mode', async () => {
+    const base = async (q) => (await listar({ date: DIA, time: '09:00', ...q })).corpo.data[0].price_basis;
+    expect(await base({})).toBe('person');
+    expect(await base({ mode: 'private' })).toBe('vehicle');
+    expect(await base({ mode: 'private', option: 'nao-existe' })).toBe('vehicle');
+    expect(await base({ mode: 'private', option: 'pessoa' })).toBe('person');
+  });
+});
+
 describe('actividade sem horarios', () => {
   beforeEach(() => {
     mockBd.tabelas.units = [unidade({ time_slots: [] }, { uses_departures: false })];
