@@ -98,3 +98,44 @@ test('avaliacoes_lidas_por_paginas_contam_todas', async () => {
   expect(b1.unit_review_count).toBe(2300);
   expect(b1.unit_avg_rating).toBe(4.5);
 });
+
+/* Proximo dia livre (next_available). Actividades: soma de pessoas contra units.capacity, com as
+   privadas exclusivas (erro 1: antes qualquer reserva tirava o dia). Os outros tipos mantem a regra
+   de "qualquer reserva bloqueia". */
+describe('next_available', () => {
+  const hoje = new Date().toISOString().split('T')[0];
+  const amanha = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  const res = (unitId, extra = {}) => ({
+    unit_id: unitId, check_in: hoje, check_out: hoje, guests: 1, is_group_booking: false,
+    status: 'confirmed', created_at: '2026-01-01T00:00:00Z', ...extra,
+  });
+
+  test('actividade_sem_horarios_com_4_de_10_ocupados_fica_disponivel_hoje', async () => {
+    BD.units = [unidade('a1', 'a', { capacity: 10 })];
+    BD.reservations = [res('a1', { guests: 4 })];
+    const a1 = (await getDiscoverCatalog()).find((c) => c.unit_id === 'a1');
+    expect(a1.next_available).toBe(hoje);
+  });
+
+  test('actividade_cheia_ou_com_privada_passa_para_amanha', async () => {
+    BD.units = [unidade('a1', 'a', { capacity: 10 }), unidade('a2', 'a', { capacity: 10 }), unidade('a3', 'a', { capacity: null })];
+    BD.reservations = [
+      res('a1', { guests: 6 }), res('a1', { guests: 4 }),
+      res('a2', { guests: 2, is_group_booking: true }),
+      res('a3', { guests: 1 }), /* capacidade vazia conta 1 */
+    ];
+    const cat = await getDiscoverCatalog();
+    const por = Object.fromEntries(cat.map((c) => [c.unit_id, c]));
+    expect(por.a1.next_available).toBe(amanha);
+    expect(por.a2.next_available).toBe(amanha);
+    expect(por.a3.next_available).toBe(amanha);
+  });
+
+  test('outros_tipos_mantem_qualquer_reserva_bloqueia', async () => {
+    BD.operators = [op('car', { operator_type: 'rentacar' })];
+    BD.units = [unidade('c1', 'car', { unit_type: 'car', capacity: 10 })];
+    BD.reservations = [res('c1', { guests: 1, check_out: amanha })];
+    const c1 = (await getDiscoverCatalog()).find((c) => c.unit_id === 'c1');
+    expect(c1.next_available).toBe(amanha);
+  });
+});

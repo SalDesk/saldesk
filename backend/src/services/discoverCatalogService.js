@@ -30,7 +30,7 @@ async function getDiscoverCatalog({ type } = {}) {
 
   const { data: allUnits, error: unitsErr } = await supabaseAdmin
     .from('units')
-    .select('id, operator_id, unit_type, name, description, base_price, images, created_at, duration_minutes, languages_offered, lat, lng, category_id, experience_categories(label_pt, label_en)')
+    .select('id, operator_id, unit_type, name, description, base_price, capacity, images, created_at, duration_minutes, languages_offered, lat, lng, category_id, experience_categories(label_pt, label_en)')
     .in('operator_id', ids)
     .eq('status', 'active')
     .eq('conect_status', 'published');
@@ -104,10 +104,12 @@ async function getDiscoverCatalog({ type } = {}) {
     tableIds = (tables || []).map((t) => t.id);
   }
 
-  // Proximo dia livre nos proximos 14 dias, em lote para todas as unidades --
-  // mesma regra binaria de verificarDisponibilidade() (bookingHelpers.js): uma
-  // reserva pending/confirmed/checked_in sobreposta OU um blocked_dates nesse
-  // dia bloqueia. Nao considera units.capacity (nada no codigo considera).
+  // Proximo dia livre nos proximos 14 dias, em lote para todas as unidades.
+  // Actividades: soma das pessoas do dia contra units.capacity (1 quando vazia),
+  // com as reservas privadas exclusivas, como verificarLugarDia
+  // (bookingHelpers.js). Outros tipos: a regra binaria de
+  // verificarDisponibilidade(), qualquer reserva sobreposta bloqueia. Um
+  // blocked_dates bloqueia sempre.
   // Inclui tambem as mesas dos operadores de restaurante (tableIds) -- so
   // usadas para calcular next_available dos pratos desse operador, nunca
   // devolvidas como itens do catalogo.
@@ -122,11 +124,11 @@ async function getDiscoverCatalog({ type } = {}) {
 
   const { data: upcomingRes } = await supabaseAdmin
     .from('reservations')
-    .select('unit_id, check_in, check_out')
+    .select('unit_id, check_in, check_out, guests, is_group_booking')
     .in('unit_id', allUnitIds)
     .in('status', ['pending', 'confirmed', 'checked_in'])
     .lt('check_in', windowEndStr)
-    .gt('check_out', windowStartStr);
+    .gte('check_out', windowStartStr); // gte: as actividades de hoje tem check_out = hoje
 
   const { data: blockedRows } = await supabaseAdmin
     .from('blocked_dates')
@@ -140,6 +142,18 @@ async function getDiscoverCatalog({ type } = {}) {
     if (!blockedByUnit[unitId]) blockedByUnit[unitId] = new Set();
     blockedByUnit[unitId].add(dateStr);
   };
+  const capacidadeActividade = {};
+  units.forEach((u) => {
+    if (operatorMap[u.operator_id].operator_type === 'activity') capacidadeActividade[u.id] = Number(u.capacity) || 1;
+  });
+  const ocupadosPorDia = {}; // so actividades: { unit_id: { 'YYYY-MM-DD': pessoas | Infinity } }
+  const ocupar = (r, dateStr) => {
+    const capacidade = capacidadeActividade[r.unit_id];
+    if (!capacidade) { markBlocked(r.unit_id, dateStr); return; }
+    const dias = (ocupadosPorDia[r.unit_id] = ocupadosPorDia[r.unit_id] || {});
+    dias[dateStr] = (dias[dateStr] || 0) + (r.is_group_booking ? Infinity : Number(r.guests) || 0);
+    if (dias[dateStr] >= capacidade) markBlocked(r.unit_id, dateStr);
+  };
   (upcomingRes || []).forEach((r) => {
     /* Tours/actividades sao reservas de um so dia (check_in === check_out) --
        sem normalizar, o "end" ficava igual ao "d" inicial e o while nunca
@@ -151,7 +165,7 @@ async function getDiscoverCatalog({ type } = {}) {
     let d = checkInDate > today ? checkInDate : today;
     const end = effectiveCheckOutDate < windowEnd ? effectiveCheckOutDate : windowEnd;
     while (d < end) {
-      markBlocked(r.unit_id, fmtDate(d));
+      ocupar(r, fmtDate(d));
       d = new Date(d.getTime() + 86400000);
     }
   });
