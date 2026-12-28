@@ -10,6 +10,7 @@ jest.mock('../config/supabase', () => {
     b.select = jest.fn(() => b);
     b.order = jest.fn(() => b);
     b.limit = jest.fn((n) => { linhas = linhas.slice(0, n); return b; });
+    b.range = jest.fn((de, ate) => { linhas = linhas.slice(de, ate + 1); return b; });
     b.eq = jest.fn((c, v) => { linhas = linhas.filter((r) => r[c] === v); return b; });
     b.in = jest.fn((c, vs) => { linhas = linhas.filter((r) => vs.includes(r[c])); return b; });
     b.gt = jest.fn((c, v) => { linhas = linhas.filter((r) => r[c] > v); return b; });

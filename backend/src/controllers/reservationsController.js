@@ -1,7 +1,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { cancelarPorReserva: cancelarMensagensDaReserva } = require('../messaging/outbox');
-const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, normalizarHora, hojeEHoraCaboVerde, diaBloqueado, verificarLugarDia, perdeuOLugar } = require('../helpers/bookingHelpers');
-const { obterOuCriarSaida, resolverPickup, basePickup, precoPickup, horaRecolha, erroDeLugar, ERROS_PICKUP } = require('../helpers/saidas');
+const { addDays, verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, normalizarHora, hojeEHoraCaboVerde, diaBloqueado, verificarLugarDia, perdeuOLugar, ocupaDiaInteiro, modoPorDefeito } = require('../helpers/bookingHelpers');
+const { obterOuCriarSaida, saidasEmLote, resolverPickup, basePickup, precoPickup, horaRecolha, erroDeLugar, ERROS_PICKUP } = require('../helpers/saidas');
 const { opcoesDaActividade, opcaoEscolhida, opcaoMaisBarata, linhasNotasOpcao } = require('../helpers/opcoesActividade');
 const { obterOuCriarCliente, actualizarStatsCheckout } = require('../helpers/customerHelper');
 const { enviarEmail } = require('../helpers/emailHelper');
@@ -102,6 +102,15 @@ async function desfazerReserva(operatorId, { id, unit_id: unitId }) {
   avisarGyg(unitId);
 }
 
+/* Corpo do 409 quando nao ha lugar porque a saida desse dia e hora esta fechada ou cancelada; senao null */
+async function recusaSaidaFechada(unit, date, time) {
+  if (!unit.uses_departures) return null;
+  const saida = ((await saidasEmLote(supabaseAdmin, unit.id, date, addDays(date, 1)))[date] || {})[normalizarHora(time)];
+  if (!saida || saida.status === 'open') return null;
+  const { status, ...corpo } = erroDeLugar({ message: 'DEPARTURE_CLOSED' });
+  return corpo;
+}
+
 async function criar(req, res, next) {
   try {
     const { unit_id, customer_name, customer_email, customer_phone, customer_country,
@@ -176,7 +185,7 @@ async function criar(req, res, next) {
         adults: numPessoas, children: 0, optionId: opcaoId, vehicles, semSuplemento: true,
       });
       isGroupBooking = precoOpcao.mode === 'private';
-    } else if (!isRestaurant && booking_mode === 'private') {
+    } else if (!isRestaurant && (booking_mode || (isActivity && modoPorDefeito(unit, unitMetaCriar))) === 'private') {
       if (!temPrecoPrivadoConfigurado(unitMetaCriar)) {
         return res.status(400).json({ error: 'Esta actividade não tem reserva privada disponível', code: 'INVALID_BOOKING_MODE' });
       }
@@ -184,7 +193,7 @@ async function criar(req, res, next) {
     }
 
     let activitySlotTime = null;
-    let capacidadeLugar = Number(unit.capacity) || 0; // a do horario, quando ha horarios
+    let capacidadeLugar = ocupaDiaInteiro(unitMetaCriar) ? 0 : Number(unit.capacity) || 0; // a do horario, quando ha horarios
     let disponivel;
     if (isRestaurant) {
       disponivel = await verificarDisponibilidadeMesa(supabaseAdmin, unit_id, check_in, start_time, finalDuration);
@@ -203,6 +212,8 @@ async function criar(req, res, next) {
       disponivel = await verificarDisponibilidade(supabaseAdmin, unit_id, check_in, checkOut, null, { comHolds: true });
     }
     if (!disponivel) {
+      const fechada = activitySlotTime && await recusaSaidaFechada(unit, check_in, activitySlotTime);
+      if (fechada) return res.status(409).json(fechada);
       return res.status(409).json({ error: isRestaurant ? 'Mesa indisponível nesse horário' : activitySlots.length ? 'Sem vagas neste horário' : 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
     }
 
@@ -413,6 +424,7 @@ async function criar(req, res, next) {
       status: data.status,
       pickupName: data.pickup_name,
       pickupTime: data.pickup_time,
+      startTime: data.start_time,
       pickupLocation: hotel,
     });
     enviarEmail({
@@ -443,6 +455,7 @@ async function criar(req, res, next) {
         sellerName,
         pickupName: data.pickup_name,
         pickupTime: data.pickup_time,
+        startTime: data.start_time,
         hotel,
       });
       enviarEmail({
@@ -626,6 +639,8 @@ async function planearEdicao(operatorId, id, body) {
       disponivel = await verificarDisponibilidade(supabaseAdmin, novaUnidade, novoCheckIn, novoCheckOut, id, { comHolds: true });
     }
     if (!disponivel) {
+      const fechada = slot && await recusaSaidaFechada(unit, novoCheckIn, slot.time);
+      if (fechada) return { falha: { status: 409, corpo: fechada } };
       return falha(409, isRestaurant ? 'Mesa indisponível nesse horário' : slot ? 'Sem vagas neste horário' : 'Unidade indisponível nas datas seleccionadas', 'UNAVAILABLE');
     }
   }
@@ -900,6 +915,7 @@ async function enviarVoucher(req, res, next) {
       status: reserva.status,
       pickupName: reserva.pickup_name,
       pickupTime: reserva.pickup_time,
+      startTime: reserva.start_time,
       pickupLocation: operatorData?.operator_type === 'activity' ? hotelDoCliente(reserva.notes_guest) : undefined,
     });
     try {

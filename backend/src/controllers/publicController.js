@@ -2,7 +2,7 @@ const { supabaseAdmin } = require('../config/supabase');
 const { estadoInicialReserva } = require('../helpers/politicaOperador');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { frontendBase } = require('../utils/urls');
-const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes, perdeuOLugar, verificarLugarDia } = require('../helpers/bookingHelpers');
+const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes, perdeuOLugar, verificarLugarDia, ocupaDiaInteiro } = require('../helpers/bookingHelpers');
 const { obterOuCriarSaida, saidaAoRepor, erroDeLugar, resolverPickup, basePickup, pickupTemLugar, ERROS_PICKUP } = require('../helpers/saidas');
 const { lerDataEHora, pickupsParaEscolher } = require('../helpers/saidasActividade');
 const { obterOuCriarCliente, procurarClientePorEmail } = require('../helpers/customerHelper');
@@ -328,7 +328,7 @@ async function getPickups(req, res, next) {
     }
     const { data: unit } = await supabaseAdmin
       .from('units')
-      .select('id, description, uses_departures')
+      .select('id, base_price, description, uses_departures')
       .eq('id', unitId)
       .eq('operator_id', operator.id)
       .eq('status', 'active')
@@ -735,7 +735,7 @@ async function criarReserva(req, res, next) {
           await verificarDisponibilidadeSlot(supabaseAdmin, unit_id, check_in, slotEscolhido.time, Number(partyEfectivo), Number(slotEscolhido.capacity) || 0, naoContam(), isGroupBooking)
             ? null : { error: 'Sem vagas neste horário', code: 'UNAVAILABLE' });
       } else {
-        capacidadeSlot = isActivity ? Number(unitRow.capacity) || 0 : 0;
+        capacidadeSlot = isActivity && !ocupaDiaInteiro(unitMeta) ? Number(unitRow.capacity) || 0 : 0;
         const erroPickup = await escolherPickup(null);
         if (erroPickup) return res.status(400).json(erroPickup);
         await procurarDuplicados(null);
@@ -1842,6 +1842,22 @@ async function cotarEstadia(req, res, next) {
 }
 
 /* ─── Unidade específica por slug + unitId ─── */
+/* Se a actividade tem algum local de recolha activo: { has_pickups }. Se a leitura falhar a pagina abre na
+   mesma, sem o campo. */
+async function recolhaDaActividade(operator, unitId) {
+  if (operator.operator_type !== 'activity') return {};
+  try {
+    const { data, error } = await supabaseAdmin.from('unit_pickups')
+      .select('pickup_points!unit_pickups_point_fkey(active)')
+      .eq('unit_id', unitId).eq('operator_id', operator.id).eq('active', true);
+    if (error) throw error;
+    return { has_pickups: (data || []).some((l) => l.pickup_points?.active === true) };
+  } catch (err) {
+    console.error('[Pagina publica] Erro ao ler os locais de recolha:', err.message);
+    return {};
+  }
+}
+
 async function getUnit(req, res, next) {
   try {
     const { slug, unitId } = req.params;
@@ -1878,6 +1894,8 @@ async function getUnit(req, res, next) {
       return res.status(404).json({ error: 'Serviço não encontrado', code: 'NOT_FOUND' });
     }
 
+    const recolha = await recolhaDaActividade(operator, unit.id);
+
     let relatedQuery = supabaseAdmin
       .from('units')
       .select('id, name, description, unit_type, base_price, price_unit, duration_minutes, capacity, images')
@@ -1900,7 +1918,7 @@ async function getUnit(req, res, next) {
       .in('status', ['confirmed', 'checked_in', 'checked_out']);
 
     return res.json({
-      data: { operator: paraPaginaPublica(operator), unit, related: related || [], recent_bookings: recentBookings || 0 },
+      data: { operator: paraPaginaPublica(operator), unit: { ...unit, ...recolha }, related: related || [], recent_bookings: recentBookings || 0 },
       message: 'Serviço encontrado',
     });
   } catch (err) { next(err); }

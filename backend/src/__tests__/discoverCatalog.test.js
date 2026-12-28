@@ -135,6 +135,13 @@ describe('next_available', () => {
     expect(por.a3.next_available).toBe(amanha);
   });
 
+  test('passeio_privado_sem_horarios_fica_ocupado_com_uma_reserva', async () => {
+    const privado = JSON.stringify({ tour_type: 'privado' });
+    BD.units = [unidade('a1', 'a', { capacity: 10, description: privado })];
+    BD.reservations = [res('a1', { guests: 2 })];
+    expect((await getDiscoverCatalog())[0].next_available).toBe(amanha);
+  });
+
   test('outros_tipos_mantem_qualquer_reserva_bloqueia', async () => {
     BD.operators = [op('car', { operator_type: 'rentacar' })];
     BD.units = [unidade('c1', 'car', { unit_type: 'car', capacity: 10 })];

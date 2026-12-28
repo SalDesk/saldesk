@@ -54,7 +54,7 @@ jest.mock('../config/supabase', () => {
     const f = (fn) => { filtros.push(fn); return b; };
     const valor = (r, k) => (k.includes('.') ? (juntar(r, k.split('.')[0]) || {})[k.split('.')[1]] : r[k]);
     b.select = (c) => { colunas = c; return b; };
-    ['order', 'limit', 'ilike'].forEach((m) => { b[m] = () => b; });
+    ['order', 'limit', 'range', 'ilike'].forEach((m) => { b[m] = () => b; });
     b.or = (texto) => f((r) => texto.split(',').some((c) => { const [k, , v] = c.split('.'); return r[k] === v; }));
     b.eq = (k, v) => f((r) => valor(r, k) === v);
     b.neq = (k, v) => f((r) => r[k] !== v);

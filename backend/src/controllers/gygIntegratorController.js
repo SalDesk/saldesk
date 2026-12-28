@@ -163,7 +163,7 @@ const { supabaseAdmin } = require('../config/supabase');
 const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 const {
   verificarDisponibilidade, calcularPreco, parseUnitMeta, normalizarHora, ocupacaoSlotsEmLote, ocupacaoDiasEmLote, diasBloqueadosEmLote,
-  capacidadeDoDia, verificarDisponibilidadeSlot, verificarLugarDia,
+  capacidadeDoDia, ocupaDiaInteiro, verificarDisponibilidadeSlot, verificarLugarDia,
 } = require('../helpers/bookingHelpers');
 const { saidasEmLote, obterOuCriarSaida, capacidadeEfectiva, erroDeLugar } = require('../helpers/saidas');
 const { obterOuCriarCliente } = require('../helpers/customerHelper');
@@ -276,11 +276,13 @@ async function noitesOcupadasEmLote(supabase, unitId, dataInicio, dataFimExclusi
    independentemente de quantas reservas ja existem. */
 async function vagasAnunciadas(unit, meta, dias) {
   if (!dias.length) return [];
+  const parada = unit.status !== 'active'; // uma actividade inactiva nao se vende: 0 em todas as datas
   const slots = Array.isArray(meta.time_slots) ? meta.time_slots : [];
   const isGroupsProduct = meta.tour_type === 'privado' && !!meta.price_private;
   const vagas = (capacidade, ocupados) => (isGroupsProduct
     ? (ocupados === 0 ? 1 : 0)
     : Math.max(0, capacidade - ocupados));
+  const ocupadosNoDia = (dia) => (ocupacao[dia] && ocupaDiaInteiro(meta) ? Infinity : ocupacao[dia] || 0);
 
   const ocupacaoSemHorarios = eActividade(unit) ? ocupacaoDiasEmLote : noitesOcupadasEmLote;
   const intervalo = [supabaseAdmin, unit.id, dias[0], diaSeguinte(dias[dias.length - 1])];
@@ -294,15 +296,15 @@ async function vagasAnunciadas(unit, meta, dias) {
     if (!slots.length) {
       return [{
         dateTime:  `${dia}T00:00:00-01:00`,
-        vacancies: bloqueados.has(dia) ? 0 : vagas(capacidadeDoDia(unit), ocupacao[dia] || 0),
+        vacancies: parada || bloqueados.has(dia) ? 0 : vagas(capacidadeDoDia(unit), ocupadosNoDia(dia)),
       }];
     }
     return slots.map((slot) => {
       const hora = normalizarHora(slot.time);
       const { capacity, closed } = capacidadeEfectiva(slot, (saidas[dia] || {})[hora]);
       return {
-        dateTime:  `${dia}T${slot.time}:00-01:00`,
-        vacancies: bloqueados.has(dia) || closed ? 0 : vagas(Number(capacity) || 0, (ocupacao[dia] || {})[hora] || 0),
+        dateTime:  `${dia}T${hora}:00-01:00`,
+        vacancies: parada || bloqueados.has(dia) || closed ? 0 : vagas(Number(capacity) || 0, (ocupacao[dia] || {})[hora] || 0),
       };
     });
   });
@@ -670,13 +672,15 @@ function avisarOperadorDaReserva(reserva) {
 
 /* Saida da reserva a confirmar: { id } (null quando a actividade ou o retido nao usam saidas) ou
    { recusa: true }. Se o horario ja saiu da actividade, vale a saida do retido ou, numa mudanca de
-   quantidade, a da reserva antiga. */
+   quantidade, a da reserva antiga. Uma saida fechada depois do reserve ainda recebe o retido que ja la
+   tem os lugares, porque a GYG ja os vendeu (o gatilho da 085 aceita o mesmo); uma cancelada nunca. */
 async function saidaDoRetido(unit, hold, antiga) {
   if (!unit?.uses_departures || !hold.start_time) return { id: null };
+  const recebe = (saida) => saida?.status === 'open' || (saida?.status === 'closed' && saida.id === hold.departure_id);
 
   try {
     const saida = await obterOuCriarSaida(supabaseAdmin, unit, parseUnitMeta(unit), hold.check_in, hold.start_time);
-    return saida.status === 'open' ? { id: saida.id } : { recusa: true };
+    return recebe(saida) ? { id: saida.id } : { recusa: true };
   } catch (err) {
     if (err.code !== 'INVALID_TIME_SLOT') throw err;
   }
@@ -686,7 +690,7 @@ async function saidaDoRetido(unit, hold, antiga) {
   const { data: saida, error: errSaida } = await supabaseAdmin
     .from('departures').select('id, status').eq('id', id).eq('operator_id', hold.operator_id).maybeSingle();
   if (errSaida) throw errSaida;
-  return saida?.status === 'open' ? { id } : { recusa: true };
+  return recebe(saida) ? { id } : { recusa: true };
 }
 
 /* Mudanca de quantidade que nao se completou: a reserva antiga volta ao estado que tinha. O gatilho
@@ -1018,7 +1022,7 @@ async function notifyAvailabilityChanged(unitId) {
 
   const { data: unit, error } = await supabaseAdmin
     .from('units')
-    .select('id, capacity, uses_departures, ota_product_ids, description, operators(operator_type)')
+    .select('id, status, capacity, uses_departures, ota_product_ids, description, operators(operator_type)')
     .eq('id', unitId)
     .maybeSingle();
   if (error) throw error;

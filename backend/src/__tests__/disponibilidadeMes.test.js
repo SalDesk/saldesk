@@ -4,7 +4,7 @@ const estado = { operador: null, unidade: null, reservas: [], bloqueados: [], co
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     const b = { filtros: {} };
-    ['select', 'order', 'in', 'limit', 'gte', 'lte', 'lt', 'gt', 'neq', 'not'].forEach((m) => { b[m] = jest.fn(() => b); });
+    ['select', 'order', 'in', 'limit', 'range', 'gte', 'lte', 'lt', 'gt', 'neq', 'not'].forEach((m) => { b[m] = jest.fn(() => b); });
     b.eq = jest.fn((k, v) => { b.filtros[k] = v; return b; });
     /* units devolve so as colunas pedidas, como a BD */
     let colunas = '*';

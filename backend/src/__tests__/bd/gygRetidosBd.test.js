@@ -248,7 +248,7 @@ descrever('GYG com saidas (BD de testes)', () => {
     expect(retidos).toHaveLength(0);
   });
 
-  test('saida fechada: anuncia 0, recusa o reserve, e o book responde NO_AVAILABILITY', async () => {
+  test('saida fechada: anuncia 0 e recusa o reserve, mas o book do retido que ja la estava fica', async () => {
     const un = await novaActividade('fechada');
     const r = await reservar(un, 2);
     const { error } = await db.from('departures').update({ status: 'closed' }).eq('unit_id', un.id);
@@ -258,6 +258,17 @@ descrever('GYG com saidas (BD de testes)', () => {
     });
     expect(data.availabilities.map((a) => a.vacancies)).toEqual([0, 4]);
     expect((await reservar(un, 1, { ref: `${un.ref}-b` })).errorCode).toBe('NO_AVAILABILITY');
+    expect((await confirmar(un, r.data.reservationReference, 2)).data).toBeDefined();
+    const lista = await reservas(un);
+    expect(lista).toHaveLength(1);
+    expect(lista[0]).toMatchObject({ guests: 2, status: 'confirmed' });
+  });
+
+  test('saida cancelada: o book do retido responde NO_AVAILABILITY', async () => {
+    const un = await novaActividade('cancelada');
+    const r = await reservar(un, 2);
+    const { error } = await db.from('departures').update({ status: 'cancelled' }).eq('unit_id', un.id);
+    expect(error).toBeNull();
     expect((await confirmar(un, r.data.reservationReference, 2)).errorCode).toBe('NO_AVAILABILITY');
     expect(await reservas(un)).toHaveLength(0);
   });

@@ -30,6 +30,7 @@ jest.mock('../config/supabase', () => {
       return b;
     };
     b.limit = (n) => { limite = n; return b; };
+    b.range = () => b;
     b.eq = (k, v) => f((r) => r[k] === v);
     b.neq = (k, v) => f((r) => r[k] !== v);
     b.in = (k, v) => f((r) => v.includes(r[k]));
@@ -224,6 +225,17 @@ describe('get-availabilities', () => {
     expect(await vagas()).toEqual({ [`${DIA}T09:00`]: 0, [`${DIA}T14:00`]: 0 });
   });
 
+  it('passeio privado sem horarios, com preco por pessoa: 0 depois da primeira reserva', async () => {
+    T.tabelas.units = [semHorarios({ meta: { tour_type: 'privado' } })];
+    T.tabelas.reservations = [reserva({ start_time: null, guests: 3 })];
+    expect(await vagas('2027-03-11')).toEqual({ [`${DIA}T00:00`]: 0, '2027-03-11T00:00': 8 });
+  });
+
+  it('horario guardado com segundos da uma data valida', async () => {
+    T.tabelas.units = [unidade({ meta: { time_slots: [{ time: '09:00:00', capacity: 10 }] } })];
+    expect((await consultar()).corpo.data.availabilities.map((a) => a.dateTime)).toEqual([`${DIA}T09:00:00-01:00`]);
+  });
+
   it('produto de grupo sem horarios responde 1 so no dia vazio', async () => {
     T.tabelas.units = [semHorarios({ meta: GRUPO })];
     T.tabelas.reservations = [reserva({ start_time: null, guests: 1 })];
@@ -281,6 +293,20 @@ describe('notify-availability-update', () => {
     if (comHora) expect([em(2), em(3)]).toEqual(grupo ? [0, 0] : [0, 3]);
     else expect([em(2), em(3)]).toEqual(grupo ? [1, 0] : [8, 5]);
     expect(em(5)).toBe(0);
+  });
+
+  it.each([
+    ['com horarios', unidade], ['sem horarios', semHorarios], ['grupo', () => unidade({ meta: GRUPO })],
+  ])('actividade inactiva: 0 vagas em todas as datas; ao reactivar, as verdadeiras (%s)', async (_n, criar) => {
+    const enviadas = () => axios.post.mock.calls.pop()[1].data.availabilities.map((a) => a.vacancies);
+    T.tabelas.units = [{ ...criar(), status: 'inactive' }];
+    await notifyAvailabilityChanged('u1');
+    const paradas = enviadas();
+    expect(paradas.length).toBeGreaterThanOrEqual(90);
+    expect(paradas.every((v) => v === 0)).toBe(true);
+    T.tabelas.units[0].status = 'active';
+    await notifyAvailabilityChanged('u1');
+    expect(enviadas().every((v) => v > 0)).toBe(true);
   });
 
   it('uma leitura falhada nao envia nada a GYG', async () => {
@@ -372,6 +398,12 @@ describe('reserve', () => {
     expect(novoRetido()).toMatchObject({ start_time: null, check_out: DIA, departure_id: null });
     // o retido acabado de criar tambem conta
     expect((await reservar({ hora: '00:00', pessoas: 1, ref: 'G2' })).corpo.errorCode).toBe('NO_AVAILABILITY');
+  });
+
+  it('passeio privado sem horarios: o segundo reserve do dia e recusado', async () => {
+    T.tabelas.units = [semHorarios({ meta: { tour_type: 'privado' } })];
+    expect((await reservar({ hora: '00:00' })).corpo.data).toBeDefined();
+    expect((await reservar({ hora: '00:00', ref: 'G2' })).corpo.errorCode).toBe('NO_AVAILABILITY');
   });
 
   it('sem horarios: grupo so num dia vazio, e uma privada fecha o dia', async () => {
@@ -731,6 +763,18 @@ describe('book', () => {
     expect((await confirmar()).corpo.data).toBeDefined();
     expect(T.tabelas.reservations[0].departure_id).toBe('d1');
   });
+
+  it.each([['com o horario na actividade', HORARIOS], ['com o horario ja retirado', [HORARIOS[1]]]])(
+    'a saida do retido fechou entretanto: a reserva fica; cancelada, recusa (%s)', async (_n, time_slots) => {
+      T.tabelas.units = [unidade({ meta: { time_slots } })];
+      T.tabelas.ota_reservation_holds = [retido({ id: 'h2', external_ref: 'G1', departure_id: 'd1' })];
+      T.tabelas.departures = [saida({ status: 'cancelled' })];
+      expect((await confirmar()).corpo.errorCode).toBe('NO_AVAILABILITY');
+      expect(T.tabelas.reservations).toHaveLength(0);
+      T.tabelas.departures[0].status = 'closed';
+      expect((await confirmar()).corpo.data).toBeDefined();
+      expect(T.tabelas.reservations[0]).toMatchObject({ departure_id: 'd1', ota_hold_id: 'h2', status: 'confirmed' });
+    });
 
   it('sem horario e sem saida conhecida recusa antes de gravar', async () => {
     T.tabelas.units = [unidade({ meta: { time_slots: [HORARIOS[1]] } })];

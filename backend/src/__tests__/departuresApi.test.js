@@ -118,7 +118,7 @@ describe('GET /departures', () => {
   });
 
   it.each([
-    ['sem unit_id', { unit_id: undefined }, 'MISSING_FIELDS'], ['sem from', { from: undefined }, 'INVALID_DATES'], ['sem to', { to: '' }, 'INVALID_DATES'],
+    ['unit_id vazio', { unit_id: '' }, 'MISSING_FIELDS'], ['sem from', { from: undefined }, 'INVALID_DATES'], ['sem to', { to: '' }, 'INVALID_DATES'],
     ['data que nao existe', { from: '2027-02-30' }, 'INVALID_DATES'], ['ao contrario', { from: '2027-03-11' }, 'INVALID_DATES'],
     ['63 dias', { from: '2027-03-01', to: '2027-05-02' }, 'INVALID_RANGE'], ['unit_id repetido', { unit_id: ['u1', 'u1'] }, 'MISSING_FIELDS'],
   ])('%s da 400', async (_n, query, code) => {
@@ -140,6 +140,53 @@ describe('GET /departures', () => {
   it.each(['units', 'departures', 'reservations', 'ota_reservation_holds', 'blocked_dates'])('um erro a ler %s nunca passa por lugares livres', async (tabela) => {
     bd.gancho = (p) => (p.tabela === tabela ? { message: 'sem ligacao' } : null);
     expect((await ler()).lancou).toBeDefined();
+  });
+});
+
+describe('GET /departures sem unit_id', () => {
+  const todas = (query, quem) => ler({ unit_id: undefined, ...query }, quem);
+
+  it('devolve as linhas gravadas de todas as actividades do operador que usam saidas, por ordem', async () => {
+    t().units.push(unidade({ id: 'u2' }), unidade({ id: 'u3', uses_departures: false }));
+    t().departures.push(
+      saida('d1', { date: '2027-03-11' }), saida('d2', { unit_id: 'u2', start_time: '14:00:00', capacity: 4, status: 'closed' }),
+      saida('d3'), saida('d4', { unit_id: 'u3' }), saida('d5', { unit_id: 'u9', operator_id: 'op2' }),
+      saida('d6', { date: '2027-03-12' }), saida('d7', { date: '2027-03-09' }),
+    );
+    const esperado = [
+      { unit_id: 'u1', date: DIA, start_time: '09:00', capacity: 10, status: 'open' },
+      { unit_id: 'u2', date: DIA, start_time: '14:00', capacity: 4, status: 'closed' },
+      { unit_id: 'u1', date: '2027-03-11', start_time: '09:00', capacity: 10, status: 'open' },
+    ];
+    const r = await todas({ to: '2027-03-11' });
+    expect(r.status).toBe(200);
+    expect(r.corpo.data).toEqual(esperado);
+    expect((await todas({ to: '2027-03-11' }, { staff: { operator_id: 'op1' } })).corpo.data).toEqual(esperado);
+    expect(bd.escritas).toEqual([]);
+  });
+
+  it('operador sem actividades com saidas: lista vazia', async () => {
+    t().units[0].uses_departures = false;
+    t().departures.push(saida('d1'));
+    expect((await todas()).corpo.data).toEqual([]);
+  });
+
+  it('le mais de 1000 linhas', async () => {
+    for (let i = 0; i < 1003; i += 1) {
+      t().departures.push(saida(`d${String(i).padStart(4, '0')}`, { start_time: `${String(i % 24).padStart(2, '0')}:${String(Math.floor(i / 24)).padStart(2, '0')}:00` }));
+    }
+    expect((await todas()).corpo.data).toHaveLength(1003);
+  });
+
+  it('as mesmas recusas nas datas', async () => {
+    expect(await todas({ from: undefined })).toMatchObject({ status: 400, corpo: { code: 'INVALID_DATES' } });
+    expect(await todas({ from: '2027-03-01', to: '2027-05-02' })).toMatchObject({ status: 400, corpo: { code: 'INVALID_RANGE' } });
+    expect((await todas({ from: '2027-03-01', to: '2027-05-01' })).status).toBe(200);
+  });
+
+  it.each(['units', 'departures'])('um erro a ler %s nao passa por lista vazia', async (tabela) => {
+    bd.gancho = (p) => (p.tabela === tabela ? { message: 'sem ligacao' } : null);
+    expect((await todas()).lancou).toMatchObject({ message: 'sem ligacao' });
   });
 });
 

@@ -149,6 +149,13 @@ function temPrecoPrivadoConfigurado(unitMeta) {
   return !!unitMeta.price_private || (Array.isArray(unitMeta.price_tiers) && unitMeta.price_tiers.length > 0);
 }
 
+/* Modo de preco quando quem reserva nao diz qual: privado se for o unico preco da actividade (sem opcoes,
+   sem preco por pessoa e com preco privado), a mesma regra da pagina publica. */
+function modoPorDefeito(unit, unitMeta) {
+  const soPrivado = !opcoesDaActividade(unitMeta).length && !(Number(unit?.base_price) > 0) && temPrecoPrivadoConfigurado(unitMeta);
+  return soPrivado ? 'private' : 'per_person';
+}
+
 /* Preco de actividade -- fonte unica do valor mostrado e do valor cobrado.
    per_person: adultos * base_price + criancas * (meta.price_child se definido,
    senao base_price). private: calcularPrecoPrivado para o grupo todo.
@@ -533,13 +540,19 @@ function cabeNoDia(ocupados, pessoas, privado, capacidade) {
   return ocupados + (Number(pessoas) || 0) <= capacidade;
 }
 
+/* Passeio privado sem horarios: uma reserva, por pessoa ou por grupo e de quantas pessoas for, ocupa o
+   dia inteiro. Os lugares so se partilham nos passeios de grupo. */
+function ocupaDiaInteiro(meta) {
+  return meta?.tour_type === 'privado' && !(Array.isArray(meta.time_slots) && meta.time_slots.length);
+}
+
 /* Lugar numa actividade SEM horarios (erro 1: antes uma so reserva ocupava o dia inteiro).
    Dias bloqueados nunca tem lugar. excluirReservaId: id ou lista (edicao de uma reserva).
    retido: recontagem de um retido da GYG ja gravado (ver retidosAntesDe). */
 async function verificarLugarDia(supabase, unit, date, pessoas, privado, excluirReservaId = null, retido = null) {
   if (await diaBloqueado(supabase, unit.id, date)) return false;
   const mapa = await ocupacaoDias(supabase, unit.id, date, addDays(date, 1), excluirReservaId, retido);
-  return cabeNoDia(mapa[date] || 0, pessoas, privado, capacidadeDoDia(unit));
+  return cabeNoDia(mapa[date] || 0, pessoas, privado || ocupaDiaInteiro(parseUnitMeta(unit)), capacidadeDoDia(unit));
 }
 
 // Confirma se `partySize` pessoas ainda cabem num slot (hora) de uma
@@ -583,9 +596,10 @@ async function listarSlotsComDisponibilidade(supabase, unitId, date, slots) {
     .eq('check_in', date)
     .in('status', ['pending', 'confirmed', 'checked_in']);
 
-  const [{ data }, retidos, saidas] = await Promise.all([
+  const [{ data, error }, retidos, saidas] = await Promise.all([
     query, retidosGygDoDia(supabase, unitId, date), saidasActivas(supabase, unitId, date, addDays(date, 1)),
   ]);
+  if (error) throw error;
   const saidasDoDia = saidas[date] || {};
   const ocupadosPorHora = {};
   const acumula = (r, pessoas) => {
@@ -676,7 +690,7 @@ async function diasBloqueadosEmLote(supabase, unitId, dataInicio, dataFimExclusi
 // lugar (per_person: capacidade - ocupados >= pax; private: 0 ocupados, e
 // Infinity -- reserva privada -- conta como ocupado); com saidas, vale a
 // capacidade e o estado da saida, e o grupo privado tambem tem de caber nela. Sem time_slots: a regra de cabeNoDia
-// (soma de pessoas do dia contra units.capacity).
+// (soma de pessoas do dia contra units.capacity; num passeio privado, so o dia vazio).
 // Dias passados e bloqueados nunca estao livres. Devolve { month, days }
 // com so os dias livres presentes ({ 'YYYY-MM-DD': true }).
 async function diasLivresDoMes(supabase, unit, meta, { month, pax = 1, mode = 'per_person', agora = new Date() } = {}) {
@@ -687,6 +701,7 @@ async function diasLivresDoMes(supabase, unit, meta, { month, pax = 1, mode = 'p
   const dataFimExclusiva = `${proximo.getUTCFullYear()}-${String(proximo.getUTCMonth() + 1).padStart(2, '0')}-01`;
   const slots = Array.isArray(meta && meta.time_slots) ? meta.time_slots : [];
   const { hoje } = hojeEHoraCaboVerde(agora);
+  const exclusivo = mode === 'private' || ocupaDiaInteiro(meta);
 
   const { capacidadeEfectiva } = require('./saidas');
   const [bloqueados, ocupacao, saidas] = await Promise.all([
@@ -702,7 +717,7 @@ async function diasLivresDoMes(supabase, unit, meta, { month, pax = 1, mode = 'p
     const dia = `${month}-${String(d).padStart(2, '0')}`;
     if (dia < hoje || bloqueados.has(dia)) continue;
     if (!slots.length) {
-      if (cabeNoDia(ocupacao[dia] || 0, pax, mode === 'private', capacidadeDoDia(unit))) days[dia] = true;
+      if (cabeNoDia(ocupacao[dia] || 0, pax, exclusivo, capacidadeDoDia(unit))) days[dia] = true;
       continue;
     }
     const doDia = ocupacao[dia] || {};
@@ -726,15 +741,16 @@ async function diasLivresDoMes(supabase, unit, meta, { month, pax = 1, mode = 'p
 // contar: as reservas activas do mesmo horario (ou do dia, sem horarios) por ordem de gravacao
 // (created_at, depois id -- a mesma ordem para as duas) e os retidos da GYG, que contam antes.
 // Sem horarios: com capacidade > 0 vale a soma de pessoas (cabeNoDia); sem capacidade, qualquer
-// reserva anterior ou retido no dia faz perder o lugar.
+// reserva anterior ou retido no dia faz perder o lugar (e assim num passeio privado, ocupaDiaInteiro).
 // Devolve true se esta reserva ja nao cabe e tem de ser desfeita.
 async function perdeuOLugar(supabase, reserva, { slotTime = null, capacidade = 0 } = {}) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('reservations')
     .select('id, start_time, guests, is_group_booking, created_at')
     .eq('unit_id', reserva.unit_id)
     .eq('check_in', reserva.check_in)
     .in('status', ['pending', 'confirmed', 'checked_in']);
+  if (error) throw error;
   const chave = (r) => String(r.created_at || '');
   const ordem = (data || []).slice().sort((x, y) => (
     chave(x) < chave(y) ? -1 : chave(x) > chave(y) ? 1 : (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)));
@@ -768,10 +784,10 @@ async function perdeuOLugar(supabase, reserva, { slotTime = null, capacidade = 0
 }
 
 module.exports = {
-  addDays, perdeuOLugar, verificarLugarDia, ocupacaoDiasEmLote, capacidadeDoDia,
+  addDays, perdeuOLugar, verificarLugarDia, ocupacaoDiasEmLote, capacidadeDoDia, ocupaDiaInteiro,
   verificarDisponibilidade, calcularPreco,
   verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta,
   verificarDisponibilidadeSlot, listarSlotsComDisponibilidade,
   normalizarHora, hojeEHoraCaboVerde, slotJaComecou, ocupacaoSlotsEmLote, diasBloqueadosEmLote, diasLivresDoMes,
-  calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, diaBloqueado,
+  calcularPrecoPrivado, temPrecoPrivadoConfigurado, modoPorDefeito, precoActividade, diaBloqueado,
 };

@@ -23,7 +23,7 @@ function bdFalsa(tabelas) {
     from(t) {
       const f = [];
       const b = {
-        select: () => b, order: () => b, limit: () => b,
+        select: () => b, order: () => b, limit: () => b, range: () => b,
         eq: (k, v) => { f.push((r) => r[k] === v); return b; },
         neq: (k, v) => { f.push((r) => r[k] !== v); return b; },
         in: (k, vs) => { f.push((r) => vs.includes(r[k])); return b; },

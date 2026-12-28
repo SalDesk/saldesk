@@ -1,4 +1,5 @@
 const { supabaseAdmin } = require('../config/supabase');
+const { ocupaDiaInteiro, parseUnitMeta } = require('../helpers/bookingHelpers');
 const { lerAvaliacoesPublicas, classificacaoDasAvaliacoes } = require('../helpers/classificacaoUnidade');
 
 /* Extraido de publicController.js (discoverUnits) para ser reutilizado
@@ -106,7 +107,7 @@ async function getDiscoverCatalog({ type } = {}) {
 
   // Proximo dia livre nos proximos 14 dias, em lote para todas as unidades.
   // Actividades: soma das pessoas do dia contra units.capacity (1 quando vazia),
-  // com as reservas privadas exclusivas, como verificarLugarDia
+  // com as reservas privadas (e as de um passeio privado) exclusivas, como verificarLugarDia
   // (bookingHelpers.js). Outros tipos: a regra binaria de
   // verificarDisponibilidade(), qualquer reserva sobreposta bloqueia. Um
   // blocked_dates bloqueia sempre.
@@ -143,15 +144,18 @@ async function getDiscoverCatalog({ type } = {}) {
     blockedByUnit[unitId].add(dateStr);
   };
   const capacidadeActividade = {};
+  const diaInteiro = new Set(); // passeios privados sem horarios
   units.forEach((u) => {
-    if (operatorMap[u.operator_id].operator_type === 'activity') capacidadeActividade[u.id] = Number(u.capacity) || 1;
+    if (operatorMap[u.operator_id].operator_type !== 'activity') return;
+    capacidadeActividade[u.id] = Number(u.capacity) || 1;
+    if (ocupaDiaInteiro(parseUnitMeta(u))) diaInteiro.add(u.id);
   });
   const ocupadosPorDia = {}; // so actividades: { unit_id: { 'YYYY-MM-DD': pessoas | Infinity } }
   const ocupar = (r, dateStr) => {
     const capacidade = capacidadeActividade[r.unit_id];
     if (!capacidade) { markBlocked(r.unit_id, dateStr); return; }
     const dias = (ocupadosPorDia[r.unit_id] = ocupadosPorDia[r.unit_id] || {});
-    dias[dateStr] = (dias[dateStr] || 0) + (r.is_group_booking ? Infinity : Number(r.guests) || 0);
+    dias[dateStr] = (dias[dateStr] || 0) + (r.is_group_booking || diaInteiro.has(r.unit_id) ? Infinity : Number(r.guests) || 0);
     if (dias[dateStr] >= capacidade) markBlocked(r.unit_id, dateStr);
   };
   (upcomingRes || []).forEach((r) => {

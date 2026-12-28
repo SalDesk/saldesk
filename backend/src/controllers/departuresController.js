@@ -1,6 +1,6 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { parseUnitMeta, normalizarHora, hojeEHoraCaboVerde, addDays } = require('../helpers/bookingHelpers');
-const { obterOuCriarSaida, erroDeLugar } = require('../helpers/saidas');
+const { lerTudo, obterOuCriarSaida, erroDeLugar } = require('../helpers/saidas');
 const { ERROS_SAIDAS, horaValida, inteiro, unidadeDoOperador, linhasDeSaidas, ligarReservasExistentes } = require('../helpers/saidasActividade');
 const { dataValida } = require('../helpers/reservaEstadia');
 const { avisarGyg } = require('../services/gygAviso');
@@ -14,16 +14,31 @@ function recusarLugar(res, code) {
   return res.status(status).json(corpo);
 }
 
+/* Saidas gravadas de todas as actividades do operador que as usam, entre duas datas (incluidas) */
+async function saidasGravadas(operatorId, from, to) {
+  const actividades = await lerTudo(() => supabaseAdmin.from('units').select('id')
+    .eq('operator_id', operatorId).eq('uses_departures', true).order('id'));
+  if (!actividades.length) return [];
+  const linhas = await lerTudo(() => supabaseAdmin.from('departures').select('unit_id, date, start_time, capacity, status')
+    .eq('operator_id', operatorId).in('unit_id', actividades.map((u) => u.id)).gte('date', from).lte('date', to)
+    .order('date').order('start_time').order('unit_id'));
+  return linhas.map((s) => ({ ...s, start_time: normalizarHora(s.start_time) }));
+}
+
 /* GET /departures?unit_id&from&to: saidas de cada dia e horario, criadas ou nao. Responde tambem com as
-   saidas desligadas na actividade. */
+   saidas desligadas na actividade. Sem unit_id: so as linhas gravadas, de todas (saidasGravadas). */
 async function listar(req, res, next) {
   try {
     const { unit_id: unitId, from, to } = req.query;
-    if (typeof unitId !== 'string' || !unitId) return recusar(res, 'MISSING_FIELDS', 'Indique a actividade');
+    const deTodas = unitId === undefined;
+    if (!deTodas && (typeof unitId !== 'string' || !unitId)) return recusar(res, 'MISSING_FIELDS', 'Indique a actividade');
     if (!dataValida(from) || !dataValida(to) || to < from) return recusar(res, 'INVALID_DATES', 'Datas inválidas');
     if (to >= addDays(from, MAX_DIAS)) return recusar(res, 'INVALID_RANGE', `O intervalo tem no máximo ${MAX_DIAS} dias`);
 
-    const unit = await unidadeDoOperador(supabaseAdmin, req.operator?.id || req.staff?.operator_id, unitId);
+    const operatorId = req.operator?.id || req.staff?.operator_id;
+    if (deTodas) return res.json({ data: await saidasGravadas(operatorId, from, to), message: 'Saídas listadas com sucesso' });
+
+    const unit = await unidadeDoOperador(supabaseAdmin, operatorId, unitId);
     if (!unit) return recusar(res, 'NOT_FOUND', 'Unidade não encontrada', 404);
 
     return res.json({ data: await linhasDeSaidas(supabaseAdmin, unit, from, to), message: 'Saídas listadas com sucesso' });

@@ -1,5 +1,5 @@
 const { supabaseAdmin } = require('../config/supabase');
-const { ERROS_PICKUP } = require('../helpers/saidas');
+const { ERROS_PICKUP, lerTudo } = require('../helpers/saidas');
 const { inteiro, unidadeDoOperador, ligarReservasExistentes, pickupsParaEscolher } = require('../helpers/saidasActividade');
 const { hojeEHoraCaboVerde } = require('../helpers/bookingHelpers');
 
@@ -47,12 +47,22 @@ function lerPonto(corpo) {
   return { campos };
 }
 
+/* Cada local leva units: as actividades que o usam, com a ligacao activa ou nao (para as dizer antes de o apagar). */
 async function listar(req, res, next) {
   try {
-    const { data, error } = await supabaseAdmin.from('pickup_points').select(CAMPOS)
-      .eq('operator_id', getOperatorId(req)).order('name_pt');
+    const operatorId = getOperatorId(req);
+    const [{ data, error }, ligacoes] = await Promise.all([
+      supabaseAdmin.from('pickup_points').select(CAMPOS).eq('operator_id', operatorId).order('name_pt'),
+      lerTudo(() => supabaseAdmin.from('unit_pickups').select('pickup_point_id, units!unit_pickups_unit_fkey(id, name)')
+        .eq('operator_id', operatorId).order('id')),
+    ]);
     if (error) throw error;
-    return res.json({ data, message: 'Locais de recolha listados com sucesso' });
+    const locais = data.map((p) => ({
+      ...p,
+      units: ligacoes.filter((l) => l.pickup_point_id === p.id && l.units).map((l) => l.units)
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt')),
+    }));
+    return res.json({ data: locais, message: 'Locais de recolha listados com sucesso' });
   } catch (err) {
     next(err);
   }

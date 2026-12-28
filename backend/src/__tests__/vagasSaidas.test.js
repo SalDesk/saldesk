@@ -17,6 +17,7 @@ function fakeSupabase() {
     b.select = () => b;
     b.order = () => b;
     b.limit = () => b;
+    b.range = () => b;
     b.eq = (k, v) => { filtros.push((r) => r[k] === v); return b; };
     b.neq = (k, v) => { filtros.push((r) => r[k] !== v); return b; };
     b.in = (k, v) => { filtros.push((r) => v.includes(r[k])); return b; };
@@ -329,8 +330,50 @@ describe('perdeuOLugar sem horario', () => {
   });
 });
 
+/* Passeio privado sem horarios: uma reserva ou um retido, de quantas pessoas for, ocupa o dia inteiro */
+describe('passeio privado sem horarios', () => {
+  const privado = { id: 'u1', capacity: 10, description: JSON.stringify({ tour_type: 'privado' }) };
+
+  it('com uma reserva por pessoa ou um retido no dia, nao cabe mais ninguem; no dia vazio cabe', async () => {
+    expect(await verificarLugarDia(sb, privado, DIA, 4, false)).toBe(true);
+    BD.reservations = [reserva({ id: 'r', guests: 2 })];
+    expect(await verificarLugarDia(sb, privado, DIA, 1, false)).toBe(false);
+    expect(await verificarLugarDia(sb, privado, DIA, 5, false, 'r')).toBe(true);
+    BD.reservations = [];
+    BD.ota_reservation_holds = [retido({ participants: 2 })];
+    expect(await verificarLugarDia(sb, privado, DIA, 1, false)).toBe(false);
+  });
+
+  it('o calendario do mes tira o dia, em qualquer modo', async () => {
+    BD.reservations = [reserva({ guests: 2 })];
+    for (const mode of ['per_person', 'private']) {
+      const { days } = await diasLivresDoMes(sb, privado, { tour_type: 'privado' }, { month: '2027-03', mode, agora: AGORA });
+      expect(days[DIA]).toBeUndefined();
+      expect(days['2027-03-11']).toBe(true);
+    }
+  });
+
+  it('com horarios, ou em grupo, os lugares continuam partilhados', async () => {
+    BD.reservations = [reserva({ guests: 2 })];
+    const grupo = { ...privado, description: JSON.stringify({ tour_type: 'grupo' }) };
+    expect(await verificarLugarDia(sb, grupo, DIA, 8, false)).toBe(true);
+    BD.reservations = [reserva({ guests: 2, start_time: '09:00:00' })];
+    const meta = { tour_type: 'privado', time_slots: [{ time: '09:00', capacity: 10 }] };
+    const { days } = await diasLivresDoMes(sb, privado, meta, { month: '2027-03', pax: 8, agora: AGORA });
+    expect(days[DIA]).toBe(true);
+  });
+});
+
 /* Um erro da BD nunca pode ser lido como "ha lugar" */
 describe('erros da BD', () => {
+  it('perdeuOLugar e listarSlotsComDisponibilidade rejeitam com erro nas reservas', async () => {
+    tabelaComErro = 'reservations';
+    const falha = { message: 'falha em reservations' };
+    await expect(perdeuOLugar(sb, reserva(), { capacidade: 10 })).rejects.toMatchObject(falha);
+    await expect(perdeuOLugar(sb, reserva({ start_time: '09:00' }), { slotTime: '09:00', capacidade: 10 })).rejects.toMatchObject(falha);
+    await expect(listarSlotsComDisponibilidade(sb, 'u1', DIA, [{ time: '09:00', capacity: 10 }])).rejects.toMatchObject(falha);
+  });
+
   const unit = { id: 'u1', capacity: 10 };
   const meta = { time_slots: [{ time: '09:00', capacity: 10 }] };
 

@@ -2,14 +2,13 @@
    reservas que ja existem quando o operador liga as saidas, e os acertos quando muda os horarios.
    As regras de lugares continuam a ser dos gatilhos da 085; aqui so se traduz o que eles recusam. */
 const {
-  parseUnitMeta, normalizarHora, hojeEHoraCaboVerde, addDays, diasBloqueadosEmLote, precoActividade,
+  parseUnitMeta, normalizarHora, hojeEHoraCaboVerde, addDays, diasBloqueadosEmLote, precoActividade, modoPorDefeito,
 } = require('./bookingHelpers');
-const { obterOuCriarSaida, saidasEmLote, pickupsDaActividade, basePickup, erroDeLugar } = require('./saidas');
+const { lerTudo, obterOuCriarSaida, saidasEmLote, pickupsDaActividade, basePickup, erroDeLugar } = require('./saidas');
 const { dataValida } = require('./reservaEstadia');
 
 const ESTADOS_ACTIVOS = ['pending', 'confirmed', 'checked_in'];
 const MAX_INTEIRO = 2147483647; // integer do Postgres
-const PAGINA = 1000; // maximo de linhas que o Supabase devolve por pedido
 
 const ERROS_SAIDAS = {
   DEPARTURES_NEED_TIME_SLOTS: {
@@ -49,17 +48,6 @@ function lugaresPorHora(unit) {
     if (!mapa.has(hora)) mapa.set(hora, Number(s.capacity) || 0);
   });
   return mapa;
-}
-
-// consulta: funcao que devolve o pedido, sempre com uma ordem que nao muda entre paginas.
-async function lerTudo(consulta) {
-  const linhas = [];
-  for (let de = 0; ; de += PAGINA) {
-    const { data, error } = await consulta().range(de, de + PAGINA - 1);
-    if (error) throw error;
-    linhas.push(...(data || []));
-    if (!data || data.length < PAGINA) return linhas;
-  }
 }
 
 // A unidade, se for deste operador; senao null (22P02: o id nem e um uuid).
@@ -291,8 +279,8 @@ async function pickupsParaEscolher(supabase, unit, query) {
     saida = (saidas[date] || {})[normalizarHora(startTime)] || null;
   }
   const pontos = await pickupsDaActividade(supabase, unit.id, { saida, startTime, lang: query.lang === 'en' ? 'en' : 'pt' });
-  /* Com uma opcao escolhida manda a opcao, como na cotacao; sem opcao, o mode pedido */
-  const mode = query.mode === 'private' ? 'private' : 'per_person';
+  /* Com uma opcao escolhida manda a opcao, como na cotacao; sem opcao, o mode pedido; sem nenhum, o da actividade */
+  const mode = query.mode === undefined ? modoPorDefeito(unit, meta) : (query.mode === 'private' ? 'private' : 'per_person');
   const optionId = typeof query.option === 'string' ? query.option.trim() : '';
   const preco = precoActividade(unit, meta, { adults: 1, mode, optionId });
   const priceBasis = basePickup(preco.option ? preco : { mode });

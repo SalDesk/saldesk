@@ -2,14 +2,16 @@
    As regras de lugares vivem na BD (migracao 085); aqui ficam a criacao da saida
    quando e precisa, a capacidade/estado aplicados as vagas, o pickup e o seu preco,
    e a traducao dos erros da BD. */
-const { normalizarHora, parseUnitMeta } = require('./bookingHelpers');
+const { normalizarHora, parseUnitMeta, addDays } = require('./bookingHelpers');
+
+const PAGINA = 1000; // maximo de linhas que o Supabase devolve por pedido
 
 const ERROS_LUGAR = {
   DEPARTURE_FULL: { error: 'Esta saída já não tem lugares suficientes.', message_en: 'This departure no longer has enough places.' },
   PICKUP_FULL: { error: 'Este local de recolha já não tem lugares suficientes.', message_en: 'This pickup point no longer has enough places.' },
   DEPARTURE_CLOSED: { error: 'Esta saída está fechada.', message_en: 'This departure is closed.' },
   DEPARTURE_MISMATCH: { error: 'A reserva não corresponde à saída escolhida.', message_en: 'The booking does not match the chosen departure.' },
-  CAPACITY_BELOW_BOOKED: { error: 'A capacidade não pode ficar abaixo dos lugares já reservados.', message_en: 'Capacity cannot go below the places already booked.' },
+  CAPACITY_BELOW_BOOKED: { error: 'Os lugares não podem ficar abaixo dos que já estão reservados.', message_en: 'Places cannot go below those already booked.' },
 };
 
 // Codigos de erro de resolverPickup, com o texto para o cliente
@@ -26,6 +28,14 @@ function horaRecolha(startTime, minutesBefore) {
   const [h, m] = String(normalizarHora(startTime)).split(':').map(Number);
   const total = (((h * 60 + m - (Number(minutesBefore) || 0)) % 1440) + 1440) % 1440;
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/* Dia da recolha de uma reserva (YYYY-MM-DD). horaRecolha da a volta a meia-noite e nao ha coluna com o dia:
+   uma hora de recolha depois da hora da saida quer dizer na vespera. */
+function diaDaRecolha(date, pickupTime, startTime) {
+  const recolha = normalizarHora(pickupTime);
+  const saida = normalizarHora(startTime);
+  return recolha && saida && recolha > saida ? addDays(date, -1) : date;
 }
 
 /* Base do preco do pickup, a partir do resultado de precoActividade: por viatura quando a propria
@@ -54,13 +64,23 @@ function erroDeLugar(error) {
   return { status: 409, code, ...ERROS_LUGAR[code] };
 }
 
+// consulta: funcao que devolve o pedido, sempre com uma ordem que nao muda entre paginas.
+async function lerTudo(consulta) {
+  const linhas = [];
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await consulta().range(de, de + PAGINA - 1);
+    if (error) throw error;
+    linhas.push(...(data || []));
+    if (!data || data.length < PAGINA) return linhas;
+  }
+}
+
 async function saidasEmLote(supabase, unitId, dataInicio, dataFimExclusiva) {
-  const { data, error } = await supabase.from('departures')
+  const saidas = await lerTudo(() => supabase.from('departures')
     .select('id, date, start_time, capacity, status, pickup_mode, capacity_custom')
-    .eq('unit_id', unitId).gte('date', dataInicio).lt('date', dataFimExclusiva);
-  if (error) throw error;
+    .eq('unit_id', unitId).gte('date', dataInicio).lt('date', dataFimExclusiva).order('id'));
   const mapa = {};
-  for (const s of data || []) {
+  for (const s of saidas) {
     const hora = normalizarHora(s.start_time);
     (mapa[s.date] = mapa[s.date] || {})[hora] = {
       id: s.id, capacity: s.capacity, status: s.status,
@@ -206,6 +226,6 @@ async function pickupTemLugar(supabase, saida, pickupPointId, pessoas, excluir =
 }
 
 module.exports = {
-  horaRecolha, basePickup, precoPickup, capacidadeEfectiva, saidasEmLote, obterOuCriarSaida, saidaAoRepor,
+  lerTudo, horaRecolha, diaDaRecolha, basePickup, precoPickup, capacidadeEfectiva, saidasEmLote, obterOuCriarSaida, saidaAoRepor,
   erroDeLugar, pickupsDaActividade, resolverPickup, pickupTemLugar, ERROS_PICKUP,
 };

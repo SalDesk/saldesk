@@ -20,7 +20,7 @@ const estado = { operador: null, unidade: null, inseridas: [] };
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     const b = { tabela, linha: null };
-    ['select', 'eq', 'order', 'in', 'limit', 'or', 'gte', 'lte', 'lt', 'gt', 'neq', 'not', 'ilike'].forEach((m) => { b[m] = jest.fn(() => b); });
+    ['select', 'eq', 'order', 'in', 'limit', 'range', 'or', 'gte', 'lte', 'lt', 'gt', 'neq', 'not', 'ilike'].forEach((m) => { b[m] = jest.fn(() => b); });
     b.insert = jest.fn((linha) => {
       b.linha = linha;
       if (tabela === 'reservations') estado.inseridas.push(linha);

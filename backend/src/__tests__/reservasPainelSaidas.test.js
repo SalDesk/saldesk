@@ -47,7 +47,7 @@ jest.mock('../config/supabase', () => {
     let payload = null;
     const b = {};
     const f = (fn) => { filtros.push(fn); return b; };
-    ['select', 'order', 'limit', 'or'].forEach((m) => { b[m] = () => b; });
+    ['select', 'order', 'limit', 'or', 'range'].forEach((m) => { b[m] = () => b; });
     b.eq = (k, v) => f((r) => (k === 'start_time' ? hora(r[k]) === hora(v) : r[k] === v));
     b.neq = (k, v) => f((r) => r[k] !== v);
     b.in = (k, v) => f((r) => v.includes(r[k]));
@@ -77,7 +77,7 @@ jest.mock('../config/supabase', () => {
         linhas.push(nova);
         return { data: [{ ...nova }], error: null };
       }
-      if (mockBd.inseriu && mockBd.falharDepoisDoInsert === tabela) return { data: null, error: new Error('falha de leitura') };
+      if (accao === 'ler' && mockBd.inseriu && mockBd.falharDepoisDoInsert === tabela) return { data: null, error: new Error('falha de leitura') };
       const achadas = linhas.filter((r) => filtros.every((fn) => fn(r)));
       if (accao === 'apagar') {
         if (mockBd.erroApagar) return { data: null, error: mockBd.erroApagar };
@@ -206,7 +206,7 @@ describe('criar: recolha nos emails', () => {
 
   it('os dois emails levam o local e a hora gravados; o do operador leva tambem o hotel', async () => {
     await reservar({ pickup_point_id: 'A', notes_guest }, VENDEDOR);
-    const gravada = { pickupName: 'Hotel A', pickupTime: '08:30' };
+    const gravada = { pickupName: 'Hotel A', pickupTime: '08:30', startTime: '09:00' };
     expect(bd().reservations[0]).toMatchObject({ pickup_name: 'Hotel A', pickup_time: '08:30' });
     expect(confirmacaoClienteEmail).toHaveBeenCalledWith(expect.objectContaining(gravada));
     expect(notificacaoOperadorEmail).toHaveBeenCalledWith(expect.objectContaining({ ...gravada, hotel: HOTEL }));
@@ -303,6 +303,21 @@ describe('criar: recolha', () => {
     expect(bd().reservations[0]).toMatchObject({ is_group_booking: false, pickup_total: 10, total_price: 190 });
   });
 
+  it.each([['dono', DONO], ['vendedor', VENDEDOR]])('actividade so com preco privado: sem booking_mode a reserva do %s e privada', async (_n, quem) => {
+    bd().units = [unidade({ price_private: 200 }, { base_price: 0 })];
+    expect((await reservar({ guests: 4, pickup_point_id: 'A' }, quem)).status).toBe(201);
+    expect(bd().reservations[0]).toMatchObject({ is_group_booking: true, pickup_total: 5, total_price: 205 });
+
+    bd().reservations = [];
+    await reservar({ guests: 4, pickup_point_id: 'A', booking_mode: 'per_person' }, quem);
+    expect(bd().reservations[0]).toMatchObject({ is_group_booking: false, pickup_total: 20, total_price: 20 });
+
+    bd().reservations = [];
+    bd().units = [unidade({ price_private: 200 })]; // com preco por pessoa nada muda
+    await reservar({ guests: 4 }, quem);
+    expect(bd().reservations[0]).toMatchObject({ is_group_booking: false, total_price: 160 });
+  });
+
   it('num hotel o pickup_point_id e ignorado', async () => {
     bd().units = [unidade({ time_slots: [] }, { uses_departures: false, operators: { operator_type: 'hotel' } })];
     const r = await reservar({ check_out: OUTRO_DIA, pickup_point_id: 'A' });
@@ -324,6 +339,19 @@ describe('criar: lugares', () => {
     expect((await reservar()).status).toBe(409);
     expect(bd().reservations).toHaveLength(0);
     semAvisos();
+  });
+
+  it.each([['dono', DONO], ['vendedor', VENDEDOR]])('saida fechada ou cancelada: o %s recebe DEPARTURE_CLOSED com o seu texto', async (_n, quem) => {
+    for (const status of ['closed', 'cancelled']) {
+      bd().departures = [saida('d1', { status })];
+      expect(await reservar({}, quem)).toEqual({ status: 409, corpo: {
+        error: 'Esta saída está fechada.', message_en: 'This departure is closed.', code: 'DEPARTURE_CLOSED',
+      } });
+    }
+    bd().departures = [saida('d1', { capacity: 1 })]; // aberta mas cheia
+    expect((await reservar({}, quem)).corpo).toEqual({ error: 'Sem vagas neste horário', code: 'UNAVAILABLE' });
+    bd().departures = [saida('d1', { status: 'closed' }), saida('d2', { start_time: '14:00:00', capacity: 1 })];
+    expect((await reservar({ start_time: '14:00' }, quem)).corpo.code).toBe('UNAVAILABLE');
   });
 
   it.each([
@@ -353,9 +381,9 @@ describe('criar: lugares', () => {
       semAvisos();
     });
 
-  it('se a verificacao depois do insert falhar, apaga a reserva e o erro sobe', async () => {
+  it.each(['ota_reservation_holds', 'reservations'])('se a verificacao depois do insert falhar (%s), apaga a reserva e o erro sobe', async (tabela) => {
     bd().units = [unidade({ time_slots: [] }, { uses_departures: false })];
-    mockBd.falharDepoisDoInsert = 'ota_reservation_holds';
+    mockBd.falharDepoisDoInsert = tabela;
     expect((await reservar({}, VENDEDOR)).lancou.message).toBe('falha de leitura');
     expect(bd().reservations).toHaveLength(0);
     semAvisos();
@@ -367,6 +395,28 @@ describe('criar: lugares', () => {
     mockBd.erroApagar = new Error('sem ligacao');
     expect((await reservar({}, VENDEDOR)).lancou.message).toBe('sem ligacao');
     semAvisos();
+  });
+
+  describe('passeio privado sem horarios: uma reserva ocupa o dia', () => {
+    beforeEach(() => { bd().units = [unidade({ time_slots: [], tour_type: 'privado' }, { uses_departures: false })]; });
+
+    it.each([['dono', DONO], ['vendedor', VENDEDOR]])('a segunda do %s e recusada', async (_n, quem) => {
+      expect((await reservar({}, quem)).status).toBe(201);
+      expect(await reservar({}, quem)).toMatchObject({ status: 409, corpo: { code: 'UNAVAILABLE' } });
+      expect((await reservar({ check_in: OUTRO_DIA, check_out: OUTRO_DIA }, quem)).status).toBe(201);
+    });
+
+    it('de duas ao mesmo tempo fica so a primeira', async () => {
+      mockBd.concorrente = reservaBase({ id: 'outra', start_time: null });
+      expect(await reservar()).toMatchObject({ status: 409, corpo: { code: 'UNAVAILABLE' } });
+      expect(bd().reservations.map((r) => r.id)).toEqual(['outra']);
+    });
+
+    it('editar: mudar para um dia ocupado e recusado, mais pessoas no proprio dia passa', async () => {
+      bd().reservations = [reservaBase({ start_time: null }), reservaBase({ id: 'x', start_time: null, check_in: OUTRO_DIA, check_out: OUTRO_DIA })];
+      expect((await editar({ check_in: OUTRO_DIA })).status).toBe(409);
+      expect((await editar({ guests: 5 })).status).toBe(200);
+    });
   });
 
   it('sem horarios cabem varias reservas no dia ate a capacidade', async () => {
@@ -497,6 +547,15 @@ describe('editar: numero de pessoas', () => {
     bd().reservations = [reservaBase({ departure_id: 'd1' })];
     expect((await editar({ guests: 5 })).status).toBe(409);
     expect(r1().guests).toBe(2);
+  });
+
+  it('aumentar ou mudar para uma saida fechada: DEPARTURE_CLOSED com o seu texto', async () => {
+    const fechada = { status: 409, corpo: { error: 'Esta saída está fechada.', message_en: 'This departure is closed.', code: 'DEPARTURE_CLOSED' } };
+    bd().departures = [saida('d1', { status: 'closed' }), saida('d2', { date: OUTRO_DIA, status: 'closed' })];
+    bd().reservations = [reservaBase({ departure_id: 'd1' })];
+    expect(await editar({ guests: 3 })).toEqual(fechada);
+    expect(await editar({ check_in: OUTRO_DIA })).toEqual(fechada);
+    expect(r1()).toMatchObject({ guests: 2, check_in: DIA, departure_id: 'd1' });
   });
 
   it('sem saidas, baixar num horario ja cheio tambem passa', async () => {

@@ -25,7 +25,7 @@ jest.mock('../config/supabase', () => {
     let payload = null;
     const b = {};
     const f = (fn) => { filtros.push(fn); return b; };
-    ['select', 'order', 'limit', 'or', 'ilike'].forEach((m) => { b[m] = () => b; });
+    ['select', 'order', 'limit', 'or', 'ilike', 'range'].forEach((m) => { b[m] = () => b; });
     b.eq = (k, v) => f((r) => r[k] === v);
     b.neq = (k, v) => f((r) => r[k] !== v);
     b.in = (k, v) => f((r) => v.includes(r[k]));
@@ -52,7 +52,7 @@ jest.mock('../config/supabase', () => {
         if (tabela === 'reservations') mockBd.inseriu = true;
         return { data: [nova], error: null };
       }
-      if (mockBd.inseriu && mockBd.falharDepoisDoInsert === tabela) return { data: null, error: new Error('falha de leitura') };
+      if (accao === 'ler' && mockBd.inseriu && mockBd.falharDepoisDoInsert === tabela) return { data: null, error: new Error('falha de leitura') };
       const achadas = linhas.filter((r) => filtros.every((fn) => fn(r)));
       if (accao === 'apagar') {
         mockBd.apagadas.push(...achadas);
@@ -515,6 +515,15 @@ describe('base do preco do pickup conforme a opcao', () => {
     expect(reservas().map((r) => r.guests)).toEqual([6, 4]);
   });
 
+  it('actividade so com preco privado: sem mode a recolha e por viatura; um mode explicito manda', async () => {
+    const base = async (q) => (await listar({ date: DIA, time: '09:00', ...q })).corpo.data[0].price_basis;
+    mockBd.tabelas.units = [unidade({ price_private: 200 }, { base_price: 0 })];
+    expect(await base({})).toBe('vehicle');
+    expect(await base({ mode: 'per_person' })).toBe('person');
+    mockBd.tabelas.units = [unidade({ price_private: 200 })]; // tem preco por pessoa
+    expect(await base({})).toBe('person');
+  });
+
   it('sem opcao, ou com uma opcao desconhecida, a lista segue o mode', async () => {
     const base = async (q) => (await listar({ date: DIA, time: '09:00', ...q })).corpo.data[0].price_basis;
     expect(await base({})).toBe('person');
@@ -540,6 +549,22 @@ describe('actividade sem horarios', () => {
     expect(reservas()).toHaveLength(2);
   });
 
+  it('passeio privado: a primeira reserva ocupa o dia, mesmo com preco por pessoa', async () => {
+    mockBd.tabelas.units = [unidade({ time_slots: [], tour_type: 'privado' }, { uses_departures: false })];
+    expect((await familia('ana', 2)).status).toBe(201);
+    expect(await familia('rui', 2)).toMatchObject({ status: 409, corpo: { code: 'UNAVAILABLE' } });
+    const { data } = (await chamar(getAvailabilityMonth, { query: { month: DIA.slice(0, 7), pax: '1' } })).corpo;
+    expect(data.days[DIA]).toBeUndefined();
+    expect(data.days['2027-03-11']).toBe(true);
+  });
+
+  it('passeio privado: de duas reservas ao mesmo tempo fica so a primeira', async () => {
+    mockBd.tabelas.units = [unidade({ time_slots: [], tour_type: 'privado' }, { uses_departures: false })];
+    mockBd.concorrente = { id: 'outra', unit_id: 'u1', check_in: DIA, start_time: null, guests: 2, status: 'confirmed', created_at: '2027-02-01T00:00:00Z' };
+    expect(await familia('ana', 2)).toMatchObject({ status: 409, corpo: { code: 'UNAVAILABLE' } });
+    expect(reservas().map((r) => r.id)).toEqual(['outra']);
+  });
+
   it('o pickup grava-se sem hora de recolha', async () => {
     mockBd.tabelas.unit_pickups = [pickup('A')];
     const r = await reservar({ tour_time: undefined, pickup_point_id: 'A' });
@@ -547,8 +572,8 @@ describe('actividade sem horarios', () => {
     expect(reservas()[0]).toMatchObject({ pickup_time: null, pickup_total: 10, total_price: 90 });
   });
 
-  it('se a verificacao depois do insert falhar, a reserva e apagada e o erro sobe', async () => {
-    mockBd.falharDepoisDoInsert = 'ota_reservation_holds';
+  it.each(['ota_reservation_holds', 'reservations'])('se a verificacao depois do insert falhar (%s), a reserva e apagada e o erro sobe', async (tabela) => {
+    mockBd.falharDepoisDoInsert = tabela;
     const r = await familia('ana', 2);
     expect(r.lancou).toBeInstanceOf(Error);
     expect(r.lancou.message).toBe('falha de leitura');

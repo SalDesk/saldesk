@@ -42,10 +42,27 @@ describe('/pickup-points', () => {
     deA('B').active = false;
     const r = await chamar(pontos.listar, OP);
     expect(r.corpo.data).toEqual([
-      { id: 'B', name_pt: 'Hotel B', name_en: null, address: 'Santa Maria', lat: null, lng: null, active: false },
-      { id: 'A', name_pt: 'Riu', name_en: null, address: 'Santa Maria', lat: null, lng: null, active: true },
+      { id: 'B', name_pt: 'Hotel B', name_en: null, address: 'Santa Maria', lat: null, lng: null, active: false, units: [] },
+      { id: 'A', name_pt: 'Riu', name_en: null, address: 'Santa Maria', lat: null, lng: null, active: true, units: [] },
     ]);
     expect((await chamar(pontos.listar, STAFF)).corpo.data).toHaveLength(2);
+  });
+
+  it('cada local diz as actividades do operador que o usam, com a ligacao activa ou nao', async () => {
+    t().units.push(unidade({ id: 'u2', name: 'Buggy' }));
+    t().unit_pickups.push(
+      ligado('A'), ligado('A', { id: 'up-A2', unit_id: 'u2', active: false }),
+      ligado('Z', { id: 'up-Z', unit_id: 'u9', operator_id: 'op2' }), ligado('B', { id: 'up-B9', unit_id: 'u9', operator_id: 'op2' }),
+    );
+    for (const quem of [OP, STAFF]) {
+      const { data } = (await chamar(pontos.listar, quem)).corpo;
+      expect(data.map((p) => [p.id, p.units])).toEqual([['A', [{ id: 'u2', name: 'Buggy' }, { id: 'u1', name: 'Volta à ilha' }]], ['B', []]]);
+    }
+  });
+
+  it.each(['pickup_points', 'unit_pickups'])('um erro a ler %s responde com o erro', async (tabela) => {
+    bd.gancho = (p) => (p.tabela === tabela ? { message: 'sem ligacao' } : null);
+    expect((await chamar(pontos.listar, OP)).lancou).toMatchObject({ message: 'sem ligacao' });
   });
 
   it('cria com os espacos limpos e o operador da sessao, nunca o do pedido', async () => {
@@ -253,6 +270,13 @@ describe('/units/:id/pickups-availability', () => {
     expect((await ler({ date: DIA, time: '09:00', mode: 'private' }, 'u1', STAFF)).corpo.data).toEqual([{ ...linha, price_basis: 'vehicle' }]);
     expect((await ler({})).corpo.data[0]).toMatchObject({ pickup_time: null, remaining: null });
     expect(bd.escritas).toEqual([]);
+  });
+
+  it('actividade so com preco privado: sem mode a base e a viatura', async () => {
+    Object.assign(t().units[0], { base_price: 0, description: JSON.stringify({ ...JSON.parse(t().units[0].description), price_private: 200 }) });
+    t().unit_pickups.push(ligado('A'));
+    expect((await ler({ date: DIA, time: '09:00' })).corpo.data[0].price_basis).toBe('vehicle');
+    expect((await ler({ date: DIA, time: '09:00', mode: 'per_person' })).corpo.data[0].price_basis).toBe('person');
   });
 
   it('data ou hora invalidas dao 400; actividade de outro operador 404', async () => {
