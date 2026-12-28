@@ -12,11 +12,12 @@ export function temLugares(local, pessoas) {
   return typeof local.remaining !== 'number' || local.remaining >= Math.max(1, pessoas);
 }
 
-/* Locais de recolha de uma reserva nova (painel e venda de praia).
+/* Locais de recolha de uma reserva nova (painel, venda de praia e, por useRecolhaReserva, pagina publica).
    pedido: { date, time, option, lang }, ou null enquanto faltar escolher o dia ou a hora.
+   pedir(unitId, pedido): devolve a lista; por omissao, a rota do painel.
    A escolha nunca se perde em silencio: se o local deixar de servir fica escolhido, com aviso, e
    podeGravar passa a false. So outra actividade a apaga. */
-export default function useLocaisRecolha({ unitId, pedido, pessoas, viaturas }) {
+export default function useLocaisRecolha({ unitId, pedido, pessoas, viaturas, pedir = getPickupsAvailability }) {
   const [resposta, setResposta] = useState({ pedido: null, unitId: '', locais: [], erro: false });
   const [escolhido, setEscolhido] = useState(null);
   const [tentativa, setTentativa] = useState(0);
@@ -31,7 +32,7 @@ export default function useLocaisRecolha({ unitId, pedido, pessoas, viaturas }) 
   useEffect(() => {
     if (!chave) return undefined;
     let activo = true;
-    getPickupsAvailability(unitId, pedido)
+    pedir(unitId, pedido)
       .then((locais) => { if (activo) setResposta({ pedido: actual, unitId, locais: locais || [], erro: false }); })
       .catch(() => { if (activo) setResposta({ pedido: actual, unitId, locais: [], erro: true }); });
     return () => { activo = false; };

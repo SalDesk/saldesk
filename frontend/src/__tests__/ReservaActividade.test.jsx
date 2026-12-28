@@ -32,11 +32,12 @@ const COTACAO = { lines: [{ type: 'tour', description: 'Adultos', quantity: 2, t
 
 function resposta(corpo, ok = true) { return Promise.resolve({ ok, json: () => Promise.resolve(corpo) }); }
 
-/* fetch por URL: meses { 'YYYY-MM': { dia: true } }, horarios { dia: [...] }, cotacao(params) */
+/* fetch por URL: meses { 'YYYY-MM': { dia: true } }, horarios { dia: [...] }, cotacao(params),
+   recolhas(params) -> lista de locais de recolha */
 /* falhar: { meses, horarios, cotacao } -- enquanto true, esse pedido falha (500, erro de rede ou
    429); o teste muda a flag para false antes de "Tentar de novo". */
 function simularRede({ meses = { '2026-11': { '2026-11-25': true, '2026-11-27': true } }, horarios = {}, cotacao = () => COTACAO,
-  unit = UNIDADE, op = OPERADOR, falhar = {} } = {}) {
+  recolhas = () => [], unit = UNIDADE, op = OPERADOR, falhar = {} } = {}) {
   global.fetch = vi.fn((url) => {
     const u = String(url);
     const params = u.includes('?') ? new URLSearchParams(u.slice(u.indexOf('?') + 1)) : new URLSearchParams();
@@ -48,6 +49,10 @@ function simularRede({ meses = { '2026-11': { '2026-11-25': true, '2026-11-27': 
     if (u.includes('/slot-availability')) {
       if (falhar.horarios) return Promise.reject(new TypeError('Failed to fetch'));
       return resposta({ data: horarios[params.get('date')] || [] });
+    }
+    if (u.includes('/pickups')) {
+      if (falhar.recolhas) return resposta({ error: 'Erro interno' }, false);
+      return Promise.resolve(recolhas(params)).then((data) => resposta({ data }));
     }
     if (u.includes('/quote')) {
       if (falhar.cotacao) return resposta({ error: 'Demasiados pedidos' }, false);
@@ -66,7 +71,7 @@ const comMeta = (meta, extra = {}) => ({ ...UNIDADE, description: JSON.stringify
 function montarColuna(props = {}) {
   const unit = props.unit || UNIDADE;
   return render(
-    <ReservaActividade api={API} slug="demo" unit={unit} meta={props.meta || {}} lang={props.lang || 'pt'}
+    <ReservaActividade api={API} slug="demo" unit={unit} meta={props.meta || {}} lang={props.lang || 'pt'} recusa={props.recusa}
       formatarPreco={props.formatarPreco || ((v) => `€${v}`)} desde={props.desde || { valor: 45, porGrupo: false }} temPrivado={!!props.temPrivado}
       onReservar={props.onReservar || (() => {})}/>
   );
@@ -862,5 +867,273 @@ describe('metodos de pagamento do operador', () => {
     const modal = await abrirPagamento({ ...OPERADOR, payment_methods: { paypal: true, sisp: false } });
     expect(within(modal).getByText(/PayPal/)).toBeInTheDocument();
     expect(within(modal).queryByText(/Vinti4/)).toBeNull();
+  });
+});
+
+/* Tarefa 13: o cliente escolhe onde o vao buscar, so na coluna */
+describe('Coluna de reserva com locais de recolha', () => {
+  const MORABEZA = { pickup_point_id: 'p1', name: 'Hotel Morabeza', address: 'Santa Maria', pickup_time: '08:30', price: 5, quota: null, remaining: null, price_basis: 'person' };
+  const PONTAO = { ...MORABEZA, pickup_point_id: 'p2', name: 'Pontão', address: null, pickup_time: '08:45', price: 0 };
+  const SLOTS = [{ time: '09:00' }, { time: '14:00' }];
+  const livre = (time) => ({ time, capacity: 10, remaining: 10, privateAvailable: true });
+  const HORAS = { '2026-11-25': SLOTS.map((s) => livre(s.time)), '2026-11-27': SLOTS.map((s) => livre(s.time)) };
+  const FALTA = { code: 'PICKUP_REQUIRED', message_pt: 'Escolha um local de recolha.', message_en: 'Please choose a pickup point.' };
+  const INVALIDA = { code: 'INVALID_PICKUP', message_pt: 'Este local de recolha não está disponível nesta actividade.', message_en: 'x' };
+  /* Como o servidor: sem local, 90 e PICKUP_REQUIRED (se for obrigatoria); com o p1, mais 10 */
+  const cotar = (obrigatoria = true) => (p) => {
+    if (p.get('pickup') === 'p1') return { ...COTACAO, lines: [...COTACAO.lines, { type: 'pickup', description: 'Hotel Morabeza', quantity: 2, total: 10 }], total: 100 };
+    if (p.get('pickup') === 'p2') return { ...COTACAO, lines: [...COTACAO.lines, { type: 'pickup', description: 'Pontão', quantity: 2, total: 0 }] };
+    return { ...COTACAO, error: obrigatoria ? FALTA : null };
+  };
+  const reservar = () => screen.getByRole('button', { name: /^(Reservar|Book)$/ });
+  const opcao = (nome) => screen.findByRole('radio', { name: new RegExp(nome) });
+  const pedidosRecolha = () => chamadas('/pickups').map((u) => Object.fromEntries(new URL(u).searchParams));
+  const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+  const preco = () => screen.getByTestId('preco-reserva');
+  async function escolherDia(d = '2026-11-25') { fireEvent.click(await esperarDiaLivre(d)); }
+  async function escolherHora(h) {
+    await waitFor(() => expect(document.querySelector(`[data-horario="${h}"]`)).toBeEnabled());
+    fireEvent.click(document.querySelector(`[data-horario="${h}"]`));
+  }
+
+  it('actividade sem locais: nada de novo no ecra, na cotacao nem na seleccao', async () => {
+    simularRede();
+    const onReservar = vi.fn();
+    montarColuna({ onReservar });
+    await escolherDia();
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    expect(pedidosRecolha()).toHaveLength(1);
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByText(/recolha|buscar/i)).toBeNull();
+    chamadas('/quote').forEach((u) => expect(u).not.toContain('pickup'));
+    fireEvent.click(reservar());
+    expect(Object.keys(onReservar.mock.calls[0][0]).sort()).toEqual(
+      ['adults', 'children', 'date', 'guideLanguage', 'language', 'mode', 'optionId', 'quote', 'time', 'vehicles', 'voucher']);
+  });
+
+  it('a lista so e pedida com dia e hora, e cada mudanca pede outra vez', async () => {
+    simularRede({ horarios: HORAS, recolhas: () => [MORABEZA, PONTAO], cotacao: cotar() });
+    montarColuna({ meta: { time_slots: SLOTS, price_private: 300 }, temPrivado: true });
+    await escolherDia();
+    await waitFor(() => expect(document.querySelector('[data-horario="09:00"]')).not.toBeNull());
+    expect(pedidosRecolha()).toHaveLength(0);
+    await escolherHora('09:00');
+    expect(await screen.findByRole('group', { name: 'Onde o vamos buscar?' })).toBeInTheDocument();
+    expect(pedidosRecolha()).toEqual([{ date: '2026-11-25', time: '09:00', mode: 'per_person', lang: 'pt' }]);
+    await escolherHora('14:00');
+    await waitFor(() => expect(pedidosRecolha()).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Privado / grupo' }));
+    await waitFor(() => expect(pedidosRecolha()).toHaveLength(3));
+    expect(pedidosRecolha()[2]).toEqual({ date: '2026-11-25', time: '14:00', mode: 'private', lang: 'pt' });
+    /* outro dia: a hora sai e nao se pede a lista do dia novo com a hora antiga */
+    await escolherDia('2026-11-27');
+    await waitFor(() => expect(document.querySelector('[data-horario="09:00"]')).not.toBeNull());
+    expect(pedidosRecolha()).toHaveLength(3);
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('com opcoes e em ingles, o pedido leva option e lang', async () => {
+    simularRede({ recolhas: () => [MORABEZA, PONTAO], cotacao: cotar() });
+    montarColuna({ lang: 'en', meta: { options: [{ id: 'jipe', name_pt: 'Jipe', type: 'per_vehicle', price: 80, seats: 4 }] } });
+    await escolherDia();
+    expect(await screen.findByRole('group', { name: 'Where should we pick you up?' })).toBeInTheDocument();
+    expect(pedidosRecolha()).toEqual([{ date: '2026-11-25', mode: 'per_person', option: 'jipe', lang: 'en' }]);
+  });
+
+  it('uma resposta atrasada da hora anterior e ignorada', async () => {
+    let largar;
+    simularRede({ horarios: HORAS, cotacao: cotar(), recolhas: (p) => (p.get('time') === '09:00'
+      ? new Promise((r) => { largar = () => r([{ ...MORABEZA, name: 'Da hora antiga' }, PONTAO]); })
+      : [MORABEZA, PONTAO]) });
+    montarColuna({ meta: { time_slots: SLOTS } });
+    await escolherDia();
+    await escolherHora('09:00');
+    await waitFor(() => expect(largar).toBeTypeOf('function'));
+    await escolherHora('14:00');
+    await opcao('Morabeza');
+    largar();
+    await pausa(20);
+    expect(screen.queryByText('Da hora antiga')).toBeNull();
+    expect(await opcao('Morabeza')).toBeInTheDocument();
+  });
+
+  it('recolha obrigatoria: sem escolha nao reserva nem mostra erro no preco; com escolha vai na cotacao e na seleccao', async () => {
+    simularRede({ recolhas: () => [MORABEZA, PONTAO], cotacao: cotar() });
+    const onReservar = vi.fn();
+    montarColuna({ onReservar });
+    await escolherDia();
+    const morabeza = await opcao('Morabeza');
+    expect(screen.queryByRole('radio', { name: /ponto de encontro/ })).toBeNull();
+    await pausa(350);
+    expect(within(preco()).getAllByText('€90')).toHaveLength(2);
+    expect(within(preco()).queryByRole('alert')).toBeNull();
+    expect(morabeza).not.toBeChecked();
+    expect(reservar()).toBeDisabled();
+
+    fireEvent.click(morabeza);
+    expect(await within(preco()).findByText('Recolha × 2')).toBeInTheDocument();
+    expect(within(preco()).getByText('€10')).toBeInTheDocument();
+    expect(within(preco()).getByText('€100')).toBeInTheDocument();
+    expect(new URL(chamadas('/quote').pop()).searchParams.get('pickup')).toBe('p1');
+    expect(morabeza).toBeChecked();
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    fireEvent.click(reservar());
+    expect(onReservar.mock.calls[0][0]).toMatchObject({
+      pickupPointId: 'p1', pickup: { name: 'Hotel Morabeza', time: '08:30' }, quote: { total: 100 },
+    });
+  });
+
+  it('em ingles a linha da recolha tem rotulo em ingles', async () => {
+    simularRede({ recolhas: () => [MORABEZA, PONTAO], cotacao: cotar() });
+    montarColuna({ lang: 'en' });
+    await escolherDia();
+    fireEvent.click(await opcao('Morabeza'));
+    expect(await within(preco()).findByText('Pickup × 2')).toBeInTheDocument();
+  });
+
+  it('com ponto de encontro: nada vem escolhido, e escolhe-lo reserva sem local', async () => {
+    simularRede({ recolhas: () => [MORABEZA], cotacao: cotar(false) });
+    const onReservar = vi.fn();
+    montarColuna({ onReservar, meta: { meeting_point: ' Praia de Santa Maria ' } });
+    await escolherDia();
+    const ponto = await opcao('Vou ter ao ponto de encontro');
+    expect(ponto.closest('label')).toHaveTextContent('Praia de Santa Maria');
+    await pausa(350);
+    expect(ponto).not.toBeChecked();
+    expect(await opcao('Morabeza')).not.toBeChecked();
+    expect(reservar()).toBeDisabled();
+    fireEvent.click(ponto);
+    expect(ponto).toBeChecked();
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    chamadas('/quote').forEach((u) => expect(u).not.toContain('pickup'));
+    fireEvent.click(reservar());
+    expect(onReservar.mock.calls[0][0]).toMatchObject({ pickupPointId: null, pickup: null });
+  });
+
+  it('o servidor exige recolha: o ponto de encontro que a pagina ainda conhece nao se oferece', async () => {
+    simularRede({ recolhas: () => [MORABEZA, PONTAO], cotacao: cotar(true) });
+    montarColuna({ meta: { meeting_point: 'Praia' } });
+    await escolherDia();
+    await opcao('Morabeza');
+    await waitFor(() => expect(screen.queryByRole('radio', { name: /ponto de encontro/ })).toBeNull());
+    /* e nao volta a aparecer com um local escolhido */
+    fireEvent.click(await opcao('Morabeza'));
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    expect(screen.queryByRole('radio', { name: /ponto de encontro/ })).toBeNull();
+  });
+
+  it('uma so escolha possivel fica escolhida', async () => {
+    simularRede({ recolhas: () => [{ ...PONTAO, remaining: 0 }, MORABEZA], cotacao: cotar() });
+    montarColuna();
+    await escolherDia();
+    await waitFor(async () => expect(await opcao('Morabeza')).toBeChecked());
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    expect(within(preco()).getByText('€100')).toBeInTheDocument();
+  });
+
+  it('o local escolhido que deixa de caber no grupo e dito e bloqueia ate outra escolha', async () => {
+    simularRede({ recolhas: () => [{ ...MORABEZA, remaining: 2 }, PONTAO], cotacao: cotar() });
+    montarColuna();
+    await escolherDia();
+    fireEvent.click(await opcao('Morabeza'));
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Mais adultos' }));
+    expect(await screen.findByText(/«Hotel Morabeza» já não está disponível para esta reserva/)).toHaveAttribute('role', 'alert');
+    expect(await opcao('Morabeza')).toBeDisabled();
+    await pausa(700);
+    /* o preco deixa de contar com ele */
+    expect(chamadas('/quote').pop()).not.toContain('pickup');
+    expect(within(preco()).queryByText('Recolha × 2')).toBeNull();
+    expect(reservar()).toBeDisabled();
+    fireEvent.click(await opcao('Pontão'));
+    expect(screen.queryByText(/já não está disponível/)).toBeNull();
+    await waitFor(() => expect(reservar()).toBeEnabled());
+  });
+
+  it('o local escolhido que nao existe na hora nova tambem', async () => {
+    simularRede({ horarios: HORAS, cotacao: cotar(), recolhas: (p) => (p.get('time') === '09:00' ? [MORABEZA, PONTAO] : [PONTAO]) });
+    montarColuna({ meta: { time_slots: SLOTS } });
+    await escolherDia();
+    await escolherHora('09:00');
+    fireEvent.click(await opcao('Morabeza'));
+    await escolherHora('14:00');
+    expect(await screen.findByText(/«Hotel Morabeza» já não está disponível/)).toBeInTheDocument();
+    /* o unico que sobra nao fica escolhido no lugar dele */
+    expect(await opcao('Pontão')).not.toBeChecked();
+    expect(reservar()).toBeDisabled();
+  });
+
+  it('a actividade deixou de ter locais: "Sem recolha" e a escolha que falta', async () => {
+    let locais = [MORABEZA, PONTAO];
+    simularRede({ horarios: HORAS, recolhas: () => locais, cotacao: cotar(false) });
+    montarColuna({ meta: { time_slots: SLOTS } });
+    await escolherDia();
+    await escolherHora('09:00');
+    fireEvent.click(await opcao('Morabeza'));
+    locais = [];
+    await escolherHora('14:00');
+    const sem = await opcao('Sem recolha');
+    expect(reservar()).toBeDisabled();
+    fireEvent.click(sem);
+    await waitFor(() => expect(reservar()).toBeEnabled());
+  });
+
+  it('a cotacao recusa o local (INVALID_PICKUP): pede a lista outra vez e bloqueia', async () => {
+    let locais = [MORABEZA, PONTAO];
+    simularRede({ recolhas: () => locais, cotacao: (p) => {
+      if (p.get('pickup') !== 'p1') return cotar()(p);
+      locais = [PONTAO];
+      return { ...COTACAO, error: INVALIDA };
+    } });
+    montarColuna();
+    await escolherDia();
+    fireEvent.click(await opcao('Morabeza'));
+    expect(await screen.findByText(/«Hotel Morabeza» já não está disponível/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('radio', { name: /Morabeza/ })).toBeNull());
+    expect(pedidosRecolha()).toHaveLength(2);
+    expect(within(preco()).queryByRole('alert')).toBeNull();
+    expect(reservar()).toBeDisabled();
+    await pausa(700);
+    expect(pedidosRecolha()).toHaveLength(2);
+  });
+
+  it('lista que falha: uma frase, repetir, e a reserva fica bloqueada', async () => {
+    const falhar = { recolhas: true };
+    simularRede({ falhar, cotacao: cotar(false) });
+    montarColuna();
+    await escolherDia();
+    expect(await screen.findByText('Não foi possível carregar os locais de recolha')).toBeInTheDocument();
+    await pausa(350);
+    expect(reservar()).toBeDisabled();
+    falhar.recolhas = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    expect(screen.queryByText(/locais de recolha/)).toBeNull();
+  });
+
+  it('lista vazia com a cotacao a exigir recolha: conta como falha, nunca um bloqueio mudo', async () => {
+    let locais = [];
+    simularRede({ recolhas: () => locais, cotacao: cotar() });
+    montarColuna();
+    await escolherDia();
+    expect(await screen.findByText('Não foi possível carregar os locais de recolha')).toBeInTheDocument();
+    expect(reservar()).toBeDisabled();
+    locais = [MORABEZA, PONTAO];
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await opcao('Morabeza')).toBeInTheDocument();
+  });
+
+  it('preco a combinar com recolha paga: mostra a linha da recolha e nenhum total', async () => {
+    simularRede({ recolhas: () => [MORABEZA, PONTAO], cotacao: (p) => {
+      const c = cotar()(p);
+      return { ...c, lines: c.lines.map((l) => (l.type === 'tour' ? { ...l, total: 0 } : l)), total: c.total - 90 };
+    } });
+    montarColuna({ unit: { ...UNIDADE, base_price: 0 }, desde: { valor: null } });
+    await escolherDia();
+    fireEvent.click(await opcao('Morabeza'));
+    expect(await within(preco()).findByText('Recolha × 2')).toBeInTheDocument();
+    expect(within(preco()).getByText('€10')).toBeInTheDocument();
+    expect(within(preco()).getByText('Preço a combinar com o operador')).toBeInTheDocument();
+    expect(within(preco()).queryByText('Total')).toBeNull();
   });
 });
