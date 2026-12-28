@@ -299,11 +299,13 @@ async function updateUnit(req, res, next) {
     if (error) throw error;
 
     /* So depois de gravar: as reservas que entrem entretanto ja vem com saida. warnings: o que ficou por
-       acertar; repetir o pedido tenta outra vez. */
+       acertar; repetir o pedido tenta outra vez. Com as saidas ligadas, mexer nos horarios tambem volta a
+       ligar: podem caber agora reservas recusadas antes. */
     let warnings = [];
     try {
       warnings = await acertarSaidas(supabaseAdmin, data, {
-        modo: pickup_mode !== undefined, horarios: description !== undefined, ligar: uses_departures === true,
+        modo: pickup_mode !== undefined, horarios: description !== undefined,
+        ligar: data.uses_departures === true && (uses_departures !== undefined || description !== undefined),
       });
     } finally {
       if (CAMPOS_DE_VAGAS.some((c) => c in updates)) avisarGyg(req.params.id);

@@ -204,12 +204,37 @@ describe('ligar as saidas a reservas que ja existem', () => {
     expect(t().reservations.filter((r) => !r.departure_id)).toHaveLength(0);
   });
 
-  it('sem uses_departures: true no pedido nao liga nada; desligar mantem as ligacoes', async () => {
+  it('subir os lugares so com description liga a reserva recusada antes; a que continua sem caber avisa uma vez', async () => {
+    t().departures.push(saida('d1'));
+    t().reservations.push(reserva('r1', { guests: 11 }), reserva('r2', { guests: 30, created_at: '2027-02-02T10:00:00Z' }));
+    bd.gancho = ({ tabela, accao, linhas }) => (tabela === 'reservations' && accao === 'mudar' && linhas.some((l) => l.guests > t().departures[0].capacity)
+      ? { code: 'P0001', message: 'DEPARTURE_FULL' } : null);
+    const aviso = (id) => ({ reservation_id: id, date: DIA, start_time: '09:00', code: 'DEPARTURE_FULL' });
+    expect((await editar({ uses_departures: true })).corpo.warnings).toEqual([aviso('r1'), aviso('r2')]);
+    const r = await editar({ description: ficha([{ time: '09:00', capacity: 12 }, HORARIOS[1]]) });
+    expect(r.corpo.warnings).toEqual([aviso('r2')]);
+    expect(ligacao('reservations', 'r1')).toBe('d1');
+    expect(ligacao('reservations', 'r2')).toBeNull();
+  });
+
+  it('um pedido sem description nem uses_departures nao procura nada para ligar', async () => {
+    u1().uses_departures = true;
+    t().reservations.push(reserva('r1'));
+    const lidas = [];
+    bd.gancho = ({ tabela }) => { lidas.push(tabela); return null; };
+    expect((await editar({ name: 'Outro nome' })).corpo.warnings).toEqual([]);
+    await editar({ pickup_mode: 'quota' });
+    expect(lidas).not.toContain('reservations');
+    expect(lidas).not.toContain('ota_reservation_holds');
+    expect(ligacao('reservations', 'r1')).toBeNull();
+  });
+
+  it('com as saidas desligadas description nao liga nada; desligar mantem as ligacoes', async () => {
     t().reservations.push(reserva('r1'), reserva('r2', { departure_id: 'd1' }));
     t().departures.push(saida('d1'));
+    expect((await editar({ description: ficha(HORARIOS) })).corpo.warnings).toEqual([]);
     u1().uses_departures = true;
-    await editar({ description: ficha(HORARIOS) });
-    await editar({ uses_departures: false });
+    await editar({ uses_departures: false, description: ficha(HORARIOS) });
     expect(ligacao('reservations', 'r1')).toBeNull();
     expect(ligacao('reservations', 'r2')).toBe('d1');
     expect(t().departures).toHaveLength(1);
