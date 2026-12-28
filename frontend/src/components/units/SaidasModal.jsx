@@ -30,10 +30,11 @@ export default function SaidasModal({ unit, onClose }) {
   const [tentativa, setTentativa] = useState(0);
   const [carga, setCarga] = useState('a_carregar'); // 'a_carregar' | 'pronta' | 'erro'
   const [linhas, setLinhas] = useState(null);
-  /* Por saida: { aGravar, erro, avisos, lugaresIncertos }. Fica aqui e nao na linha, para nao se perder quando
-     a saida sai do ecra ao mudar de semana. lugaresIncertos: um pedido de lugares falhou sem se saber se
-     gravou; o seguinte segue mesmo com o numero que esta no ecra, para o servidor acabar o trabalho. */
+  /* Por saida: { aGravar, aLer, erro, avisos, pendente }. Fica aqui e nao na linha, para nao se perder quando a
+     saida sai do ecra ao mudar de semana. pendente: o que falta depois de um pedido sem resposta clara,
+     { tipo: 'ligar', campos } (gravou, falta ligar reservas) ou { tipo: 'ler', campos, erro } (nao se sabe). */
   const [estados, setEstados] = useState({});
+  const [quisFechar, setQuisFechar] = useState(false);
   const emCurso = useRef(new Set());
   /* Saidas mudadas desde que a leitura em curso foi pedida: ela pode trazer o que la estava antes */
   const mudadas = useRef(new Map());
@@ -78,7 +79,7 @@ export default function SaidasModal({ unit, onClose }) {
   }
 
   const anotar = (chave, estado) => setEstados((e) => ({ ...e, [chave]: estado }));
-  const limpar = (chave) => setEstados((e) => ({ ...e, [chave]: { lugaresIncertos: e[chave]?.lugaresIncertos } }));
+  const limpar = (chave) => setEstados((e) => ({ ...e, [chave]: { pendente: e[chave]?.pendente } }));
 
   function trocar(nova) {
     mudadas.current.set(chaveDe(nova), nova);
@@ -96,43 +97,81 @@ export default function SaidasModal({ unit, onClose }) {
     }
   }
 
-  /* Um pedido de cada vez por saida. Devolve true se gravou. */
+  /* O que mostrar depois de um pedido que falhou sem se saber se o servidor gravou, comparando a saida lida
+     outra vez com o que se pediu. Devolve { como, estado }; como: o que mudar() devolve. antes: as reservas que
+     ja estavam por ligar, e continuam se nada mudou. */
+  function avaliar(actual, { campos, erro, antes }) {
+    if (!actual) return { como: 'por_saber', estado: { pendente: { tipo: 'ler', campos, erro, antes } } };
+    if (actual.status === 'cancelled') return { como: 'recusada', estado: { erro: tx('cancelledMeanwhile') } };
+    const gravou = campos.capacity === undefined ? actual.status === campos.status : actual.capacity === campos.capacity;
+    if (!gravou) return { como: 'recusada', estado: { erro, pendente: actual.status === 'open' ? antes : undefined } };
+    /* O servidor so liga as reservas depois de gravar, e so com a saida aberta: repetir o pedido acaba isso */
+    const porLigar = actual.status === 'open' && pessoasDe(actual) > 0;
+    return { como: 'confirmada', estado: porLigar ? { pendente: { tipo: 'ligar', campos } } : {} };
+  }
+
+  /* Um pedido de cada vez por saida. Devolve 'gravada', 'confirmada' (gravou, mas so se soube ao ler outra
+     vez), 'recusada', 'por_saber', ou null se ja havia um pedido. */
   async function mudar(saida, campos) {
     const chave = chaveDe(saida);
-    if (emCurso.current.has(chave)) return false;
+    if (emCurso.current.has(chave)) return null;
     emCurso.current.add(chave);
-    const antes = estados[chave]?.lugaresIncertos;
-    anotar(chave, { aGravar: true, lugaresIncertos: antes });
+    const antes = estados[chave]?.pendente;
+    anotar(chave, { aGravar: true, pendente: antes?.campos === campos ? antes : undefined });
     try {
       const { saida: nova, warnings } = await updateDeparture({
         unit_id: unit.id, date: saida.date, start_time: saida.start_time, ...campos,
       });
       trocar(nova);
       anotar(chave, { avisos: warnings });
-      return true;
+      return 'gravada';
     } catch (err) {
-      const estado = err.response?.status;
-      /* Sem resposta, ou com um erro do servidor, a mudanca pode ter ficado gravada na mesma */
-      const incerto = !estado || estado >= 500;
+      const codigo = err.response?.status;
+      const erro = mensagemErro(err, t, t('errors.generic'));
+      if (!codigo || codigo >= 500) {
+        const { como, estado } = avaliar(await reler(saida), { campos, erro, antes });
+        anotar(chave, estado);
+        return como;
+      }
       /* 409: a saida mudou desde que foi lida (mais pessoas, ou cancelada) */
-      const actual = incerto || estado === 409 ? await reler(saida) : null;
-      const cheia = err.response?.data?.code === 'CAPACITY_BELOW_BOOKED' && actual && pessoasDe(actual) > campos.capacity;
+      const actual = codigo === 409 ? await reler(saida) : null;
+      const cheia = err.response.data?.code === 'CAPACITY_BELOW_BOOKED' && actual && pessoasDe(actual) > campos.capacity;
+      const cancelada = actual?.status === 'cancelled';
       anotar(chave, {
-        erro: cheia ? tx('belowBooked', { n: pessoasDe(actual) }) : mensagemErro(err, t, t('errors.generic')),
-        lugaresIncertos: antes || (incerto && campos.capacity !== undefined),
+        erro: cancelada ? tx('cancelledMeanwhile') : cheia ? tx('belowBooked', { n: pessoasDe(actual) }) : erro,
+        pendente: !actual || actual.status === 'open' ? antes : undefined,
       });
-      return false;
+      return 'recusada';
     } finally {
       emCurso.current.delete(chave);
+      if (!emCurso.current.size) setQuisFechar(false);
     }
   }
+
+  /* Ler outra vez uma saida de que nao se sabe se a mudanca ficou gravada */
+  async function confirmar(saida) {
+    const chave = chaveDe(saida);
+    if (emCurso.current.has(chave)) return null;
+    emCurso.current.add(chave);
+    const { pendente } = estados[chave];
+    anotar(chave, { aLer: true, pendente });
+    const { como, estado } = avaliar(await reler(saida), pendente);
+    anotar(chave, estado);
+    emCurso.current.delete(chave);
+    return como;
+  }
+
+  /* Fechar a meio de uma gravacao perdia o resultado, e a saida podia ser enviada outra vez */
+  const aGuardar = Object.values(estados).some((e) => e.aGravar);
+  const fechar = () => (aGuardar ? setQuisFechar(true) : onClose());
 
   const porDia = new Map();
   (linhas || []).forEach((s) => porDia.set(s.date, [...(porDia.get(s.date) || []), s]));
   const dataLonga = (dia) => formatarData(dia, { day: 'numeric', month: 'long', year: 'numeric' }, lang);
 
   return (
-    <Modal open onClose={onClose} title={tx('title', { name: unit.name })}>
+    <Modal open onClose={fechar} title={tx('title', { name: unit.name })}
+      footer={aGuardar && quisFechar && <p role="alert" className="w-full text-sm font-body text-n-800">{tx('saving')}</p>}>
       <div className="space-y-4">
         <div className="space-y-2">
           <p ref={intervalo} tabIndex={-1} aria-live="polite" className="text-sm font-body font-semibold text-n-800 focus:outline-none">
@@ -160,7 +199,7 @@ export default function SaidasModal({ unit, onClose }) {
             <Dia key={dia} nome={nome} bloqueado={saidas.some((s) => s.blocked)} tx={tx}>
               {saidas.map((s) => (
                 <LinhaSaida key={s.start_time} saida={s} quando={`${nome}, ${s.start_time}`} estado={estados[chaveDe(s)] || {}} tx={tx}
-                  onMudar={(campos) => mudar(s, campos)} onLimpar={() => limpar(chaveDe(s))} />
+                  onMudar={(campos) => mudar(s, campos)} onConfirmar={() => confirmar(s)} onLimpar={() => limpar(chaveDe(s))} />
               ))}
             </Dia>
           );
@@ -181,25 +220,32 @@ function Dia({ nome, bloqueado, tx, children }) {
   );
 }
 
-function LinhaSaida({ saida, quando, estado, tx, onMudar, onLimpar }) {
+function LinhaSaida({ saida, quando, estado, tx, onMudar, onConfirmar, onLimpar }) {
   const t = useT();
-  const notaId = useId();
+  const id = useId();
   const caixa = useRef(null);
   const [aEditar, setAEditar] = useState(false);
   const [texto, setTexto] = useState(null); // null: por mexer, mostra os lugares actuais
   const [invalido, setInvalido] = useState(false);
   const [foco, setFoco] = useState(null);
-  const { aGravar = false, erro, avisos = [], lugaresIncertos } = estado;
+  const { erro, avisos = [], pendente } = estado;
+  const ocupada = !!(estado.aGravar || estado.aLer);
+  const porSaber = pendente?.tipo === 'ler';
   const cancelada = saida.status === 'cancelled';
   const aberta = saida.status === 'open';
   const pessoas = pessoasDe(saida);
-  const editor = aEditar && !cancelada;
+  /* O que acontece ao fechar, a quem ja tem reserva e a quem espera pela GetYourGuide */
+  const notas = [];
+  if (aberta && saida.booked) notas.push('closeNote');
+  if (aberta && saida.held) notas.push(saida.held === 1 ? 'closeHeldOne' : 'closeHeld');
+  const editor = aEditar && !cancelada && !porSaber;
 
-  /* O botao usado fica desactivado, ou desaparece, e perde o foco: devolve-se, a menos que o operador ja
-     esteja noutro sitio */
+  /* O botao usado fica desactivado, desaparece ou passa a fazer o contrario: o foco vai para o alvo ou, se ele
+     nao existir, para a linha. Nao se tira a quem ja esteja noutro sitio. */
   useEffect(() => {
-    if (!foco || (document.activeElement && document.activeElement !== document.body)) return;
-    caixa.current?.querySelector(foco.alvo)?.focus();
+    const actual = document.activeElement;
+    if (!foco || (actual && actual !== document.body && !caixa.current.contains(actual))) return;
+    (caixa.current.querySelector(`[data-foco="${foco.alvo}"]`) || caixa.current).focus();
   }, [foco]);
   const focar = (alvo) => setFoco({ alvo });
 
@@ -211,7 +257,7 @@ function LinhaSaida({ saida, quando, estado, tx, onMudar, onLimpar }) {
   }
   function fecharEditor() {
     setAEditar(false);
-    focar('[data-foco="lugares"]');
+    focar('lugares');
   }
 
   function desistir() {
@@ -221,28 +267,40 @@ function LinhaSaida({ saida, quando, estado, tx, onMudar, onLimpar }) {
 
   async function guardar(e) {
     e.preventDefault();
-    if (aGravar) return;
+    if (ocupada) return;
     const lugares = lerInteiro(texto ?? String(saida.capacity), 1, MAX_INTEIRO);
     if (lugares === null) {
       setInvalido(true);
-      caixa.current.querySelector('input').focus();
+      focar('campo');
       return;
     }
-    if (lugares === saida.capacity && !lugaresIncertos) {
+    if (lugares === saida.capacity) {
       desistir();
       return;
     }
-    if (await onMudar({ capacity: lugares })) fecharEditor();
-    else focar('input');
+    acabar(await onMudar({ capacity: lugares }), 'lugares', 'campo');
   }
 
   async function mudarEstado() {
-    await onMudar({ status: aberta ? 'closed' : 'open' });
-    focar('[data-foco="estado"]');
+    acabar(await onMudar({ status: aberta ? 'closed' : 'open' }), 'estado', 'estado');
+  }
+
+  /* Repete o pedido (falta ligar reservas) ou le a saida outra vez (nao se sabe se gravou) */
+  async function resolver() {
+    if (!porSaber) acabar(await onMudar(pendente.campos), 'linha', 'pendente');
+    else acabar(await onConfirmar(), 'linha', pendente.campos.capacity === undefined ? 'estado' : 'campo');
+  }
+
+  /* gravada, recusada: para onde vai o foco nesses casos. Quando so se soube depois, ou ainda nao se sabe, vai
+     para o botao do que falta e nunca para o que desfaz o pedido. */
+  function acabar(como, gravada, recusada) {
+    if (!como) return;
+    if (como === 'gravada' || como === 'confirmada') setAEditar(false);
+    focar({ gravada, recusada }[como] || 'pendente');
   }
 
   return (
-    <li ref={caixa} className="rounded-[14px] border border-mare-card bg-white p-3 space-y-2">
+    <li ref={caixa} tabIndex={-1} className="rounded-[14px] border border-mare-card bg-white p-3 space-y-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-sand-500">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-mono text-sm font-semibold text-ocean-900 tabular-nums">{saida.start_time}</span>
         <span className="text-sm font-body text-n-800 tabular-nums">
@@ -253,32 +311,42 @@ function LinhaSaida({ saida, quando, estado, tx, onMudar, onLimpar }) {
       {saida.held > 0 && (
         <p className="text-xs font-body text-n-600">{saida.held === 1 ? tx('heldOne') : tx('held', { n: saida.held })}</p>
       )}
-      {saida.private && <p className="text-xs font-body text-n-600">{tx('private')}</p>}
+      {saida.private && <p className="text-xs font-body text-n-600">{tx(saida.booked === 0 ? 'privateHeld' : 'private')}</p>}
 
       {editor && (
         <form noValidate onSubmit={guardar} className="space-y-2">
           <Input label={tx('capacity')} aria-label={`${tx('capacity')}: ${quando}`} inputMode="numeric" maxLength={9} autoFocus
-            className="min-h-11" readOnly={aGravar} value={texto ?? String(saida.capacity)}
+            className="min-h-11" data-foco="campo" readOnly={ocupada} value={texto ?? String(saida.capacity)}
             onChange={(e) => { setTexto(e.target.value); setInvalido(false); if (erro) onLimpar(); }}
-            error={invalido ? tx('errCapacity') : erro} />
+            error={(invalido || erro) && <span role="alert">{invalido ? tx('errCapacity') : erro}</span>} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="sm" loading={aGravar} className={ALVO}>{t('common.save')}</Button>
-            <Button type="button" size="sm" variant="ghost" disabled={aGravar} className={ALVO}
+            <Button type="submit" size="sm" loading={ocupada} className={ALVO}>{t('common.save')}</Button>
+            <Button type="button" size="sm" variant="ghost" disabled={ocupada} className={ALVO}
               onClick={desistir}>{t('common.cancel')}</Button>
           </div>
         </form>
       )}
-      {!editor && !cancelada && (
+      {!editor && !cancelada && !porSaber && (
         <>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="secondary" disabled={aGravar} className={ALVO} data-foco="lugares"
+            <Button type="button" size="sm" variant="secondary" disabled={ocupada} className={ALVO} data-foco="lugares"
               aria-label={`${tx('change')}: ${quando}`} onClick={abrirEditor}>{tx('change')}</Button>
-            <Button type="button" size="sm" variant="secondary" loading={aGravar} className={ALVO} data-foco="estado"
-              aria-label={`${tx(aberta ? 'close' : 'reopen')}: ${quando}`} aria-describedby={aberta && pessoas > 0 ? notaId : undefined}
+            <Button type="button" size="sm" variant="secondary" disabled={ocupada} loading={ocupada && !pendente} className={ALVO} data-foco="estado"
+              aria-label={`${tx(aberta ? 'close' : 'reopen')}: ${quando}`} aria-describedby={notas.length ? notas.map((n) => id + n).join(' ') : undefined}
               onClick={mudarEstado}>{tx(aberta ? 'close' : 'reopen')}</Button>
           </div>
-          {aberta && pessoas > 0 && <p id={notaId} className="text-xs font-body text-n-600">{tx('closeNote')}</p>}
+          {notas.map((n) => <p key={n} id={id + n} className="text-xs font-body text-n-600">{tx(n, { n: saida.held })}</p>)}
         </>
+      )}
+      {pendente && (
+        <div className="space-y-2">
+          {/* A chave muda quando o pedido acaba: se voltar a falhar, a mensagem e anunciada outra vez */}
+          <p key={String(ocupada)} role={ocupada ? undefined : 'alert'} className="text-xs font-body text-n-800">
+            {tx(porSaber ? 'unknown' : pendente.campos.capacity === undefined ? 'openUnlinked' : 'placesUnlinked')}
+          </p>
+          <Button type="button" size="sm" variant="secondary" loading={ocupada} className={ALVO} data-foco="pendente"
+            aria-label={`${tx(porSaber ? 'readAgain' : 'link')}: ${quando}`} onClick={resolver}>{tx(porSaber ? 'readAgain' : 'link')}</Button>
+        </div>
       )}
       {erro && !editor && <p role="alert" className="text-xs font-body text-error">{erro}</p>}
       {avisos.length > 0 && <AvisosSaidas avisos={avisos} umaSaida />}

@@ -797,7 +797,17 @@
         "closeNote": "Fechar não cancela as reservas que já existem.",
         "capacity": "Lugares nesta saída",
         "errCapacity": "Indique um número inteiro maior que zero.",
-        "belowBooked": "Já há {{n}} pessoas nesta saída."
+        "belowBooked": "Já há {{n}} pessoas nesta saída.",
+        "privateHeld": "Uma reserva privada, ainda à espera de confirmação, ocupa a saída toda.",
+        "closeHeld": "Se fechar, a GetYourGuide deixa de poder confirmar as {{n}} pessoas que estão à espera.",
+        "closeHeldOne": "Se fechar, a GetYourGuide deixa de poder confirmar a pessoa que está à espera.",
+        "cancelledMeanwhile": "Esta saída foi cancelada entretanto.",
+        "openUnlinked": "A saída está aberta, mas pode haver reservas que ainda não estão ligadas a ela.",
+        "placesUnlinked": "Os lugares ficaram guardados, mas pode haver reservas que ainda não estão ligadas a esta saída.",
+        "link": "Ligar as reservas",
+        "unknown": "Não se sabe se a alteração ficou guardada. O que está nesta linha pode estar desactualizado.",
+        "readAgain": "Ler outra vez",
+        "saving": "Há uma alteração a ser guardada. Pode fechar a janela quando terminar."
       }
     },
     "title": "Unidades",

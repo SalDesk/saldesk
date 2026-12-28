@@ -797,7 +797,17 @@
         "closeNote": "Closing does not cancel existing bookings.",
         "capacity": "Places on this departure",
         "errCapacity": "Enter a whole number greater than zero.",
-        "belowBooked": "There are already {{n}} people on this departure."
+        "belowBooked": "There are already {{n}} people on this departure.",
+        "privateHeld": "A private booking, still waiting for confirmation, takes the whole departure.",
+        "closeHeld": "If you close it, GetYourGuide can no longer confirm the {{n}} people who are waiting.",
+        "closeHeldOne": "If you close it, GetYourGuide can no longer confirm the person who is waiting.",
+        "cancelledMeanwhile": "This departure has been cancelled in the meantime.",
+        "openUnlinked": "The departure is open, but some bookings may not be linked to it yet.",
+        "placesUnlinked": "The places were saved, but some bookings may not be linked to this departure yet.",
+        "link": "Link the bookings",
+        "unknown": "It is not known whether the change was saved. What this row shows may be out of date.",
+        "readAgain": "Read again",
+        "saving": "A change is being saved. You can close the window when it finishes."
       }
     },
     "title": "Units",

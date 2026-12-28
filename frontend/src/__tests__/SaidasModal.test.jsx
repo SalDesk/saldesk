@@ -159,6 +159,26 @@ describe('o que cada linha diz', () => {
     expect(outro).not.toHaveTextContent('bloqueado');
   });
 
+  it('uma reserva privada que ainda só está à espera di-lo', async () => {
+    await abrirSaidas(saida({ booked: 0, held: 4, private: true }));
+    expect(linhaDe('09:00')).toHaveTextContent('Uma reserva privada, ainda à espera de confirmação, ocupa a saída toda.');
+    expect(linhaDe('09:00')).not.toHaveTextContent('Uma reserva privada ocupa');
+  });
+
+  it('junto de Fechar saída diz o que acontece às reservas e a quem espera pela GetYourGuide', async () => {
+    const RESERVAS = 'Fechar não cancela as reservas que já existem.';
+    await abrirSaidas(
+      saida({ booked: 5, held: 2 }), saida({ start_time: '14:00', booked: 0, held: 1 }), saida({ start_time: '16:00', booked: 0 }),
+    );
+    const descricao = (hora) => noLinha(/^Fechar saída/, linhaDe(hora));
+    expect(descricao('09:00')).toHaveAccessibleDescription(
+      `${RESERVAS} Se fechar, a GetYourGuide deixa de poder confirmar as 2 pessoas que estão à espera.`,
+    );
+    expect(descricao('14:00')).toHaveAccessibleDescription('Se fechar, a GetYourGuide deixa de poder confirmar a pessoa que está à espera.');
+    expect(linhaDe('14:00')).not.toHaveTextContent(RESERVAS);
+    expect(descricao('16:00')).not.toHaveAccessibleDescription();
+  });
+
   it('o estado vem escrito, e uma saída cancelada não tem acções', async () => {
     await abrirSaidas(saida(), saida({ start_time: '14:00', status: 'closed' }), saida({ start_time: '16:00', status: 'cancelled' }));
     expect(within(linhaDe('09:00')).getByText('Aberta')).toBeInTheDocument();
@@ -308,35 +328,15 @@ describe('alterar lugares', () => {
     expect(campo()).toHaveValue('10');
   });
 
-  /* Sem resposta, o servidor pode ter gravado o 20 na mesma */
-  it('depois de um pedido sem resposta, voltar ao número de antes também se envia', async () => {
+  it('a recusa é anunciada mesmo quando se guarda com Enter e o foco não sai do campo', async () => {
+    servidor.mudar = async () => { throw falha(409, 'CAPACITY_BELOW_BOOKED', 'A capacidade não pode ficar abaixo dos lugares já reservados.'); };
     await abrirSaidas();
-    const gravar = servidor.mudar;
-    servidor.mudar = async (corpo) => { await gravar(corpo); throw semRede(); };
-    servidor.ler = async () => { throw semRede(); };
-    alterarPara('20');
-    await waitFor(() => expect(campo()).toBeInvalid());
-    expect(linhaDe('09:00')).toHaveTextContent('7 de 10 lugares');
-    servidor.mudar = gravar;
-    fireEvent.change(campo(), { target: { value: '10' } });
-    fireEvent.click(botao('Guardar'));
-    await waitFor(() => expect(mudancas.map(([c]) => c.capacity)).toEqual([20, 10]));
-    await waitFor(fecharLugares);
-    expect(linhaDe('09:00')).toHaveTextContent('7 de 10 lugares');
-  });
-
-  /* Um 500 depois de gravar os lugares quer dizer que falta ligar reservas: repetir acaba o trabalho */
-  it('depois de um erro do servidor mostra o que ficou gravado, e guardar outra vez repete o pedido', async () => {
-    await abrirSaidas();
-    const gravar = servidor.mudar;
-    servidor.mudar = async (corpo) => { await gravar(corpo); throw falha(500, 'INTERNAL_ERROR', 'Erro interno do servidor'); };
-    alterarPara('20');
-    expect(await screen.findByText('7 de 20 lugares')).toBeInTheDocument();
-    expect(campo()).toHaveAccessibleDescription('Erro interno do servidor');
-    servidor.mudar = gravar;
-    fireEvent.click(botao('Guardar'));
-    await waitFor(fecharLugares);
-    expect(mudancas.map(([c]) => c.capacity)).toEqual([20, 20]);
+    fireEvent.click(noLinha(/^Alterar lugares/));
+    fireEvent.change(campo(), { target: { value: '5' } });
+    fireEvent.submit(campo().closest('form'));
+    expect(await within(linhaDe('09:00')).findByRole('alert')).toHaveTextContent('Já há 7 pessoas nesta saída.');
+    expect(campo()).toHaveFocus();
+    expect(campo()).toHaveAccessibleDescription('Já há 7 pessoas nesta saída.');
   });
 });
 
@@ -391,8 +391,258 @@ describe('fechar e reabrir', () => {
     fireEvent.change(campo(), { target: { value: '20' } });
     fireEvent.click(botao('Guardar'));
     expect(await screen.findByText('Cancelada')).toBeInTheDocument();
-    expect(within(linhaDe('09:00')).getByRole('alert')).toHaveTextContent('Esta saída está fechada.');
+    expect(within(linhaDe('09:00')).getByRole('alert')).toHaveTextContent('Esta saída foi cancelada entretanto.');
+    expect(linhaDe('09:00')).not.toHaveTextContent('fechada');
     fecharLugares();
+    expect(linhaDe('09:00')).toHaveFocus();
+  });
+});
+
+/* Sem resposta ou com um 5xx o servidor pode ter gravado na mesma. gravou: se a mudanca ficou feita. */
+describe('pedido que falha sem se saber se gravou', () => {
+  const ABERTA_POR_LIGAR = 'A saída está aberta, mas pode haver reservas que ainda não estão ligadas a ela.';
+  const LUGARES_POR_LIGAR = 'Os lugares ficaram guardados, mas pode haver reservas que ainda não estão ligadas a esta saída.';
+  const POR_SABER = 'Não se sabe se a alteração ficou guardada. O que está nesta linha pode estar desactualizado.';
+  let gravar;
+  function perderResposta({ gravou, erro = semRede() }) {
+    gravar = servidor.mudar;
+    servidor.mudar = async (corpo) => { if (gravou) await gravar(corpo); throw erro; };
+  }
+  const semLeitura = () => { servidor.ler = async () => { throw semRede(); }; };
+  const aviso = () => within(linhaDe('09:00')).findByRole('alert');
+  /* Clica como o operador: com o foco no botao */
+  function carregarEm(nome) {
+    const b = noLinha(nome);
+    b.focus();
+    fireEvent.click(b);
+  }
+
+  it.each([['sem resposta', semRede()], ['com um 500', falha(500, 'INTERNAL_ERROR', 'Erro interno do servidor')]])('fechar, gravado, %s: fica feito e sem erro, e o foco não vai para Reabrir', async (_, erro) => {
+    perderResposta({ gravou: true, erro });
+    await abrirSaidas();
+    carregarEm(/^Fechar saída/);
+    expect(await screen.findByText('Fechada')).toBeInTheDocument();
+    await waitFor(() => expect(linhaDe('09:00')).toHaveFocus());
+    expect(noLinha(/^Reabrir/)).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('fechar, não gravado: o erro, e o botão continua a fechar', async () => {
+    perderResposta({ gravou: false });
+    await abrirSaidas();
+    carregarEm(/^Fechar saída/);
+    expect(await aviso()).toHaveTextContent(getT('pt')('errors.network'));
+    expect(linhaDe('09:00')).toHaveTextContent('Aberta');
+    expect(noLinha(/^Fechar saída/)).toHaveFocus();
+  });
+
+  it('reabrir, gravado: diz o que pode faltar, e o botão repete o pedido e traz os avisos', async () => {
+    perderResposta({ gravou: true });
+    await abrirSaidas(saida({ status: 'closed' }));
+    carregarEm(/^Reabrir/);
+    expect(await aviso()).toHaveTextContent(ABERTA_POR_LIGAR);
+    expect(linhaDe('09:00')).toHaveTextContent('Aberta');
+    const ligar = noLinha(/^Ligar as reservas/);
+    await waitFor(() => expect(ligar).toHaveFocus());
+
+    servidor.mudar = async (corpo) => ({ ...(await gravar(corpo)), warnings: [{ reservation_id: 'r1', date: HOJE, start_time: '09:00', code: 'DEPARTURE_FULL' }] });
+    fireEvent.click(ligar);
+    expect(await screen.findByText('A alteração ficou guardada. Reveja esta saída:')).toBeInTheDocument();
+    expect(mudancas.map(([c]) => c.status)).toEqual(['open', 'open']);
+    expect(screen.queryByText(ABERTA_POR_LIGAR)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ligar as reservas/ })).not.toBeInTheDocument();
+    expect(linhaDe('09:00')).toHaveFocus();
+  });
+
+  it('reabrir, gravado: se repetir também falhar, a mensagem continua', async () => {
+    perderResposta({ gravou: true });
+    await abrirSaidas(saida({ status: 'closed' }));
+    carregarEm(/^Reabrir/);
+    await aviso();
+    carregarEm(/^Ligar as reservas/);
+    await waitFor(() => expect(mudancas).toHaveLength(2));
+    await waitFor(() => expect(noLinha(/^Ligar as reservas/)).toBeEnabled());
+    expect(await aviso()).toHaveTextContent(ABERTA_POR_LIGAR);
+  });
+
+  it('a mensagem de reservas por ligar não se perde ao abrir e cancelar os lugares', async () => {
+    perderResposta({ gravou: true });
+    await abrirSaidas(saida({ status: 'closed' }));
+    carregarEm(/^Reabrir/);
+    await aviso();
+    fireEvent.click(noLinha(/^Alterar lugares/));
+    fireEvent.click(botao('Cancelar'));
+    expect(screen.getByText(ABERTA_POR_LIGAR)).toBeInTheDocument();
+  });
+
+  it('repetir com uma recusa clara: o erro, a mensagem continua, e o foco não vai para Fechar saída', async () => {
+    perderResposta({ gravou: true });
+    await abrirSaidas(saida({ status: 'closed' }));
+    carregarEm(/^Reabrir/);
+    await aviso();
+    servidor.mudar = async () => { throw falha(403, 'OPERATOR_ONLY', 'Apenas operadores podem gerir saídas'); };
+    carregarEm(/^Ligar as reservas/);
+    expect(await screen.findByText('Apenas operadores podem gerir saídas')).toBeInTheDocument();
+    expect(screen.getByText(ABERTA_POR_LIGAR)).toBeInTheDocument();
+    await waitFor(() => expect(noLinha(/^Ligar as reservas/)).toHaveFocus());
+  });
+
+  it.each([[true], [false]])('com reservas por ligar, um fecho que não ficou gravado não apaga a mensagem (linha lida logo: %s)', async (leLogo) => {
+    perderResposta({ gravou: true });
+    await abrirSaidas(saida({ status: 'closed' }));
+    carregarEm(/^Reabrir/);
+    await aviso();
+    servidor.mudar = async () => { throw semRede(); };
+    const ler = servidor.ler;
+    if (!leLogo) semLeitura();
+    carregarEm(/^Fechar saída/);
+    if (!leLogo) {
+      const outra = await screen.findByRole('button', { name: /^Ler outra vez/ });
+      servidor.ler = ler;
+      fireEvent.click(outra);
+    }
+    expect(await screen.findByText(getT('pt')('errors.network'))).toBeInTheDocument();
+    expect(screen.getByText(ABERTA_POR_LIGAR)).toBeInTheDocument();
+    expect(noLinha(/^Fechar saída/)).toBeEnabled();
+  });
+
+  it('reabrir uma saída sem ninguém, gravado: não há reservas por ligar, fica feito', async () => {
+    perderResposta({ gravou: true });
+    await abrirSaidas(saida({ status: 'closed', booked: 0 }));
+    carregarEm(/^Reabrir/);
+    expect(await screen.findByText('Aberta')).toBeInTheDocument();
+    await waitFor(() => expect(linhaDe('09:00')).toHaveFocus());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reabrir, não gravado: o erro, e o botão continua a reabrir', async () => {
+    perderResposta({ gravou: false });
+    await abrirSaidas(saida({ status: 'closed' }));
+    carregarEm(/^Reabrir/);
+    expect(await aviso()).toHaveTextContent(getT('pt')('errors.network'));
+    expect(noLinha(/^Reabrir/)).toHaveFocus();
+  });
+
+  it.each([
+    ['fechar', 'open', /^Fechar saída/, false, 'Aberta', /^Fechar saída/],
+    ['fechar', 'open', /^Fechar saída/, true, 'Fechada', /^Reabrir/],
+    ['reabrir', 'closed', /^Reabrir/, false, 'Fechada', /^Reabrir/],
+    ['reabrir', 'closed', /^Reabrir/, true, 'Aberta', /^Ligar as reservas/],
+  ])('%s (%s) sem conseguir ler a linha: diz que não se sabe e só deixa ler outra vez', async (_, status, accao, gravou, estadoFinal, botaoFinal) => {
+    perderResposta({ gravou });
+    await abrirSaidas(saida({ status }));
+    const ler = servidor.ler;
+    semLeitura();
+    carregarEm(accao);
+    expect(await aviso()).toHaveTextContent(POR_SABER);
+    expect(within(linhaDe('09:00')).getAllByRole('button')).toEqual([noLinha(/^Ler outra vez/)]);
+    await waitFor(() => expect(noLinha(/^Ler outra vez/)).toHaveFocus());
+
+    fireEvent.click(noLinha(/^Ler outra vez/));
+    await waitFor(() => expect(noLinha(/^Ler outra vez/)).toBeEnabled());
+    expect(await aviso()).toHaveTextContent(POR_SABER);
+
+    servidor.ler = ler;
+    fireEvent.click(noLinha(/^Ler outra vez/));
+    expect(await within(linhaDe('09:00')).findByRole('button', { name: botaoFinal })).toBeEnabled();
+    expect(within(linhaDe('09:00')).getByText(estadoFinal)).toBeInTheDocument();
+    expect(screen.queryByText(POR_SABER)).not.toBeInTheDocument();
+    expect(mudancas).toHaveLength(1);
+  });
+
+  it('se a saída foi cancelada entretanto, diz isso em vez do erro do pedido', async () => {
+    servidor.mudar = async () => { servidor.saidas = [saida({ status: 'cancelled' })]; throw semRede(); };
+    await abrirSaidas();
+    carregarEm(/^Fechar saída/);
+    expect(await aviso()).toHaveTextContent('Esta saída foi cancelada entretanto.');
+    await waitFor(() => expect(linhaDe('09:00')).toHaveFocus());
+  });
+
+  it('lugares, gravados: não parece uma recusa, e pode-se ligar as reservas que faltem', async () => {
+    perderResposta({ gravou: true, erro: falha(500, 'INTERNAL_ERROR', 'Erro interno do servidor') });
+    await abrirSaidas();
+    alterarPara('20');
+    expect(await aviso()).toHaveTextContent(LUGARES_POR_LIGAR);
+    expect(linhaDe('09:00')).toHaveTextContent('7 de 20 lugares');
+    expect(linhaDe('09:00')).not.toHaveTextContent('Erro interno');
+    fecharLugares();
+    await waitFor(() => expect(noLinha(/^Ligar as reservas/)).toHaveFocus());
+    servidor.mudar = gravar;
+    fireEvent.click(noLinha(/^Ligar as reservas/));
+    await waitFor(() => expect(screen.queryByText(LUGARES_POR_LIGAR)).not.toBeInTheDocument());
+    expect(mudancas.map(([c]) => c.capacity)).toEqual([20, 20]);
+  });
+
+  it('lugares de uma saída fechada, gravados: não há nada a ligar, fica feito', async () => {
+    perderResposta({ gravou: true });
+    await abrirSaidas(saida({ status: 'closed' }));
+    alterarPara('20');
+    expect(await screen.findByText('7 de 20 lugares')).toBeInTheDocument();
+    await waitFor(fecharLugares);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('lugares, sem conseguir ler a linha: depois de ler, o que não ficou gravado volta ao campo', async () => {
+    perderResposta({ gravou: false });
+    await abrirSaidas();
+    const ler = servidor.ler;
+    semLeitura();
+    alterarPara('20');
+    expect(await aviso()).toHaveTextContent(POR_SABER);
+    fecharLugares();
+    servidor.ler = ler;
+    fireEvent.click(noLinha(/^Ler outra vez/));
+    await waitFor(() => expect(campo()).toHaveValue('20'));
+    expect(campo()).toHaveAccessibleDescription(getT('pt')('errors.network'));
+    expect(linhaDe('09:00')).toHaveTextContent('7 de 10 lugares');
+  });
+});
+
+describe('fechar a janela enquanto uma linha grava', () => {
+  const PORQUE = 'Há uma alteração a ser guardada. Pode fechar a janela quando terminar.';
+
+  it.each([
+    ['X', () => fireEvent.click(botao('Fechar'))],
+    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+    ['clique fora', () => fireEvent.click(screen.getByRole('dialog').parentElement)],
+  ])('%s: a janela fica aberta e diz porquê; depois já fecha', async (_, tentarFechar) => {
+    const resposta = adiada();
+    servidor.mudar = () => resposta.promessa;
+    await abrirSaidas();
+    fireEvent.click(noLinha(/^Fechar saída/));
+    expect(screen.queryByText(PORQUE)).not.toBeInTheDocument();
+    tentarFechar();
+    expect(screen.getByRole('alert')).toHaveTextContent(PORQUE);
+    await act(async () => resposta.resolve({ data: saida({ status: 'closed' }), warnings: [] }));
+    expect(screen.getByText('Fechada')).toBeInTheDocument();
+    expect(screen.queryByText(PORQUE)).not.toBeInTheDocument();
+    tentarFechar();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('a explicação não volta a aparecer sozinha na gravação seguinte', async () => {
+    const respostas = [adiada(), adiada()];
+    servidor.mudar = () => respostas[mudancas.length - 1].promessa;
+    await abrirSaidas();
+    fireEvent.click(noLinha(/^Fechar saída/));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await act(async () => respostas[0].resolve({ data: saida({ status: 'closed' }), warnings: [] }));
+    fireEvent.click(noLinha(/^Reabrir/));
+    expect(mudancas).toHaveLength(2);
+    expect(screen.queryByText(PORQUE)).not.toBeInTheDocument();
+  });
+
+  it('a carregar as datas, ou a ler uma linha outra vez, a janela fecha', async () => {
+    await abrirSaidas();
+    servidor.mudar = async () => { throw semRede(); };
+    servidor.ler = async () => { throw semRede(); };
+    fireEvent.click(noLinha(/^Fechar saída/));
+    const ler = await screen.findByRole('button', { name: /^Ler outra vez/ });
+    await waitFor(() => expect(ler).toBeEnabled());
+    servidor.ler = () => new Promise(() => {});
+    fireEvent.click(ler);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 
@@ -435,6 +685,13 @@ describe('outras línguas', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const janela = screen.getByRole('dialog');
+    expect(portuguesNoEcra([], janela)).toEqual([]);
+    servidor.mudar = async () => { throw semRede(); };
+    servidor.ler = async () => { throw semRede(); };
+    fireEvent.click(screen.getByRole('button', { name: /^Reopen/ }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(portuguesNoEcra([], janela)).toEqual([]);
+    await screen.findByRole('button', { name: /^Read again/ });
     expect(portuguesNoEcra([], janela)).toEqual([]);
     expect(chavesCruas(['units', 'common', 'errors'], janela)).toEqual([]);
   });
