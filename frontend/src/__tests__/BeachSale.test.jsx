@@ -16,7 +16,6 @@ vi.mock('../services/reservationsService', () => ({ createReservation: vi.fn() }
 vi.mock('../services/pickupsService', () => ({ getPickupsAvailability: vi.fn(() => new Promise(() => {})) }));
 vi.mock('../services/staffService', () => ({ getMyProfile: vi.fn().mockResolvedValue({ commission_pct: 12 }) }));
 vi.mock('../services/sellerService', () => ({
-  getSellerCommissionPct: vi.fn().mockReturnValue(10),
   getSellerMeta: vi.fn().mockReturnValue({}),
 }));
 vi.mock('../components/fleet/FleetSelector', () => ({ default: () => null }));

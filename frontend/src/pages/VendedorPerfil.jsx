@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import { getMyProfile, updateMyProfile } from '../services/staffService';
 import { forgotPassword } from '../services/authService';
-import { getSellerCommissionPct } from '../services/sellerService';
 import useAuthStore from '../store/authStore';
 import { useToast } from '../store/toastStore';
 import Logo from '../components/shared/Logo';
@@ -24,7 +23,6 @@ export default function VendedorPerfil() {
   const { user } = useAuthStore();
   const toast = useToast();
 
-  const sellerId   = user?.user_metadata?.staff_id || user?.id;
   const sellerName = user?.user_metadata?.name || user?.email || t('beachSeller.fallbackName');
   const sellerEmail = user?.email;
 
@@ -82,7 +80,7 @@ export default function VendedorPerfil() {
     }
   }
 
-  const commPct = profile?.commission_pct ?? getSellerCommissionPct(sellerId, 10);
+  const commPct = profile?.commission_pct;
 
   return (
     <div className="min-h-screen bg-n-50 flex flex-col max-w-md md:max-w-2xl lg:max-w-3xl xl:max-w-4xl mx-auto">
@@ -155,7 +153,9 @@ export default function VendedorPerfil() {
                 {profile?.seller_zone && (
                   <ReadOnlyRow icon={MapPin} label={t('beachSeller.profile.zone')} value={rotuloZona(profile.seller_zone, t, lang)} />
                 )}
-                <ReadOnlyRow icon={Percent} label={t('beachSeller.profile.commission')} value={`${commPct}%`} />
+                {profile && (
+                  <ReadOnlyRow icon={Percent} label={t('beachSeller.profile.commission')} value={commPct == null ? t('staff.seller.noCommission') : `${commPct}%`} />
+                )}
                 {sellerEmail && <ReadOnlyRow icon={Mail} label={t('beachSeller.profile.email')} value={sellerEmail} />}
               </div>
             </div>

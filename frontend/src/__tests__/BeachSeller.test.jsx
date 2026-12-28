@@ -13,7 +13,6 @@ import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 vi.mock('../services/reservationsService', () => ({ listReservations: vi.fn() }));
 vi.mock('../services/sellerService', () => ({
   listSellerCommissions: vi.fn(),
-  getSellerCommissionPct: vi.fn().mockReturnValue(10),
 }));
 vi.mock('../services/staffService', () => ({ getMyProfile: vi.fn(), updateMyProfile: vi.fn() }));
 vi.mock('../services/authService', () => ({ forgotPassword: vi.fn() }));
@@ -136,6 +135,20 @@ describe('VendedorPerfil', () => {
     expect(await screen.findByText('Definido pelo operador')).toBeTruthy();
     expect(screen.getByText('Praia de Santa Maria')).toBeTruthy();
     expect(screen.getByText('Guardar alterações')).toBeTruthy();
+  });
+
+  it.each([[null, 'Sem comissão definida'], [0, '0%'], [12, '12%']])('percentagem %s: mostra %s', async (commission_pct, texto) => {
+    getMyProfile.mockResolvedValue({ commission_pct });
+    ver(<VendedorPerfil />);
+    expect(await screen.findByText(texto)).toBeTruthy();
+    expect(screen.queryByText('10%')).toBeNull();
+  });
+
+  it('perfil que nao se conseguiu carregar: nao diz nada sobre a comissao', async () => {
+    getMyProfile.mockRejectedValue(new Error('rede'));
+    ver(<VendedorPerfil />);
+    await screen.findByText('Definido pelo operador');
+    expect(screen.queryByText(/%|Comissão|Sem comissão/)).toBeNull();
   });
 
   it('em ingles mostra tudo em ingles, zona incluida, e o botao de lingua muda o ecra', async () => {

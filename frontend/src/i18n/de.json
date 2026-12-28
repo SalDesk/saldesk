@@ -1666,6 +1666,7 @@
       "empty": "Keine aktiven Strandverkäufer.",
       "emptyHint": "Legen Sie im Bereich Mitarbeiter Mitarbeiter mit der Rolle „Strandverkäufer“ an.",
       "summary": "{{pct}}% Provision · {{n}} Buchung(en) diesen Monat",
+      "monthCount": "{{n}} Buchung(en) diesen Monat",
       "total": "Gesamt",
       "recordPayment": "Zahlung erfassen",
       "pay": "Bezahlen",

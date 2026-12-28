@@ -26,8 +26,3 @@ export function getSellerMeta(sellerId) {
 export function saveSellerMeta(sellerId, meta) {
   localStorage.setItem(SELLER_META_KEY(sellerId), JSON.stringify(meta));
 }
-
-export function getSellerCommissionPct(sellerId, globalDefault = 10) {
-  const meta = getSellerMeta(sellerId);
-  return meta.commission_pct ?? globalDefault;
-}

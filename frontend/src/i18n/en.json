@@ -3023,6 +3023,7 @@
       "empty": "No active beach sellers.",
       "emptyHint": "Create staff members with the \"Beach Seller\" role in the Staff section.",
       "summary": "{{pct}}% commission · {{n}} booking(s) this month",
+      "monthCount": "{{n}} booking(s) this month",
       "total": "Total",
       "recordPayment": "Record payment",
       "pay": "Pay",

@@ -3023,6 +3023,7 @@
       "empty": "Sem vendedores de praia activos.",
       "emptyHint": "Crie colaboradores com função \"Vendedor de Praia\" na secção Colaboradores.",
       "summary": "{{pct}}% comissão · {{n}} reserva(s) este mês",
+      "monthCount": "{{n}} reserva(s) este mês",
       "total": "Total",
       "recordPayment": "Registar pag.",
       "pay": "Pagar",

@@ -1666,6 +1666,7 @@
       "empty": "Geen actieve strandverkopers.",
       "emptyHint": "Maak in de sectie Medewerkers medewerkers aan met de rol \"Strandverkoper\".",
       "summary": "{{pct}}% commissie · {{n}} boeking(en) deze maand",
+      "monthCount": "{{n}} boeking(en) deze maand",
       "total": "Totaal",
       "recordPayment": "Betaling vastleggen",
       "pay": "Betalen",

@@ -11,7 +11,7 @@ vi.mock('../services/expensesService', () => ({
   getSalaryConfig: vi.fn(), setSalaryConfig: vi.fn(), getSalaryPayments: vi.fn(), addSalaryPayment: vi.fn(),
 }));
 vi.mock('../services/sellerService', () => ({
-  listSellerCommissions: vi.fn(), markCommissionPaid: vi.fn(), getSellerCommissionPct: vi.fn(() => 10),
+  listSellerCommissions: vi.fn(), markCommissionPaid: vi.fn(),
 }));
 vi.mock('../services/staffService', () => ({ listStaff: vi.fn() }));
 
@@ -192,10 +192,10 @@ describe('Comissões', () => {
     expect(within(cartao).getByText('Ana Silva')).toBeInTheDocument(); /* sem unidade: nome do cliente */
   });
 
-  it('sem_commission_pct_usa_a_percentagem_global_por_omissao', async () => {
+  it('sem_commission_pct_diz_que_nao_ha_comissao_definida', async () => {
     listStaff.mockResolvedValue([{ id: 's2', name: 'Vera Mendes', role: 'Vendedor de Praia', status: 'active' }]);
     await montarComissoes();
-    expect(screen.getByText('10% comissão · 2 reserva(s) este mês')).toBeInTheDocument();
+    expect(screen.getByText('Sem comissão definida · 2 reserva(s) este mês')).toBeInTheDocument();
   });
 
   it('pagar_uma_comissao_chama_markCommissionPaid_e_marca_paga', async () => {

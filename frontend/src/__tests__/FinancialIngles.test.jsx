@@ -28,7 +28,7 @@ vi.mock('../services/expensesService', () => ({
   getObligations: vi.fn(), setObligations: vi.fn(),
 }));
 vi.mock('../services/sellerService', () => ({
-  listSellerCommissions: vi.fn(), markCommissionPaid: vi.fn(), getSellerCommissionPct: vi.fn(() => 10),
+  listSellerCommissions: vi.fn(), markCommissionPaid: vi.fn(),
 }));
 vi.mock('../services/staffService', () => ({ listStaff: vi.fn() }));
 vi.mock('../store/authStore', () => ({ default: () => ({ operator: { plan: 'business' } }) }));
@@ -270,7 +270,7 @@ describe('Financeiro em inglês: pessoal, obrigações e resultado', () => {
     await pronta();
     abrir('Commissions');
     expect(await screen.findByText('Vera Mendes')).toBeInTheDocument();
-    expect(screen.getByText('10% commission · 2 booking(s) this month')).toBeInTheDocument();
+    expect(screen.getByText('No commission set · 2 booking(s) this month')).toBeInTheDocument();
     for (const r of ['Total', 'Paid', 'Pending']) expect(screen.getAllByText(r).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Pay commission - Tour Ilha' })).toBeInTheDocument();
     semPortugues();
