@@ -102,6 +102,25 @@ describe('BeachSeller', () => {
     expect(emEn).toBe(emPt);
   });
 
+  /* A estimativa por reserva usa a percentagem do perfil; as comissoes registadas sao outra coisa e ficam */
+  it.each([
+    ['null', () => getMyProfile.mockResolvedValue({ commission_pct: null })],
+    ['0', () => getMyProfile.mockResolvedValue({ commission_pct: 0 })],
+    ['perfil que falha', () => getMyProfile.mockRejectedValue(new Error('rede'))],
+  ])('sem percentagem (%s) nao mostra comissao na reserva, so as registadas', async (_nome, preparar) => {
+    preparar();
+    ver(<BeachSeller />);
+    await screen.findByText('Ana Lima');
+    await waitFor(() => expect(getMyProfile).toHaveBeenCalled());
+    expect(screen.queryByText(/^Comissão: /)).toBeNull();
+    expect(screen.getAllByText('€123')).toHaveLength(1);
+  });
+
+  it('com percentagem mostra a comissao da reserva', async () => {
+    ver(<BeachSeller />);
+    expect(await screen.findByText(/^Comissão: €123$/)).toBeTruthy();
+  });
+
   it('o botao de lingua do cabecalho muda o ecra para ingles', async () => {
     ver(<BeachSeller />);
     expect(await screen.findByText('Olá, Zy')).toBeTruthy();

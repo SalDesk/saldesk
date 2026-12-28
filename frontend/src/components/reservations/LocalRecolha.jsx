@@ -1,4 +1,4 @@
-import { forwardRef, useId } from 'react';
+import { forwardRef, useId, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { Select } from '../ui/Input';
 import { eurosDecimais } from '../../pages/reservations/shared';
@@ -9,8 +9,12 @@ import { temLugares } from '../../hooks/useLocaisRecolha';
 const LocalRecolha = forwardRef(function LocalRecolha({ recolha, pessoas }, ref) {
   const t = useT();
   const avisoId = useId();
-  const { locais, escolhido, local, indisponivel, falhou } = recolha;
-  if (!recolha.visivel && !falhou) return null;
+  const falhaId = useId();
+  const caixa = useRef(null);
+  const [repetiu, setRepetiu] = useState(false);
+  const { locais, escolhido, local, indisponivel, falhou, primeiraCarga } = recolha;
+  const vazio = !recolha.visivel && !falhou && !primeiraCarga;
+  if (vazio && !repetiu) return null;
 
   const detalhes = (l) => [
     l.pickup_time,
@@ -23,8 +27,18 @@ const LocalRecolha = forwardRef(function LocalRecolha({ recolha, pessoas }, ref)
   /* No telemovel o campo fechado corta o texto: os detalhes do escolhido repetem-se por baixo */
   const dica = local ? detalhes(local) : (recolha.aCarregar ? t('pickupPlace.loading') : undefined);
 
+  /* O botao desaparece com o pedido: o foco passa para a caixa, que por isso fica mesmo sem locais */
+  function repetir() {
+    setRepetiu(true);
+    caixa.current?.focus();
+    recolha.recarregar();
+  }
+
   return (
-    <div className="space-y-1">
+    <div ref={caixa} tabIndex={-1} className={vazio ? 'sr-only' : 'space-y-1 focus:outline-none'}>
+      {primeiraCarga && (
+        <p role="status" className="text-sm font-body text-n-600">{t('pickupPlace.loading')}</p>
+      )}
       {recolha.visivel && (
         <Select
           ref={ref}
@@ -33,7 +47,7 @@ const LocalRecolha = forwardRef(function LocalRecolha({ recolha, pessoas }, ref)
           onChange={(e) => recolha.escolher(e.target.value)}
           hint={dica}
           aria-invalid={indisponivel || undefined}
-          aria-describedby={indisponivel ? avisoId : undefined}
+          aria-describedby={indisponivel ? avisoId : falhou ? falhaId : undefined}
           className="min-h-11"
         >
           <option value="">{t('pickupPlace.none')}</option>
@@ -50,9 +64,9 @@ const LocalRecolha = forwardRef(function LocalRecolha({ recolha, pessoas }, ref)
       )}
       {falhou && (
         <div role="alert" className="text-sm font-body text-n-700">
-          <p>{t('pickupPlace.loadError')}</p>
+          <p id={falhaId}>{t('pickupPlace.loadError')}</p>
           <button
-            type="button" onClick={recolha.recarregar}
+            type="button" onClick={repetir}
             className="min-h-11 font-semibold text-ocean-700 underline rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-300"
           >
             {t('pickupPlace.retry')}

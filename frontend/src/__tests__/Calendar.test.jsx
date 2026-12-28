@@ -6,6 +6,7 @@ import useAuthStore from '../store/authStore';
 import useUiStore from '../store/uiStore';
 import { getCalendar, createBlockedDates, deleteBlockedDate, updateReservation } from '../services/calendarService';
 import { listStaff } from '../services/staffService';
+import { listUnits } from '../services/unitsService';
 import { createReservation, changeStatus } from '../services/reservationsService';
 import { getFleetAvailability } from '../services/fleetService';
 import { getPickupsAvailability } from '../services/pickupsService';
@@ -22,6 +23,7 @@ vi.mock('../services/staffService', () => ({
   listStaff: vi.fn(),
 }));
 vi.mock('../services/reservationsService', () => ({ createReservation: vi.fn(), changeStatus: vi.fn() }));
+vi.mock('../services/unitsService', () => ({ listUnits: vi.fn() }));
 vi.mock('../services/fleetService', () => ({ getFleetAvailability: vi.fn() }));
 vi.mock('../services/pickupsService', () => ({ getPickupsAvailability: vi.fn() }));
 
@@ -444,6 +446,14 @@ describe('Calendar', () => {
       expect(await screen.findByText('Novo preço: €300.00 → €450.00')).toBeInTheDocument();
     });
 
+    it('arrastar para uma actividade sem o local de recolha diz que a recolha saiu, com o preco novo', async () => {
+      updateReservation.mockReset().mockResolvedValue({ data: { id: 'r1' }, preco: { anterior: 60, novo: 50, recalculado: true, motivo: null, pickup_removido: true } });
+      await abreSemana();
+      await accaoQueRecarrega(() => largarEm('Quarto Verde', 2, { reservationId: 'r1', duration: 0 }));
+      const aviso = await screen.findByText(/A recolha saiu da reserva: a nova actividade não tem esse local de recolha\./);
+      expect(aviso).toHaveTextContent('Novo preço: €60.00 → €50.00');
+    });
+
     it('arrastar sem lugar mostra o motivo do servidor', async () => {
       updateReservation.mockReset().mockRejectedValue({ response: { status: 409, data: { error: 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' } } });
       await abreSemana();
@@ -692,6 +702,7 @@ describe('Calendar', () => {
     beforeEach(() => {
       createReservation.mockReset().mockResolvedValue({ id: 'nova' });
       getFleetAvailability.mockReset().mockResolvedValue([]);
+      listUnits.mockReset().mockResolvedValue(UNIDADES.map((u) => ({ ...u, status: 'active' })));
       carregaServicos({ dados: { units: UNIDADES, reservations: [], blocked_dates: [] } });
     });
 
@@ -734,6 +745,58 @@ describe('Calendar', () => {
       /* o calendario recarrega e o formulario fecha */
       await waitFor(() => expect(getCalendar.mock.calls.length).toBe(antes + 1));
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nova reserva' })).not.toBeInTheDocument());
+    });
+
+    describe('unidades completas no formulário', () => {
+      const PASSEIO = {
+        ...UNIDADES[0], status: 'active', base_price: 25,
+        description: JSON.stringify({ time_slots: [{ time: '10:00', capacity: 8 }, { time: '14:00', capacity: 6 }] }),
+      };
+      beforeEach(() => {
+        useAuthStore.setState({ operator: { operator_type: 'activity' } });
+        getPickupsAvailability.mockReset().mockResolvedValue([]);
+      });
+      afterEach(() => { cleanup(); useAuthStore.setState({ operator: null }); });
+
+      async function abreNova() {
+        await abrePagina();
+        fireEvent.click(celulaVazia());
+        fireEvent.click(await screen.findByRole('button', { name: 'Criar reserva' }));
+      }
+
+      it('actividade com horarios: escolhe-se a hora e ela segue no pedido', async () => {
+        listUnits.mockResolvedValue([PASSEIO, { ...UNIDADES[1], status: 'inactive' }]);
+        await abreNova();
+        fireEvent.change(await screen.findByLabelText(/^Horário/), { target: { value: '14:00' } });
+        expect(campo('Tour / Actividade', 'select')).toHaveValue('u1');
+        expect([...campo('Tour / Actividade', 'select').options].map((o) => o.value)).toEqual(['', 'u1']);
+        expect(screen.getByText('€25.00')).toBeInTheDocument();
+        fireEvent.change(campo('Cliente'), { target: { value: 'Maria Teste' } });
+        fireEvent.change(campo('Email'), { target: { value: 'maria@teste.cv' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Nova reserva' }));
+        await waitFor(() => expect(createReservation).toHaveBeenCalledTimes(1));
+        expect(createReservation).toHaveBeenCalledWith(expect.objectContaining({
+          unit_id: 'u1', check_in: DIA15, check_out: DIA15, start_time: '14:00', notes: 'Hora: 14:00',
+        }));
+        await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nova reserva' })).not.toBeInTheDocument());
+      });
+
+      it('enquanto carrega diz-o; se falhar repete, com a unidade e o dia clicados', async () => {
+        let falhar;
+        listUnits.mockReset().mockImplementationOnce(() => new Promise((_ok, nao) => { falhar = nao; })).mockResolvedValue([PASSEIO]);
+        await abreNova();
+        expect(await screen.findByRole('status')).toHaveTextContent('A carregar...');
+        expect(screen.queryByLabelText(/^Cliente/)).not.toBeInTheDocument();
+        falhar(new Error('rede'));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar as actividades e unidades para a reserva.');
+        const repetir = screen.getByRole('button', { name: 'Tentar novamente' });
+        repetir.focus();
+        fireEvent.click(repetir);
+        expect(document.body).not.toHaveFocus();
+        expect(await screen.findByLabelText(/^Horário/)).toBeInTheDocument();
+        expect(campo('Tour / Actividade', 'select')).toHaveValue('u1');
+        expect(campo('Data do tour')).toHaveValue(DIA15);
+      });
     });
 
     it('actividade com o local de recolha cheio ao gravar: pede a lista outra vez', async () => {

@@ -1547,6 +1547,7 @@
     "retry": "Try again",
     "gone": "The chosen point is no longer available for this booking. Choose another point or “No pickup”.",
     "removed": "The new activity does not have this pickup point. Saving will remove the pickup from the booking.",
+    "removedDone": "The pickup was removed from the booking: the new activity does not have that pickup point.",
     "estimatedTotal": "Estimated total",
     "customerText": "Pickup point: {{place}}, at {{time}}.",
     "customerTextNoTime": "Pickup point: {{place}}."
@@ -2460,6 +2461,7 @@
     "freeDay": "Free day",
     "freeDayAsk": "What would you like to do in {{unit}} on {{date}}?",
     "createBooking": "Create booking",
+    "unitsLoadError": "Could not load the activities and units for the booking.",
     "blockDates": "Block dates",
     "startDate": "Start date",
     "endDate": "End date",

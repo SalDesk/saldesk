@@ -9,7 +9,7 @@ import {
 import { listStaff } from '../services/staffService';
 import { createReservation, changeStatus } from '../services/reservationsService';
 import useAuthStore from '../store/authStore';
-import ReservationForm from '../components/reservations/ReservationForm';
+import FormularioNovaReserva from '../components/calendar/FormularioNovaReserva';
 import { useT } from '../i18n';
 import PageHeader from '../components/layout/PageHeader';
 import Button from '../components/ui/Button';
@@ -219,9 +219,11 @@ export default function Calendar() {
     try {
       const resposta = await updateReservation(reservationId, { check_in: dateStr, unit_id: unitId });
       const preco = resposta?.preco;
-      if (preco?.recalculado && preco.novo !== preco.anterior) {
-        setAvisoArrastar(t('reservations.form.newPrice', { de: eurosDecimais(preco.anterior), para: eurosDecimais(preco.novo) }));
-      }
+      setAvisoArrastar([
+        preco?.pickup_removido && t('pickupPlace.removedDone'),
+        preco?.recalculado && preco.novo !== preco.anterior
+          && t('reservations.form.newPrice', { de: eurosDecimais(preco.anterior), para: eurosDecimais(preco.novo) }),
+      ].filter(Boolean).join(' '));
       await carregar();
     } catch (err) {
       setErroArrastar(mensagemErro(err, t, t('errors.generic')));
@@ -721,14 +723,13 @@ export default function Calendar() {
       {/* Nova reserva a partir do dia/unidade clicados */}
       <Modal open={!!novaReserva} onClose={() => setNovaReserva(null)} title={t('reservations.new')} size="md">
         {novaReserva && (
-          <ReservationForm
+          <FormularioNovaReserva
             initial={{
               unit_id: novaReserva.unit.id,
               check_in: novaReserva.date,
               /* tours e restaurantes sao de um dia; as restantes unidades, uma noite por omissao */
               check_out: opType === 'activity' || opType === 'restaurant' ? novaReserva.date : addDays(novaReserva.date, 1),
             }}
-            units={dados.units || []}
             operatorType={opType}
             onSave={handleCriarReserva}
             onCancel={() => setNovaReserva(null)}

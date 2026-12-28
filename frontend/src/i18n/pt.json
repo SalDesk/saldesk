@@ -1547,6 +1547,7 @@
     "retry": "Tentar de novo",
     "gone": "O local escolhido já não está disponível para esta reserva. Escolha outro local ou «Sem recolha».",
     "removed": "A nova actividade não tem este local de recolha. Ao gravar, a recolha sai da reserva.",
+    "removedDone": "A recolha saiu da reserva: a nova actividade não tem esse local de recolha.",
     "estimatedTotal": "Total estimado",
     "customerText": "Local de recolha: {{place}}, às {{time}}.",
     "customerTextNoTime": "Local de recolha: {{place}}."
@@ -2460,6 +2461,7 @@
     "freeDay": "Dia livre",
     "freeDayAsk": "O que quer fazer em {{unit}}, {{date}}?",
     "createBooking": "Criar reserva",
+    "unitsLoadError": "Não foi possível carregar as actividades e unidades para a reserva.",
     "blockDates": "Bloquear datas",
     "startDate": "Data início",
     "endDate": "Data fim",

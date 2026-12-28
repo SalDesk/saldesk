@@ -9,7 +9,7 @@ export function erroDeRecolha(codigo) {
 
 /* Lugares que chegam para o grupo; sem numero, o local nao tem limite proprio */
 export function temLugares(local, pessoas) {
-  return typeof local.remaining !== 'number' || local.remaining >= pessoas;
+  return typeof local.remaining !== 'number' || local.remaining >= Math.max(1, pessoas);
 }
 
 /* Locais de recolha de uma reserva nova (painel e venda de praia).
@@ -17,10 +17,14 @@ export function temLugares(local, pessoas) {
    A escolha nunca se perde em silencio: se o local deixar de servir fica escolhido, com aviso, e
    podeGravar passa a false. So outra actividade a apaga. */
 export default function useLocaisRecolha({ unitId, pedido, pessoas, viaturas }) {
-  const [resposta, setResposta] = useState({ chave: '', unitId: '', locais: [], erro: false });
+  const [resposta, setResposta] = useState({ pedido: null, unitId: '', locais: [], erro: false });
   const [escolhido, setEscolhido] = useState(null);
   const [tentativa, setTentativa] = useState(0);
   const chave = unitId && pedido ? JSON.stringify([unitId, pedido, tentativa]) : '';
+  /* Cada mudanca da chave e um pedido novo, mesmo que volte a uma hora ja vista: a resposta antiga
+     deixa de contar ate a nova chegar */
+  const [actual, setActual] = useState({ chave });
+  if (actual.chave !== chave) setActual({ chave });
 
   useEffect(() => { setEscolhido(null); }, [unitId]);
 
@@ -28,20 +32,21 @@ export default function useLocaisRecolha({ unitId, pedido, pessoas, viaturas }) 
     if (!chave) return undefined;
     let activo = true;
     getPickupsAvailability(unitId, pedido)
-      .then((locais) => { if (activo) setResposta({ chave, unitId, locais: locais || [], erro: false }); })
-      .catch(() => { if (activo) setResposta({ chave, unitId, locais: [], erro: true }); });
+      .then((locais) => { if (activo) setResposta({ pedido: actual, unitId, locais: locais || [], erro: false }); })
+      .catch(() => { if (activo) setResposta({ pedido: actual, unitId, locais: [], erro: true }); });
     return () => { activo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chave]);
+  }, [actual]);
 
-  const carregado = !!chave && resposta.chave === chave;
+  const carregado = !!chave && resposta.pedido === actual;
   const aCarregar = !!chave && !carregado;
   const locais = carregado ? resposta.locais : [];
   const local = escolhido
     ? locais.find((l) => l.pickup_point_id === escolhido.pickup_point_id && temLugares(l, pessoas)) || null
     : null;
   /* Ao pedir a lista outra vez o campo fica no sitio, se esta actividade ja mostrou locais */
-  const tinhaLocais = aCarregar && resposta.unitId === unitId && resposta.locais.length > 0;
+  const jaRespondeu = resposta.unitId === unitId && !resposta.erro;
+  const tinhaLocais = aCarregar && jaRespondeu && resposta.locais.length > 0;
 
   return {
     locais,
@@ -49,6 +54,8 @@ export default function useLocaisRecolha({ unitId, pedido, pessoas, viaturas }) 
     local, // o escolhido, so quando serve para esta reserva
     total: local ? precoPickup(local, { pessoas, viaturas }) : 0,
     aCarregar,
+    /* ainda nao se sabe se a actividade tem locais (e nao ha campo onde o dizer) */
+    primeiraCarga: aCarregar && !jaRespondeu && !escolhido,
     falhou: carregado && resposta.erro,
     indisponivel: !!escolhido && carregado && !resposta.erro && !local,
     visivel: !!escolhido || locais.length > 0 || tinhaLocais,

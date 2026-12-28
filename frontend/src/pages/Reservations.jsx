@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Plus, ClipboardList, X } from 'lucide-react';
 import { listReservations, createReservation, updateReservation, deleteReservation, sendVoucher } from '../services/reservationsService';
 import { listUnits } from '../services/unitsService';
+import { unidadesParaReserva } from '../utils/tiposMenu';
 import { listStaff } from '../services/staffService';
 import useAuthStore from '../store/authStore';
 import { useT } from '../i18n';
@@ -80,10 +81,7 @@ export default function Reservations() {
         isActivity ? listStaff() : Promise.resolve([]),
       ]);
       setReservations(res);
-      const tables = opType === 'restaurant'
-        ? uns.filter(u => u.unit_type !== 'menu_item' && u.unit_type !== 'tasting_menu')
-        : uns;
-      setUnits(tables.filter(u => u.status === 'active'));
+      setUnits(unidadesParaReserva(uns, opType));
       setGuides((staff || []).filter(s => ['Guia', 'Instrutor', 'Condutor', 'Motorista'].includes(s.role)));
     } catch (err) {
       console.error(err);

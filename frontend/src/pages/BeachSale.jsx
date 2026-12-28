@@ -10,9 +10,7 @@ import { createReservation } from '../services/reservationsService';
 import FleetSelector from '../components/fleet/FleetSelector';
 import LocalRecolha from '../components/reservations/LocalRecolha';
 import useLocaisRecolha, { erroDeRecolha } from '../hooks/useLocaisRecolha';
-import {
-  getSellerCommissionPct, getSellerMeta,
-} from '../services/sellerService';
+import { getSellerMeta } from '../services/sellerService';
 import { getMyProfile } from '../services/staffService';
 import useAuthStore from '../store/authStore';
 import Logo from '../components/shared/Logo';
@@ -24,6 +22,7 @@ import {
   opcoesValidas, nomeOpcao, unidadeOpcao, limitarVeiculos, precoEstimado, opcaoMaisBarata,
 } from '../utils/opcoesActividade';
 import { mensagemErro } from '../utils/mensagemErro';
+import { comissaoDe } from '../utils/comissoes';
 import LanguageToggle from '../components/shared/LanguageToggle';
 import { rotuloMes } from '../utils/rotuloMes';
 import { rotuloDiaMes, euroPreco } from '../utils/formatoVendedor';
@@ -47,6 +46,19 @@ function mensagemConfirmacaoCliente({ clientName, tourName, date, time, recolha 
 function parseMeta(description) {
   if (!description?.startsWith('{')) return {};
   try { return JSON.parse(description); } catch { return {}; }
+}
+
+/* O TourForm grava os horarios como { time, capacity }; descricoes antigas podem ter texto simples. Aqui
+   so interessa a hora (sem repeticoes). Com horarios configurados (time_slots) o servidor so aceita essas
+   horas e exige-as em start_time (senao recusa com INVALID_TIME_SLOT): mostram-se so esses. Sem horarios,
+   a hora de inicio do tour; sem nenhuma, os horarios por omissao (a hora fica so nas notas). */
+function horariosDe(meta) {
+  const extra = (Array.isArray(meta.time_slots) ? meta.time_slots : [])
+    .map(s => (typeof s === 'string' ? s : s?.time))
+    .filter(h => typeof h === 'string' && h);
+  if (extra.length > 0) return { temHorarios: true, timeSlots: [...new Set(extra)] };
+  const inicio = typeof meta.start_time === 'string' && meta.start_time;
+  return { temHorarios: false, timeSlots: inicio ? [inicio] : ['09:00', '11:00', '14:00', '16:00'] };
 }
 
 function Counter({ value, min = 0, max = 99, onChange, label }) {
@@ -89,12 +101,9 @@ export default function BeachSale() {
   const sellerMeta = getSellerMeta(sellerId);
 
   const [profile, setProfile] = useState(null);
-  /* commission_pct real vem do proprio perfil (GET /staff/me) -- o
-     mecanismo antigo (getSellerCommissionPct/localStorage) nunca era
-     preenchido em lado nenhum do codigo, por isso mostrava sempre o
-     valor por omissao (10%) em vez da percentagem real configurada
-     pelo operador. Fica so como ultimo recurso se o perfil falhar. */
-  const commPct = profile?.commission_pct ?? getSellerCommissionPct(sellerId, 10);
+  /* Percentagem do proprio perfil (GET /staff/me). Sem percentagem o servidor nao cria comissao; enquanto
+     o perfil nao chega, ou se falhar, nao se sabe: nos dois casos nao se mostra comissao nenhuma. */
+  const commPct = Number(profile?.commission_pct) || 0;
 
   useEffect(() => {
     getMyProfile().then(setProfile).catch(() => {});
@@ -125,8 +134,10 @@ export default function BeachSale() {
   /* Opcao (variante) escolhida e veiculos pedidos -- so para tours com opcoes */
   const [selectedOptionId, setSelectedOptionId] = useState(null);
   const [vehiclesReq,      setVehiclesReq]      = useState(null);
-  /* O local de recolha escolhe-se no passo 2; se falhar ao confirmar, o campo aparece tambem no passo 3 */
+  /* O local de recolha escolhe-se no passo 2. O campo aparece tambem no passo 3 se a lista ainda vinha
+     a caminho ao sair do passo 2, ou se o local falhar ao confirmar */
   const [recolhaNoFim,     setRecolhaNoFim]     = useState(false);
+  const [focarRecolha,     setFocarRecolha]     = useState(0);
 
   /* Fleet state */
   const [availableFleet,  setAvailableFleet]  = useState([]);
@@ -167,19 +178,7 @@ export default function BeachSale() {
   const precoTour    = selectedOption
     ? precoEstimado(selectedOption, { adults: totalPax, children: 0, vehicles })
     : tourPrice * totalPax;
-  /* O TourForm grava os horarios como { time, capacity }; descricoes antigas
-     podem ter texto simples. Aqui so interessa a hora (sem repeticoes). */
-  const extraSlots = (Array.isArray(meta.time_slots) ? meta.time_slots : [])
-    .map(s => (typeof s === 'string' ? s : s?.time))
-    .filter(t => typeof t === 'string' && t);
-  /* Com horarios configurados (time_slots) o servidor so aceita essas horas e exige-as em
-     start_time (senao recusa com INVALID_TIME_SLOT): mostram-se so esses. Sem horarios, a hora
-     de inicio do tour; sem nenhuma, os horarios por omissao (a hora fica so nas notas). */
-  const temHorarios = extraSlots.length > 0;
-  const horariosDoTour = temHorarios
-    ? [...new Set(extraSlots)]
-    : [meta.start_time].filter(t => typeof t === 'string' && t);
-  const timeSlots = horariosDoTour.length ? horariosDoTour : ['09:00', '11:00', '14:00', '16:00'];
+  const { temHorarios, timeSlots } = horariosDe(meta);
 
   /* Local de recolha: com o dia e, havendo horarios, com um deles escolhido */
   const recolha = useLocaisRecolha({
@@ -191,13 +190,16 @@ export default function BeachSale() {
     viaturas: vehicles,
   });
   const campoRecolha = useRef(null);
+  /* Depois de desenhado: no passo 3 o campo pode so aparecer com a propria recusa */
+  useEffect(() => { if (focarRecolha) campoRecolha.current?.focus(); }, [focarRecolha]);
+  function mostrarRecolhaNoFim() { setRecolhaNoFim(true); setFocarRecolha(n => n + 1); }
   /* Estimativas: o total que conta e o que o servidor devolve ao gravar */
   const totalPrice = Math.round((precoTour + recolha.total) * 100) / 100;
-  const commission = (totalPrice * commPct) / 100;
+  const commission = comissaoDe(totalPrice, commPct);
 
   async function handleConfirm() {
     if (!clientName.trim()) { setError(t('beachSeller.sale.errName')); return; }
-    if (!recolha.podeGravar) { setRecolhaNoFim(true); campoRecolha.current?.focus(); return; }
+    if (!recolha.podeGravar) { mostrarRecolhaNoFim(); return; }
     setSaving(true);
     setError('');
     try {
@@ -230,7 +232,6 @@ export default function BeachSale() {
       // (com base em staff.commission_pct do vendedor autenticado)
       const total = Number(reservation.total_price);
       setSuccessData({
-        commission: (total * commPct) / 100,
         recolha: reservation.pickup_name
           ? { nome: reservation.pickup_name, hora: reservation.pickup_time?.slice(0, 5) || '' }
           : null,
@@ -247,7 +248,7 @@ export default function BeachSale() {
       setStep(4);
     } catch (err) {
       setError(mensagemErro(err, t, t('beachSeller.sale.errCreate')));
-      if (erroDeRecolha(err.response?.data?.code)) { setRecolhaNoFim(true); recolha.recarregar(); }
+      if (erroDeRecolha(err.response?.data?.code)) { mostrarRecolhaNoFim(); recolha.recarregar(); }
     } finally {
       setSaving(false);
     }
@@ -325,6 +326,7 @@ export default function BeachSale() {
                       key={tour.id}
                       onClick={() => {
                         setSelectedTour(tour); setSelectedOptionId(maisBarata?.id ?? null); setVehiclesReq(null); setStep(2);
+                        if (!horariosDe(m).timeSlots.includes(selectedTime)) setSelectedTime('');
                       }}
                       className="bg-white rounded-2xl border-2 border-n-200 shadow-sm p-4 flex items-center gap-4 text-left active:scale-[0.99] transition hover:border-turquoise-400">
                       {tour.images?.[0] ? (
@@ -555,11 +557,13 @@ export default function BeachSale() {
                   <p className="text-white/70 text-xs">{t('pickupPlace.label')}: {eurTotal(recolha.total)}</p>
                 )}
               </div>
-              <div className="text-right">
-                <p className="text-white/70 text-xs font-mono uppercase tracking-wide">{t('beachSeller.sale.yourCommission')}</p>
-                <p className="font-display font-bold text-xl mt-0.5 text-sand-300">{eur(commission)}</p>
-                <p className="text-white/70 text-xs">{commPct}%</p>
-              </div>
+              {commPct > 0 && (
+                <div className="text-right">
+                  <p className="text-white/70 text-xs font-mono uppercase tracking-wide">{t('beachSeller.sale.yourCommission')}</p>
+                  <p className="font-display font-bold text-xl mt-0.5 text-sand-300">{eurTotal(commission)}</p>
+                  <p className="text-white/70 text-xs">{commPct}%</p>
+                </div>
+              )}
             </div>
 
             <button
@@ -576,13 +580,13 @@ export default function BeachSale() {
                   }
                 }
                 if (!recolha.podeGravar) { setError(''); campoRecolha.current?.focus(); return; }
-                setError(''); setRecolhaNoFim(false); setStep(3);
+                setError(''); setRecolhaNoFim(recolha.aCarregar); setStep(3);
               }}
               className="w-full h-16 bg-ocean-700 text-white rounded-2xl font-display font-bold text-lg flex items-center justify-center gap-2 active:scale-[0.99] transition hover:opacity-90">
               {t('beachSeller.sale.next')}
               <ChevronRight size={20} strokeWidth={2} />
             </button>
-            {error && <p className="text-center text-sm text-error">{error}</p>}
+            {error && <p role="alert" className="text-center text-sm text-error">{error}</p>}
           </div>
         )}
 
@@ -678,17 +682,19 @@ export default function BeachSale() {
 
             {error && (
               <div className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3">
-                <p className="text-sm text-error">{error}</p>
+                <p role="alert" className="text-sm text-error">{error}</p>
               </div>
             )}
 
             {recolhaNoFim && <LocalRecolha ref={campoRecolha} recolha={recolha} pessoas={totalPax} />}
 
             {/* Commission preview */}
-            <div className="bg-turquoise-50 border border-turquoise-300 rounded-2xl px-4 py-3 flex items-center justify-between">
-              <p className="text-sm font-body text-turquoise-700">{t('beachSeller.sale.commissionPreview')}</p>
-              <p className="font-display font-bold text-xl text-turquoise-700">{eur(commission)}</p>
-            </div>
+            {commPct > 0 && (
+              <div className="bg-turquoise-50 border border-turquoise-300 rounded-2xl px-4 py-3 flex items-center justify-between">
+                <p className="text-sm font-body text-turquoise-700">{t('beachSeller.sale.commissionPreview')}</p>
+                <p className="font-display font-bold text-xl text-turquoise-700">{eurTotal(commission)}</p>
+              </div>
+            )}
 
             <button
               onClick={handleConfirm}
@@ -718,11 +724,13 @@ export default function BeachSale() {
             </div>
 
             {/* Commission earned */}
-            <div className="bg-ocean-700 rounded-3xl px-8 py-5 w-full">
-              <p className="text-white/70 text-sm font-body">{t('beachSeller.sale.earned')}</p>
-              <p className="font-display font-bold text-4xl text-white mt-1">{eur(successData.commission)}</p>
-              <p className="text-white/70 text-xs mt-1">{t('beachSeller.sale.pctOf', { pct: commPct, amount: eurTotal(successData.total) })}</p>
-            </div>
+            {commPct > 0 && (
+              <div className="bg-ocean-700 rounded-3xl px-8 py-5 w-full">
+                <p className="text-white/70 text-sm font-body">{t('beachSeller.sale.earned')}</p>
+                <p className="font-display font-bold text-4xl text-white mt-1">{eurTotal(comissaoDe(successData.total, commPct))}</p>
+                <p className="text-white/70 text-xs mt-1">{t('beachSeller.sale.pctOf', { pct: commPct, amount: eurTotal(successData.total) })}</p>
+              </div>
+            )}
 
             <div className="bg-n-50 rounded-2xl px-4 py-3 w-full text-left space-y-1.5">
               <div className="flex justify-between text-sm">

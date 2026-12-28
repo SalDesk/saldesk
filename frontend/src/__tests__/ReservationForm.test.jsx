@@ -654,7 +654,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       getPickupsAvailability.mockResolvedValue([]);
       const props = renderForm({ initial: { unit_id: 't2', check_in: AMANHA, check_out: AMANHA, customer_name: 'Ana', customer_email: 'ana@exemplo.cv' } });
       await waitFor(() => expect(getPickupsAvailability).toHaveBeenCalled());
-      expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument());
       gravar();
       expect(props.onSave).toHaveBeenCalledWith({
         unit_id: 't2', customer_name: 'Ana', customer_email: 'ana@exemplo.cv', customer_phone: '', customer_country: '',
@@ -778,6 +778,76 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       const antes = getPickupsAvailability.mock.calls.length;
       props.mudarProps({ error: 'Sem vagas neste horário', errorCode: 'UNAVAILABLE' });
       expect(getPickupsAvailability).toHaveBeenCalledTimes(antes);
+    });
+
+    /* Respostas pela ordem dos pedidos, para as dar quando o teste quiser */
+    function respostasAMao() {
+      const pedidos = [];
+      getPickupsAvailability.mockImplementation(() => new Promise((ok, falha) => { pedidos.push({ ok, falha }); }));
+      return pedidos;
+    }
+    const COMPLETO = { unit_id: 't2', check_in: AMANHA, check_out: AMANHA, customer_name: 'Ana', customer_email: 'ana@exemplo.cv' };
+
+    it('voltar a mesma hora nao aproveita a resposta antiga: espera pela nova', async () => {
+      const pedidos = respostasAMao();
+      const props = renderForm({ initial: COMPLETO });
+      pedidos[0].ok(LOCAIS);
+      await screen.findByLabelText('Local de recolha');
+      preencher('Local de recolha', 'p1');
+      preencher('Horário', '14:00');
+      preencher('Horário', '09:00');
+      expect(pedidos).toHaveLength(3);
+      expect(screen.queryByRole('option', { name: /€5\.00/ })).not.toBeInTheDocument();
+      gravar();
+      expect(props.onSave).not.toHaveBeenCalled();
+      pedidos[2].ok([LOCAIS[1]]);
+      expect(await screen.findByText(AVISO)).toBeInTheDocument();
+    });
+
+    it('a primeira carga diz que esta a carregar; sem locais nao fica nada, nem ao mudar de dia', async () => {
+      const pedidos = respostasAMao();
+      renderForm({ initial: COMPLETO });
+      expect(screen.getByRole('status')).toHaveTextContent('A carregar os locais de recolha...');
+      pedidos[0].ok([]);
+      await waitFor(() => expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument());
+      preencher('Data do tour', MAIS_QUATRO);
+      expect(pedidos).toHaveLength(2);
+      expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument();
+    });
+
+    it('com o campo das pessoas vazio conta uma pessoa', async () => {
+      getPickupsAvailability.mockResolvedValue([LOCAIS[1], local({ pickup_point_id: 'p3', name: 'Cheio', remaining: 0 })]);
+      await comLocais();
+      preencher('Hóspedes', '');
+      expect(screen.getByRole('option', { name: /Cheio/ })).toBeDisabled();
+      expect(screen.getByRole('option', { name: /Hotel Belorizonte/ })).toBeEnabled();
+    });
+
+    it('com um local escolhido, a falha da lista descreve o campo e a recusa ao gravar e anunciada', async () => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      const props = await comLocais();
+      preencher('Local de recolha', 'p1');
+      getPickupsAvailability.mockRejectedValue(new Error('rede'));
+      preencher('Horário', '14:00');
+      const falha = await screen.findByText(/Não foi possível carregar os locais/);
+      expect(campo('Local de recolha')).toHaveAccessibleDescription(falha.textContent);
+      props.mudarProps({ error: 'Sem vagas neste horário', errorCode: 'UNAVAILABLE' });
+      expect(screen.getByText('Sem vagas neste horário')).toHaveAttribute('role', 'alert');
+    });
+
+    it.each([['com locais', LOCAIS], ['sem locais', []]])('repetir a lista nao perde o foco quando o botao desaparece (%s)', async (_nome, lista) => {
+      const pedidos = respostasAMao();
+      renderForm({ initial: COMPLETO });
+      pedidos[0].falha(new Error('rede'));
+      const repetir = await screen.findByRole('button', { name: 'Tentar de novo' });
+      repetir.focus();
+      fireEvent.click(repetir);
+      expect(repetir).not.toBeInTheDocument();
+      expect(document.body).not.toHaveFocus();
+      expect(document.activeElement).toHaveTextContent('A carregar os locais de recolha...');
+      pedidos[1].ok(lista);
+      await waitFor(() => expect(screen.queryByText('A carregar os locais de recolha...')).not.toBeInTheDocument());
+      expect(document.body).not.toHaveFocus();
     });
 
     describe('ao editar', () => {
