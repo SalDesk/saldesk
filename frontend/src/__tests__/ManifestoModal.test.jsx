@@ -44,6 +44,25 @@ describe('ManifestoModal: local de recolha e hotel', () => {
     expect(semNada[3]).toHaveTextContent(/^—$/);
   });
 
+  it.each([
+    ['pedido especial', JSON.stringify({ hotel: 'Hotel Morabeza', special_requirements: 'Vegetariana' }), 'Vegetariana'],
+    ['hotel sem pedido (venda na praia)', JSON.stringify({ phone: '', hotel: 'Hotel Morabeza', room: '12', special_requirements: '' }), '—'],
+    ['texto simples de uma reserva antiga', 'Chega tarde, 2 cadeirinhas', 'Chega tarde, 2 cadeirinhas'],
+    ['texto simples que e um numero', '12', '12'],
+    ['JSON sem dados', 'null', '—'],
+    ['sem notas', null, '—'],
+  ])('requisitos especiais: %s', (_n, notes_guest, esperado) => {
+    expect(linhas([{ notes_guest }])[0][5].textContent).toBe(esperado);
+  });
+
+  it('ao imprimir sai a folha com o resumo e a tabela, sem os filtros nem o botao', () => {
+    linhas([RECOLHA]);
+    const folha = screen.getByRole('table').closest('.folha-impressao');
+    expect(folha).toHaveTextContent('Volta à ilha · 10/03/2027');
+    expect(folha.querySelector('select, input')).toBeNull();
+    expect(within(folha).getByRole('button', { name: 'Exportar PDF' })).toHaveClass('print:hidden');
+  });
+
   it('a ordem continua a ser pelo nome do cliente', () => {
     const nomes = linhas([
       { customer_name: 'Zeca', ...RECOLHA, pickup_time: '07:00:00' }, { customer_name: 'Ana', ...RECOLHA }, { customer_name: 'Maria' },

@@ -109,6 +109,17 @@ export function textoRecolha(r) {
   return r?.pickup_name ? [r.pickup_name, r.pickup_time?.slice(0, 5)].filter(Boolean).join(' · ') : '';
 }
 
+/* notes_guest e JSON (hotel, quarto, pedido especial...) ou, em reservas antigas, texto simples: esse conta
+   como pedido especial */
+export function notasDoCliente(r) {
+  const texto = r?.notes_guest || '';
+  try {
+    const dados = JSON.parse(texto);
+    if (typeof dados === 'object') return dados || {};
+  } catch { /* texto simples */ }
+  return { special_requirements: texto };
+}
+
 export function parseRestaurantMeta(r) {
   try { return JSON.parse(r?.notes_guest || '{}'); } catch { return {}; }
 }

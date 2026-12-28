@@ -12,6 +12,7 @@ const { avisarOperador, dataCurta, horaCurta } = require('../helpers/avisosParce
 const { avisarPrestadorCancelado, avisarGygDoPrestador, passouPrazo, ligacaoJaCancelada } = require('../helpers/cancelamentoParceiro');
 const { retencaoActiva } = require('../helpers/lugarRetido');
 const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
+const { hotelDoCliente } = require('../helpers/hotelCliente');
 const { avisarGyg } = require('../services/gygAviso');
 
 const SEM_VAGAS = { error: 'O parceiro não tem vagas suficientes neste horário', code: 'PARTNER_UNAVAILABLE' };
@@ -45,13 +46,8 @@ function primeiroNome(nome) {
 
 // Notas para o prestador: so o primeiro nome do turista, as pessoas e a recolha (se houver hotel).
 function notasParaPrestador(reserva, guests) {
-  let notas = `Cliente: ${primeiroNome(reserva.customer_name)} | ${guests} pessoas`;
-  let meta = {};
-  try { meta = JSON.parse(reserva.notes_guest || '{}') || {}; } catch { /* texto livre antigo, ignora */ }
-  if (meta.hotel) {
-    notas += ` | Recolha: ${meta.hotel}${meta.room ? ' — Quarto/Apto ' + meta.room : ''}`;
-  }
-  return notas;
+  const hotel = hotelDoCliente(reserva.notes_guest);
+  return `Cliente: ${primeiroNome(reserva.customer_name)} | ${guests} pessoas${hotel ? ` | Recolha: ${hotel}` : ''}`;
 }
 
 async function criar(req, res, next) {

@@ -14,6 +14,7 @@ const { verificarViatura } = require('../helpers/viaturaReserva');
 const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 const { cancelarPrePedidosDaReserva, entregarPrePedidosDaReserva } = require('../helpers/prePedidosReserva');
 const { criarAviso } = require('../helpers/textosAvisos');
+const { hotelDoCliente } = require('../helpers/hotelCliente');
 const { avisarGyg } = require('../services/gygAviso');
 
 const STATUS_NOTIFICACAO = {
@@ -394,13 +395,9 @@ async function criar(req, res, next) {
        recolha no alojamento), e so quando o hotel foi mesmo recolhido (ex.
        BeachSale, que pergunta hotel/quarto ao cliente) -- nunca inventado
        para outros tipos de operador ou quando o campo nao foi preenchido.
-       Com um local de recolha escolhido, o cliente recebe esse local e o
-       hotel vai so no email do operador. */
-    let guestMeta = {};
-    try { guestMeta = JSON.parse(notes_guest || '{}'); } catch { /* texto livre antigo, ignora */ }
-    const hotel = (isActivity && guestMeta.hotel)
-      ? `${guestMeta.hotel}${guestMeta.room ? ` — Quarto/Apto ${guestMeta.room}` : ''}`
-      : undefined;
+       O operador recebe-o sempre; o cliente so sem um local de recolha
+       escolhido. */
+    const hotel = isActivity ? hotelDoCliente(notes_guest) : undefined;
 
     // Email de confirmacao ao cliente
     const clienteEmail = confirmacaoClienteEmail({
@@ -446,7 +443,7 @@ async function criar(req, res, next) {
         sellerName,
         pickupName: data.pickup_name,
         pickupTime: data.pickup_time,
-        hotel: data.pickup_name ? hotel : undefined,
+        hotel,
       });
       enviarEmail({
         to: operatorData.email,
@@ -872,7 +869,7 @@ async function enviarVoucher(req, res, next) {
     }
     const { data: reserva, error } = await supabaseAdmin
       .from('reservations')
-      .select('id, status, customer_name, customer_email, check_in, check_out, guests, total_price, start_time, pickup_name, pickup_time, units(name)')
+      .select('id, status, customer_name, customer_email, check_in, check_out, guests, total_price, start_time, pickup_name, pickup_time, notes_guest, units(name)')
       .eq('id', req.params.id)
       .eq('operator_id', getOperatorId(req))
       .single();
@@ -887,7 +884,7 @@ async function enviarVoucher(req, res, next) {
 
     const { data: operatorData } = await supabaseAdmin
       .from('operators')
-      .select('name, email, currency, language')
+      .select('name, email, currency, language, operator_type')
       .eq('id', getOperatorId(req))
       .single();
     const email = confirmacaoClienteEmail({
@@ -903,6 +900,7 @@ async function enviarVoucher(req, res, next) {
       status: reserva.status,
       pickupName: reserva.pickup_name,
       pickupTime: reserva.pickup_time,
+      pickupLocation: operatorData?.operator_type === 'activity' ? hotelDoCliente(reserva.notes_guest) : undefined,
     });
     try {
       await enviarEmail({ to: reserva.customer_email, subject: email.subject, html: email.html, text: email.text });

@@ -212,14 +212,14 @@ describe('criar: recolha nos emails', () => {
     expect(notificacaoOperadorEmail).toHaveBeenCalledWith(expect.objectContaining({ ...gravada, hotel: HOTEL }));
   });
 
-  it('sem local escolhido, o cliente recebe o hotel e o email do operador fica como estava', async () => {
+  it('sem local escolhido, o hotel vai nos dois emails', async () => {
     await reservar({ notes_guest }, VENDEDOR);
     const [cliente] = confirmacaoClienteEmail.mock.calls[0];
     expect(cliente.pickupLocation).toBe(HOTEL);
     expect(cliente.pickupName).toBeFalsy();
     const [operador] = notificacaoOperadorEmail.mock.calls[0];
     expect(operador.pickupName).toBeFalsy();
-    expect(operador.hotel).toBeFalsy();
+    expect(operador.hotel).toBe(HOTEL);
   });
 });
 

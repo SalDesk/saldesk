@@ -559,7 +559,7 @@ function avisoParceiroEmail({ titulo, texto, ctaUrl }) {
     ctaLabel,
   });
   const text = [texto, '', `${ctaLabel}: ${ctaUrl}`].join('\n');
-  return { subject: titulo, html, text };
+  return { subject: umaLinha(titulo), html, text };
 }
 
 module.exports = {

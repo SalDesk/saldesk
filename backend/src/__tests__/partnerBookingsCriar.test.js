@@ -164,6 +164,13 @@ describe('criar reserva de parceiro', () => {
     expect(text).toContain('Logan reservou Buggy para 4 pessoas a 20/12 às 09:00');
   });
 
+  it('servico com quebra de linha no nome: o assunto do email sai numa linha so', async () => {
+    estado.tabelas.units = [{ ...UNIDADE, name: 'Buggy\r\nSal' }];
+    await reservar();
+    await esvaziar();
+    expect(enviarEmail.mock.calls[0][0].subject).toBe('Nova reserva de parceiro: Buggy Sal, 20/12');
+  });
+
   it('a notificacao vem na lingua do prestador; o email fica como estava', async () => {
     estado.tabelas.operators[1] = { ...PRESTADOR, language: 'en' };
     await reservar();

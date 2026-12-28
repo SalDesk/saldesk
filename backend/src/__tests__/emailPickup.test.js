@@ -102,6 +102,14 @@ describe('recolha escolhida e hotel do cliente', () => {
   });
 });
 
+describe('operador: hotel sem local escolhido', () => {
+  it('mostra o hotel, sem local nem hora de recolha', () => {
+    const e = notificacaoOperadorEmail({ ...DADOS, hotel: HOTEL });
+    expect(linha(e.html, 'Hotel')).toBe(HOTEL);
+    expect(e.html + e.text).not.toMatch(/de recolha|09:00/);
+  });
+});
+
 describe('frase final do email ao cliente', () => {
   it.each([
     ['pt', RECOLHA, 'nossa equipa vai recolhê-lo(a) no local e hora acima.'],
@@ -146,13 +154,35 @@ describe('quem envia os emails passa a recolha gravada', () => {
     }
   });
 
-  it('voucher reenviado ao cliente', async () => {
-    Object.assign(mockTabelas, { reservations: RESERVA, operators: OPERADOR });
+  /* Reenvia o voucher e devolve [local, hora] do email que o cliente recebe */
+  async function voucher(reserva, operador = {}) {
+    Object.assign(mockTabelas, { reservations: { ...RESERVA, ...reserva }, operators: { ...OPERADOR, operator_type: 'activity', ...operador } });
     const res = { status: jest.fn(() => res), json: jest.fn(() => res) };
     const next = jest.fn();
     await enviarVoucher({ operator: { id: 'op1' }, params: { id: 'r1' } }, res, next);
     expect(next).not.toHaveBeenCalled();
-    expect(linha(para('ana@exemplo.cv').html, 'Local de recolha')).toBe('Hotel A');
-    expect(linha(para('ana@exemplo.cv').html, 'Hora de recolha')).toBe('08:30');
+    const { html } = para('ana@exemplo.cv');
+    return [linha(html, 'Local de recolha'), linha(html, 'Hora de recolha')];
+  }
+  const COM_HOTEL = { notes_guest: JSON.stringify({ hotel: 'Hotel Morabeza', room: '12' }) };
+  const SEM_RECOLHA = { pickup_name: null, pickup_time: null };
+
+  it('voucher reenviado ao cliente', async () => {
+    expect(await voucher({})).toEqual(['Hotel A', '08:30']);
+    enviarEmail.mockClear();
+    expect(await voucher(COM_HOTEL)).toEqual(['Hotel A', '08:30']);
+  });
+
+  it('voucher so com hotel: o hotel e a janela, como no primeiro email', async () => {
+    expect(await voucher({ ...SEM_RECOLHA, ...COM_HOTEL })).toEqual([HOTEL, '09:00 — 09:30']);
+  });
+
+  it.each([
+    ['nota em texto livre', { notes_guest: 'Chega tarde' }, {}],
+    ['notas a null', { notes_guest: 'null' }, {}],
+    ['sem notas', { notes_guest: null }, {}],
+    ['operador que nao e de actividades', COM_HOTEL, { operator_type: 'hotel' }],
+  ])('voucher sem recolha: %s', async (_n, reserva, operador) => {
+    expect(await voucher({ ...SEM_RECOLHA, ...reserva }, operador)).toEqual([null, null]);
   });
 });
