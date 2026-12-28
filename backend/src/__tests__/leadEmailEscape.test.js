@@ -20,30 +20,21 @@ async function candidatar(extra = {}) {
 
 const MAU = '<a href="https://mau.example">clique</a>';
 
-test('o nome nao entra como HTML no email enviado a quem se candidata', async () => {
-  const { candidato } = await candidatar({ nome: MAU });
-  expect(candidato.to).toBe('ana@exemplo.cv');
-  expect(candidato.html).not.toContain('mau.example"');
-  expect(candidato.html).not.toContain(MAU);
-});
-
+/* A morada e escrita por quem preenche, por isso nada do que essa pessoa escreve pode ir no email */
 test.each([
-  ['endereco completo', 'Ganhou 500 euros https://mau.example'],
-  ['endereco sem protocolo', 'veja www.mau.example'],
-  ['dominio simples', 'veja mau.example/premio'],
-  ['texto longo', 'a'.repeat(81)],
-])('um nome que nao e um nome (%s) fica fora do email ao candidato', async (_, nome) => {
+  MAU, 'Ganhou 500 euros https://mau.example', 'veja t.co/abc', 'saldé.com/x', 'fale com a@b.cv',
+  'Conta bloqueada. Ligue ja +238 991 23 45', 'Ana Silva',
+])('o email ao candidato nao leva o nome escrito: %s', async (nome) => {
   const { candidato } = await candidatar({ nome });
-  expect(candidato.html).not.toContain(nome);
-  expect(candidato.text).not.toContain(nome);
-  expect(candidato.html).toContain('Olá,');
+  expect(candidato.to).toBe('ana@exemplo.cv');
+  expect(`${candidato.subject}${candidato.html}${candidato.text}`).not.toContain(nome);
+  expect(candidato.html).toContain('Olá,</h2>');
   expect(candidato.text).toMatch(/^Olá, recebemos/);
 });
 
-test.each(['Ana Silva', "José D'Areia", 'Maria J. Lopes', 'Silva & Filho'])('um nome normal aparece: %s', async (nome) => {
-  const { candidato } = await candidatar({ nome });
-  expect(candidato.text).toContain(`Olá ${nome}, recebemos`);
-  expect(candidato.html).toContain(`Olá ${nome.replace('&', '&amp;').replace("'", '&#39;')},`);
+test('o email vai para a morada sem espacos a volta', async () => {
+  const { candidato } = await candidatar({ email: ' ana@exemplo.cv ' });
+  expect(candidato.to).toBe('ana@exemplo.cv');
 });
 
 test.each([
@@ -67,8 +58,14 @@ test('o assunto do email da equipa nao leva quebras de linha', async () => {
   expect(equipa.subject).not.toMatch(/[\r\n]/);
 });
 
-test('um email que nao e texto e recusado', async () => {
-  const { res } = await candidatar({ email: ['a@b.cv', '@'] });
+test.each([
+  ['lista', { email: ['a@b.cv', '@'] }],
+  ['texto antes da morada', { email: 'Ganhou 500 euros, veja https://mau.example <vitima@exemplo.cv>' }],
+  ['duas moradas', { email: 'a@b.cv, c@d.cv' }],
+  ['nome que nao e texto', { nome: { toString: 1, valueOf: 1 } }],
+  ['nome so com espacos', { nome: '   ' }],
+])('recusa sem enviar nada: %s', async (_, extra) => {
+  const { res } = await candidatar(extra);
   expect(res.status).toHaveBeenCalledWith(400);
   expect(enviarEmail).not.toHaveBeenCalled();
 });

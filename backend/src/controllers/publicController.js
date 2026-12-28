@@ -2153,13 +2153,6 @@ async function getImpact(req, res, next) {
 }
 
 /* ─── Submissão de candidatura de operador (website) ─── */
-/* O email ao candidato vai para a morada que a propria pessoa escreveu, sem login: um "nome" com
-   um endereco web ou muito comprido fazia da SalDesk um remetente de mensagens alheias. */
-function nomeParaSaudar(nome) {
-  const n = String(nome).replace(/\s+/g, ' ').trim();
-  return n.length > 80 || /:\/\/|www\.|[a-z0-9-]{2,}\.[a-z]{2,}/i.test(n) ? '' : n;
-}
-
 async function submitLead(req, res, next) {
   try {
     const {
@@ -2170,7 +2163,7 @@ async function submitLead(req, res, next) {
       comentarios, aceita_termos, aceita_comunicacoes, ref,
     } = req.body;
 
-    if (!nome || typeof email !== 'string' || !email.includes('@')) {
+    if (typeof nome !== 'string' || !nome.trim() || !emailValido(email)) {
       return res.status(400).json({ error: 'Nome e email são obrigatórios', code: 'MISSING_FIELDS' });
     }
     if (!aceita_termos) {
@@ -2271,18 +2264,19 @@ async function submitLead(req, res, next) {
       html,
       text: `Nova candidatura de ${nome} (${email}) — ${nome_negocio || ''} [${tipo_negocio || ''}]`,
     }).catch(err => console.error('[Email] Erro ao enviar notificação de lead:', err.message));
-    const saudacao = ['Olá', nomeParaSaudar(nome)].filter(Boolean).join(' ');
+    /* Sem login, a morada e a que a pessoa escreveu: este email nao leva nada do que ela escreveu,
+       nem o nome, senao servia para mandar mensagens alheias em nome da SalDesk */
     enviarEmail({
-      to: email,
+      to: email.trim(),
       subject: 'Recebemos a sua candidatura — SalDesk',
       html: `<div style="font-family:sans-serif;max-width:600px">
-  <h2 style="color:#0D5470">${escaparHtml(saudacao)},</h2>
+  <h2 style="color:#0D5470">Olá,</h2>
   <p>Recebemos a sua candidatura para aderir à SalDesk.</p>
   <p>A nossa equipa irá entrar em contacto consigo em até 24 horas.</p>
   <p>Enquanto isso, pode explorar a plataforma em <a href="https://saldesk.cv" style="color:#0D5470">saldesk.cv</a>.</p>
   <br/><p style="color:#6B7280;font-size:13px">Rits Delgado, Founder · hello@saldesk.cv</p>
 </div>`,
-      text: `${saudacao}, recebemos a sua candidatura. Entraremos em contacto em até 24 horas. Rits Delgado, Founder.`,
+      text: 'Olá, recebemos a sua candidatura. Entraremos em contacto em até 24 horas. Rits Delgado, Founder.',
     }).catch(err => console.error('[Email] Erro ao enviar confirmacao ao candidato:', err.message));
 
     return res.json({ message: 'Candidatura recebida com sucesso' });
