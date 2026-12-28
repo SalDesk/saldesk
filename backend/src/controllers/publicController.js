@@ -2153,6 +2153,13 @@ async function getImpact(req, res, next) {
 }
 
 /* ─── Submissão de candidatura de operador (website) ─── */
+/* O email ao candidato vai para a morada que a propria pessoa escreveu, sem login: um "nome" com
+   um endereco web ou muito comprido fazia da SalDesk um remetente de mensagens alheias. */
+function nomeParaSaudar(nome) {
+  const n = String(nome).replace(/\s+/g, ' ').trim();
+  return n.length > 80 || /:\/\/|www\.|[a-z0-9-]{2,}\.[a-z]{2,}/i.test(n) ? '' : n;
+}
+
 async function submitLead(req, res, next) {
   try {
     const {
@@ -2163,7 +2170,7 @@ async function submitLead(req, res, next) {
       comentarios, aceita_termos, aceita_comunicacoes, ref,
     } = req.body;
 
-    if (!nome || !email || !email.includes('@')) {
+    if (!nome || typeof email !== 'string' || !email.includes('@')) {
       return res.status(400).json({ error: 'Nome e email são obrigatórios', code: 'MISSING_FIELDS' });
     }
     if (!aceita_termos) {
@@ -2229,7 +2236,7 @@ async function submitLead(req, res, next) {
 
     if (error) throw error;
 
-    const linha = (l, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#6B7280;font-size:13px">${l}</td><td style="padding:4px 0;font-size:13px;font-weight:500">${Array.isArray(v) ? v.join(', ') : v}</td></tr>` : '';
+    const linha = (l, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#6B7280;font-size:13px">${l}</td><td style="padding:4px 0;font-size:13px;font-weight:500">${escaparHtml(Array.isArray(v) ? v.join(', ') : v)}</td></tr>` : '';
     const html = `
 <div style="font-family:sans-serif;max-width:600px">
   <h2 style="color:#0D5470">Nova candidatura — SalDesk</h2>
@@ -2260,21 +2267,22 @@ async function submitLead(req, res, next) {
 
     enviarEmail({
       to: process.env.CONTACT_EMAIL || 'contacto@saldesk.cv',
-      subject: `[Candidatura] ${nome_negocio || nome} — ${tipo_negocio || 'Novo operador'}`,
+      subject: `[Candidatura] ${nome_negocio || nome} — ${tipo_negocio || 'Novo operador'}`.replace(/\s+/g, ' '),
       html,
       text: `Nova candidatura de ${nome} (${email}) — ${nome_negocio || ''} [${tipo_negocio || ''}]`,
     }).catch(err => console.error('[Email] Erro ao enviar notificação de lead:', err.message));
+    const saudacao = ['Olá', nomeParaSaudar(nome)].filter(Boolean).join(' ');
     enviarEmail({
       to: email,
       subject: 'Recebemos a sua candidatura — SalDesk',
       html: `<div style="font-family:sans-serif;max-width:600px">
-  <h2 style="color:#0D5470">Olá ${nome},</h2>
+  <h2 style="color:#0D5470">${escaparHtml(saudacao)},</h2>
   <p>Recebemos a sua candidatura para aderir à SalDesk.</p>
   <p>A nossa equipa irá entrar em contacto consigo em até 24 horas.</p>
   <p>Enquanto isso, pode explorar a plataforma em <a href="https://saldesk.cv" style="color:#0D5470">saldesk.cv</a>.</p>
   <br/><p style="color:#6B7280;font-size:13px">Rits Delgado, Founder · hello@saldesk.cv</p>
 </div>`,
-      text: `Olá ${nome}, recebemos a sua candidatura. Entraremos em contacto em até 24 horas. Rits Delgado, Founder.`,
+      text: `${saudacao}, recebemos a sua candidatura. Entraremos em contacto em até 24 horas. Rits Delgado, Founder.`,
     }).catch(err => console.error('[Email] Erro ao enviar confirmacao ao candidato:', err.message));
 
     return res.json({ message: 'Candidatura recebida com sucesso' });
