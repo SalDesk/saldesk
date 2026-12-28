@@ -6,6 +6,7 @@ const {
   parseUnitMeta, verificarDisponibilidadeSlot, hojeEHoraCaboVerde, slotJaComecou,
 } = require('../helpers/bookingHelpers');
 const { obterOuCriarCliente } = require('../helpers/customerHelper');
+const { obterOuCriarSaida, erroDeLugar } = require('../helpers/saidas');
 const { saoParceiros, prazoCancelamento, totalParceiro } = require('../helpers/parceiros');
 const { avisarOperador, dataCurta, horaCurta } = require('../helpers/avisosParceiro');
 const { avisarPrestadorCancelado, avisarGygDoPrestador, passouPrazo, ligacaoJaCancelada } = require('../helpers/cancelamentoParceiro');
@@ -98,7 +99,7 @@ async function criar(req, res, next) {
     if (ofErr) throw ofErr;
     if (!oferta || oferta.active !== true) return res.status(404).json(OFERTA_INDISPONIVEL);
     const { data: unidade, error: unErr } = await supabaseAdmin
-      .from('units').select('id, name, description, status')
+      .from('units').select('id, operator_id, name, description, status, uses_departures, pickup_mode')
       .eq('id', oferta.unit_id).eq('operator_id', oferta.operator_id).maybeSingle();
     if (unErr) throw unErr;
     if (!unidade || unidade.status !== 'active') return res.status(404).json(OFERTA_INDISPONIVEL);
@@ -122,7 +123,8 @@ async function criar(req, res, next) {
     }
 
     // 8. Horario configurado
-    const slots = parseUnitMeta(unidade).time_slots;
+    const meta = parseUnitMeta(unidade);
+    const slots = meta.time_slots;
     const slot = (Array.isArray(slots) ? slots : [])
       .find((s) => horaCurta(s.time) === horaCurta(start_time));
     if (!slot) {
@@ -136,6 +138,11 @@ async function criar(req, res, next) {
       || !(await verificarDisponibilidadeSlot(supabaseAdmin, unidade.id, service_date, hora, guests, capacidade))) {
       return res.status(409).json(SEM_VAGAS);
     }
+
+    // Com saidas, so depois de tudo o resto passar: valem a capacidade e o estado da saida (que pode
+    // ter fechado desde a contagem). As reservas de parceiro nao levam recolha.
+    const saida = await obterOuCriarSaida(supabaseAdmin, unidade, meta, service_date, hora);
+    if (saida && saida.status !== 'open') return res.status(409).json(SEM_VAGAS);
 
     // 10. O cliente do prestador e o vendedor, nunca o turista
     const cliente = await obterOuCriarCliente(prestador.id, { name: vendedor.name, email: vendedor.email, phone: vendedor.phone });
@@ -151,7 +158,8 @@ async function criar(req, res, next) {
       p_service_date: service_date,
       p_start_time: hora,
       p_guests: guests,
-      p_capacity: capacidade,
+      p_capacity: saida ? saida.capacity : capacidade,
+      ...(saida ? { p_departure_id: saida.id } : {}),
       p_partner_total: totalParceiro(oferta, guests),
       p_notes: notasParaPrestador(reserva, guests),
       p_seller_operator_id: me,
@@ -164,7 +172,10 @@ async function criar(req, res, next) {
     });
     if (rpcErr) {
       const msg = String(rpcErr.message || '');
-      if (msg.includes('PARTNER_UNAVAILABLE')) return res.status(409).json(SEM_VAGAS);
+      // Saida cheia ou fechada: recusa do gatilho da 085
+      if (msg.includes('PARTNER_UNAVAILABLE') || ['DEPARTURE_FULL', 'DEPARTURE_CLOSED'].includes(erroDeLugar(rpcErr)?.code)) {
+        return res.status(409).json(SEM_VAGAS);
+      }
       if (msg.includes('PARTNER_RESERVATION_NOT_ELIGIBLE')) return res.status(409).json(RESERVA_NAO_ELEGIVEL);
       throw rpcErr;
     }
