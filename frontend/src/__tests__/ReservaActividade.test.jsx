@@ -2,6 +2,7 @@
    horarios (Restam N, Esgotado, um so fica escolhido), preco do servidor (/quote) e a seleccao
    entregue a onReservar. Mais a barra fixa do telemovel e a ligacao a pagina.
    Spec: docs/superpowers/specs/2026-11-21-pagina-servico-completa-design.md */
+import { Profiler } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
@@ -1031,6 +1032,79 @@ describe('Coluna de reserva com locais de recolha', () => {
     expect(within(preco()).getByText('€100')).toBeInTheDocument();
   });
 
+  it('escolha automatica de um local: sai quando passa a haver mais do que uma possivel', async () => {
+    simularRede({ cotacao: cotar(), recolhas: (p) => (p.get('date') === '2026-11-25' ? [{ ...PONTAO, remaining: 0 }, MORABEZA] : [PONTAO, MORABEZA]) });
+    montarColuna();
+    await escolherDia();
+    await waitFor(async () => expect(await opcao('Morabeza')).toBeChecked());
+    await waitFor(() => expect(within(preco()).getByText('€100')).toBeInTheDocument());
+    await escolherDia('2026-11-27');
+    await waitFor(async () => expect(await opcao('Pontão')).toBeEnabled());
+    expect(await opcao('Morabeza')).not.toBeChecked();
+    expect(await opcao('Pontão')).not.toBeChecked();
+    expect(screen.queryByText(/já não está disponível/)).toBeNull();
+    await waitFor(() => expect(within(preco()).queryByText('Recolha × 2')).toBeNull());
+    expect(chamadas('/quote').pop()).not.toContain('pickup');
+    expect(reservar()).toBeDisabled();
+    /* e volta a ficar feita quando volta a ser a unica */
+    await escolherDia();
+    await waitFor(async () => expect(await opcao('Morabeza')).toBeChecked());
+  });
+
+  it('ponto de encontro escolhido por ser o unico: sai quando um local volta a caber no grupo', async () => {
+    simularRede({ recolhas: () => [{ ...MORABEZA, remaining: 1 }], cotacao: cotar(false) });
+    montarColuna({ meta: { meeting_point: 'Praia' } });
+    await escolherDia();
+    const ponto = await opcao('Vou ter ao ponto de encontro');
+    await waitFor(() => expect(ponto).toBeChecked());
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Menos adultos' }));
+    await waitFor(async () => expect(await opcao('Morabeza')).toBeEnabled());
+    expect(ponto).not.toBeChecked();
+    expect(await opcao('Morabeza')).not.toBeChecked();
+    await pausa(350);
+    expect(reservar()).toBeDisabled();
+  });
+
+  it.each([
+    ['feita entre dois locais', '2026-11-27'],
+    ['confirmada com um toque quando era a unica', '2026-11-25'],
+  ])('escolha do cliente, %s: fica quando ha mais do que uma possivel', async (_, primeiroDia) => {
+    simularRede({ cotacao: cotar(), recolhas: (p) => (p.get('date') === '2026-11-25' ? [{ ...PONTAO, remaining: 0 }, MORABEZA] : [PONTAO, MORABEZA]) });
+    montarColuna();
+    await escolherDia(primeiroDia);
+    fireEvent.click(await opcao('Morabeza'));
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    await escolherDia('2026-11-25');
+    await waitFor(async () => expect(await opcao('Pontão')).toBeDisabled());
+    await escolherDia('2026-11-27');
+    await waitFor(async () => expect(await opcao('Pontão')).toBeEnabled());
+    expect(await opcao('Morabeza')).toBeChecked();
+    await waitFor(() => expect(reservar()).toBeEnabled());
+  });
+
+  it('"Reservar" nunca fica activo com o preco de outra escolha', async () => {
+    simularRede({ recolhas: () => [MORABEZA], cotacao: cotar(false) });
+    const vistos = [];
+    render(
+      <Profiler id="coluna" onRender={() => {
+        const r = screen.queryByRole('radio', { name: /Morabeza/ });
+        if (r?.checked && !reservar().disabled) vistos.push(!!within(preco()).queryByText('€100'));
+      }}>
+        <ReservaActividade api={API} slug="demo" unit={UNIDADE} meta={{ meeting_point: 'Praia' }} lang="pt"
+          formatarPreco={(v) => `€${v}`} desde={{ valor: 45, porGrupo: false }} temPrivado={false} onReservar={() => {}}/>
+      </Profiler>
+    );
+    await escolherDia();
+    fireEvent.click(await opcao('Vou ter ao ponto de encontro'));
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    fireEvent.click(await opcao('Morabeza'));
+    await waitFor(() => expect(within(preco()).getByText('€100')).toBeInTheDocument());
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    expect(vistos.length).toBeGreaterThan(0);
+    expect(vistos).not.toContain(false);
+  });
+
   it('o local escolhido que deixa de caber no grupo e dito e bloqueia ate outra escolha', async () => {
     simularRede({ recolhas: () => [{ ...MORABEZA, remaining: 2 }, PONTAO], cotacao: cotar() });
     montarColuna();
@@ -1121,6 +1195,26 @@ describe('Coluna de reserva com locais de recolha', () => {
     locais = [MORABEZA, PONTAO];
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(await opcao('Morabeza')).toBeInTheDocument();
+  });
+
+  it('lista vazia e cotacao desactualizada: "Tentar de novo" pede tambem a cotacao', async () => {
+    let obrigatoria = true;
+    simularRede({ recolhas: () => [], cotacao: (p) => cotar(obrigatoria)(p) });
+    montarColuna();
+    await escolherDia();
+    const falha = 'Não foi possível carregar os locais de recolha';
+    expect(await screen.findByText(falha)).toBeInTheDocument();
+    const antes = chamadas('/quote').length;
+    obrigatoria = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(pedidosRecolha()).toHaveLength(2));
+    await pausa(100);
+    /* a lista ja chegou e a cotacao ainda nao: continua a carregar, sem repetir a falha */
+    expect(screen.queryByText(falha)).toBeNull();
+    expect(screen.getByText('A carregar os locais de recolha…')).toBeInTheDocument();
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    expect(chamadas('/quote')).toHaveLength(antes + 1);
+    expect(screen.queryByText(/locais de recolha/)).toBeNull();
   });
 
   it('preco a combinar com recolha paga: mostra a linha da recolha e nenhum total', async () => {

@@ -47,11 +47,12 @@ function Opcao({ grupo, titulo, morada, detalhes, nota, activa, desactivada, onE
   return (
     <label className={`flex items-start gap-3 min-h-11 rounded-xl border px-3 py-2.5 transition-colors motion-reduce:transition-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500 has-[:focus-visible]:ring-offset-1 ${cor}`}>
       <input type="radio" name={grupo} checked={activa} disabled={desactivada} onChange={onEscolher}
+        onClick={activa ? onEscolher : undefined /* tocar na que ja esta escolhida confirma-a */}
         className="mt-0.5 h-4 w-4 shrink-0 accent-brand-700 focus:outline-none"/>
       <span className="min-w-0 break-words">
         <span className={`block font-body font-semibold text-sm ${desactivada ? 'text-n-500' : 'text-n-900'}`}>{titulo}</span>{' '}
         {morada && <span className={`block font-body text-xs ${desactivada ? 'text-n-500' : 'text-n-600'}`}>{morada}</span>}{' '}
-        <span className={`block font-body text-xs ${desactivada ? 'text-n-500' : 'text-n-600'}`}>{detalhes}</span>{' '}
+        {detalhes && <span className={`block font-body text-xs ${desactivada ? 'text-n-500' : 'text-n-600'}`}>{detalhes}</span>}{' '}
         {nota && <span className={`block font-body font-semibold text-xs ${desactivada ? 'text-n-600' : 'text-amber-700'}`}>{nota}</span>}
       </span>
     </label>
@@ -108,7 +109,7 @@ export default function PickupReserva({ recolha, numero, pessoas, lang, formatar
                 );
               })}
               {(ponto || recolha.semRecolha) && (
-                <Opcao grupo={grupo} titulo={ponto ? t.ponto : t.semRecolha} morada={ponto} detalhes={t.gratis}
+                <Opcao grupo={grupo} titulo={ponto ? t.ponto : t.semRecolha} morada={ponto}
                   activa={recolha.noPonto} onEscolher={() => recolha.escolher(null)}/>
               )}
             </fieldset>

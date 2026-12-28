@@ -374,14 +374,16 @@ const TEXTOS_RECOLHA = {
     ponto: 'Ponto de encontro',
     comHora: (nome, hora) => (hora ? `${nome}, às ${hora}` : nome),
     escolherRecolha: 'Escolher o local de recolha',
-    escolherData: 'Escolher outra data ou hora',
+    escolherData: 'Escolher outra data',
+    escolherDataHora: 'Escolher outra data ou hora',
   },
   en: {
     local: 'Pickup point',
     ponto: 'Meeting point',
     comHora: (nome, hora) => (hora ? `${nome}, at ${hora}` : nome),
     escolherRecolha: 'Choose a pickup point',
-    escolherData: 'Choose another date or time',
+    escolherData: 'Choose another date',
+    escolherDataHora: 'Choose another date or time',
   },
 };
 const textosRecolha = (lang) => TEXTOS_RECOLHA[lang === 'en' ? 'en' : 'pt'];
@@ -736,11 +738,13 @@ function HotelModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
    no passo 2 fecha o modal), a revisao mostra as linhas e o total da cotacao do servidor
    (o modal nao calcula total nenhum) e o voucher e o que a coluna aplicou (sem campo proprio).
    Sem seleccao fica tudo como sempre: fallback para qualquer entrada antiga.
-   rascunho (ref) -- os dados do cliente, guardados na pagina enquanto nao houver reserva feita: o
-   modal pode fechar e abrir sem os perder.
+   rascunho (ref) -- os dados do cliente, guardados na pagina enquanto nao houver reserva feita.
+   onVoltar() -- volta a coluna para escolher outra coisa e guarda-os. onClose() fecha de vez e a pagina
+   apaga-os: o aparelho pode ser partilhado (tablet de uma recepcao). O consentimento do WhatsApp nunca
+   se guarda: so conta o que o cliente marca antes de enviar.
    onRecusa({ code }) -- o servidor recusou por algo que se escolhe na coluna: ela pede-o outra vez,
    e aqui so fica o botao que leva la. */
-function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, seleccao, rascunho, onRecusa }) {
+function ActivityModal({ unit, op, slug, lang, onClose, onVoltar, refCode, traveler, seleccao, rascunho, onRecusa }) {
   const unitMeta=getUnitMeta(unit);
   const hasPerPerson=!!unit.base_price;
   const hasPrivate=temPrecoPrivado(unitMeta);
@@ -761,7 +765,7 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
   const [voucherCode,svc]=useState(null); const [policyOk,setPolicyOk]=useState(false);
   const [resFeita,srf]=useState(null); /* a reserva como o servidor a gravou */
   const [falta,sfalta]=useState(null); /* 'recolha' ou 'data': o que ha a escolher de novo na coluna */
-  useEffect(()=>{ if(rascunho) rascunho.current=resId?null:info; },[rascunho,info,resId]);
+  useEffect(()=>{ if(rascunho) rascunho.current=resId?null:{...info,whatsappOptIn:false}; },[rascunho,info,resId]);
   const numPessoas=adults+kids;
   const isPrivateMode=col?col.mode==='private':hasPrivate&&(bookingMode==='private'||!hasPerPerson);
   /* Sem seleccao o total e calculado aqui (como sempre); com seleccao vem do /quote */
@@ -811,7 +815,7 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
       srf(newRes); sro(newRes.status==='confirmed'); sr(newRes.id);
     }catch(e){recusada(e);}finally{ssub(false);}
   }
-  function next(){ if(falta){ onClose(); irParaReserva(`reserva-${falta}`); return; } if(!valid())return; step<3?ss(s=>s+1):submit(); }
+  function next(){ if(falta){ onVoltar(); irParaReserva(`reserva-${falta}`); return; } if(!valid())return; step<3?ss(s=>s+1):submit(); }
   const tr=textosRecolha(lang);
   /* So quando a actividade tem locais de recolha; sem local escolhido, o cliente vai ao ponto de encontro */
   const linhaRecolha=!col||col.pickupPointId===undefined?[]:[col.pickup?{label:tr.local,value:tr.comHora(col.pickup.name,col.pickup.time)}:{label:tr.ponto,value:pontoEncontroDe(unit,unitMeta).texto}];
@@ -831,9 +835,9 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
     ];
   }
   /* Com seleccao nao ha passo 1 no modal: "Anterior" no passo 2 fecha e volta a coluna */
-  function prev(){ if(col&&step===2){ onClose(); return; } ss(s=>s-1); }
+  function prev(){ if(col&&step===2){ onVoltar(); return; } ss(s=>s-1); }
   return (
-    <MS icon={<Compass size={18} strokeWidth={1.75}/>} title={lang==='en'?'Book tour':'Reservar tour'} step={step} lang={lang} onClose={onClose} onPrev={prev} onNext={next} hidePrev={!!falta} nextLabel={falta?(falta==='recolha'?tr.escolherRecolha:tr.escolherData):step<3?(lang==='en'?'Continue':'Continuar'):(lang==='en'?'Confirm booking':'Confirmar reserva')} nextDis={!falta&&((step===1&&(!date||(hasSlots&&!time)))||(step===3&&!policyOk))} sub={sub} err={err} ok={!!resId} hideNext={step===3&&pay==='paypal'&&!falta}>
+    <MS icon={<Compass size={18} strokeWidth={1.75}/>} title={lang==='en'?'Book tour':'Reservar tour'} step={step} lang={lang} onClose={onClose} onPrev={prev} onNext={next} hidePrev={!!falta} nextLabel={falta?(falta==='recolha'?tr.escolherRecolha:hasSlots?tr.escolherDataHora:tr.escolherData):step<3?(lang==='en'?'Continue':'Continuar'):(lang==='en'?'Confirm booking':'Confirmar reserva')} nextDis={!falta&&((step===1&&(!date||(hasSlots&&!time)))||(step===3&&!policyOk))} sub={sub} err={err} ok={!!resId} hideNext={step===3&&pay==='paypal'&&!falta}>
       {resId?<div className="p-5"><BS resId={resId} lang={lang} type="activity" confirmed={resOk} recolha={recolhaFeita} onClose={onClose}/></div>
       :step===1?<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Select date, time & group':'Data, horário e grupo'}</p>
         {hasPerPerson&&hasPrivate&&(
@@ -972,13 +976,13 @@ function RentACarModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
    reservadas via o formulario proprio em PublicBooking.jsx). RestaurantModal,
    REST_SLOTS e OCCASIONS foram removidos por serem codigo morto: nunca sao
    alcançados, dado que este ecrã cai sempre no NotFoundPage para esse tipo. */
-function BookingModal({ unit, op, slug, lang, onClose, refCode, traveler, seleccao, rascunho, onRecusa }) {
+function BookingModal({ unit, op, slug, lang, onClose, onVoltar, refCode, traveler, seleccao, rascunho, onRecusa }) {
   if (!unit||!op) return null;
   const t=op.operator_type;
   const props={unit,op,slug,lang,onClose,refCode,traveler};
   if (t==='hotel') return <HotelModal {...props}/>;
   /* seleccao (coluna de reserva) so existe na pagina de actividade */
-  if (t==='activity') return <ActivityModal {...props} seleccao={seleccao} rascunho={rascunho} onRecusa={onRecusa}/>;
+  if (t==='activity') return <ActivityModal {...props} seleccao={seleccao} rascunho={rascunho} onVoltar={onVoltar} onRecusa={onRecusa}/>;
   if (t==='rentacar') return <RentACarModal {...props}/>;
   return <ActivityModal {...props}/>;
 }
@@ -1416,9 +1420,13 @@ function ServiceDetailPagina() {
     setSeleccao(s);
     setBookOpen(true);
   }
-  function fecharReserva() {
+  function voltarAColuna() {
     setBookOpen(false);
     setSeleccao(null);
+  }
+  function fecharReserva() {
+    dadosCliente.current = null;
+    voltarAColuna();
   }
   const currSymbol   = currency === 'CVE' ? 'CVE' : '€';
 
@@ -2170,7 +2178,7 @@ function ServiceDetailPagina() {
       {/* ── Booking Modal ── */}
       {bookOpen && !reservasFechadas && (
         <BookingModal unit={unit} op={op} slug={slug} lang={lang} onClose={fecharReserva} refCode={refCode} traveler={traveler}
-          seleccao={seleccao} rascunho={dadosCliente} onRecusa={setRecusa}/>
+          seleccao={seleccao} rascunho={dadosCliente} onVoltar={voltarAColuna} onRecusa={setRecusa}/>
       )}
 
       {/* ── Lightbox ── */}

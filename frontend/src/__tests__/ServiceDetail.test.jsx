@@ -930,6 +930,61 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
       expect(await screen.findByDisplayValue('Ana Lima')).toBeInTheDocument();
     });
 
+    it('UNAVAILABLE numa actividade sem horarios: o botao nao fala em hora', async () => {
+      rede({ unit: comMeta({}), horarios: [] });
+      recusar({ error: 'Esta data já não está disponível.', code: 'UNAVAILABLE' });
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      confirmar();
+      fireEvent.click(await screen.findByRole('button', { name: 'Escolher outra data' }));
+      expect(modal()).toBeNull();
+      expect(document.activeElement).toHaveAttribute('id', 'reserva-data');
+    });
+
+    const consentimento = () => screen.getByLabelText(/Aceito receber mensagens sobre esta reserva por WhatsApp/);
+    const fecharNoX = () => fireEvent.click(modal().querySelector('.lucide-x').closest('button'));
+
+    it('"Anterior" guarda os dados, mas o consentimento do WhatsApp tem de ser dado outra vez', async () => {
+      rede();
+      montar();
+      await escolherEReservar();
+      fireEvent.change(await screen.findByPlaceholderText('João Silva'), { target: { value: 'Ana Lima' } });
+      fireEvent.change(screen.getByPlaceholderText('joao@email.com'), { target: { value: 'ana@exemplo.cv' } });
+      fireEvent.click(consentimento());
+      expect(consentimento()).toBeChecked();
+      fireEvent.click(screen.getByRole('button', { name: /Anterior/ }));
+      expect(modal()).toBeNull();
+      await carregarEmReservar();
+      expect(await screen.findByDisplayValue('Ana Lima')).toBeInTheDocument();
+      expect(consentimento()).not.toBeChecked();
+      fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
+      await screen.findByText('Resumo e pagamento');
+      confirmar();
+      await screen.findByText('Tour reservado!');
+      /* o servidor so grava consentimento quando o campo vai a true */
+      expect(corpoDe('/public/demo/reservations')).toMatchObject({ customer_name: 'Ana Lima' });
+      expect(corpoDe('/public/demo/reservations').whatsapp_opt_in).not.toBe(true);
+    });
+
+    it.each(['nos dados', 'na revisao', 'depois de uma recusa'])('fechar no X %s apaga os dados do cliente', async (quando) => {
+      rede();
+      if (quando === 'depois de uma recusa') recusar({ error: 'Já não tem lugares.', code: 'PICKUP_FULL' });
+      montar();
+      await escolherEReservar();
+      if (quando === 'nos dados') {
+        fireEvent.change(await screen.findByPlaceholderText('João Silva'), { target: { value: 'Ana Lima' } });
+      } else {
+        await preencherDadosESeguir();
+      }
+      if (quando === 'depois de uma recusa') { confirmar(); await screen.findByText('Já não tem lugares.'); }
+      fecharNoX();
+      expect(modal()).toBeNull();
+      await carregarEmReservar();
+      expect(await screen.findByPlaceholderText('João Silva')).toHaveValue('');
+      expect(screen.getByPlaceholderText('joao@email.com')).toHaveValue('');
+    });
+
     it('PayPal: a recusa tambem da o caminho de volta, sem botoes de pagamento presos a preparar', async () => {
       rede();
       recusar({ error: 'Este local de recolha já não tem lugares suficientes.', code: 'PICKUP_FULL' });

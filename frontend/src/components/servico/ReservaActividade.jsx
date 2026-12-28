@@ -1,7 +1,8 @@
 /* Coluna de reserva da actividade: opcao (as opcoes da actividade, quando as ha; senao por
    pessoa ou privado, so com os dois precos), quem vem (mais veiculos e idioma do guia), data e
-   hora, local de recolha (so quando a actividade os tem) e o preco calculado pelo servidor (/quote, o mesmo calculo que criarReserva). A pagina
-   nunca calcula o total: mostra as linhas que o servidor devolve.
+   hora, local de recolha (so quando a actividade os tem) e o preco calculado pelo servidor (/quote,
+   o mesmo calculo que criarReserva). A pagina nunca calcula o total: mostra as linhas que o servidor
+   devolve.
    "Reservar" entrega a seleccao a onReservar(seleccao):
    { date, time, adults, children, mode, language, voucher, optionId, vehicles, guideLanguage,
      quote: { lines, total, before } }
@@ -257,6 +258,8 @@ export default function ReservaActividade({
     pessoas: pax,
     pontoEncontro: typeof meta.meeting_point === 'string' ? meta.meeting_point.trim() : '',
     cotacao,
+    aCotar,
+    repetirCotacao: () => setTentativaCotacao((t) => t + 1),
     pedir: (_, pedido) => {
       const q = new URLSearchParams(Object.entries(pedido).filter(([, v]) => v !== undefined));
       return fetch(`${base}/pickups?${q.toString()}`).then(lerJson).then((j) => {
@@ -314,9 +317,11 @@ export default function ReservaActividade({
   const erroRecolha = erro?.code === 'PICKUP_REQUIRED' || erro?.code === 'INVALID_PICKUP';
   const erroBloqueia = !!erro && !voucherInvalido && !erroRecolha;
   /* Uma unidade com time_slots precisa sempre de hora (o servidor devolve sempre os horarios
-     configurados; lista vazia ou falha nunca dispensam a hora). Sem cotacao valida, nao reserva. */
+     configurados; lista vazia ou falha nunca dispensam a hora). Sem cotacao valida, ou com uma pedida
+     para outra escolha de recolha, nao reserva. */
   const podeReservar = !!data && !aCarregarHorarios && !falhaHorarios && (!temHorariosNaUnidade || !!hora)
-    && !aCotar && !falhaCotacao && !!cotacao && !erroBloqueia && !erroRecolha && recolha.pronta;
+    && !aCotar && !falhaCotacao && !!cotacao && cotacao.pickupPedido === pickupPedido
+    && !erroBloqueia && !erroRecolha && recolha.pronta;
 
   function aplicarVoucher(e) {
     e.preventDefault();

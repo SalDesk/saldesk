@@ -71,11 +71,11 @@ describe('PickupReserva', () => {
     expect(cartao('Morabeza')).toHaveTextContent('Restam 7');
   });
 
-  it('ponto de encontro: so com texto, gratis, e escolhe-se sem local', () => {
+  it('ponto de encontro: so com texto, sem linha de preco, e escolhe-se sem local', () => {
     const escolher = vi.fn();
     montar(estado({ escolher, ponto: 'Praia de Santa Maria, junto ao pontão' }));
     expect(cartao('Vou ter ao ponto de encontro')).toHaveTextContent('Praia de Santa Maria, junto ao pontão');
-    expect(cartao('Vou ter ao ponto de encontro')).toHaveTextContent('Grátis');
+    expect(cartao('Vou ter ao ponto de encontro')).not.toHaveTextContent('Grátis');
     fireEvent.click(opcao('Vou ter ao ponto de encontro'));
     expect(escolher).toHaveBeenCalledWith(null);
     cleanup();
@@ -117,6 +117,6 @@ describe('PickupReserva', () => {
     expect(cartao('Morabeza')).toHaveTextContent('Only 2 left');
     expect(cartao('Vila Verde')).toHaveTextContent('+€20 per vehicle');
     expect(cartao('Vila Verde')).toHaveTextContent('Sold out');
-    expect(cartao('I will go to the meeting point')).toHaveTextContent('Free');
+    expect(cartao('I will go to the meeting point')).not.toHaveTextContent('Free');
   });
 });
