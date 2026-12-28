@@ -18,6 +18,7 @@ const { eMetodoCartao, fimDaRetencao, reservasRecentesDoCliente, classificarRece
 const { encontrarAfiliadoActivo } = require('./affiliatesController');
 const { getDiscoverCatalog } = require('../services/discoverCatalogService');
 const { notifyOperator, notifyStaff } = require('../services/pushService');
+const { avisarGyg } = require('../services/gygAviso');
 
 /* Avisa por push os colaboradores activos do restaurante (empregados de sala, cozinha).
    Nunca faz falhar o pedido do cliente: erros so ficam registados. */
@@ -461,15 +462,16 @@ async function validarItensPedido(operatorId, items) {
 }
 
 /* Apaga uma reserva acabada de gravar que nao pode ficar (perdeu o lugar, ou falhou a verificacao) */
-async function desfazerReserva(id, operatorId) {
+async function desfazerReserva({ id, unit_id: unitId }, operatorId) {
   const { error } = await supabaseAdmin.from('reservations').delete().eq('id', id).eq('operator_id', operatorId);
   if (error) console.error('[Reserva] Falha ao desfazer a reserva', id, error.message);
+  else avisarGyg(unitId);
 }
 
 /* Repoe os lugares retidos que uma reserva recusada tinha substituido, com o prazo que ja tinham.
    Uma a uma (a recusa de uma nao impede as outras) e sem lancar: quem chama ja esta a responder
    com a recusa original. */
-async function reporSubstituidas(ids, operatorId) {
+async function reporSubstituidas(ids, unitId, operatorId) {
   for (const id of ids) {
     try {
       const { error } = await supabaseAdmin
@@ -480,6 +482,7 @@ async function reporSubstituidas(ids, operatorId) {
         .eq('status', 'cancelled')
         .eq('cancel_reason', 'replaced');
       if (error) throw error;
+      avisarGyg(unitId);
     } catch (err) {
       console.error('[Reserva] Falha ao repor a reserva retida', id, err.message);
     }
@@ -935,7 +938,8 @@ async function criarReserva(req, res, next) {
         .select('id');
       if (errSubstituir) throw errSubstituir;
       const ids = (substituidas || []).map((r) => r.id);
-      reporRetidos = () => reporSubstituidas(ids, operator.id);
+      reporRetidos = () => reporSubstituidas(ids, unit.id, operator.id);
+      if (ids.length) avisarGyg(unit.id); // sao todas desta unidade (reservasRecentesDoCliente)
     }
 
     const { data, error } = await supabaseAdmin
@@ -1001,6 +1005,7 @@ async function criarReserva(req, res, next) {
       }
       throw error;
     }
+    avisarGyg(unit.id);
 
     /* Actividades sem saida (lugares partilhados, sem restricao na BD): duas reservas ao mesmo tempo podem
        passar a verificacao de vagas. Ja gravada, esta confirma que ficou com o lugar; se outra
@@ -1011,11 +1016,11 @@ async function criarReserva(req, res, next) {
       try {
         perdeu = await perdeuOLugar(supabaseAdmin, data, { slotTime: activitySlotTime, capacidade: capacidadeSlot });
       } catch (errVerificar) {
-        await desfazerReserva(data.id, operator.id);
+        await desfazerReserva(data, operator.id);
         throw errVerificar;
       }
       if (perdeu) {
-        await desfazerReserva(data.id, operator.id);
+        await desfazerReserva(data, operator.id);
         await reporRetidos();
         return res.status(409).json(activitySlotTime
           ? { error: 'Sem vagas neste horário', message_en: 'No places left at this time', code: 'UNAVAILABLE' }

@@ -4,6 +4,7 @@
    - limites de tamanho no nome, na descricao e nas imagens (sem data: URIs). */
 const estado = { inserts: [], updates: [], atual: null };
 
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     const b = {};

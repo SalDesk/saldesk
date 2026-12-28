@@ -1,5 +1,6 @@
 /* A mesma reserva enviada duas vezes (duplo clique, voltar atras, rede lenta) devolve a primeira;
    um lugar retido antigo do mesmo cliente e substituido em vez de ficar a ocupar vagas. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   perdeuOLugar: jest.fn(() => Promise.resolve(false)),
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),

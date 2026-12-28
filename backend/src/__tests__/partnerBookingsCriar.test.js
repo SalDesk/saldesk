@@ -2,6 +2,7 @@
    O prestador recebe uma reserva confirmada; o turista nunca e contactado nem exposto. */
 const estado = { tabelas: {}, inseridos: [], rpcs: [], rpcResposta: null };
 
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     let linhas = (estado.tabelas[tabela] || []).slice();

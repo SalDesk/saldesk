@@ -1,6 +1,7 @@
 /* Pagina publica com saidas e pickup: rota /pickups, cotacao (/quote) e reserva (criarReserva).
    Os helpers de vagas, saidas e desconto sao os reais; a base de dados e uma lista em memoria que
    aplica os filtros das consultas. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(() => Promise.resolve({ id: 'cli1' })) }));
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn(() => Promise.resolve()) }));
 jest.mock('../controllers/vouchersController', () => ({

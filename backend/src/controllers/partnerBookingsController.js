@@ -8,9 +8,10 @@ const {
 const { obterOuCriarCliente } = require('../helpers/customerHelper');
 const { saoParceiros, prazoCancelamento, totalParceiro } = require('../helpers/parceiros');
 const { avisarOperador, dataCurta, horaCurta } = require('../helpers/avisosParceiro');
-const { avisarPrestadorCancelado, passouPrazo, ligacaoJaCancelada } = require('../helpers/cancelamentoParceiro');
+const { avisarPrestadorCancelado, avisarGygDoPrestador, passouPrazo, ligacaoJaCancelada } = require('../helpers/cancelamentoParceiro');
 const { retencaoActiva } = require('../helpers/lugarRetido');
 const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
+const { avisarGyg } = require('../services/gygAviso');
 
 const SEM_VAGAS = { error: 'O parceiro não tem vagas suficientes neste horário', code: 'PARTNER_UNAVAILABLE' };
 const RESERVA_NAO_ELEGIVEL = { error: 'Só pode juntar serviços de parceiros a reservas pendentes ou confirmadas, de hoje em diante', code: 'PARTNER_RESERVATION_NOT_ELIGIBLE' };
@@ -167,6 +168,7 @@ async function criar(req, res, next) {
       if (msg.includes('PARTNER_RESERVATION_NOT_ELIGIBLE')) return res.status(409).json(RESERVA_NAO_ELEGIVEL);
       throw rpcErr;
     }
+    avisarGyg(unidade.id);
 
     // 14. Aviso ao prestador (painel + email); nunca ao turista. Nao se espera: um email lento
     // atrasaria o 201 e o vendedor podia confirmar outra vez. avisarOperador nunca lanca.
@@ -256,6 +258,7 @@ async function cancelar(req, res, next) {
       if (ligacaoJaCancelada(rpcErr)) return res.status(409).json(LIGACAO_NAO_ACTIVA);
       throw rpcErr;
     }
+    await avisarGygDoPrestador(ligacao);
 
     // A reserva do prestador caiu: os guias dele deixam de ter o servico (uma falha so se regista)
     if (ligacao.provider_reservation_id) {

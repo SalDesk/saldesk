@@ -4,6 +4,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { avisarOperador, dataCurta, horaCurta } = require('./avisosParceiro');
 const { cancelarAtribuicoesDaReserva } = require('./atribuicoesReserva');
+const { avisarGyg } = require('../services/gygAviso');
 
 const ESTADOS_TERMINADOS = ['cancelled', 'no_show', 'checked_out'];
 
@@ -14,6 +15,15 @@ function ligacaoJaCancelada(error) {
 
 function passouPrazo(ligacao) {
   return Date.now() >= new Date(ligacao.cancel_deadline).getTime();
+}
+
+/* A reserva do prestador caiu: a GYG tem de saber das vagas da actividade dele. A ligacao nao guarda
+   a unidade, por isso le-se da reserva. Nunca lanca: o cancelamento ja esta feito. */
+async function avisarGygDoPrestador(ligacao) {
+  const { data, error } = await supabaseAdmin
+    .from('reservations').select('unit_id').eq('id', ligacao.provider_reservation_id).maybeSingle();
+  if (error) console.error(`[GYG] Vagas por avisar, reserva ${ligacao.provider_reservation_id} do prestador:`, error.message);
+  else avisarGyg(data?.unit_id);
 }
 
 async function cancelarLigacao(ligacao, novoEstado, cancelarPrestador, ajustarTotal) {
@@ -89,6 +99,7 @@ async function aoCancelarReservaDoVendedor(sellerOperator, sellerReservationId) 
       if (ligacaoJaCancelada(rpcErr)) continue;
       throw rpcErr;
     }
+    await avisarGygDoPrestador(ligacao);
     // A reserva do prestador caiu: os guias dele deixam de ter o servico (uma falha so se regista)
     if (ligacao.provider_reservation_id) {
       await cancelarAtribuicoesDaReserva(ligacao.provider_operator_id, ligacao.provider_reservation_id)
@@ -134,6 +145,7 @@ module.exports = {
   aoCancelarReservaDoVendedor,
   aoCancelarReservaDoPrestador,
   avisarPrestadorCancelado,
+  avisarGygDoPrestador,
   passouPrazo,
   ligacaoJaCancelada,
 };

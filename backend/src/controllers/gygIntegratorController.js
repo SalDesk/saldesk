@@ -171,6 +171,7 @@ const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHel
 const { aoCancelarReservaDoVendedor } = require('../helpers/cancelamentoParceiro');
 const { frontendBase } = require('../utils/urls');
 const { criarAviso } = require('../helpers/textosAvisos');
+const { avisarGyg } = require('../services/gygAviso');
 
 const HOLD_MINUTES = 60;
 const ESTADOS_ACTIVOS = ['pending', 'confirmed', 'checked_in'];
@@ -381,7 +382,7 @@ async function queryAvailability(req, res, next) {
 async function reservaDaReferencia(operatorId, gygBookingReference, excluirRetidoId = null) {
   let query = supabaseAdmin
     .from('ota_reservation_holds')
-    .select('id, status, reservation_id')
+    .select('id, unit_id, status, reservation_id')
     .eq('operator_id', operatorId)
     .eq('channel', 'getyourguide')
     .eq('external_ref', gygBookingReference);
@@ -393,7 +394,7 @@ async function reservaDaReferencia(operatorId, gygBookingReference, excluirRetid
     if (!ids.length) return null;
     const { data, error: errReserva } = await supabaseAdmin
       .from('reservations')
-      .select('id, operator_id, status, departure_id, ota_hold_id')
+      .select('id, operator_id, unit_id, status, departure_id, ota_hold_id')
       .eq('operator_id', operatorId)
       .in(coluna, ids)
       .in('status', ESTADOS_ACTIVOS)
@@ -593,6 +594,7 @@ async function createReservation(req, res, next) {
       }
       throw error;
     }
+    avisarGyg(unit.id);
 
     /* Sem saida no retido nao ha gatilho: dois reserve ao mesmo tempo podem passar ambos a verificacao.
        Ja gravado, este volta a contar; se perdeu o lugar, ou se a conta falhar, e cancelado. */
@@ -606,6 +608,7 @@ async function createReservation(req, res, next) {
             .update({ status: 'cancelled', updated_at: new Date().toISOString() })
             .eq('id', hold.id);
           if (errCancelar) console.error(`[GYG] Retido ${hold.id} sem lugar nao foi cancelado, ocupa ate expirar:`, errCancelar.message);
+          else avisarGyg(unit.id);
         }
       }
       if (!ficou) {
@@ -646,6 +649,7 @@ async function cancelReservation(req, res, next) {
     if (!data) {
       return erro(res, 'INVALID_RESERVATION', 'The specified reservation does not exist or is not in a valid state.');
     }
+    avisarGyg(data.unit_id);
 
     return res.status(200).json({ data: {} });
   } catch (err) {
@@ -706,6 +710,7 @@ async function reporReservaAntiga(antiga, hold) {
     console.error(`[GYG] Reserva ${antiga.id} ficou cancelada sem substituta, repor a mao:`, error.message);
     return;
   }
+  avisarGyg(antiga.unit_id);
   if (data?.length) return;
 
   /* Nenhuma linha mudou: so esta certo se a reserva estiver activa */
@@ -752,6 +757,8 @@ async function gravarReserva(hold, antiga, linha) {
         porRepor = null; // outro pedido cancelou-a entretanto: nao e este que a repoe
         const outra = await reservaDoRetido(hold);
         if (outra) return { reserva: outra, nova: false, substituida: null };
+      } else {
+        avisarGyg(antiga.unit_id);
       }
     }
     const { data, error } = await supabaseAdmin.from('reservations').insert(linha).select().single();
@@ -767,6 +774,7 @@ async function gravarReserva(hold, antiga, linha) {
   } catch (errLeitura) {
     console.error(`[GYG] Retido ${hold.id}: nao se sabe se a reserva ${linha.id} ficou gravada${
       porRepor ? ` e a reserva antiga ${porRepor.id} pode estar cancelada` : ''}, verificar a mao:`, errLeitura.message);
+    avisarGyg(hold.unit_id);
     throw falha;
   }
   if (gravada) return { reserva: gravada, nova: gravada.id === linha.id, substituida: porRepor };
@@ -784,6 +792,7 @@ async function marcarRetidoConfirmado(hold, reservaId) {
     .update({ status: 'booked', reservation_id: reservaId, updated_at: new Date().toISOString() })
     .eq('id', hold.id);
   if (error) console.error(`[GYG] Retido ${hold.id} da reserva ${reservaId} nao ficou como confirmado:`, error.message);
+  else avisarGyg(hold.unit_id); // deixou de ocupar lugares ao lado da reserva
   return error;
 }
 
@@ -865,6 +874,7 @@ async function createBooking(req, res, next) {
     }
     if (hold.status === 'expired' || new Date(hold.expires_at) < new Date()) {
       await supabaseAdmin.from('ota_reservation_holds').update({ status: 'expired' }).eq('id', hold.id);
+      avisarGyg(hold.unit_id); // o cron ja nao o encontra
       return erro(res, 'INVALID_RESERVATION', `Expired reservation; ${HOLD_MINUTES}min hold time was exceeded.`);
     }
 
@@ -924,12 +934,12 @@ async function createBooking(req, res, next) {
     if (semLugar) {
       return erro(res, 'NO_AVAILABILITY', 'This activity is no longer available for the requested date.');
     }
+    avisarGyg(hold.unit_id);
     if (substituida) await limparReservaSubstituida(substituida);
     if (!nova) return responderReservaRepetida(res, hold, reserva, corpo);
 
     await marcarRetidoConfirmado(hold, reserva.id);
 
-    notifyAvailabilityChanged(hold.unit_id).catch(() => {});
     avisarOperadorDaReserva(reserva);
     /* So dispara se o email da reserva GYG coincidir com uma conta de
        viajante SalDesk ja existente -- normalmente nao coincide, ja que
@@ -967,7 +977,7 @@ async function cancelBooking(req, res, next) {
       return erro(res, 'INVALID_BOOKING', 'The booking does not exist or is not in a valid state.');
     }
 
-    notifyAvailabilityChanged(data.unit_id).catch(() => {});
+    avisarGyg(data.unit_id);
     cancelarServicosDeParceiroEmFundo(data.operator_id, data.id);
     /* Guia e condutor deixam de ver o servico */
     cancelarAtribuicoesDaReserva(data.operator_id, data.id)
@@ -1006,11 +1016,12 @@ async function notifyAvailabilityChanged(unitId) {
   const password = process.env.GYG_NOTIFY_PASSWORD;
   if (!url || !username || !password) return;
 
-  const { data: unit } = await supabaseAdmin
+  const { data: unit, error } = await supabaseAdmin
     .from('units')
     .select('id, capacity, uses_departures, ota_product_ids, description, operators(operator_type)')
     .eq('id', unitId)
     .maybeSingle();
+  if (error) throw error;
 
   const productId = unit?.ota_product_ids?.getyourguide;
   if (!productId) return; // unidade nao ligada ao GYG
@@ -1019,7 +1030,7 @@ async function notifyAvailabilityChanged(unitId) {
   const dias = Array.from({ length: 90 }, (_, i) => new Date(agora + i * 86400000).toISOString().split('T')[0]);
   const availabilities = await vagasAnunciadas(unit, parseUnitMeta(unit), dias);
 
-  await axios.post(url, { data: { productId, availabilities } }, { auth: { username, password } });
+  await axios.post(url, { data: { productId, availabilities } }, { auth: { username, password }, timeout: 15000 });
 }
 
 module.exports = {

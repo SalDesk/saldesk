@@ -2,6 +2,7 @@
    da criacao e recalcula o preco (decisao do dono 2026-12-14: "recalcular e mostrar").
    Reservas de parceiro/OTA, com voucher ou com opcoes mantem o preco. Enviar voucher reenvia a
    confirmacao ao cliente (antes a rota nao existia: 404). Verificacao de 2026-12-04. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../messaging/outbox', () => ({ cancelarPorReserva: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   ...jest.requireActual('../helpers/bookingHelpers'),

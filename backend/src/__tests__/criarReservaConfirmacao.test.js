@@ -1,5 +1,6 @@
 /* Reserva publica (criarReserva): estado inicial pela confirmacao automatica do operador e
    o que acontece quando a reserva ja nasce confirmada (notificacao do viajante, aviso ao operador). */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   perdeuOLugar: jest.fn(() => Promise.resolve(false)),
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),

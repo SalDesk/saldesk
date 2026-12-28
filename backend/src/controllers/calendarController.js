@@ -1,6 +1,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { parseUnitMeta } = require('../helpers/bookingHelpers');
 const { semItensDoMenu } = require('../helpers/tiposMenu');
+const { avisarGyg } = require('../services/gygAviso');
 
 /* Lugares de um dia numa actividade: soma dos horarios com capacidade, ou a capacidade da
    unidade quando nao ha horarios. Hotel, rent-a-car e restaurante nao tem "lugares" (null). */
@@ -132,6 +133,7 @@ async function criarBloqueio(req, res, next) {
       .select();
 
     if (error) throw error;
+    avisarGyg(unit_id);
 
     return res.status(201).json({ data, message: `${data.length} data(s) bloqueada(s)` });
   } catch (err) {
@@ -146,7 +148,7 @@ async function eliminarBloqueio(req, res, next) {
        só por adivinhar/conhecer o id (sem isolamento nenhum). */
     const { data: bloqueio } = await supabaseAdmin
       .from('blocked_dates')
-      .select('id, units!inner(operator_id)')
+      .select('id, unit_id, units!inner(operator_id)')
       .eq('id', req.params.id)
       .eq('units.operator_id', req.operator.id)
       .maybeSingle();
@@ -161,6 +163,7 @@ async function eliminarBloqueio(req, res, next) {
       .eq('id', req.params.id);
 
     if (error) throw error;
+    avisarGyg(bloqueio.unit_id);
 
     return res.json({ data: null, message: 'Bloqueio removido' });
   } catch (err) {

@@ -3,6 +3,7 @@
    "Unidade nao encontrada". */
 const estado = { resposta: { data: null, error: null }, updates: [] };
 
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../config/supabase', () => {
   function construir() {
     const b = {};

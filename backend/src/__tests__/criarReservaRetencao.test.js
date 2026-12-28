@@ -1,4 +1,5 @@
 /* Reserva publica com cartao: guarda o lugar 30 minutos e so avisa depois do pagamento. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   perdeuOLugar: jest.fn(() => Promise.resolve(false)),
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),

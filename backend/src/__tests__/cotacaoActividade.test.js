@@ -1,5 +1,6 @@
 /* Cotacao de actividade (GET /:slug/units/:unitId/quote): o valor mostrado
    tem de ser igual ao valor cobrado por criarReserva. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   ...jest.requireActual('../helpers/bookingHelpers'),
   verificarDisponibilidadeSlot: jest.fn(() => Promise.resolve(true)),

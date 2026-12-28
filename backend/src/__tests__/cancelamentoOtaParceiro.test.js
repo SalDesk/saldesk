@@ -3,6 +3,7 @@
    nem fazer falhar o fluxo OTA. */
 const estado = { respostas: {}, chamadas: [] };
 
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     const b = { op: 'select' };

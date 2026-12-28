@@ -1,5 +1,6 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { eTipoMenu } = require('../helpers/tiposMenu');
+const { avisarGyg } = require('../services/gygAviso');
 
 const UNIT_STATUSES = ['active', 'inactive'];
 
@@ -29,6 +30,9 @@ async function resolveCategoryId(unitType) {
     .from('experience_categories').select('id').eq('label_pt', CATEGORIA_DO_QUARTO[unitType] || unitType).maybeSingle();
   return data?.id || null;
 }
+
+/* Campos que mudam as vagas anunciadas a GYG (a descricao guarda os horarios) */
+const CAMPOS_DE_VAGAS = ['capacity', 'description', 'status', 'ota_product_ids'];
 
 const CANAIS_OTA = { viator: 'Viator', getyourguide: 'GetYourGuide' };
 
@@ -172,6 +176,7 @@ async function createUnit(req, res, next) {
       return res.status(400).json({ error: 'Valor inválido', code: 'INVALID_VALUE' });
     }
     if (error) throw error;
+    avisarGyg(data.id);
 
     return res.status(201).json({ data, message: 'Unidade criada com sucesso' });
   } catch (err) {
@@ -272,6 +277,7 @@ async function updateUnit(req, res, next) {
       return res.status(400).json({ error: 'Valor inválido', code: 'INVALID_VALUE' });
     }
     if (error) throw error;
+    if (CAMPOS_DE_VAGAS.some((c) => c in updates)) avisarGyg(req.params.id);
 
     return res.json({ data, message: 'Unidade actualizada com sucesso' });
   } catch (err) {

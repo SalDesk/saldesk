@@ -10,6 +10,7 @@ jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(() 
 jest.mock('../helpers/travelerNotificationHelper', () => ({ criarNotificacaoViajante: jest.fn(() => Promise.resolve()) }));
 jest.mock('../helpers/cancelamentoParceiro', () => ({ aoCancelarReservaDoVendedor: jest.fn(() => Promise.resolve()) }));
 jest.mock('../helpers/atribuicoesReserva', () => ({ cancelarAtribuicoesDaReserva: jest.fn(() => Promise.resolve()) }));
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 
 const mockBd = { tabelas: {}, erroLer: null, gancho: null, escritas: [], seq: 0 };
 
@@ -286,6 +287,24 @@ describe('notify-availability-update', () => {
     T.erroLer = 'reservations';
     await expect(notifyAvailabilityChanged('u1')).rejects.toMatchObject({ message: 'falha em reservations' });
     expect(axios.post).not.toHaveBeenCalled();
+  });
+
+  it('se a leitura da unidade falhar lanca, para o aviso ser repetido', async () => {
+    T.erroLer = 'units';
+    await expect(notifyAvailabilityChanged('u1')).rejects.toMatchObject({ message: 'falha em units' });
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+
+  it('unidade sem codigo da GYG, ou ja apagada: nao envia nem lanca', async () => {
+    T.tabelas.units = [unidade({ ota_product_ids: {} })];
+    await notifyAvailabilityChanged('u1');
+    await notifyAvailabilityChanged('apagada');
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+
+  it('o envio desiste ao fim de 15 s', async () => {
+    await notifyAvailabilityChanged('u1');
+    expect(axios.post.mock.calls[0][2]).toEqual({ auth: { username: 'teste', password: 'teste' }, timeout: 15000 });
   });
 });
 

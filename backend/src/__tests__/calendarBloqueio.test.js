@@ -3,6 +3,7 @@
    (o bloqueio nao cancela as reservas). */
 
 const mockEstado = {};
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     const b = { op: 'select', filtros: [] };

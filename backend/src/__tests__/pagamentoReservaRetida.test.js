@@ -1,5 +1,6 @@
 /* Pagamentos respeitam o lugar retido: um pagamento tardio nunca cobra um lugar perdido;
    os avisos adiados de uma reserva com cartao saem uma so vez, quando o pagamento entra. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../services/paypalService', () => ({
   createOrder: jest.fn(async () => ({ id: 'ORDER1', status: 'CREATED' })),
   captureOrder: jest.fn(),

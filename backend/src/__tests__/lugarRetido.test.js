@@ -76,7 +76,7 @@ describe('expirarReservasNaoPagas', () => {
     ]);
     expect(reg.update).toMatchObject({ status: 'cancelled', cancel_reason: 'payment_not_completed' });
     expect(reg.update.updated_at).toBeDefined();
-    expect(reg.selectUpdate).toBe('id, operator_id, customer_name, units(name), operators(language)');
+    expect(reg.selectUpdate).toBe('id, operator_id, unit_id, customer_name, units(name), operators(language)');
   });
 
   test('cria uma notificacao por reserva expirada', async () => {

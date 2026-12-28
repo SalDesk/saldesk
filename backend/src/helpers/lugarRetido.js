@@ -7,6 +7,7 @@ const {
 const { padraoEmail, mesmoEmail } = require('./emailPadrao');
 const { erroDeLugar } = require('./saidas');
 const { criarAviso, textoAviso } = require('./textosAvisos');
+const { avisarGyg } = require('../services/gygAviso');
 
 const MINUTOS_RETENCAO = 30;
 
@@ -82,10 +83,11 @@ async function expirarReservasNaoPagas(supabase, agora = new Date()) {
     .eq('payment_status', 'pending')
     .in('payment_method', ['paypal', 'sisp'])
     .lt('hold_expires_at', agora.toISOString())
-    .select('id, operator_id, customer_name, units(name), operators(language)');
+    .select('id, operator_id, unit_id, customer_name, units(name), operators(language)');
   if (error) throw error;
 
   const expiradas = data || [];
+  new Set(expiradas.map((r) => r.unit_id)).forEach((unitId) => avisarGyg(unitId));
   for (const r of expiradas) {
     const { error: errNotif } = await criarAviso(supabase, {
       operador: { id: r.operator_id, language: r.operators?.language },
@@ -212,7 +214,9 @@ async function decidirPagamento(supabase, reservationId, agora, podeRepetir) {
       if (errRepor.code === '23P01' || erroDeLugar(errRepor)) return { ok: false, code: 'HOLD_EXPIRED' };
       throw errRepor;
     }
-    return reposta ? { ok: true } : { ok: false, code: 'HOLD_EXPIRED' };
+    if (!reposta) return { ok: false, code: 'HOLD_EXPIRED' };
+    avisarGyg(reserva.unit_id);
+    return { ok: true };
   }
 
   return { ok: false, code: 'HOLD_EXPIRED' };
@@ -236,7 +240,8 @@ async function registarPagoSemLugar(supabase, reservationId, { metodo, valor, ca
       .select(colunas)
       .maybeSingle();
     if (error) throw error;
-    if (!reserva) {
+    if (reserva) avisarGyg(reserva.unit_id); // ficou cancelada
+    else {
       ({ data: reserva, error } = await supabase
         .from('reservations').select(colunas).eq('id', reservationId).maybeSingle());
       if (error) throw error;

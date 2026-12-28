@@ -1,6 +1,7 @@
 /* Reservas feitas no painel e pelo vendedor de praia, e edicao de reservas: saidas, recolha e preco
    do servidor. Os helpers sao os reais; a base de dados e uma lista em memoria que aplica os filtros
    das consultas e as regras do gatilho verificar_lugares_reserva (migracao 085). */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../messaging/outbox', () => ({ cancelarPorReserva: jest.fn() }));
 jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(() => Promise.resolve({ id: 'cli1' })), actualizarStatsCheckout: jest.fn() }));
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn(() => Promise.resolve()) }));

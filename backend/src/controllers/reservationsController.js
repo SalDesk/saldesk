@@ -14,6 +14,7 @@ const { verificarViatura } = require('../helpers/viaturaReserva');
 const { cancelarAtribuicoesDaReserva } = require('../helpers/atribuicoesReserva');
 const { cancelarPrePedidosDaReserva, entregarPrePedidosDaReserva } = require('../helpers/prePedidosReserva');
 const { criarAviso } = require('../helpers/textosAvisos');
+const { avisarGyg } = require('../services/gygAviso');
 
 const STATUS_NOTIFICACAO = {
   confirmed:   (opName) => `A sua reserva com ${opName} foi confirmada.`,
@@ -94,9 +95,10 @@ async function listar(req, res, next) {
 }
 
 /* Apaga uma reserva acabada de gravar que nao pode ficar (perdeu o lugar, ou falhou a verificacao) */
-async function desfazerReserva(operatorId, id) {
+async function desfazerReserva(operatorId, { id, unit_id: unitId }) {
   const { error } = await supabaseAdmin.from('reservations').delete().eq('id', id).eq('operator_id', operatorId);
   if (error) throw error;
+  avisarGyg(unitId);
 }
 
 async function criar(req, res, next) {
@@ -332,6 +334,7 @@ async function criar(req, res, next) {
       }
       throw error;
     }
+    avisarGyg(unit_id);
 
     /* Actividade sem saida (lugares partilhados, sem restricao na BD): duas reservas ao mesmo tempo
        podem passar a verificacao. Ja gravada, esta confirma que ficou com o lugar; senao e desfeita
@@ -341,12 +344,12 @@ async function criar(req, res, next) {
       try {
         perdeu = await perdeuOLugar(supabaseAdmin, data, { slotTime: activitySlotTime, capacidade: capacidadeLugar });
       } catch (errVerificar) {
-        await desfazerReserva(getOperatorId(req), data.id)
+        await desfazerReserva(getOperatorId(req), data)
           .catch((e) => console.error('[Reserva] Falha ao desfazer a reserva', data.id, e.message));
         throw errVerificar;
       }
       if (perdeu) {
-        await desfazerReserva(getOperatorId(req), data.id);
+        await desfazerReserva(getOperatorId(req), data);
         return res.status(409).json({ error: activitySlotTime ? 'Sem vagas neste horário' : 'Unidade indisponível nas datas seleccionadas', code: 'UNAVAILABLE' });
       }
     }
@@ -719,7 +722,7 @@ async function planearEdicao(operatorId, id, body) {
       }
     }
   }
-  return { updates, preco, saida };
+  return { updates, preco, saida, unidades: [...new Set([actual.unit_id, novaUnidade])] };
 }
 
 /* A comissao do vendedor e uma percentagem do preco: se o preco da reserva muda, a comissao ainda
@@ -825,6 +828,8 @@ async function actualizar(req, res, next) {
     if (!data) {
       return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
     }
+    // So quando mudaram lugares: o servico antigo e o novo
+    (plano.unidades || []).forEach((id) => avisarGyg(id));
 
     if (plano.preco?.recalculado && plano.preco.novo !== plano.preco.anterior) {
       await acertarComissoes(getOperatorId(req), req.params.id, plano.preco.novo)
@@ -916,7 +921,7 @@ async function mudarStatus(req, res, next) {
 
     const { data: reserva } = await supabaseAdmin
       .from('reservations')
-      .select('status, customer_id, total_price, source, check_in')
+      .select('unit_id, status, customer_id, total_price, source, check_in')
       .eq('id', req.params.id)
       .eq('operator_id', getOperatorId(req))
       .single();
@@ -965,6 +970,8 @@ async function mudarStatus(req, res, next) {
         .select(campos)
         .single();
 
+    // Pela rpc a reserva ja caiu, mesmo que a releitura falhe
+    if (jaCanceladaPelaRpc || !error) avisarGyg(reserva.unit_id);
     if (error) throw error;
 
     // Actualizar stats do cliente após checkout
@@ -1029,7 +1036,7 @@ async function eliminar(req, res, next) {
 
     const { data: apagada, error: errLer } = await supabaseAdmin
       .from('reservations')
-      .select('status, customer_id, total_price')
+      .select('unit_id, status, customer_id, total_price')
       .eq('id', req.params.id)
       .eq('operator_id', getOperatorId(req))
       .single();
@@ -1043,6 +1050,7 @@ async function eliminar(req, res, next) {
       .eq('operator_id', getOperatorId(req));
 
     if (error) throw error;
+    avisarGyg(apagada.unit_id);
 
     /* Reserva terminada contou uma visita e o gasto no checkout: desconta-se (nunca abaixo de 0).
        Os pontos de fidelidade ficam como estao (podem ja ter sido usados). */

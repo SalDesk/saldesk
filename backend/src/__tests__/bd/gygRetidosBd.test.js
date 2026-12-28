@@ -16,6 +16,7 @@ const descrever = temBd ? describe : describe.skip;
 
 /* falharRetido: a actualizacao do retido para 'booked' falha, como numa quebra de ligacao */
 const mockLigacao = { db: null, falharRetido: false };
+jest.mock('../../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../../config/supabase', () => ({
   supabaseAdmin: {
     from: (t) => {

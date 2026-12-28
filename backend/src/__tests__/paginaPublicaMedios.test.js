@@ -6,6 +6,7 @@
    - email ao operador com o total cobrado (depois do desconto);
    - formulario de contacto valida e deixa o operador responder ao visitante;
    - codigo de desconto vale ate ao fim do ultimo dia. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   ...jest.requireActual('../helpers/bookingHelpers'),
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),

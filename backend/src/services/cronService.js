@@ -7,6 +7,7 @@ const { enviarEmail } = require('../helpers/emailHelper');
 const { enfileirarAutomacao } = require('../messaging/service');
 const { nomeDoGuia } = require('../messaging/context');
 const { expirarReservasNaoPagas } = require('../helpers/lugarRetido');
+const { avisarGyg } = require('./gygAviso');
 
 // Variáveis das mensagens (modelos prontos e formulário manual): ver helpers/automationTemplate.js
 const { renderTemplate, pontoDeEncontro } = require('../helpers/automationTemplate');
@@ -299,8 +300,9 @@ async function expirarRetidosGyg() {
       .update({ status: 'expired', updated_at: agora })
       .eq('status', 'held')
       .lt('expires_at', agora)
-      .select('id');
+      .select('id, unit_id');
     if (error) throw error;
+    new Set((data || []).map((h) => h.unit_id)).forEach((unitId) => avisarGyg(unitId));
     const n = (data || []).length;
     if (n) console.log(`[Cron] ${n} retido(s) da GetYourGuide expirado(s).`);
     return n;
