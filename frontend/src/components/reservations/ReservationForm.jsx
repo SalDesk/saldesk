@@ -8,7 +8,7 @@ import useUiStore from '../../store/uiStore';
 import LocalRecolha from './LocalRecolha';
 import useLocaisRecolha, { erroDeRecolha } from '../../hooks/useLocaisRecolha';
 import PartnerServicesSection from '../partners/PartnerServicesSection';
-import { eurosDecimais } from '../../pages/reservations/shared';
+import { eurosDecimais, textoRecolha } from '../../pages/reservations/shared';
 import { quoteReservation } from '../../services/reservationsService';
 import { mensagemErro } from '../../utils/mensagemErro';
 import { descontoPorDuracao } from '../../utils/precosUnidade';
@@ -267,7 +267,7 @@ export default function ReservationForm({ reservation, initial, units, operatorT
       {reservation?.pickup_name && (
         <div className="text-sm font-body text-n-700 space-y-1">
           <p className="text-[13px] font-semibold">{t('pickupPlace.label')}</p>
-          <p>{[reservation.pickup_name, reservation.pickup_time?.slice(0, 5)].filter(Boolean).join(' · ')}</p>
+          <p>{textoRecolha(reservation)}</p>
           {orcamento?.preco?.pickup_removido && (
             <p role="alert" className="text-xs px-3 py-2 rounded-[14px] bg-[var(--warning-light)] text-[var(--warning)]">{t('pickupPlace.removed')}</p>
           )}

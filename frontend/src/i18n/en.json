@@ -664,7 +664,7 @@
       "empty": "No participants found.",
       "prompt": "Select a tour and/or a date to see the manifest.",
       "name": "Name",
-      "hotelRoom": "Hotel / Room",
+      "pickupHotel": "Pickup point / Hotel",
       "emergency": "Emergency contact",
       "specialReqs": "Special reqs."
     },
@@ -1537,6 +1537,7 @@
   },
   "pickupPlace": {
     "label": "Pickup point",
+    "price": "Pickup price",
     "none": "No pickup",
     "perPerson": "per person",
     "perVehicle": "per vehicle",

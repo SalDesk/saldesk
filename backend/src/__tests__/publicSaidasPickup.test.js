@@ -250,6 +250,13 @@ describe('reserva com saida e pickup', () => {
     expect(reservas()[0].departure_id).toBe(mockBd.tabelas.departures[0].id);
   });
 
+  it('os emails ao cliente e ao operador levam o local e a hora de recolha', async () => {
+    await reservar({ pickup_point_id: 'A' });
+    const textos = enviarEmail.mock.calls.map(([m]) => [m.to, m.text]);
+    expect(textos.map(([para]) => para)).toEqual(['ana@exemplo.cv', 'op@exemplo.cv']);
+    for (const [, texto] of textos) expect(texto).toContain('- Local de recolha: Hotel A\n- Hora de recolha: 08:30\n');
+  });
+
   it('reserva privada paga uma viatura', async () => {
     mockBd.tabelas.units = [unidade({ price_private: 100 })];
     await reservar({ adults: 6, booking_mode: 'private', pickup_point_id: 'A' });

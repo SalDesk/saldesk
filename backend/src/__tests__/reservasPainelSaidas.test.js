@@ -200,6 +200,29 @@ describe('criar: preco', () => {
   });
 });
 
+describe('criar: recolha nos emails', () => {
+  const notes_guest = JSON.stringify({ hotel: 'Hotel Morabeza', room: '12' });
+  const HOTEL = 'Hotel Morabeza — Quarto/Apto 12';
+
+  it('os dois emails levam o local e a hora gravados; o do operador leva tambem o hotel', async () => {
+    await reservar({ pickup_point_id: 'A', notes_guest }, VENDEDOR);
+    const gravada = { pickupName: 'Hotel A', pickupTime: '08:30' };
+    expect(bd().reservations[0]).toMatchObject({ pickup_name: 'Hotel A', pickup_time: '08:30' });
+    expect(confirmacaoClienteEmail).toHaveBeenCalledWith(expect.objectContaining(gravada));
+    expect(notificacaoOperadorEmail).toHaveBeenCalledWith(expect.objectContaining({ ...gravada, hotel: HOTEL }));
+  });
+
+  it('sem local escolhido, o cliente recebe o hotel e o email do operador fica como estava', async () => {
+    await reservar({ notes_guest }, VENDEDOR);
+    const [cliente] = confirmacaoClienteEmail.mock.calls[0];
+    expect(cliente.pickupLocation).toBe(HOTEL);
+    expect(cliente.pickupName).toBeFalsy();
+    const [operador] = notificacaoOperadorEmail.mock.calls[0];
+    expect(operador.pickupName).toBeFalsy();
+    expect(operador.hotel).toBeFalsy();
+  });
+});
+
 describe('criar: o vendedor nao fica com um preco errado', () => {
   const MAIOR = { time_slots: [{ time: '09:00', capacity: 20 }], price_tiers: [{ pax_min: 1, pax_max: 4, price: 150 }] };
 

@@ -135,16 +135,23 @@ function wrapEmail({ title, introHtml, bodyHtml, ctaUrl, ctaLabel }) {
 </html>`;
 }
 
+// '08:30:00' -> '08:30'
+function horaCurta(hora) {
+  return hora ? String(hora).slice(0, 5) : null;
+}
+
 /* ── a) Confirmacao ao cliente ── */
 
 /* Janela de recolha por omissao para actividades com recolha no
    alojamento (buggy/passeios) -- pedido explicito do utilizador, nao
    inventado: e o horario real que estes operadores usam na pratica.
-   So aparece quando ha um local de recolha real (pickupLocation),
-   nunca e mostrada sozinha. */
+   So aparece com o hotel do cliente (pickupLocation), nunca sozinha nem
+   ao lado de um local de recolha escolhido (pickupName). */
 const DEFAULT_PICKUP_WINDOW_PT = '09:00 — 09:30';
 const DEFAULT_PICKUP_WINDOW_EN = '9:00 AM — 9:30 AM';
 
+/* pickupName e pickupTime: local de recolha escolhido e a hora gravada (pode nao haver).
+   pickupLocation: hotel do cliente; so conta quando nao ha local escolhido. */
 function confirmacaoClienteEmail({
   idioma = 'pt',
   customerName,
@@ -156,8 +163,9 @@ function confirmacaoClienteEmail({
   currency = 'EUR',
   operator,
   status = 'pending',
-  pickupLocation,
+  pickupName,
   pickupTime,
+  pickupLocation,
 }) {
   const en = idioma === 'en';
   const confirmed = status === 'confirmed';
@@ -181,15 +189,19 @@ function confirmacaoClienteEmail({
     : `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${customerNameHtml}, recebemos o seu pedido de reserva com <strong>${operatorNameHtml}</strong>. Aqui fica o resumo. A nossa equipa vai confirmar a disponibilidade em breve.</p>`;
   const intro = confirmed ? introConfirmed : introPending;
 
-  const resolvedPickupTime = pickupLocation
-    ? (pickupTime || (en ? DEFAULT_PICKUP_WINDOW_EN : DEFAULT_PICKUP_WINDOW_PT))
-    : null;
+  const localRecolha = pickupName || pickupLocation;
+  let horaRecolha = null;
+  if (pickupName) horaRecolha = horaCurta(pickupTime);
+  else if (pickupLocation) horaRecolha = en ? DEFAULT_PICKUP_WINDOW_EN : DEFAULT_PICKUP_WINDOW_PT;
+  const ondeRecolha = en
+    ? `at the location${horaRecolha ? ' and time' : ''} above`
+    : `no local${horaRecolha ? ' e hora' : ''} acima`;
 
   const details = detailsTable([
     detailRow(en ? 'Service'         : 'Serviço',         tourName),
     detailRow(en ? 'Date'            : 'Data',            dateLabel),
-    detailRow(en ? 'Pick-up location': 'Local de recolha', pickupLocation),
-    detailRow(en ? 'Pick-up time'    : 'Hora de recolha',  resolvedPickupTime),
+    detailRow(en ? 'Pick-up location': 'Local de recolha', localRecolha),
+    detailRow(en ? 'Pick-up time'    : 'Hora de recolha',  horaRecolha),
     detailRow(en ? 'Guests'          : 'Pessoas',          guests),
     detailRow(en ? 'Total'           : 'Total',            formatMoney(total, currency)),
   ].join(''));
@@ -200,8 +212,8 @@ function confirmacaoClienteEmail({
   const contact = contactBits.length ? ` (${contactBits.join(' · ')})` : '';
 
   const nextStepsConfirmed = en
-    ? paragraph(`<strong>Good to know:</strong> ${pickupLocation ? 'our team will pick you up at the location and time above. For' : 'for'} any questions, contact ${operatorNameHtml}${contact}.`)
-    : paragraph(`<strong>A saber:</strong> ${pickupLocation ? 'a nossa equipa vai recolhê-lo(a) no local e hora acima. Para' : 'para'} qualquer questão, contacte ${operatorNameHtml}${contact}.`);
+    ? paragraph(`<strong>Good to know:</strong> ${localRecolha ? `our team will pick you up ${ondeRecolha}. For` : 'for'} any questions, contact ${operatorNameHtml}${contact}.`)
+    : paragraph(`<strong>A saber:</strong> ${localRecolha ? `a nossa equipa vai recolhê-lo(a) ${ondeRecolha}. Para` : 'para'} qualquer questão, contacte ${operatorNameHtml}${contact}.`);
   const nextStepsPending = en
     ? paragraph(`<strong>Next steps:</strong> our team will review your request and confirm by email. For any questions, contact ${operatorNameHtml}${contact}.`)
     : paragraph(`<strong>Próximos passos:</strong> a nossa equipa vai analisar o seu pedido e confirmar por email. Para qualquer questão, contacte ${operatorNameHtml}${contact}.`);
@@ -220,10 +232,10 @@ function confirmacaoClienteEmail({
     : (confirmed ? `A sua reserva com ${operatorName} está confirmada. Resumo:` : `Recebemos o seu pedido de reserva com ${operatorName}. Resumo:`);
   const closingLine = en
     ? (confirmed
-        ? `${pickupLocation ? 'Our team will pick you up at the location and time above. ' : ''}Questions? Contact ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`
+        ? `${localRecolha ? `Our team will pick you up ${ondeRecolha}. ` : ''}Questions? Contact ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`
         : `Our team will confirm availability shortly. Questions? Contact ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`)
     : (confirmed
-        ? `${pickupLocation ? 'A nossa equipa vai recolhê-lo(a) no local e hora acima. ' : ''}Dúvidas? Contacte ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`
+        ? `${localRecolha ? `A nossa equipa vai recolhê-lo(a) ${ondeRecolha}. ` : ''}Dúvidas? Contacte ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`
         : `A nossa equipa vai confirmar a disponibilidade em breve. Dúvidas? Contacte ${operatorName}${operator?.email ? ` (${operator.email})` : ''}.`);
 
   const textLines = en
@@ -233,7 +245,8 @@ function confirmacaoClienteEmail({
         summaryLine,
         `- Service: ${tourName}`,
         `- Date: ${dateLabel}`,
-        ...(pickupLocation ? [`- Pick-up location: ${pickupLocation}`, `- Pick-up time: ${resolvedPickupTime}`] : []),
+        ...(localRecolha ? [`- Pick-up location: ${localRecolha}`] : []),
+        ...(horaRecolha ? [`- Pick-up time: ${horaRecolha}`] : []),
         `- Guests: ${guests}`,
         `- Total: ${formatMoney(total, currency)}`,
         '',
@@ -245,7 +258,8 @@ function confirmacaoClienteEmail({
         summaryLine,
         `- Serviço: ${tourName}`,
         `- Data: ${dateLabel}`,
-        ...(pickupLocation ? [`- Local de recolha: ${pickupLocation}`, `- Hora de recolha: ${resolvedPickupTime}`] : []),
+        ...(localRecolha ? [`- Local de recolha: ${localRecolha}`] : []),
+        ...(horaRecolha ? [`- Hora de recolha: ${horaRecolha}`] : []),
         `- Pessoas: ${guests}`,
         `- Total: ${formatMoney(total, currency)}`,
         '',
@@ -269,6 +283,9 @@ function notificacaoOperadorEmail({
   notes,
   sellerName,
   confirmada = false,
+  pickupName,
+  pickupTime,
+  hotel,
 }) {
   /* Confirmacao automatica: a reserva paga no local ja chega confirmada, o operador nao a tem de aceitar */
   const avisoConfirmada = 'Esta reserva ficou confirmada automaticamente (pagamento no local). Não precisa de a aceitar.';
@@ -284,9 +301,14 @@ function notificacaoOperadorEmail({
   const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">${introText}</p>`
     + (confirmada ? `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:#15803d;font-weight:600;">${avisoConfirmada}</p>` : '');
 
+  const horaRecolha = pickupName ? horaCurta(pickupTime) : null;
+
   const reservaDetails = detailsTable([
     detailRow('Serviço',  tourName),
     detailRow('Data',     dateLabel),
+    detailRow('Local de recolha', pickupName),
+    detailRow('Hora de recolha',  horaRecolha),
+    detailRow('Hotel',    hotel),
     detailRow('Pessoas',  guests),
     detailRow('Total',    formatMoney(total, currency)),
   ].join(''));
@@ -323,6 +345,9 @@ function notificacaoOperadorEmail({
     'Detalhes da reserva:',
     `- Serviço: ${tourName}`,
     `- Data: ${dateLabel}`,
+    ...(pickupName ? [`- Local de recolha: ${pickupName}`] : []),
+    ...(horaRecolha ? [`- Hora de recolha: ${horaRecolha}`] : []),
+    ...(hotel ? [`- Hotel: ${hotel}`] : []),
     `- Pessoas: ${guests}`,
     `- Total: ${formatMoney(total, currency)}`,
     '',

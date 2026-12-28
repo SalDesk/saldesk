@@ -390,13 +390,15 @@ async function criar(req, res, next) {
       if (notifErr) console.error('[Notificacao] Erro ao criar notificacao:', notifErr.message);
     });
 
-    /* Local/hora de recolha -- so faz sentido para actividades (passeios com
+    /* Hotel do cliente -- so faz sentido para actividades (passeios com
        recolha no alojamento), e so quando o hotel foi mesmo recolhido (ex.
        BeachSale, que pergunta hotel/quarto ao cliente) -- nunca inventado
-       para outros tipos de operador ou quando o campo nao foi preenchido. */
+       para outros tipos de operador ou quando o campo nao foi preenchido.
+       Com um local de recolha escolhido, o cliente recebe esse local e o
+       hotel vai so no email do operador. */
     let guestMeta = {};
     try { guestMeta = JSON.parse(notes_guest || '{}'); } catch { /* texto livre antigo, ignora */ }
-    const pickupLocation = (isActivity && guestMeta.hotel)
+    const hotel = (isActivity && guestMeta.hotel)
       ? `${guestMeta.hotel}${guestMeta.room ? ` — Quarto/Apto ${guestMeta.room}` : ''}`
       : undefined;
 
@@ -412,7 +414,9 @@ async function criar(req, res, next) {
       currency,
       operator: operatorData,
       status: data.status,
-      pickupLocation,
+      pickupName: data.pickup_name,
+      pickupTime: data.pickup_time,
+      pickupLocation: hotel,
     });
     enviarEmail({
       to: customer_email,
@@ -440,6 +444,9 @@ async function criar(req, res, next) {
         },
         notes: finalNotes,
         sellerName,
+        pickupName: data.pickup_name,
+        pickupTime: data.pickup_time,
+        hotel: data.pickup_name ? hotel : undefined,
       });
       enviarEmail({
         to: operatorData.email,
@@ -865,7 +872,7 @@ async function enviarVoucher(req, res, next) {
     }
     const { data: reserva, error } = await supabaseAdmin
       .from('reservations')
-      .select('id, status, customer_name, customer_email, check_in, check_out, guests, total_price, start_time, units(name)')
+      .select('id, status, customer_name, customer_email, check_in, check_out, guests, total_price, start_time, pickup_name, pickup_time, units(name)')
       .eq('id', req.params.id)
       .eq('operator_id', getOperatorId(req))
       .single();
@@ -894,6 +901,8 @@ async function enviarVoucher(req, res, next) {
       currency: operatorData?.currency || 'EUR',
       operator: operatorData,
       status: reserva.status,
+      pickupName: reserva.pickup_name,
+      pickupTime: reserva.pickup_time,
     });
     try {
       await enviarEmail({ to: reserva.customer_email, subject: email.subject, html: email.html, text: email.text });

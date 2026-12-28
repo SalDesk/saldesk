@@ -664,7 +664,7 @@
       "empty": "Nenhum participante encontrado.",
       "prompt": "Seleccione um tour e/ou uma data para ver o manifesto.",
       "name": "Nome",
-      "hotelRoom": "Hotel / Quarto",
+      "pickupHotel": "Local de recolha / Hotel",
       "emergency": "Contacto emergência",
       "specialReqs": "Req. especiais"
     },
@@ -1537,6 +1537,7 @@
   },
   "pickupPlace": {
     "label": "Local de recolha",
+    "price": "Preço da recolha",
     "none": "Sem recolha",
     "perPerson": "por pessoa",
     "perVehicle": "por viatura",

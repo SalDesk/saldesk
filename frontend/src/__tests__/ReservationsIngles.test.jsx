@@ -452,7 +452,7 @@ describe('ManifestoModal (o que se imprime segue a lingua do painel)', () => {
     abrir();
     expect(screen.getByRole('heading', { name: 'Participant Manifest' })).toBeInTheDocument();
     const cabecalhos = within(screen.getByRole('table')).getAllByRole('columnheader').map((th) => th.textContent);
-    expect(cabecalhos).toEqual(['#', 'Name', 'Phone', 'Hotel / Room', 'Emergency contact', 'Special reqs.', 'Guests', 'Status', 'Total']);
+    expect(cabecalhos).toEqual(['#', 'Name', 'Phone', 'Pickup point / Hotel', 'Emergency contact', 'Special reqs.', 'Guests', 'Status', 'Total']);
     expect(screen.getByText('All tours · 24/11/2026')).toBeInTheDocument();
     expect(screen.getByText('2 bookings · 3 participants')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export PDF' })).toBeInTheDocument();

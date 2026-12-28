@@ -915,6 +915,32 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       expect(screen.queryByText('Notas da equipa')).not.toBeInTheDocument();
     });
 
+    /* Valor por baixo de um rotulo do detalhe */
+    const valorDe = (rotulo) => screen.getByText(rotulo).nextElementSibling;
+
+    it('com recolha mostra o local, a hora e o preco da recolha', async () => {
+      getReservation.mockResolvedValue({ ...COMPLETA, pickup_name: 'Hotel A', pickup_time: '08:30:00', pickup_price: 5, pickup_total: 10 });
+      renderDetalhe();
+      await screen.findByText('Maria Silva');
+      expect(valorDe('Local de recolha')).toHaveTextContent(/^Hotel A · 08:30$/);
+      expect(valorDe('Preço da recolha')).toHaveTextContent(/^€10.00$/);
+    });
+
+    it('recolha gratuita e sem hora: so o nome do local', async () => {
+      getReservation.mockResolvedValue({ ...COMPLETA, pickup_name: 'Hotel A', pickup_time: null, pickup_price: 0, pickup_total: 0 });
+      renderDetalhe();
+      await screen.findByText('Maria Silva');
+      expect(valorDe('Local de recolha')).toHaveTextContent(/^Hotel A$/);
+      expect(screen.queryByText('Preço da recolha')).not.toBeInTheDocument();
+    });
+
+    it('sem recolha nao ha nenhuma linha dela', async () => {
+      getReservation.mockResolvedValue({ ...COMPLETA, pickup_name: null, pickup_time: null, pickup_total: null });
+      renderDetalhe();
+      await screen.findByText('Maria Silva');
+      expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument();
+    });
+
     it('pede a reserva pelo id e mostra todos os campos', async () => {
       getReservation.mockResolvedValue(COMPLETA);
       renderDetalhe();

@@ -5,7 +5,7 @@ import Button from '../../components/ui/Button';
 import Input, { Select } from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
 import { useT } from '../../i18n';
-import { formatDate, eurosInteiros } from './shared';
+import { formatDate, eurosInteiros, textoRecolha } from './shared';
 
 /* tourIdInicial e dataInicial (opcionais) abrem o manifesto ja filtrado, por exemplo para uma saida do dia */
 export default function ManifestoModal({ open, onClose, reservations, units, tourIdInicial = '', dataInicial = '' }) {
@@ -69,7 +69,7 @@ export default function ManifestoModal({ open, onClose, reservations, units, tou
                       <th className="text-left px-3 py-2.5 text-xs font-body font-bold uppercase tracking-wide text-n-500">#</th>
                       <th className="text-left px-3 py-2.5 text-xs font-body font-bold uppercase tracking-wide text-n-500">{t('reservations.manifest.name')}</th>
                       <th className="text-left px-3 py-2.5 text-xs font-body font-bold uppercase tracking-wide text-n-500">{t('customers.phone')}</th>
-                      <th className="text-left px-3 py-2.5 text-xs font-body font-bold uppercase tracking-wide text-n-500">{t('reservations.manifest.hotelRoom')}</th>
+                      <th className="text-left px-3 py-2.5 text-xs font-body font-bold uppercase tracking-wide text-n-500">{t('reservations.manifest.pickupHotel')}</th>
                       <th className="text-left px-3 py-2.5 text-xs font-body font-bold uppercase tracking-wide text-n-500">{t('reservations.manifest.emergency')}</th>
                       <th className="text-left px-3 py-2.5 text-xs font-body font-bold uppercase tracking-wide text-n-500">{t('reservations.manifest.specialReqs')}</th>
                       <th className="text-center px-3 py-2.5 text-xs font-body font-bold uppercase tracking-wide text-n-500">{t('reservations.pax')}</th>
@@ -81,6 +81,8 @@ export default function ManifestoModal({ open, onClose, reservations, units, tou
                     {participants.map((r, i) => {
                       let extra = {};
                       try { extra = JSON.parse(r.notes_guest || '{}'); } catch {}
+                      const recolha = textoRecolha(r);
+                      const hotel = extra.hotel ? `${extra.hotel}${extra.room ? ` — ${extra.room}` : ''}` : '';
                       return (
                         <tr key={r.id} className="hover:bg-mare-head">
                           <td className="px-3 py-2.5 text-xs font-mono tabular-nums text-n-500">{i + 1}</td>
@@ -90,7 +92,12 @@ export default function ManifestoModal({ open, onClose, reservations, units, tou
                           </td>
                           <td className="px-3 py-2.5 text-xs font-body text-n-600">{r.customer_phone || extra.phone || '—'}</td>
                           <td className="px-3 py-2.5 text-xs font-body text-n-600">
-                            {extra.hotel ? `${extra.hotel}${extra.room ? ` — ${extra.room}` : ''}` : '—'}
+                            {recolha ? (
+                              <>
+                                <p>{recolha}</p>
+                                {hotel && <p className="text-[11px] text-n-500">{hotel}</p>}
+                              </>
+                            ) : (hotel || '—')}
                           </td>
                           <td className="px-3 py-2.5 text-xs font-body text-n-600">{extra.emergency_contact || '—'}</td>
                           <td className="px-3 py-2.5 text-xs font-body text-n-600 max-w-[120px] truncate">{extra.special_requirements || r.notes_guest || '—'}</td>

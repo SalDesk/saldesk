@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Mail, Phone, Globe, Car, StickyNote, Clock } from 'lucide-react';
+import { Mail, Phone, Globe, Car, MapPin, StickyNote, Clock } from 'lucide-react';
 import { getReservation } from '../../services/reservationsService';
 import PartnerServicesSection from '../partners/PartnerServicesSection';
 import { useT } from '../../i18n';
@@ -12,7 +12,7 @@ import { rotuloEstadoReserva } from '../../utils/estadoReserva';
 import { mensagemErro } from '../../utils/mensagemErro';
 import { localeDe, useLingua } from '../../utils/formatoLingua';
 import { rotuloEstadoPagamento } from '../../pages/financial/shared';
-import { formatDate, eurosDecimais, rotuloOrigem, rotuloMetodoReserva } from '../../pages/reservations/shared';
+import { formatDate, eurosDecimais, rotuloOrigem, rotuloMetodoReserva, textoRecolha } from '../../pages/reservations/shared';
 
 /* notes_internal: vendedor da praia, reembolsos... e a lista de entrega/recolha do rent-a-car
    em JSON (essa tem o seu proprio ecra, nao se mostra aqui) */
@@ -136,6 +136,15 @@ export default function ReservationDetailModal({ reservationId, open, onClose })
 
           {/* Pagamento recebido em dinheiro ou transferencia (some quando a reserva fica paga) */}
           <RegistarPagamento key={reservation.id} reserva={reservation} onRegistado={recarregar} />
+
+          {reservation.pickup_name && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-n-100">
+              <Row icon={MapPin} label={t('pickupPlace.label')} value={textoRecolha(reservation)} />
+              {Number(reservation.pickup_total) > 0 && (
+                <Row label={t('pickupPlace.price')} value={eurosDecimais(reservation.pickup_total, lang)} />
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-n-100">
             <Row label={t('reservations.customer')} value={reservation.customer_name} />

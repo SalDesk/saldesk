@@ -104,6 +104,11 @@ export function FuelSelector({ value, onChange }) {
   return <FilterChips options={opcoes} value={value} onChange={onChange} />;
 }
 
+/* Local de recolha gravado na reserva e a hora, se houver: "Hotel A · 08:30" ('' sem recolha) */
+export function textoRecolha(r) {
+  return r?.pickup_name ? [r.pickup_name, r.pickup_time?.slice(0, 5)].filter(Boolean).join(' · ') : '';
+}
+
 export function parseRestaurantMeta(r) {
   try { return JSON.parse(r?.notes_guest || '{}'); } catch { return {}; }
 }
