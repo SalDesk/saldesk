@@ -20,6 +20,12 @@ export async function updateUnit(id, dados) {
   return data.data;
 }
 
+/* Como updateUnit, mas com os avisos sobre as saidas: { unit, warnings } */
+export async function updateUnitComAvisos(id, dados) {
+  const { data } = await api.put(`/units/${id}`, dados);
+  return { unit: data.data, warnings: data.warnings || [] };
+}
+
 export async function deleteUnit(id) {
   await api.delete(`/units/${id}`);
 }

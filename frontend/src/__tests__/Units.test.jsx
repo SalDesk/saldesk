@@ -10,14 +10,19 @@ import { getQrCode } from '../services/marketingService';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
 /* Sem rede: todos os servicos usados pela pagina sao simulados */
-vi.mock('../services/unitsService', () => ({
-  listUnits: vi.fn(),
-  createUnit: vi.fn(),
-  updateUnit: vi.fn(),
-  deleteUnit: vi.fn(),
-  toggleUnitStatus: vi.fn(),
-  updateConectStatus: vi.fn(),
-}));
+vi.mock('../services/unitsService', () => {
+  const updateUnit = vi.fn();
+  return {
+    listUnits: vi.fn(),
+    createUnit: vi.fn(),
+    updateUnit,
+    /* a pagina grava por aqui: a mesma chamada, sem avisos */
+    updateUnitComAvisos: async (...args) => ({ unit: await updateUnit(...args), warnings: [] }),
+    deleteUnit: vi.fn(),
+    toggleUnitStatus: vi.fn(),
+    updateConectStatus: vi.fn(),
+  };
+});
 vi.mock('../services/marketingService', () => ({
   getQrCode: vi.fn(),
 }));

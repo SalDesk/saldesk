@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Plus, QrCode, Link as LinkIcon, Copy, CheckCircle, Sparkles } from 'lucide-react';
-import { listUnits, createUnit, updateUnit, deleteUnit, toggleUnitStatus, updateConectStatus } from '../services/unitsService';
+import { listUnits, createUnit, updateUnitComAvisos, deleteUnit, toggleUnitStatus, updateConectStatus } from '../services/unitsService';
+import { saveUnitPickups } from '../services/pickupsService';
 import { getQrCode } from '../services/marketingService';
 import useAuthStore from '../store/authStore';
 import { useT } from '../i18n';
@@ -9,6 +10,7 @@ import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import UnitList from '../components/units/UnitList';
 import UnitForm, { parseTourMeta } from '../components/units/UnitForm';
+import AvisosSaidas from '../components/units/AvisosSaidas';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import { mensagemErro } from '../utils/mensagemErro';
 
@@ -79,6 +81,8 @@ export default function Units() {
   const [modal,        setModal]        = useState(null);
   const [formLoading,  setFormLoading]  = useState(false);
   const [formError,    setFormError]    = useState('');
+  /* { unitId, lista, terminado }: avisos da ultima gravacao; terminado: ja nao ha nada por gravar */
+  const [avisos,       setAvisos]       = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError,  setDeleteError]  = useState('');
   const [deleting,     setDeleting]     = useState(false);
@@ -104,18 +108,34 @@ export default function Units() {
 
   useEffect(() => { carregar(); }, []);
 
-  async function handleSave(dados) {
+  /* recolhas: lista de locais de recolha a gravar depois da unidade; undefined quando nao mudou */
+  async function handleSave(dados, recolhas) {
     setFormError('');
+    setAvisos(null);
     setFormLoading(true);
     try {
       if (modal === 'create') {
         const unit = await createUnit(dados);
         setUnits([unit, ...units]);
+        setModal(null);
       } else {
-        const unit = await updateUnit(modal.id, dados);
-        setUnits(units.map((u) => (u.id === unit.id ? unit : u)));
+        const { unit, warnings } = await updateUnitComAvisos(modal.id, dados);
+        setUnits((actuais) => actuais.map((u) => (u.id === unit.id ? unit : u)));
+        /* A janela passa a comparar com o que ficou gravado, para uma segunda tentativa enviar o certo */
+        setModal((aberta) => (aberta?.id === unit.id ? unit : aberta));
+        const comAvisos = (terminado) => setAvisos(warnings.length ? { unitId: unit.id, lista: warnings, terminado } : null);
+        if (recolhas) {
+          try {
+            await saveUnitPickups(unit.id, recolhas);
+          } catch (err) {
+            comAvisos(false);
+            setFormError(t('units.departures.pickupsFailed', { reason: mensagemErro(err, t, t('errors.generic')) }));
+            return;
+          }
+        }
+        comAvisos(true);
+        if (!warnings.length) setModal((aberta) => (aberta?.id === unit.id ? null : aberta));
       }
-      setModal(null);
     } catch (err) {
       setFormError(mensagemErro(err, t, t('errors.generic')));
     } finally {
@@ -181,10 +201,14 @@ export default function Units() {
     (u) => u.status !== 'inactive' && (!u.category_id || u.lat == null || u.lng == null)
   );
 
-  function abrirCriar() {
+  /* alvo: 'create' ou a unidade a editar, sempre sem os erros e avisos da vez anterior */
+  function abrirFicha(alvo) {
     setFormError('');
-    setModal('create');
+    setAvisos(null);
+    setModal(alvo);
   }
+  const abrirCriar = () => abrirFicha('create');
+  const avisosDaFicha = avisos && avisos.unitId === modal?.id ? avisos : null;
 
   const newBtn = t(`units.page.${pagina}.newBtn`);
   const modalTitle = modal === 'create'
@@ -250,7 +274,7 @@ export default function Units() {
         <UnitList
           units={units}
           operatorType={opType}
-          onEdit={(unit) => { setFormError(''); setModal(unit); }}
+          onEdit={abrirFicha}
           onDelete={confirmarEliminar}
           onToggle={handleToggle}
           onSubmitConect={handleSubmitConect}
@@ -269,7 +293,7 @@ export default function Units() {
         size={['activity', 'hotel', 'rentacar'].includes(opType) ? 'lg' : 'sm'}
         footer={null}
       >
-        {modal && (
+        {modal && !avisosDaFicha?.terminado && (
           <UnitForm
             unit={modal !== 'create' ? modal : null}
             operatorType={opType}
@@ -278,6 +302,14 @@ export default function Units() {
             loading={formLoading}
             error={formError}
           />
+        )}
+        {avisosDaFicha && (
+          <div className="mt-4 first:mt-0 space-y-4">
+            <AvisosSaidas avisos={avisosDaFicha.lista} />
+            {avisosDaFicha.terminado && (
+              <Button onClick={() => setModal(null)} className="w-full" autoFocus>{t('common.close')}</Button>
+            )}
+          </div>
         )}
       </Modal>
 

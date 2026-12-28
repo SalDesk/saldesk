@@ -1,0 +1,24 @@
+import api from './api';
+
+/* Locais de recolha do operador, activos e inactivos */
+export async function listPickupPoints() {
+  const { data } = await api.get('/pickup-points');
+  return data.data;
+}
+
+export async function createPickupPoint(dados) {
+  const { data } = await api.post('/pickup-points', dados);
+  return data.data;
+}
+
+/* Locais de recolha de uma actividade, com preco, minutos antes e quota */
+export async function getUnitPickups(unitId) {
+  const { data } = await api.get(`/units/${unitId}/pickups`);
+  return data.data;
+}
+
+/* A lista enviada substitui a que la estava: [] tira todos os locais */
+export async function saveUnitPickups(unitId, lista) {
+  const { data } = await api.put(`/units/${unitId}/pickups`, lista);
+  return data.data;
+}
