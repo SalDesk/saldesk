@@ -11,6 +11,7 @@ import Modal from '../components/ui/Modal';
 import UnitList from '../components/units/UnitList';
 import UnitForm, { parseTourMeta } from '../components/units/UnitForm';
 import AvisosSaidas from '../components/units/AvisosSaidas';
+import SaidasModal from '../components/units/SaidasModal';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import { mensagemErro } from '../utils/mensagemErro';
 
@@ -90,6 +91,7 @@ export default function Units() {
   const [loadError,    setLoadError]    = useState(false);
   const [actionError,  setActionError]  = useState('');
   const [qrTarget,     setQrTarget]     = useState(null);
+  const [saidasDe,     setSaidasDe]     = useState(null);
 
   /* discreto: le outra vez sem tirar a lista do ecra; se falhar fica a que la estava */
   async function carregar({ discreto = false } = {}) {
@@ -292,12 +294,15 @@ export default function Units() {
           onToggle={handleToggle}
           onSubmitConect={handleSubmitConect}
           onViewQr={opType === 'restaurant' ? setQrTarget : undefined}
+          onDepartures={setSaidasDe}
           onCreate={abrirCriar}
           createLabel={newBtn}
         />
       )}
 
       <TableQrModal unit={qrTarget} onClose={() => setQrTarget(null)} />
+
+      {saidasDe && <SaidasModal unit={saidasDe} onClose={() => setSaidasDe(null)} />}
 
       <Modal
         open={!!modal}

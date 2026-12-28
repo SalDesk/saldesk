@@ -14,7 +14,7 @@ import { listPickupPoints, createPickupPoint, getUnitPickups } from '../../../se
    As regras espelham o servidor (helpers/saidasActividade.js e pickupPointsController.js). */
 
 const MAX_MINUTOS = 720;
-const MAX_INTEIRO = 2147483647;
+export const MAX_INTEIRO = 2147483647;
 const LOCAL_VAZIO = { name_pt: '', name_en: '', address: '' };
 
 /* ---------- regras ---------- */
@@ -27,7 +27,7 @@ function horariosServem(horarios) {
 }
 
 /* Numero inteiro entre min e max escrito em texto; senao null */
-function lerInteiro(texto, min, max) {
+export function lerInteiro(texto, min, max) {
   const t = texto.trim();
   return /^\d+$/.test(t) && Number(t) >= min && Number(t) <= max ? Number(t) : null;
 }

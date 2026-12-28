@@ -1,4 +1,4 @@
-import { Building2, Compass, Pencil, Trash2, Power, ImageOff, Clock, MapPin, Users, QrCode, Plus } from 'lucide-react';
+import { Building2, Compass, Pencil, Trash2, Power, ImageOff, Clock, MapPin, Users, QrCode, Plus, CalendarClock } from 'lucide-react';
 import { useT } from '../../i18n';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
@@ -42,7 +42,7 @@ function UnitCard({ isActive, children }) {
   );
 }
 
-function TourCard({ unit, onEdit, onDelete, onToggle, onSubmitConect }) {
+function TourCard({ unit, onEdit, onDelete, onToggle, onSubmitConect, onDepartures }) {
   const t        = useT();
   const lang     = useLingua();
   const isActive = unit.status !== 'inactive';
@@ -157,9 +157,11 @@ function TourCard({ unit, onEdit, onDelete, onToggle, onSubmitConect }) {
           const tierMin = tiers.length ? Math.min(...tiers.map(tier => Number(tier.price) || 0)) : null;
           const startingFrom = tierMin ?? (meta.price_private ? Number(meta.price_private) : null);
           const hasBasePrice = Number(unit.base_price) > 0;
+          const comSaidas = unit.uses_departures === true;
+          /* Com o quarto botao, num cartao estreito os botoes passam para a linha de baixo */
           return (
-            <div className="flex items-end justify-between mt-auto pt-2 border-t border-mare-card">
-              <div>
+            <div className={`flex items-end justify-between mt-auto pt-2 border-t border-mare-card ${comSaidas ? 'flex-wrap gap-y-2' : ''}`}>
+              <div className={comSaidas ? 'grow basis-24' : undefined}>
                 {hasBasePrice ? (
                   <p className="font-mono font-semibold text-base text-ocean-900 tabular-nums">
                     €{dinheiro(unit.base_price, 0, lang)}<span className="text-xs font-body font-normal text-n-500">{t('units.list.perAdult')}</span>
@@ -178,7 +180,10 @@ function TourCard({ unit, onEdit, onDelete, onToggle, onSubmitConect }) {
                   </p>
                 )}
               </div>
-              <div className="flex gap-1">
+              <div className="flex gap-1 ml-auto">
+                {comSaidas && (
+                  <IconBtn icon={CalendarClock} onClick={() => onDepartures(unit)} label={t('units.departures.byDate.button')} hover={EDIT_HOVER} />
+                )}
                 <IconBtn icon={Power} onClick={() => onToggle?.(unit)} label={isActive ? t('units.list.deactivate') : t('units.list.activate')} hover={isActive ? TOGGLE_HOVER_ACTIVE : TOGGLE_HOVER_INACTIVE} />
                 <IconBtn icon={Pencil} onClick={() => onEdit(unit)} label={t('units.list.edit')} hover={EDIT_HOVER} />
                 <IconBtn icon={Trash2} onClick={() => onDelete(unit)} label={t('common.delete')} hover={DELETE_HOVER} />
@@ -193,7 +198,7 @@ function TourCard({ unit, onEdit, onDelete, onToggle, onSubmitConect }) {
 }
 
 /* onCreate e createLabel sao opcionais: com onCreate o vazio traz o botao de criar */
-export default function UnitList({ units, onEdit, onDelete, onToggle, onSubmitConect, onViewQr, operatorType, onCreate, createLabel }) {
+export default function UnitList({ units, onEdit, onDelete, onToggle, onSubmitConect, onViewQr, onDepartures, operatorType, onCreate, createLabel }) {
   const t = useT();
   const lang = useLingua();
   const isTour = operatorType === 'activity';
@@ -226,6 +231,7 @@ export default function UnitList({ units, onEdit, onDelete, onToggle, onSubmitCo
             onDelete={onDelete}
             onToggle={onToggle}
             onSubmitConect={onSubmitConect}
+            onDepartures={onDepartures}
           />
         ))}
       </div>
