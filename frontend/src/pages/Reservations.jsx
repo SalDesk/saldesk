@@ -54,6 +54,7 @@ export default function Reservations() {
   const [modal,           setModal]           = useState(null);
   const [formLoading,     setFormLoading]     = useState(false);
   const [formError,       setFormError]       = useState('');
+  const [formErrorCode,   setFormErrorCode]   = useState('');
   const [manifesto,       setManifesto]       = useState(false);
   const [rescheduleRes,   setRescheduleRes]   = useState(null);
   const [noShowRes,       setNoShowRes]       = useState(null);
@@ -137,6 +138,7 @@ export default function Reservations() {
       setModal(null);
     } catch (err) {
       setFormError(mensagemErro(err, t, t('errors.generic')));
+      setFormErrorCode(err.response?.data?.code || '');
     } finally {
       setFormLoading(false);
     }
@@ -334,6 +336,7 @@ export default function Reservations() {
             onCancel={() => setModal(null)}
             loading={formLoading}
             error={formError}
+            errorCode={formErrorCode}
             onPartnerChanged={carregar}
           />
         )}

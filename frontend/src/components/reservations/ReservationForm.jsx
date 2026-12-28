@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useT } from '../../i18n';
 import Input, { Textarea, Select } from '../ui/Input';
 import Button from '../ui/Button';
 import FleetSelector from '../fleet/FleetSelector';
 import { parseTourMeta } from '../units/UnitForm';
 import useUiStore from '../../store/uiStore';
+import LocalRecolha from './LocalRecolha';
+import useLocaisRecolha, { erroDeRecolha } from '../../hooks/useLocaisRecolha';
 import PartnerServicesSection from '../partners/PartnerServicesSection';
 import { eurosDecimais } from '../../pages/reservations/shared';
 import { quoteReservation } from '../../services/reservationsService';
@@ -23,9 +25,19 @@ function separarHora(notas) {
   return m ? { hora: m[1], resto: (notas || '').slice(m[0].length) } : { hora: '', resto: notas || '' };
 }
 
+function LinhaPreco({ texto, valor }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-xs font-body text-ocean-700">{texto}</span>
+      <span className="font-mono tabular-nums font-medium text-ocean-900">{eurosDecimais(valor)}</span>
+    </div>
+  );
+}
+
 /* `initial`: valores de partida de uma reserva NOVA (ex: unidade e data clicadas no Calendario).
-   `reservation`: reserva existente a editar (activa o modo de edicao). */
-export default function ReservationForm({ reservation, initial, units, operatorType, onSave, onCancel, loading, error, onPartnerChanged }) {
+   `reservation`: reserva existente a editar (activa o modo de edicao).
+   `error` e `errorCode`: texto e codigo da ultima recusa ao gravar. */
+export default function ReservationForm({ reservation, initial, units, operatorType, onSave, onCancel, loading, error, errorCode, onPartnerChanged }) {
   const t = useT();
   const lang = useUiStore((s) => s.lang);
   const langOpcao = lang === 'pt' ? 'pt' : 'en';
@@ -78,6 +90,22 @@ export default function ReservationForm({ reservation, initial, units, operatorT
   const veiculosMin = porVeiculo ? limitarVeiculos(opcaoActual.seats, pessoas) : null;
   const veiculos = porVeiculo ? limitarVeiculos(opcaoActual.seats, pessoas, form.vehicles) : null;
   const opcaoTotal = opcaoActual ? precoEstimado(opcaoActual, { adults: pessoas, children: 0, vehicles: veiculos }) : null;
+  /* Local de recolha, so numa reserva nova de actividade: pede-se com o dia e, havendo horarios, com um
+     deles escolhido (a hora de partida do formulario pode nao ser nenhum) */
+  const horaEscolhida = unitSlots.some((s) => s.time === form.tour_time);
+  const recolha = useLocaisRecolha({
+    unitId: !reservation && operatorType === 'activity' ? form.unit_id : '',
+    pedido: form.check_in && (unitSlots.length === 0 || horaEscolhida)
+      ? { date: form.check_in, time: horaEscolhida ? form.tour_time : undefined, option: opcaoActual?.id, lang: langOpcao }
+      : null,
+    pessoas,
+    viaturas: veiculos,
+  });
+  const campoRecolha = useRef(null);
+  useEffect(() => {
+    if (error && erroDeRecolha(errorCode)) recolha.recarregar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error, errorCode]);
   const temOpcoesNaEdicao = !!reservation && opcoesValidas(selectedUnitMeta).length > 0;
 
   useEffect(() => {
@@ -141,6 +169,7 @@ export default function ReservationForm({ reservation, initial, units, operatorT
 
   function handleSubmit(e) {
     e.preventDefault();
+    if (!recolha.podeGravar) { campoRecolha.current?.focus(); return; }
     // option_id e vehicles do estado so seguem (corrigidos) quando a actividade tem opcoes
     const resto = { ...form };
     delete resto.option_id;
@@ -151,6 +180,7 @@ export default function ReservationForm({ reservation, initial, units, operatorT
     onSave({
       ...resto,
       ...escolhaOpcao,
+      ...(recolha.local ? { pickup_point_id: recolha.local.pickup_point_id } : {}),
       guests:   Number(form.guests),
       fleet_id: fleetId || null,
       start_time: operatorType === 'restaurant' ? form.start_time : (unitSlots.length > 0 ? form.tour_time : null),
@@ -232,6 +262,18 @@ export default function ReservationForm({ reservation, initial, units, operatorT
         </div>
       )}
 
+      <LocalRecolha ref={campoRecolha} recolha={recolha} pessoas={pessoas} />
+
+      {reservation?.pickup_name && (
+        <div className="text-sm font-body text-n-700 space-y-1">
+          <p className="text-[13px] font-semibold">{t('pickupPlace.label')}</p>
+          <p>{[reservation.pickup_name, reservation.pickup_time?.slice(0, 5)].filter(Boolean).join(' · ')}</p>
+          {orcamento?.preco?.pickup_removido && (
+            <p role="alert" className="text-xs px-3 py-2 rounded-[14px] bg-[var(--warning-light)] text-[var(--warning)]">{t('pickupPlace.removed')}</p>
+          )}
+        </div>
+      )}
+
       <FleetSelector
         unitId={form.unit_id}
         date={form.check_in}
@@ -255,13 +297,19 @@ export default function ReservationForm({ reservation, initial, units, operatorT
       )}
 
       {pricePreview && (
-        <div className="bg-ocean-50 border border-ocean-100 rounded-[14px] px-3 py-2 flex items-center justify-between">
-          <span className="text-xs font-body text-ocean-700">
-            {pricePreview.tipo === 'activity'
+        <div className="bg-ocean-50 border border-ocean-100 rounded-[14px] px-3 py-2 space-y-1">
+          <LinhaPreco
+            texto={pricePreview.tipo === 'activity'
               ? `${t('reservations.form.people', { n: form.guests })}${porVeiculo ? ` · ${t('opcoesActividade.vehiclesCount', { n: veiculos })}` : ''}`
               : t('reservations.form.nights', { n: pricePreview.dias })}
-          </span>
-          <span className="font-mono tabular-nums font-medium text-ocean-900">{eurosDecimais(pricePreview.total)}</span>
+            valor={pricePreview.total}
+          />
+          {recolha.local && (
+            <>
+              <LinhaPreco texto={`${t('pickupPlace.label')}: ${recolha.local.name}`} valor={recolha.total} />
+              <LinhaPreco texto={t('pickupPlace.estimatedTotal')} valor={pricePreview.total + recolha.total} />
+            </>
+          )}
         </div>
       )}
 

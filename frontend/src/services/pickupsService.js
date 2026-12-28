@@ -23,3 +23,10 @@ export async function saveUnitPickups(unitId, lista) {
   const { data } = await api.put(`/units/${unitId}/pickups`, lista, { timeout: 60_000 });
   return data.warnings || [];
 }
+
+/* Locais que uma reserva pode escolher, com a hora de recolha, o preco e os lugares desse dia e hora.
+   Sem `time` nos passeios sem horarios; `option` so quando a actividade tem opcoes. */
+export async function getPickupsAvailability(unitId, { date, time, option, lang }) {
+  const { data } = await api.get(`/units/${unitId}/pickups-availability`, { params: { date, time, option, lang } });
+  return data.data;
+}

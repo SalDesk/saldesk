@@ -1535,6 +1535,22 @@
     "vehiclesCount": "{{n}} vehicle(s)",
     "from": "from"
   },
+  "pickupPlace": {
+    "label": "Pickup point",
+    "none": "No pickup",
+    "perPerson": "per person",
+    "perVehicle": "per vehicle",
+    "free": "free pickup",
+    "placesLeft": "places left: {{n}}",
+    "loading": "Loading the pickup points...",
+    "loadError": "Could not load the pickup points; the booking can be saved without pickup.",
+    "retry": "Try again",
+    "gone": "The chosen point is no longer available for this booking. Choose another point or “No pickup”.",
+    "removed": "The new activity does not have this pickup point. Saving will remove the pickup from the booking.",
+    "estimatedTotal": "Estimated total",
+    "customerText": "Pickup point: {{place}}, at {{time}}.",
+    "customerTextNoTime": "Pickup point: {{place}}."
+  },
   "unitForm": {
     "section": {
       "identification": "Identification",
@@ -3380,11 +3396,11 @@
       "group": "Group size",
       "adults": "Adults",
       "children": "Children",
-      "total": "Total",
+      "total": "Estimated total",
       "paxTimes": "{{pax}} guests × {{price}}",
       "paxOption": "{{pax}} guests · {{name}}",
       "vehiclesTimes": "{{vehicles}} × {{price}}",
-      "yourCommission": "Your commission",
+      "yourCommission": "Estimated commission",
       "errTime": "Select a time.",
       "errNoBuggies": "No buggies available for this date — choose another date.",
       "errPickBuggy": "Please choose a buggy to continue.",
@@ -3404,7 +3420,7 @@
       "roomPh": "E.g. 204",
       "notes": "Special notes (optional)",
       "notesPh": "E.g. vegetarian, birthday, special needs...",
-      "commissionPreview": "Your commission on this booking",
+      "commissionPreview": "Estimated commission on this booking",
       "confirm": "Confirm booking",
       "done": "Booking confirmed",
       "earned": "You earned on this booking",
@@ -3415,7 +3431,7 @@
       "roomSuffix": " — Room {{room}}",
       "viewMine": "View my bookings",
       "sendWhatsapp": "Send confirmation on WhatsApp",
-      "whatsappConfirm": "Hello {{name}}! Your booking for {{tour}} on {{date}} at {{time}} is confirmed. See you soon!"
+      "whatsappConfirm": "Hello {{name}}! Your booking for {{tour}} on {{date}} at {{time}} is confirmed.{{pickup}} See you soon!"
     },
     "profile": {
       "title": "My profile",

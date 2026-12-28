@@ -1535,6 +1535,22 @@
     "vehiclesCount": "{{n}} veículo(s)",
     "from": "desde"
   },
+  "pickupPlace": {
+    "label": "Local de recolha",
+    "none": "Sem recolha",
+    "perPerson": "por pessoa",
+    "perVehicle": "por viatura",
+    "free": "recolha gratuita",
+    "placesLeft": "lugares livres: {{n}}",
+    "loading": "A carregar os locais de recolha...",
+    "loadError": "Não foi possível carregar os locais de recolha; a reserva pode ser gravada sem recolha.",
+    "retry": "Tentar de novo",
+    "gone": "O local escolhido já não está disponível para esta reserva. Escolha outro local ou «Sem recolha».",
+    "removed": "A nova actividade não tem este local de recolha. Ao gravar, a recolha sai da reserva.",
+    "estimatedTotal": "Total estimado",
+    "customerText": "Local de recolha: {{place}}, às {{time}}.",
+    "customerTextNoTime": "Local de recolha: {{place}}."
+  },
   "unitForm": {
     "section": {
       "identification": "Identificação",
@@ -3380,11 +3396,11 @@
       "group": "Composição do grupo",
       "adults": "Adultos",
       "children": "Crianças",
-      "total": "Total",
+      "total": "Total estimado",
       "paxTimes": "{{pax}} pax × {{price}}",
       "paxOption": "{{pax}} pax · {{name}}",
       "vehiclesTimes": "{{vehicles}} × {{price}}",
-      "yourCommission": "A sua comissão",
+      "yourCommission": "Comissão estimada",
       "errTime": "Selecciona um horário.",
       "errNoBuggies": "Não há buggys disponíveis para esta data — escolhe outra data.",
       "errPickBuggy": "Por favor escolhe um buggy para continuar.",
@@ -3404,7 +3420,7 @@
       "roomPh": "Ex: 204",
       "notes": "Notas especiais (opcional)",
       "notesPh": "Ex: vegetariano, aniversário, necessidades especiais...",
-      "commissionPreview": "A tua comissão nesta reserva",
+      "commissionPreview": "Comissão estimada nesta reserva",
       "confirm": "Confirmar reserva",
       "done": "Reserva confirmada",
       "earned": "Ganhaste nesta reserva",
@@ -3415,7 +3431,7 @@
       "roomSuffix": " — Quarto {{room}}",
       "viewMine": "Ver as minhas reservas",
       "sendWhatsapp": "Enviar confirmação por WhatsApp",
-      "whatsappConfirm": "Olá {{name}}! A sua reserva para {{tour}} no dia {{date}} às {{time}} está confirmada. Até breve!"
+      "whatsappConfirm": "Olá {{name}}! A sua reserva para {{tour}} no dia {{date}} às {{time}} está confirmada.{{pickup}} Até breve!"
     },
     "profile": {
       "title": "O meu perfil",

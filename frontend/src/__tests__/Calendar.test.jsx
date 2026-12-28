@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Calendar from '../pages/Calendar';
+import useAuthStore from '../store/authStore';
 import useUiStore from '../store/uiStore';
 import { getCalendar, createBlockedDates, deleteBlockedDate, updateReservation } from '../services/calendarService';
 import { listStaff } from '../services/staffService';
 import { createReservation, changeStatus } from '../services/reservationsService';
 import { getFleetAvailability } from '../services/fleetService';
+import { getPickupsAvailability } from '../services/pickupsService';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
 /* Sem rede: os servicos da pagina sao simulados e rejeitam formas de argumentos desconhecidas */
@@ -21,6 +23,7 @@ vi.mock('../services/staffService', () => ({
 }));
 vi.mock('../services/reservationsService', () => ({ createReservation: vi.fn(), changeStatus: vi.fn() }));
 vi.mock('../services/fleetService', () => ({ getFleetAvailability: vi.fn() }));
+vi.mock('../services/pickupsService', () => ({ getPickupsAvailability: vi.fn() }));
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -731,6 +734,29 @@ describe('Calendar', () => {
       /* o calendario recarrega e o formulario fecha */
       await waitFor(() => expect(getCalendar.mock.calls.length).toBe(antes + 1));
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nova reserva' })).not.toBeInTheDocument());
+    });
+
+    it('actividade com o local de recolha cheio ao gravar: pede a lista outra vez', async () => {
+      useAuthStore.setState({ operator: { operator_type: 'activity' } });
+      try {
+        getPickupsAvailability.mockReset().mockResolvedValue([{
+          pickup_point_id: 'p1', name: 'Hotel Morabeza', pickup_time: null, price: 0, remaining: null, price_basis: 'person',
+        }]);
+        createReservation.mockRejectedValue({ response: { status: 409, data: { error: 'Local cheio', code: 'PICKUP_FULL' } } });
+        await abrePagina();
+        fireEvent.click(celulaVazia());
+        fireEvent.click(await screen.findByRole('button', { name: 'Criar reserva' }));
+        fireEvent.change(await screen.findByLabelText('Local de recolha'), { target: { value: 'p1' } });
+        fireEvent.change(campo('Cliente'), { target: { value: 'Maria Teste' } });
+        fireEvent.change(campo('Email'), { target: { value: 'maria@teste.cv' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Nova reserva' }));
+        expect(await screen.findByText('Local cheio')).toBeInTheDocument();
+        await waitFor(() => expect(getPickupsAvailability).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.queryByText('A carregar os locais de recolha...')).not.toBeInTheDocument());
+      } finally {
+        cleanup();
+        useAuthStore.setState({ operator: null });
+      }
     });
 
     it('um erro ao gravar mostra a mensagem e mantem o formulário aberto sem recarregar', async () => {

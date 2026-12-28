@@ -48,6 +48,7 @@ vi.mock('../services/fleetService', () => ({
   listFleet: vi.fn().mockResolvedValue([]),
   getFleetAvailability: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('../services/pickupsService', () => ({ getPickupsAvailability: vi.fn(() => new Promise(() => {})) }));
 vi.mock('../services/assignmentService', () => ({ createCompositeAssignment: vi.fn() }));
 vi.mock('../services/messagingService', () => ({
   sendReservationMessage: vi.fn(),

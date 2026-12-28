@@ -110,6 +110,7 @@ export default function Calendar() {
   const [novaReserva,   setNovaReserva]   = useState(null); // { date, unit }
   const [novaLoading,   setNovaLoading]   = useState(false);
   const [novaErro,      setNovaErro]      = useState('');
+  const [novaErroCodigo, setNovaErroCodigo] = useState('');
 
   const dragPayloadRef = useRef(null);
 
@@ -202,6 +203,7 @@ export default function Calendar() {
       await carregar();
     } catch (err) {
       setNovaErro(mensagemErro(err, t, t('errors.generic')));
+      setNovaErroCodigo(err.response?.data?.code || '');
     } finally {
       setNovaLoading(false);
     }
@@ -732,6 +734,7 @@ export default function Calendar() {
             onCancel={() => setNovaReserva(null)}
             loading={novaLoading}
             error={novaErro}
+            errorCode={novaErroCodigo}
           />
         )}
       </Modal>
