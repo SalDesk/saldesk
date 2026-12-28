@@ -2,8 +2,9 @@ const { supabaseAdmin } = require('../config/supabase');
 const { estadoInicialReserva } = require('../helpers/politicaOperador');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { frontendBase } = require('../utils/urls');
-const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes, perdeuOLugar, verificarLugarDia, normalizarHora } = require('../helpers/bookingHelpers');
-const { obterOuCriarSaida, saidasEmLote, erroDeLugar, pickupsDaActividade, resolverPickup, basePickup, pickupTemLugar, ERROS_PICKUP } = require('../helpers/saidas');
+const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes, perdeuOLugar, verificarLugarDia } = require('../helpers/bookingHelpers');
+const { obterOuCriarSaida, erroDeLugar, resolverPickup, basePickup, pickupTemLugar, ERROS_PICKUP } = require('../helpers/saidas');
+const { lerDataEHora, pickupsParaEscolher } = require('../helpers/saidasActividade');
 const { obterOuCriarCliente, procurarClientePorEmail } = require('../helpers/customerHelper');
 const chatSessao = require('../helpers/chatPublicoSessao');
 const { enviarEmail } = require('../helpers/emailHelper');
@@ -311,26 +312,8 @@ async function getAvailabilityMonth(req, res, next) {
   }
 }
 
-/* Data e hora opcionais das leituras de pickup e da cotacao. A hora so conta em actividades com
-   horarios e tem de ser um deles. Devolve { date, startTime } ou { erro } (corpo do 400). */
-function lerDataEHora(query, meta) {
-  const date = query.date || null;
-  if (date !== null && !dataValida(date)) {
-    return { erro: { error: 'Data inválida', message_en: 'Invalid date', code: 'INVALID_DATES' } };
-  }
-  const slots = Array.isArray(meta.time_slots) ? meta.time_slots : [];
-  if (!query.time || !slots.length) return { date, startTime: null };
-  const slot = slots.find((s) => normalizarHora(s.time) === normalizarHora(query.time));
-  if (!slot) {
-    return { erro: { error: 'Horário inválido para esta actividade', message_en: 'Invalid time for this activity', code: 'INVALID_TIME_SLOT' } };
-  }
-  return { date, startTime: slot.time };
-}
-
 /* ─── Locais de recolha de uma actividade ───
-   GET /:slug/units/:unitId/pickups?date=&time=&mode=&option=&lang=
-   So leitura: nunca cria a saida. remaining so tem valor quando a quota se aplica mesmo
-   (actividade com saidas, em modo quota, com data e hora escolhidas). ─── */
+   GET /:slug/units/:unitId/pickups?date=&time=&mode=&option=&lang= (ver pickupsParaEscolher). ─── */
 async function getPickups(req, res, next) {
   try {
     const { slug, unitId } = req.params;
@@ -354,28 +337,9 @@ async function getPickups(req, res, next) {
       return res.status(404).json({ error: 'Unidade não encontrada', code: 'NOT_FOUND' });
     }
 
-    const meta = parseUnitMeta(unit);
-    const { date, startTime, erro } = lerDataEHora(req.query, meta);
+    const { data, erro } = await pickupsParaEscolher(supabaseAdmin, unit, req.query);
     if (erro) return res.status(400).json(erro);
-
-    const comSaida = !!(unit.uses_departures && date && startTime);
-    let saida = null;
-    if (comSaida) {
-      const diaSeguinte = new Date(Date.parse(`${date}T00:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      const saidas = await saidasEmLote(supabaseAdmin, unit.id, date, diaSeguinte);
-      saida = (saidas[date] || {})[normalizarHora(startTime)] || null;
-    }
-    const pontos = await pickupsDaActividade(supabaseAdmin, unit.id, {
-      saida, startTime, lang: req.query.lang === 'en' ? 'en' : 'pt',
-    });
-    /* Com uma opcao escolhida manda a opcao, como na cotacao; sem opcao, o mode pedido */
-    const mode = req.query.mode === 'private' ? 'private' : 'per_person';
-    const optionId = typeof req.query.option === 'string' ? req.query.option.trim() : '';
-    const preco = precoActividade(unit, meta, { adults: 1, mode, optionId });
-    const priceBasis = basePickup(preco.option ? preco : { mode });
-    return res.json({
-      data: pontos.map((p) => ({ ...p, remaining: comSaida ? p.remaining : null, price_basis: priceBasis })),
-    });
+    return res.json({ data });
   } catch (err) {
     next(err);
   }

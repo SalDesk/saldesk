@@ -768,7 +768,7 @@ async function perdeuOLugar(supabase, reserva, { slotTime = null, capacidade = 0
 }
 
 module.exports = {
-  perdeuOLugar, verificarLugarDia, ocupacaoDiasEmLote, capacidadeDoDia,
+  addDays, perdeuOLugar, verificarLugarDia, ocupacaoDiasEmLote, capacidadeDoDia,
   verificarDisponibilidade, calcularPreco,
   verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta,
   verificarDisponibilidadeSlot, listarSlotsComDisponibilidade,

@@ -1,6 +1,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { eTipoMenu } = require('../helpers/tiposMenu');
 const { avisarGyg } = require('../services/gygAviso');
+const { ERROS_SAIDAS, horariosServemSaidas, acertarSaidas } = require('../helpers/saidasActividade');
 
 const UNIT_STATUSES = ['active', 'inactive'];
 
@@ -32,7 +33,7 @@ async function resolveCategoryId(unitType) {
 }
 
 /* Campos que mudam as vagas anunciadas a GYG (a descricao guarda os horarios) */
-const CAMPOS_DE_VAGAS = ['capacity', 'description', 'status', 'ota_product_ids'];
+const CAMPOS_DE_VAGAS = ['capacity', 'description', 'status', 'ota_product_ids', 'uses_departures', 'pickup_mode'];
 
 const CANAIS_OTA = { viator: 'Viator', getyourguide: 'GetYourGuide' };
 
@@ -211,7 +212,7 @@ async function updateUnit(req, res, next) {
 
     const {
       name, description, unit_type, base_price, capacity, images, status, ota_product_ids,
-      duration_minutes, languages_offered, lat, lng, price_unit,
+      duration_minutes, languages_offered, lat, lng, price_unit, uses_departures, pickup_mode,
     } = req.body;
 
     /* units_status_check na BD so aceita estes dois valores */
@@ -221,6 +222,23 @@ async function updateUnit(req, res, next) {
 
     const invalido = validarCampos({ name, base_price, capacity, description, images });
     if (invalido) return res.status(400).json(invalido);
+    if ((uses_departures !== undefined && typeof uses_departures !== 'boolean')
+      || (pickup_mode !== undefined && !['shared', 'quota'].includes(pickup_mode))) {
+      return res.status(400).json({ error: 'Valor inválido', code: 'INVALID_VALUE' });
+    }
+
+    /* Com saidas a ficha tem de ter horarios que sirvam. Vale o estado final: o pedido por cima do que
+       esta gravado. Sem linha gravada segue, e o update abaixo da o 404. */
+    if (uses_departures !== undefined || description !== undefined) {
+      const { data: gravada, error: erroLeitura } = await supabaseAdmin
+        .from('units').select('description, uses_departures').eq('id', req.params.id).eq('operator_id', req.operator.id).maybeSingle();
+      if (erroLeitura) throw erroLeitura;
+      const comSaidas = uses_departures ?? gravada?.uses_departures;
+      const ficha = { description: description === undefined ? gravada?.description : description };
+      if (gravada && comSaidas && !horariosServemSaidas(ficha)) {
+        return res.status(400).json({ ...ERROS_SAIDAS.DEPARTURES_NEED_TIME_SLOTS, code: 'DEPARTURES_NEED_TIME_SLOTS' });
+      }
+    }
 
     /* preco a 0 num prato ou menu: o tipo vem do pedido ou, se nao vier, do que esta gravado */
     if (base_price !== undefined && !(Number(base_price) > 0)) {
@@ -258,6 +276,8 @@ async function updateUnit(req, res, next) {
     if (languages_offered !== undefined) updates.languages_offered = languages_offered || [];
     if (lat !== undefined) updates.lat = lat || null;
     if (lng !== undefined) updates.lng = lng || null;
+    if (uses_departures !== undefined) updates.uses_departures = uses_departures;
+    if (pickup_mode !== undefined) updates.pickup_mode = pickup_mode;
     updates.updated_at = new Date().toISOString();
 
     const { data, error } = await supabaseAdmin
@@ -277,9 +297,19 @@ async function updateUnit(req, res, next) {
       return res.status(400).json({ error: 'Valor inválido', code: 'INVALID_VALUE' });
     }
     if (error) throw error;
-    if (CAMPOS_DE_VAGAS.some((c) => c in updates)) avisarGyg(req.params.id);
 
-    return res.json({ data, message: 'Unidade actualizada com sucesso' });
+    /* So depois de gravar: as reservas que entrem entretanto ja vem com saida. warnings: o que ficou por
+       acertar; repetir o pedido tenta outra vez. */
+    let warnings = [];
+    try {
+      warnings = await acertarSaidas(supabaseAdmin, data, {
+        modo: pickup_mode !== undefined, horarios: description !== undefined, ligar: uses_departures === true,
+      });
+    } finally {
+      if (CAMPOS_DE_VAGAS.some((c) => c in updates)) avisarGyg(req.params.id);
+    }
+
+    return res.json({ data, warnings, message: 'Unidade actualizada com sucesso' });
   } catch (err) {
     next(err);
   }
