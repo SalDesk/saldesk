@@ -131,4 +131,65 @@ descrever('reservas de parceiro com saidas (BD de testes)', () => {
     expect((await directa()).error.message).toContain('DEPARTURE_CLOSED');
     expect(await pedir()).toMatchObject({ status: 409, corpo: { code: 'PARTNER_UNAVAILABLE' } });
   });
+
+  /* As duas provas seguintes chamam a funcao directamente com uma capacidade maior que a da saida,
+     para a contagem da funcao passar sempre e decidir so o gatilho da saida. */
+  async function cenario(sufixo) {
+    const vendedor = await novoOperador(`vende-${sufixo}`);
+    const prestador = await novoOperador(`presta-${sufixo}`);
+    const unit = await actividade(prestador, { uses_departures: true });
+    const oferta = await inserir('partner_offers', { operator_id: prestador.id, unit_id: unit.id, partner_price: 30 });
+    const estadia = await actividade(vendedor);
+    const linha = (op, un, extra) => ({
+      operator_id: op.id, unit_id: un.id, customer_name: 'Cliente teste', customer_email: 'cliente@saldesk.test',
+      check_in: DATA, check_out: DATA, total_price: 40, status: 'confirmed', guests: 1, ...extra,
+    });
+    const reservaDoVendedor = () => inserir('reservations', linha(vendedor, estadia));
+    const novaSaida = (hora, capacity) => inserir('departures', {
+      operator_id: prestador.id, unit_id: unit.id, date: DATA, start_time: hora, capacity,
+    });
+    const directa = (saida, extra = {}) => db.from('reservations')
+      .insert(linha(prestador, unit, { start_time: saida.start_time, departure_id: saida.id, ...extra }));
+    const parceiro = (saida, reserva) => db.rpc('criar_reserva_parceiro', {
+      p_provider_operator_id: prestador.id, p_unit_id: unit.id, p_customer_id: null, p_customer_name: vendedor.name,
+      p_customer_email: vendedor.email, p_customer_phone: null, p_service_date: DATA, p_start_time: saida.start_time, p_guests: 1,
+      p_capacity: 1000, p_partner_total: 30, p_notes: null, p_seller_operator_id: vendedor.id, p_seller_reservation_id: reserva.id,
+      p_offer_id: oferta.id, p_unit_name: unit.name, p_sale_price: 50, p_currency: 'EUR',
+      p_cancel_deadline: '2027-04-24T10:00:00Z', p_departure_id: saida.id,
+    });
+    const pessoas = async (saida) => {
+      const { data, error } = await db.from('reservations').select('guests').eq('departure_id', saida.id);
+      if (error) throw error;
+      return data.reduce((soma, r) => soma + r.guests, 0);
+    };
+    return { reservaDoVendedor, novaSaida, directa, parceiro, pessoas };
+  }
+
+  test('duas reservas diferentes do vendedor para o ultimo lugar: o gatilho da saida da um', async () => {
+    const c = await cenario('ultimo');
+    const reservas = [await c.reservaDoVendedor(), await c.reservaDoVendedor()];
+    const saida = await c.novaSaida('09:00', 4);
+    expect((await c.directa(saida, { guests: 3 })).error).toBeNull();
+    const dois = await Promise.all(reservas.map((r) => c.parceiro(saida, r)));
+    expect(dois.filter((r) => !r.error)).toHaveLength(1);
+    expect(dois.find((r) => r.error).error.message).toContain('DEPARTURE_FULL');
+    expect(await c.pessoas(saida)).toBe(4);
+  });
+
+  test('parceiros e reservas directas ao mesmo tempo na mesma saida: sem deadlock e todas entram', async () => {
+    const PARES = 20;
+    const c = await cenario('corrida');
+    /* Uma reserva do vendedor por pedido: a funcao tranca-a, e partilhada poria os pedidos em fila */
+    const reservas = await Promise.all(Array.from({ length: PARES }, () => c.reservaDoVendedor()));
+    const falhas = [];
+    const contagens = [];
+    for (const hora of ['09:00', '11:00', '13:00']) {
+      const saida = await c.novaSaida(hora, PARES * 2);
+      const respostas = await Promise.all(reservas.flatMap((r) => [c.parceiro(saida, r), c.directa(saida)]));
+      falhas.push(...respostas.filter((x) => x.error).map((x) => x.error.code));
+      contagens.push(await c.pessoas(saida));
+    }
+    expect(falhas).toEqual([]);
+    expect(contagens).toEqual([PARES * 2, PARES * 2, PARES * 2]);
+  }, 90000);
 });

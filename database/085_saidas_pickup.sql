@@ -375,12 +375,14 @@ begin
     raise exception 'PARTNER_RESERVATION_NOT_ELIGIBLE';
   end if;
 
-  -- 2. Tranca a unidade do prestador (serializa as reservas concorrentes da mesma unidade)
+  -- 2. Tranca a unidade do prestador (serializa as reservas concorrentes da mesma unidade).
+  --    'no key update' e nao 'update': uma reserva directa tranca a saida (gatilho) e so depois a
+  --    chave estrangeira pede 'key share' na unidade; com 'for update' os dois caminhos davam deadlock.
   perform 1
      from public.units u
     where u.id = p_unit_id
       and u.operator_id = p_provider_operator_id
-    for update;
+    for no key update;
 
   if not found then
     raise exception 'PARTNER_UNAVAILABLE';
