@@ -148,6 +148,48 @@ descrever('saidas: lugares em simultaneo (BD de testes)', () => {
     expect(total).toBeLessThanOrEqual(5);
   });
 
+  test('saida fechada: o gatilho so aceita a reserva que converte um retido valido dessa saida', async () => {
+    const op = await novoOperador('fechada');
+    const un = await novaActividade(op);
+    const saida = await novaSaida(op, un, '09:00', 6);
+    const outra = await novaSaida(op, un, '14:00', 6);
+    const retido = async (departureId, hora, extra = {}) => {
+      const { data, error } = await db.from('ota_reservation_holds').insert({
+        operator_id: op, unit_id: un, departure_id: departureId, channel: 'getyourguide', external_ref: `F-${Math.random()}`,
+        check_in: DATA, check_out: DATA, start_time: hora, participants: 2, status: 'held',
+        expires_at: new Date(Date.now() + 3600000).toISOString(), ...extra,
+      }).select('id').single();
+      if (error) throw error;
+      return data.id;
+    };
+    const bom = await retido(saida, '09:00');
+    const doutra = await retido(outra, '14:00');
+    const vencido = await retido(saida, '09:00', { expires_at: new Date(Date.now() - 60000).toISOString() });
+    const { error } = await db.from('departures').update({ status: 'closed' }).eq('id', saida);
+    expect(error).toBeNull();
+
+    const tentar = (pessoas, extra) => reserva(op, un, saida, '09:00', pessoas, extra);
+    for (const [pessoas, extra] of [[1, {}], [2, { ota_hold_id: doutra }], [2, { ota_hold_id: vencido }], [3, { ota_hold_id: bom }]]) {
+      expect((await tentar(pessoas, extra)).error?.message).toMatch(/DEPARTURE_CLOSED/);
+    }
+    expect((await tentar(2, { ota_hold_id: bom })).error).toBeNull();
+    expect(await lugaresOcupados(saida)).toBe(2);
+  });
+
+  test('apagar uma saida sem reservas solta o retido que la estava', async () => {
+    const op = await novoOperador('apagada');
+    const un = await novaActividade(op);
+    const saida = await novaSaida(op, un, '09:00', 6);
+    const { data: h, error: eh } = await db.from('ota_reservation_holds').insert({
+      operator_id: op, unit_id: un, departure_id: saida, channel: 'getyourguide', external_ref: `A-${Date.now()}`,
+      check_in: DATA, check_out: DATA, start_time: '09:00', participants: 2, status: 'cancelled', expires_at: new Date().toISOString(),
+    }).select('id').single();
+    expect(eh).toBeNull();
+    expect((await db.from('departures').delete().eq('id', saida)).error).toBeNull();
+    const { data } = await db.from('ota_reservation_holds').select('departure_id').eq('id', h.id).single();
+    expect(data.departure_id).toBeNull();
+  });
+
   test('isolamento: saida nao pode apontar para actividade de outro operador', async () => {
     const opA = await novoOperador('isolA');
     const opB = await novoOperador('isolB');

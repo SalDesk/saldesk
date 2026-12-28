@@ -10,34 +10,15 @@
 -- e contam os lugares de reservas e retidos da GYG antes de aceitar a escrita.
 -- Assim cobrem todos os caminhos (pagina publica, painel, Beach Seller, Parcerias, GYG).
 --
--- Reversao (backend da Fase 1 tem de ser revertido ANTES; perde-se o pickup guardado
--- nas reservas):
---   begin;
---   drop trigger if exists reservations_lugares_saida on public.reservations;
---   drop trigger if exists ota_holds_lugares_saida on public.ota_reservation_holds;
---   drop trigger if exists departures_capacidade on public.departures;
---   drop function if exists public.verificar_lugares_reserva();
---   drop function if exists public.verificar_lugares_retido();
---   drop function if exists public.verificar_capacidade_saida();
---   drop function if exists public.lugares_ocupados_saida(uuid, uuid, uuid);
---   alter table public.reservations
---     drop column if exists departure_id, drop column if exists ota_hold_id,
---     drop column if exists pickup_point_id, drop column if exists pickup_name,
---     drop column if exists pickup_time, drop column if exists pickup_price,
---     drop column if exists pickup_total;
---   alter table public.ota_reservation_holds drop column if exists departure_id;
---   drop table if exists public.unit_pickups;
---   drop table if exists public.departures;
---   drop table if exists public.pickup_points;
---   alter table public.units drop constraint if exists units_id_operator_key,
---     drop column if exists uses_departures, drop column if exists pickup_mode;
---   -- recriar criar_reserva_parceiro com a assinatura antiga (corpo em database/079_reservas_entre_parceiros.sql):
---   drop function if exists public.criar_reserva_parceiro(uuid, uuid, uuid, text, text, text, date, time, integer, integer, numeric, text, uuid, uuid, uuid, text, numeric, text, timestamptz, uuid);
---   (correr aqui o "create or replace function public.criar_reserva_parceiro" da 079 e repor
---    revoke all ... from public, anon, authenticated + grant execute ... to service_role)
---   commit;
+-- Reversao: 085_saidas_pickup_reverter.sql (diz tambem o que se perde e o caminho leve, que nao perde nada).
 
 begin;
+
+-- Trancar ja as tabelas em uso, pela ordem das reservas em curso (reserva ou retido, depois actividade): por
+-- outra ordem havia deadlock. Se em 3 segundos nao as conseguir, a transaccao cai com "lock timeout":
+-- nada muda na BD e pode correr-se outra vez.
+set local lock_timeout = '3s';
+lock table public.reservations, public.ota_reservation_holds, public.units in access exclusive mode;
 
 -- 1. Configuracao por actividade -------------------------------------------------
 alter table public.units
@@ -135,7 +116,7 @@ create index reservations_departure_idx on public.reservations (departure_id) wh
 create unique index reservations_ota_hold_unico on public.reservations (ota_hold_id) where ota_hold_id is not null;
 
 alter table public.ota_reservation_holds
-  add column departure_id uuid references public.departures(id) on delete restrict;
+  add column departure_id uuid references public.departures(id) on delete set null;
 create index ota_holds_departure_idx on public.ota_reservation_holds (departure_id) where departure_id is not null;
 
 -- 6. Contagem de lugares --------------------------------------------------------
@@ -201,7 +182,15 @@ begin
      or v_dep.date <> new.check_in or v_dep.start_time is distinct from new.start_time then
     raise exception 'DEPARTURE_MISMATCH';
   end if;
-  if v_dep.status <> 'open' then
+  -- Uma saida fechada ainda recebe o retido da GYG que ja la tem os lugares: a GYG ja os vendeu.
+  -- Uma saida cancelada nunca.
+  if v_dep.status = 'cancelled' or (v_dep.status <> 'open' and not exists (
+       select 1 from public.ota_reservation_holds h
+        where h.id = new.ota_hold_id
+          and h.departure_id = new.departure_id
+          and h.status = 'held'
+          and h.expires_at > now()
+          and h.participants >= new.guests)) then
     raise exception 'DEPARTURE_CLOSED';
   end if;
 
@@ -315,6 +304,7 @@ alter table public.pickup_points enable row level security;
 alter table public.unit_pickups  enable row level security;
 alter table public.departures    enable row level security;
 revoke all on public.pickup_points, public.unit_pickups, public.departures from anon, authenticated;
+grant select, insert, update, delete on public.pickup_points, public.unit_pickups, public.departures to service_role;
 
 revoke execute on function public.lugares_ocupados_saida(uuid, uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.verificar_lugares_reserva()  from public, anon, authenticated;
@@ -441,3 +431,5 @@ revoke all on function public.criar_reserva_parceiro(uuid, uuid, uuid, text, tex
 grant execute on function public.criar_reserva_parceiro(uuid, uuid, uuid, text, text, text, date, time, integer, integer, numeric, text, uuid, uuid, uuid, text, numeric, text, timestamptz, uuid) to service_role;
 
 commit;
+
+notify pgrst, 'reload schema';
