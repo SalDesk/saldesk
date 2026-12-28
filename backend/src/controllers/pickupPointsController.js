@@ -1,6 +1,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { ERROS_PICKUP } = require('../helpers/saidas');
-const { inteiro, unidadeDoOperador, pickupsParaEscolher } = require('../helpers/saidasActividade');
+const { inteiro, unidadeDoOperador, ligarReservasExistentes, pickupsParaEscolher } = require('../helpers/saidasActividade');
+const { hojeEHoraCaboVerde } = require('../helpers/bookingHelpers');
 
 const CAMPOS = 'id, name_pt, name_en, address, lat, lng, active';
 const MAX_NOME = 120;
@@ -199,7 +200,10 @@ function lerPickups(lista, unit, meusPontos) {
 
 /* PUT /units/:id/pickups: a lista enviada substitui a que la estava. Grava-se antes de tirar as que
    faltam: uma falha a meio pode deixar locais a mais, nunca a actividade sem nenhum. As reservas ja
-   feitas guardam a sua propria copia e nao mudam. */
+   feitas guardam a sua propria copia e nao mudam.
+   Com as saidas ligadas volta a ligar as reservas que ficaram sem saida: com uma quota maior ja podem
+   caber. warnings: as que continuam de fora, como no PUT /units/:id. Se ligar falhar, a lista ja ficou
+   gravada e repetir o pedido acaba o que faltava. */
 async function substituirDaActividade(req, res, next) {
   try {
     if (!req.operator) return soOperadores(res);
@@ -222,7 +226,10 @@ async function substituirDaActividade(req, res, next) {
     const { error: erroTirar } = await tirar;
     if (erroTirar) throw erroTirar;
 
-    return res.json({ data: await pickupsConfigurados(unit), message: 'Locais de recolha actualizados com sucesso' });
+    const warnings = unit.uses_departures
+      ? await ligarReservasExistentes(supabaseAdmin, unit, { desde: hojeEHoraCaboVerde().hoje })
+      : [];
+    return res.json({ data: await pickupsConfigurados(unit), warnings, message: 'Locais de recolha actualizados com sucesso' });
   } catch (err) {
     next(err);
   }

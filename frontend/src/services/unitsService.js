@@ -20,9 +20,10 @@ export async function updateUnit(id, dados) {
   return data.data;
 }
 
-/* Como updateUnit, mas com os avisos sobre as saidas: { unit, warnings } */
+/* Como updateUnit, mas com os avisos sobre as saidas: { unit, warnings }. Limite de 60 s: o servidor liga
+   as reservas uma a uma. */
 export async function updateUnitComAvisos(id, dados) {
-  const { data } = await api.put(`/units/${id}`, dados);
+  const { data } = await api.put(`/units/${id}`, dados, { timeout: 60_000 });
   return { unit: data.data, warnings: data.warnings || [] };
 }
 

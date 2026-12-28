@@ -178,6 +178,56 @@ describe('/units/:id/pickups', () => {
     expect(bd.escritas).toEqual([]);
   });
 
+  describe('ligar as reservas depois de gravar', () => {
+    const FUTURO = '2099-03-10';
+    const reserva = (id, extra = {}) => ({
+      id, operator_id: 'op1', unit_id: 'u1', check_in: FUTURO, start_time: '09:00:00', guests: 2, status: 'confirmed', is_group_booking: false,
+      departure_id: null, ota_hold_id: null, pickup_point_id: 'A', created_at: '2026-01-01T10:00:00Z', ...extra,
+    });
+    const saidaDe = (id) => t().reservations.find((r) => r.id === id).departure_id;
+
+    it('com saidas: liga o que ja cabe, com a lista ja gravada, e devolve o resto em warnings', async () => {
+      t().reservations.push(reserva('r1'), reserva('r2', { created_at: '2026-01-02T10:00:00Z' }), reserva('passada', { check_in: '2020-01-01' }));
+      let quotaAoLigar;
+      bd.gancho = ({ tabela, accao, linhas }) => {
+        if (tabela !== 'reservations' || accao !== 'mudar') return null;
+        quotaAoLigar = t().unit_pickups[0].quota;
+        return linhas.some((l) => l.id === 'r2') ? { code: 'P0001', message: 'PICKUP_FULL' } : null;
+      };
+      const r = await gravar([item('A', { quota: 3 })]);
+      expect(r).toMatchObject({ status: 200, corpo: { data: [{ pickup_point_id: 'A', quota: 3 }] } });
+      expect(r.corpo.warnings).toEqual([{ reservation_id: 'r2', date: FUTURO, start_time: '09:00', code: 'PICKUP_FULL' }]);
+      expect(quotaAoLigar).toBe(3);
+      expect(saidaDe('r1')).toBeTruthy();
+      expect([saidaDe('r2'), saidaDe('passada')]).toEqual([null, null]);
+    });
+
+    it('nada por ligar, ou saidas desligadas: warnings vazio e nenhuma reserva mexida', async () => {
+      expect((await gravar([item('A')])).corpo.warnings).toEqual([]);
+      t().units[0].uses_departures = false;
+      t().reservations.push(reserva('r1'));
+      expect((await gravar([item('A')])).corpo.warnings).toEqual([]);
+      expect(saidaDe('r1')).toBeNull();
+      expect(t().departures).toEqual([]);
+    });
+
+    it('se ligar falhar, o erro segue e a lista fica gravada; repetir acaba o que faltava', async () => {
+      t().reservations.push(reserva('r1'));
+      bd.gancho = ({ tabela, accao }) => (tabela === 'reservations' && accao === 'mudar' ? { message: 'sem ligacao' } : null);
+      expect((await gravar([item('A')])).lancou).toBeDefined();
+      expect(t().unit_pickups.map((p) => p.pickup_point_id)).toEqual(['A']);
+      bd.gancho = null;
+      expect((await gravar([item('A')])).corpo.warnings).toEqual([]);
+      expect(saidaDe('r1')).toBeTruthy();
+    });
+
+    it('um pedido recusado nao liga nada', async () => {
+      t().reservations.push(reserva('r1'));
+      expect((await gravar([item('A', { quota: 0 })])).status).toBe(400);
+      expect(saidaDe('r1')).toBeNull();
+    });
+  });
+
   it('precos com 2 decimais que a virgula flutuante nao guarda certos sao aceites', async () => {
     for (const price of [0.07, 1.15, 4.35, 19.99, 1005.1]) expect((await gravar([item('A', { price })])).status).toBe(200);
   });

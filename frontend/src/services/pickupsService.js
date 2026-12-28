@@ -17,8 +17,9 @@ export async function getUnitPickups(unitId) {
   return data.data;
 }
 
-/* A lista enviada substitui a que la estava: [] tira todos os locais */
+/* A lista enviada substitui a que la estava: [] tira todos os locais. Devolve os avisos sobre as reservas
+   que continuam sem saida. Limite de 60 s: o servidor liga as reservas uma a uma. */
 export async function saveUnitPickups(unitId, lista) {
-  const { data } = await api.put(`/units/${unitId}/pickups`, lista);
-  return data.data;
+  const { data } = await api.put(`/units/${unitId}/pickups`, lista, { timeout: 60_000 });
+  return data.warnings || [];
 }

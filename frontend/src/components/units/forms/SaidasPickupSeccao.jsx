@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import Input, { Select } from '../../ui/Input';
 import Button from '../../ui/Button';
@@ -158,14 +158,23 @@ export function useSaidasPickup(unit, horarios) {
     return false;
   }
 
+  /* O que ja seguiu num pedido desta ficha. Um pedido que falhou pode ter gravado na mesma, por isso o que
+     la foi segue outra vez, ate uma gravacao acabar bem (e ai a ficha fecha), mesmo que o operador volte ao
+     valor de antes. */
+  const enviado = useRef({ ligadas: false, modo: false, lista: false });
+
   /* So o que mudou: { unidade: campos a juntar ao corpo da unidade, recolhas: lista a gravar ou undefined } */
   function paraGravar() {
     if (!unitId) return { unidade: {} };
-    const unidade = {};
-    if (ligadas !== (unit.uses_departures === true)) unidade.uses_departures = ligadas;
-    if (modo !== (unit.pickup_mode || 'shared')) unidade.pickup_mode = modo;
+    const enviar = enviado.current;
     const pedido = lista && paraPedido(lista);
-    return { unidade, recolhas: pedido && JSON.stringify(pedido) !== original ? pedido : undefined };
+    enviar.ligadas ||= ligadas !== (unit.uses_departures === true);
+    enviar.modo ||= modo !== (unit.pickup_mode || 'shared');
+    enviar.lista ||= !!pedido && JSON.stringify(pedido) !== original;
+    return {
+      unidade: { ...(enviar.ligadas && { uses_departures: ligadas }), ...(enviar.modo && { pickup_mode: modo }) },
+      recolhas: enviar.lista ? pedido : undefined,
+    };
   }
 
   function fecharAdicionar() {
@@ -218,6 +227,8 @@ export function useSaidasPickup(unit, horarios) {
 
 const CAIXA_LINHA = 'rounded-[14px] border border-mare-card bg-white p-3 space-y-2';
 const ALVO = 'min-h-11 md:min-h-0';
+/* Enter num campo da seccao nao envia o formulario da actividade */
+const semEnviar = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); };
 const FOCO = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sand-500 rounded-sm';
 
 function Seta({ aberta }) {
@@ -240,8 +251,16 @@ export default function SaidasPickupSeccao({ saidas, form }) {
 
   const { ligadas, aberta, podeLigar } = saidas;
   const bloqueado = !ligadas && !podeLigar;
+  /* O Toggle so liga a dica ao interruptor (aria-describedby): o erro vai dentro dela */
+  const dica = (
+    <>
+      {tx('toggleHint')}
+      {bloqueado && ` ${tx('needSlots')}`}
+      {saidas.erroHorarios && <span role="alert" className="block text-error"> {tx('errSlots')}</span>}
+    </>
+  );
   return (
-    <div className={CAIXA_SECAO}>
+    <div className={CAIXA_SECAO} onKeyDown={semEnviar}>
       <button type="button" onClick={saidas.alternar} aria-expanded={aberta} aria-controls={id}
         className={`w-full min-h-11 flex items-center justify-between gap-3 text-left ${FOCO}`}>
         <span className="font-display text-sm font-semibold text-ocean-900">{tx('title')}</span>
@@ -253,15 +272,11 @@ export default function SaidasPickupSeccao({ saidas, form }) {
       <div id={id} hidden={!aberta} className="mt-2 space-y-4">
         {aberta && (
           <>
-            <div>
-              {/* O Toggle nao tem disabled: o fieldset desliga o botao que esta la dentro */}
-              <fieldset disabled={bloqueado} className="min-w-0 disabled:[&_button]:opacity-50">
-                <Toggle checked={ligadas} label={tx('toggle')}
-                  hint={bloqueado ? `${tx('toggleHint')} ${tx('needSlots')}` : tx('toggleHint')}
-                  onChange={(v) => { if (!v || podeLigar) saidas.setLigadas(v); }} />
-              </fieldset>
-              {saidas.erroHorarios && <p role="alert" className="text-xs font-body text-error">{tx('errSlots')}</p>}
-            </div>
+            {/* O Toggle nao tem disabled: o fieldset desliga o botao que esta la dentro */}
+            <fieldset disabled={bloqueado} className="min-w-0 disabled:[&_button]:opacity-50">
+              <Toggle checked={ligadas} label={tx('toggle')} hint={dica}
+                onChange={(v) => { if (!v || podeLigar) saidas.setLigadas(v); }} />
+            </fieldset>
             <Locais saidas={saidas} base={baseDaRecolha(form)} tx={tx} />
             <Avancadas saidas={saidas} tx={tx} />
           </>
@@ -276,6 +291,15 @@ function Locais({ saidas, base, tx }) {
   const { lista, setLista, erros, mostrarErros } = saidas;
   const rotuloPreco = tx(PRECO_CHAVE[base]);
   const mudarPreco = (id, price) => setLista((ls) => ls.map((l) => (l.id === id ? { ...l, price } : l)));
+
+  /* Retirar uma linha ou cancelar faz desaparecer o botao que tinha o foco: passa para "Adicionar local"
+     (ou para o primeiro campo, se a escolha do local estiver aberta) */
+  const zonaAdicionar = useRef(null);
+  const [pedidosDeFoco, setPedidosDeFoco] = useState(0);
+  const focarAdicionar = () => setPedidosDeFoco((n) => n + 1);
+  useEffect(() => {
+    if (pedidosDeFoco) zonaAdicionar.current?.querySelector('button, input, select')?.focus();
+  }, [pedidosDeFoco]);
   return (
     <div className="space-y-2">
       <p className="font-display text-sm font-semibold text-n-800">{tx('pickupsTitle')}</p>
@@ -303,38 +327,42 @@ function Locais({ saidas, base, tx }) {
               {l.morada && <p className="text-xs font-body text-n-500">{l.morada}</p>}
               {!l.visivel && <p className="text-xs font-body font-semibold text-n-800">{tx('inactive')}</p>}
             </div>
-            <RemoveRowButton label={tx('remove', { name: l.nome })} onClick={() => setLista((ls) => ls.filter((x) => x.id !== l.id))} />
+            <RemoveRowButton label={tx('remove', { name: l.nome })} onClick={() => { setLista((ls) => ls.filter((x) => x.id !== l.id)); focarAdicionar(); }} />
           </div>
           <Input label={rotuloPreco} aria-label={`${rotuloPreco}: ${l.nome}`} inputMode="decimal" placeholder="0.00"
             autoFocus={saidas.ultimo === l.id} value={l.price} onChange={(e) => mudarPreco(l.id, e.target.value)}
             error={mostrarErros && erros[i].price ? tx(erros[i].price) : undefined} />
         </div>
       ))}
-      {lista && <AdicionarLocal saidas={saidas} tx={tx} />}
+      <div ref={zonaAdicionar}>
+        {lista && <AdicionarLocal saidas={saidas} tx={tx} aoCancelar={focarAdicionar} />}
+      </div>
     </div>
   );
 }
 
-function AdicionarLocal({ saidas, tx }) {
+function AdicionarLocal({ saidas, tx, aoCancelar }) {
   const t = useT();
   const { adicionar, setAdicionar, disponiveis, escolhido, novo, setNovo } = saidas;
   if (!adicionar) {
     return <AddRowButton onClick={() => setAdicionar(disponiveis.length ? 'escolher' : 'novo')}>{tx('add')}</AddRowButton>;
   }
 
-  const cancelar = <Button type="button" size="sm" variant="ghost" onClick={saidas.fecharAdicionar} className={ALVO}>{t('common.cancel')}</Button>;
-  const porAdicionar = saidas.mostrarErros && saidas.porAdicionar
-    && <p role="alert" className="text-xs font-body text-error">{tx('errPending')}</p>;
+  /* Com o local a ser criado ja nao se cancela: ele aparecia na lista na mesma */
+  const cancelar = (
+    <Button type="button" size="sm" variant="ghost" disabled={saidas.aCriar} className={ALVO}
+      onClick={() => { saidas.fecharAdicionar(); aoCancelar(); }}>{t('common.cancel')}</Button>
+  );
+  const errPendente = saidas.mostrarErros && saidas.porAdicionar ? tx('errPending') : undefined;
 
   if (adicionar === 'escolher') {
     const ponto = disponiveis.find((p) => p.id === escolhido);
     return (
       <div className={CAIXA_LINHA}>
-        <Select label={tx('choose')} value={escolhido} onChange={(e) => saidas.setEscolhido(e.target.value)} autoFocus>
+        <Select label={tx('choose')} value={escolhido} onChange={(e) => saidas.setEscolhido(e.target.value)} autoFocus error={errPendente}>
           <option value="">{tx('choosePh')}</option>
           {disponiveis.map((p) => <option key={p.id} value={p.id}>{p.address ? `${p.name_pt} · ${p.address}` : p.name_pt}</option>)}
         </Select>
-        {porAdicionar}
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" disabled={!ponto} onClick={() => saidas.juntar(ponto)} className={ALVO}>{tx('addChosen')}</Button>
           <Button type="button" size="sm" variant="secondary" className={ALVO}
@@ -349,19 +377,17 @@ function AdicionarLocal({ saidas, tx }) {
     value: novo[nome],
     maxLength: maximo,
     onChange: (e) => setNovo((n) => ({ ...n, [nome]: e.target.value })),
-    /* Enter cria o local; sem isto enviava o formulario da actividade */
-    onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); saidas.criarLocal(); } },
+    onKeyDown: (e) => { if (e.key === 'Enter') saidas.criarLocal(); },
   });
   return (
     <div className={CAIXA_LINHA}>
       <p className="text-xs font-body text-n-500">{tx('newNote')}</p>
       {/* aria-required e nao required: o campo nao pode impedir de guardar a actividade */}
       <Input label={tx('namePt')} aria-required="true" autoFocus {...campo('name_pt', 120)}
-        error={saidas.faltaNome && !novo.name_pt.trim() ? tx('errName') : undefined} />
+        error={saidas.faltaNome && !novo.name_pt.trim() ? tx('errName') : errPendente} />
       <Input label={tx('nameEn')} {...campo('name_en', 120)} />
       <Input label={tx('address')} {...campo('address', 300)} />
       {saidas.erroNovo && <p role="alert" className="text-xs font-body text-error">{saidas.erroNovo}</p>}
-      {porAdicionar}
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" loading={saidas.aCriar} onClick={saidas.criarLocal} className={ALVO}>{tx('createAdd')}</Button>
         {cancelar}

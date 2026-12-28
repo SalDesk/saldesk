@@ -80,7 +80,8 @@ export default function Units() {
   const [loading,      setLoading]      = useState(true);
   const [modal,        setModal]        = useState(null);
   const [formLoading,  setFormLoading]  = useState(false);
-  const [formError,    setFormError]    = useState('');
+  /* { alvo, texto }: erro da ultima gravacao; alvo: 'create' ou o id da unidade a que pertence */
+  const [formError,    setFormError]    = useState(null);
   /* { unitId, lista, terminado }: avisos da ultima gravacao; terminado: ja nao ha nada por gravar */
   const [avisos,       setAvisos]       = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -90,8 +91,9 @@ export default function Units() {
   const [actionError,  setActionError]  = useState('');
   const [qrTarget,     setQrTarget]     = useState(null);
 
-  async function carregar() {
-    setLoading(true);
+  /* discreto: le outra vez sem tirar a lista do ecra; se falhar fica a que la estava */
+  async function carregar({ discreto = false } = {}) {
+    if (!discreto) setLoading(true);
     setLoadError(false);
     try {
       const data = await listUnits();
@@ -100,9 +102,9 @@ export default function Units() {
         : data;
       setUnits(filtered);
     } catch {
-      setLoadError(true);
+      if (!discreto) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (!discreto) setLoading(false);
     }
   }
 
@@ -110,34 +112,39 @@ export default function Units() {
 
   /* recolhas: lista de locais de recolha a gravar depois da unidade; undefined quando nao mudou */
   async function handleSave(dados, recolhas) {
-    setFormError('');
+    const alvo = modal === 'create' ? 'create' : modal.id;
+    setFormError(null);
     setAvisos(null);
     setFormLoading(true);
     try {
       if (modal === 'create') {
         const unit = await createUnit(dados);
-        setUnits([unit, ...units]);
-        setModal(null);
+        setUnits((actuais) => [unit, ...actuais]);
+        setModal((aberta) => (aberta === 'create' ? null : aberta));
       } else {
-        const { unit, warnings } = await updateUnitComAvisos(modal.id, dados);
+        const { unit, warnings } = await updateUnitComAvisos(alvo, dados);
+        let lista = warnings;
         setUnits((actuais) => actuais.map((u) => (u.id === unit.id ? unit : u)));
         /* A janela passa a comparar com o que ficou gravado, para uma segunda tentativa enviar o certo */
         setModal((aberta) => (aberta?.id === unit.id ? unit : aberta));
-        const comAvisos = (terminado) => setAvisos(warnings.length ? { unitId: unit.id, lista: warnings, terminado } : null);
+        const comAvisos = (terminado) => setAvisos(lista.length ? { unitId: unit.id, lista, terminado } : null);
         if (recolhas) {
           try {
-            await saveUnitPickups(unit.id, recolhas);
+            const daLista = await saveUnitPickups(unit.id, recolhas);
+            /* Este pedido voltou a ligar as reservas, ja com as quotas novas: valem os avisos dele. Os da
+               capacidade so vem no primeiro. */
+            lista = [...warnings.filter((a) => a.code === 'CAPACITY_BELOW_BOOKED'), ...daLista];
           } catch (err) {
             comAvisos(false);
-            setFormError(t('units.departures.pickupsFailed', { reason: mensagemErro(err, t, t('errors.generic')) }));
+            setFormError({ alvo, texto: t('units.departures.pickupsFailed', { reason: mensagemErro(err, t, t('errors.generic')) }) });
             return;
           }
         }
         comAvisos(true);
-        if (!warnings.length) setModal((aberta) => (aberta?.id === unit.id ? null : aberta));
+        if (!lista.length) setModal((aberta) => (aberta?.id === unit.id ? null : aberta));
       }
     } catch (err) {
-      setFormError(mensagemErro(err, t, t('errors.generic')));
+      setFormError({ alvo, texto: mensagemErro(err, t, t('errors.generic')) });
     } finally {
       setFormLoading(false);
     }
@@ -203,9 +210,15 @@ export default function Units() {
 
   /* alvo: 'create' ou a unidade a editar, sempre sem os erros e avisos da vez anterior */
   function abrirFicha(alvo) {
-    setFormError('');
+    setFormError(null);
     setAvisos(null);
     setModal(alvo);
+  }
+  const erroDaFicha = formError && formError.alvo === (modal?.id || modal) ? formError.texto : '';
+  /* Um pedido a uma unidade que falhou pode ter gravado na mesma: ao fechar le-se o que ficou no servidor */
+  function fecharFicha() {
+    setModal(null);
+    if (erroDaFicha && modal !== 'create') carregar({ discreto: true });
   }
   const abrirCriar = () => abrirFicha('create');
   const avisosDaFicha = avisos && avisos.unitId === modal?.id ? avisos : null;
@@ -288,7 +301,7 @@ export default function Units() {
 
       <Modal
         open={!!modal}
-        onClose={() => setModal(null)}
+        onClose={fecharFicha}
         title={modalTitle}
         size={['activity', 'hotel', 'rentacar'].includes(opType) ? 'lg' : 'sm'}
         footer={null}
@@ -298,9 +311,9 @@ export default function Units() {
             unit={modal !== 'create' ? modal : null}
             operatorType={opType}
             onSave={handleSave}
-            onCancel={() => setModal(null)}
+            onCancel={fecharFicha}
             loading={formLoading}
-            error={formError}
+            error={erroDaFicha}
           />
         )}
         {avisosDaFicha && (

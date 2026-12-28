@@ -207,6 +207,24 @@ descrever('API de saidas (BD de testes)', () => {
     expect((await listar(un))[0]).toMatchObject({ capacity: 20, booked: 19, held: 1 });
   });
 
+  test('subir a quota de um local liga a reserva recusada com PICKUP_FULL no mesmo pedido', async () => {
+    const un = await novaActividade('quota', { description: ficha(['09:00', 10]), pickup_mode: 'quota' });
+    const hotel = await inserir('pickup_points', { operator_id: un.operator_id, name_pt: 'Hotel A' });
+    const gravar = (quota) => comErro(chamar(pontos.substituirDaActividade, { ...quem(un), params: { id: un.id }, body: [{ pickup_point_id: hotel, quota }] }));
+    expect((await gravar(2)).corpo.warnings).toEqual([]); // saidas ainda desligadas
+    const primeira = await reservar(un, 2, { pickup_point_id: hotel });
+    const segunda = await reservar(un, 3, { pickup_point_id: hotel });
+    const cheia = [{ reservation_id: segunda, date: DATA, start_time: '09:00', code: 'PICKUP_FULL' }];
+    expect((await editar(un, { uses_departures: true })).corpo.warnings).toEqual(cheia);
+    const saida = await saidaDe('reservations', primeira);
+    expect(saida).toBeTruthy();
+
+    expect((await gravar(4)).corpo).toMatchObject({ data: [{ quota: 4 }], warnings: cheia });
+    expect(await saidaDe('reservations', segunda)).toBeNull();
+    expect((await gravar(5)).corpo).toMatchObject({ data: [{ quota: 5 }], warnings: [] });
+    expect(await saidaDe('reservations', segunda)).toBe(saida);
+  });
+
   test('duas reservas por pagar, de antes das saidas, voltam ao mesmo tempo para o ultimo lugar: so uma volta', async () => {
     const un = await novaActividade('repor');
     await reservar(un, 3);

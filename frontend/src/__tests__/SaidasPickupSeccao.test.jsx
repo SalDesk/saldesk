@@ -1,7 +1,7 @@
 /* Saidas e locais de recolha na ficha da actividade. Os testes passam pela pagina Units inteira e so a rede
    e simulada (services/api): o que se verifica sao os pedidos que saem e o que o operador ve. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Units from '../pages/Units';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
@@ -46,14 +46,15 @@ function ligarServidor() {
   const responder = (method) => async (url, body) => {
     pedidos.push({ method, url, body });
     const chave = `${method} ${url}`;
-    if (chave === 'get /units') return { data: { data: [servidor.unit] } };
+    if (chave === 'get /units') return { data: { data: [servidor.unit, ...servidor.outras] } };
     if (chave === 'get /units/u1/pickups') return { data: { data: await servidor.lista() } };
     if (chave === 'get /pickup-points') return { data: { data: PONTOS } };
     if (chave === 'put /units/u1') {
       servidor.unit = { ...servidor.unit, ...body };
+      if (servidor.falhaDepoisDeGravar) throw servidor.falhaDepoisDeGravar;
       return { data: { data: servidor.unit, warnings: servidor.avisos } };
     }
-    if (chave === 'put /units/u1/pickups') return { data: { data: await servidor.gravarLista(body) } };
+    if (chave === 'put /units/u1/pickups') return { data: { data: await servidor.gravarLista(body), warnings: servidor.avisosDaLista } };
     if (chave === 'post /pickup-points') return { data: { data: await servidor.criarPonto(body) } };
     if (chave === 'post /units') return { data: { data: { id: 'u9', status: 'active', images: [], ...body } } };
     if (url.startsWith('/partner-offers/')) return { data: { data: null } };
@@ -95,7 +96,7 @@ beforeEach(() => {
   useAuthStore.setState({ operator: { operator_type: 'activity', slug: 'op' } });
   pedidos = [];
   servidor = {
-    unit: null, avisos: [],
+    unit: null, outras: [], avisos: [], avisosDaLista: [], falhaDepoisDeGravar: null,
     lista: async () => [], gravarLista: async (l) => l,
     criarPonto: async (b) => ({ id: 'p9', name_en: null, address: null, active: true, ...b }),
   };
@@ -378,7 +379,7 @@ describe('depois de guardar', () => {
     escrever('Preço por pessoa (€): Hotel Riu', '6');
     servidor.gravarLista = async () => { throw falha(400, 'INVALID_PICKUP', 'Este local já não existe.'); };
     guardar();
-    expect(await screen.findByText(/^A actividade ficou guardada, mas os locais de recolha não\..*Este local já não existe\.$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^A actividade ficou guardada, mas houve um erro ao guardar os locais de recolha\..*Este local já não existe\.$/)).toBeInTheDocument();
     expect(campo('Preço por pessoa (€): Hotel Riu')).toHaveValue('6');
     /* a unidade ja esta ligada no servidor: desligar agora tem de seguir no pedido */
     fireEvent.click(interruptor());
@@ -437,9 +438,186 @@ describe('depois de guardar', () => {
     await abrirSeccao();
     adicionarExistente('p1');
     guardar();
-    expect(await screen.findByText(/mas os locais de recolha não/)).toBeInTheDocument();
+    expect(await screen.findByText(/erro ao guardar os locais de recolha/)).toBeInTheDocument();
     expect(screen.getAllByText(/^12\/01\/2027 às 09:00/)).toHaveLength(1);
     expect(botao('Guardar alterações')).toBeInTheDocument();
+  });
+});
+
+describe('erro depois de o servidor gravar', () => {
+  const erroNoFim = () => falha(500, 'INTERNAL_ERROR', 'Falhou no fim');
+  async function guardarComErro() {
+    servidor.falhaDepoisDeGravar = erroNoFim();
+    guardar();
+    await screen.findByText('Falhou no fim');
+    servidor.falhaDepoisDeGravar = null;
+  }
+
+  it('interruptor: ligar, erro, desligar e guardar envia o desligar', async () => {
+    await abrirSeccao();
+    fireEvent.click(interruptor());
+    await guardarComErro();
+    fireEvent.click(interruptor());
+    guardar();
+    await janelaFechou();
+    expect(corpoDaUnidade(1).uses_departures).toBe(false);
+    expect(corpoDaUnidade(1)).not.toHaveProperty('pickup_mode');
+    expect(servidor.unit.uses_departures).toBe(false);
+  });
+
+  it('modo dos lugares: mudar, erro, repor e guardar envia o modo reposto', async () => {
+    await abrirSeccao();
+    fireEvent.click(botao('Opções avançadas'));
+    escrever('Lugares em cada local', 'quota');
+    await guardarComErro();
+    escrever('Lugares em cada local', 'shared');
+    guardar();
+    await janelaFechou();
+    expect(corpoDaUnidade(1).pickup_mode).toBe('shared');
+    expect(corpoDaUnidade(1)).not.toHaveProperty('uses_departures');
+  });
+
+  it('lista: adicionar, falha de rede, retirar e guardar envia a lista sem o local', async () => {
+    await abrirSeccao();
+    adicionarExistente('p1');
+    servidor.gravarLista = async () => { throw semRede(); };
+    guardar();
+    await screen.findByText(/erro ao guardar os locais de recolha/);
+    servidor.gravarLista = async (l) => l;
+    fireEvent.click(botao('Retirar Hotel Riu desta actividade'));
+    guardar();
+    await janelaFechou();
+    expect(listasGravadas()).toHaveLength(2);
+    expect(listasGravadas()[1]).toEqual([]);
+  });
+
+  it('fechar a janela depois do erro volta a ler as actividades: a ficha reabre com o que está gravado', async () => {
+    await abrirSeccao();
+    fireEvent.click(interruptor());
+    await guardarComErro();
+    fireEvent.click(botao('Cancelar'));
+    await janelaFechou();
+    await waitFor(() => expect(pedidos.filter((p) => p.url === '/units')).toHaveLength(2));
+    await act(async () => {});
+    fireEvent.click(botao('Editar'));
+    expect(cabecalho()).toHaveTextContent('Saídas ligadas');
+  });
+
+  it('o erro de uma actividade não aparece na janela de outra', async () => {
+    servidor.outras = [actividade({ id: 'u2', name: 'Mergulho' })];
+    let rejeitar;
+    servidor.unit = actividade();
+    render(<Units />);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Editar' }))[0]);
+    api.put.mockImplementationOnce(() => new Promise((_, falhou) => { rejeitar = falhou; }));
+    guardar();
+    fireEvent.click(botao('Cancelar'));
+    await janelaFechou();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[1]);
+    await act(async () => { rejeitar(erroNoFim()); });
+    expect(screen.getByDisplayValue('Mergulho')).toBeInTheDocument();
+    expect(screen.queryByText('Falhou no fim')).not.toBeInTheDocument();
+  });
+});
+
+describe('avisos dos dois pedidos', () => {
+  const aviso = (code, date) => ({ date, start_time: '09:00', code });
+
+  it('os da lista substituem os da ligação feita antes; os da capacidade ficam', async () => {
+    servidor.avisos = [aviso('CAPACITY_BELOW_BOOKED', '2027-01-12'), { reservation_id: 'r1', ...aviso('PICKUP_FULL', '2027-01-13') }];
+    servidor.avisosDaLista = [{ reservation_id: 'r2', ...aviso('DEPARTURE_FULL', '2027-01-14') }];
+    await abrirSeccao();
+    adicionarExistente('p1');
+    guardar();
+    await screen.findByText('A actividade ficou guardada. Reveja estas saídas:');
+    expect(screen.getAllByRole('listitem').map((l) => l.textContent.slice(0, 10))).toEqual(['12/01/2027', '14/01/2027']);
+  });
+
+  it('se a nova quota resolveu tudo, a janela fecha', async () => {
+    servidor.avisos = [{ reservation_id: 'r1', ...aviso('PICKUP_FULL', '2027-01-13') }];
+    servidor.lista = async () => [linha({ quota: 1 })];
+    await abrirSeccao(actividade({ uses_departures: true, pickup_mode: 'quota' }));
+    escrever('Lugares neste local: Hotel Riu', '4');
+    guardar();
+    await janelaFechou();
+    expect(escritas()).toHaveLength(2);
+  });
+
+  it('a nota diz que os lugares das reservas de fora não ficam à venda', async () => {
+    servidor.avisos = [{ reservation_id: 'r1', ...aviso('DEPARTURE_FULL', '2027-01-13') }];
+    await abrirFicha();
+    guardar();
+    expect(await screen.findByText('As reservas que não entraram continuam válidas e os seus lugares não ficam à venda, mas falta resolver o motivo indicado.')).toBeInTheDocument();
+  });
+
+  it('os dois pedidos esperam até 60 segundos; os outros ficam com o limite geral', async () => {
+    await abrirSeccao();
+    adicionarExistente('p1');
+    guardar();
+    await janelaFechou();
+    expect(api.put.mock.calls.map(([url, , opcoes]) => [url, opcoes])).toEqual([
+      ['/units/u1', { timeout: 60_000 }], ['/units/u1/pickups', { timeout: 60_000 }],
+    ]);
+    expect(api.get.mock.calls.every(([, opcoes]) => opcoes?.timeout === undefined)).toBe(true);
+  });
+});
+
+describe('teclado e leitores de ecrã', () => {
+  it.each(['Preço por pessoa (€): Hotel Riu', 'Minutos antes da saída: Hotel Riu', 'Lugares neste local: Hotel Riu'])('Enter em "%s" não envia o formulário', async (nome) => {
+    servidor.lista = async () => [linha({ quota: 3 })];
+    await abrirSeccao(actividade({ pickup_mode: 'quota' }));
+    expect(fireEvent.keyDown(campo(nome), { key: 'Enter' })).toBe(false);
+    expect(fireEvent.keyDown(campo(nome), { key: '5' })).toBe(true);
+  });
+
+  it('não se pode cancelar enquanto o local está a ser criado', async () => {
+    let criar;
+    servidor.criarPonto = () => new Promise((ok) => { criar = () => ok({ id: 'p9', name_pt: 'Hotel Budha', name_en: null, address: null, active: true }); });
+    await abrirSeccao();
+    fireEvent.click(botao('Adicionar local'));
+    fireEvent.click(botao('Criar local novo'));
+    escrever('Nome (PT)', 'Hotel Budha');
+    const cancelar = within(cabecalho().parentElement).getByRole('button', { name: 'Cancelar' });
+    expect(cancelar).toBeEnabled();
+    fireEvent.click(botao('Criar e adicionar'));
+    expect(cancelar).toBeDisabled();
+    await act(async () => { criar(); });
+    expect(screen.getByText('Hotel Budha')).toBeInTheDocument();
+  });
+
+  it('o foco vai para "Adicionar local" depois de retirar um local e depois de cancelar', async () => {
+    servidor.lista = async () => [linha()];
+    await abrirSeccao();
+    fireEvent.click(botao('Retirar Hotel Riu desta actividade'));
+    expect(botao('Adicionar local')).toHaveFocus();
+    fireEvent.click(botao('Adicionar local'));
+    expect(campo('Local existente')).toHaveFocus();
+    fireEvent.click(within(cabecalho().parentElement).getByRole('button', { name: 'Cancelar' }));
+    expect(botao('Adicionar local')).toHaveFocus();
+  });
+
+  it('retirar um local com a escolha aberta leva o foco para essa escolha', async () => {
+    servidor.lista = async () => [linha()];
+    await abrirSeccao();
+    fireEvent.click(botao('Adicionar local'));
+    botao('Retirar Hotel Riu desta actividade').focus();
+    fireEvent.click(botao('Retirar Hotel Riu desta actividade'));
+    expect(campo('Local existente')).toHaveFocus();
+  });
+
+  it('os erros dos horários e do local por adicionar estão ligados aos seus campos', async () => {
+    await abrirSeccao(actividade({ uses_departures: true }));
+    fireEvent.click(botao('Remover horário 1'));
+    expect(interruptor()).toHaveAccessibleDescription(/As saídas precisam de pelo menos um horário/);
+    fireEvent.click(botao('Adicionar local'));
+    escrever('Local existente', 'p1');
+    guardar();
+    const pendente = 'Adicione este local ou cancele, antes de guardar a actividade.';
+    expect(campo('Local existente')).toHaveAccessibleDescription(pendente);
+    fireEvent.click(botao('Criar local novo'));
+    escrever('Nome (PT)', 'Hotel');
+    expect(campo('Nome (PT)')).toHaveAccessibleDescription(pendente);
+    expect(escritas()).toEqual([]);
   });
 });
 

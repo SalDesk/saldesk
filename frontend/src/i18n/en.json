@@ -760,7 +760,7 @@
       "errMinutes": "Enter a whole number between 0 and 720.",
       "errQuota": "Enter a whole number greater than zero, or leave it blank.",
       "fixErrors": "Correct the marked fields in Departures and pickup points.",
-      "pickupsFailed": "The activity was saved, but the pickup points were not. Save again to retry. Reason: {{reason}}",
+      "pickupsFailed": "The activity was saved, but there was an error saving the pickup points. Save again to retry. Reason: {{reason}}",
       "warnings": {
         "title": "The activity was saved. Check these departures:",
         "when": "{{date}} at {{time}}",
@@ -772,7 +772,7 @@
         "PICKUP_FULL": "some bookings did not fit at the pickup point. Raise the places at that point or change the pickup on those bookings.",
         "INVALID_TIME_SLOT": "some bookings are outside the activity's time slots. Add the time slot or change the time of those bookings.",
         "OTHER": "some bookings were not linked to the departure. Check the bookings for that day.",
-        "note": "The bookings left out are still valid, but do not take up places on the departure yet."
+        "note": "The bookings left out are still valid and their places are not on sale, but the reason shown still needs to be resolved."
       }
     },
     "title": "Units",
