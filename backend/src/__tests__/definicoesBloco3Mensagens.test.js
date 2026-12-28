@@ -45,7 +45,7 @@ describe('{ponto_encontro}', () => {
   it('a confirmacao leva o ponto de encontro guardado no servico', async () => {
     mockEstado.reserva = { ...RESERVA, units: { name: 'Passeio de Barco', description: JSON.stringify({ meeting_point: '  Hotel Riu, recepção ' }) } };
     await enviarParaReserva({ operatorId: 'op1', reservationId: 'r1', trigger: 'booking_confirmed' });
-    expect(enfileirar.mock.calls[0][0].text).toContain('Ponto de encontro: Hotel Riu, recepção');
+    expect(enfileirar.mock.calls[0][0].text).toContain('Encontro ou recolha: Hotel Riu, recepção\n');
   });
 
   it('a reserva e carregada com a descricao do servico (onde a ficha da actividade guarda o ponto de encontro; units nao tem coluna metadata)', async () => {
@@ -58,7 +58,29 @@ describe('{ponto_encontro}', () => {
   it('sem ponto de encontro a linha continua a desaparecer', async () => {
     mockEstado.reserva = { ...RESERVA, units: { name: 'Passeio', description: 'Passeio de barco a volta da ilha' } };
     await enviarParaReserva({ operatorId: 'op1', reservationId: 'r1', trigger: 'booking_confirmed' });
-    expect(enfileirar.mock.calls[0][0].text).not.toContain('Ponto de encontro');
+    expect(enfileirar.mock.calls[0][0].text).not.toMatch(/encontro|recolha/i);
+  });
+
+  it('com recolha na reserva, a mensagem leva o local e a hora da recolha, nas duas linguas', async () => {
+    const units = { name: 'Passeio', description: JSON.stringify({ meeting_point: 'Pontão' }) };
+    const enviar = async (extra, trigger = 'reminder_d1') => {
+      mockEstado.reserva = { ...RESERVA, units, pickup_name: 'Hotel Riu', pickup_time: '08:15:00', ...extra };
+      enfileirar.mockClear();
+      await enviarParaReserva({ operatorId: 'op1', reservationId: 'r1', trigger });
+      return enfileirar.mock.calls[0][0].text;
+    };
+    for (const trigger of ['reminder_d1', 'booking_confirmed']) {
+      const pt = await enviar({}, trigger);
+      expect(pt).toContain('\nEncontro ou recolha: Hotel Riu, 08:15\n');
+      expect(pt).not.toContain('Pontão');
+      expect(await enviar({ customers: { language: 'en' } }, trigger)).toContain('\nMeeting or pick-up point: Hotel Riu, 08:15\n');
+    }
+    expect(await enviar({ pickup_time: null })).toContain('\nEncontro ou recolha: Hotel Riu\n');
+    const vespera = { start_time: '00:15:00', pickup_time: '23:45:00' };
+    expect(await enviar(vespera)).toContain('Hotel Riu, 23:45 na véspera (19/12/2026)\n');
+    expect(await enviar({ ...vespera, customers: { language: 'en' } })).toContain('Hotel Riu, 23:45 the day before (19/12/2026)\n');
+    const consulta = supabaseAdmin.from.mock.results.find((r, i) => supabaseAdmin.from.mock.calls[i][0] === 'reservations').value;
+    expect(consulta.select.mock.calls[0][0]).toMatch(/pickup_name, pickup_time/);
   });
 
   it('pontoDeEncontro aceita so texto', () => {

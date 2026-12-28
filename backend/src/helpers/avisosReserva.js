@@ -47,6 +47,7 @@ async function avisarNovaReserva({ reserva, operator, unitName, totalOperador, i
         status: reserva.status,
         pickupName: reserva.pickup_name,
         pickupTime: reserva.pickup_time,
+        startTime: reserva.start_time,
       });
       enviarEmail({
         to: reserva.customer_email,
@@ -77,6 +78,7 @@ async function avisarNovaReserva({ reserva, operator, unitName, totalOperador, i
         confirmada: jaConfirmada,
         pickupName: reserva.pickup_name,
         pickupTime: reserva.pickup_time,
+        startTime: reserva.start_time,
       });
       enviarEmail({
         to: operator.email,

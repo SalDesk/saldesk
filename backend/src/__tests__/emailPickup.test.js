@@ -186,3 +186,33 @@ describe('quem envia os emails passa a recolha gravada', () => {
     expect(await voucher({ ...SEM_RECOLHA, ...reserva }, operador)).toEqual([null, null]);
   });
 });
+
+describe('recolha na vespera (a hora de recolha e depois da hora da saida)', () => {
+  const VESPERA = { pickupName: 'Hotel A', pickupTime: '23:45:00', startTime: '00:15:00' };
+
+  it.each([
+    ['cliente em pt', (d) => confirmacaoClienteEmail(d), 'Hora de recolha', '23:45 na véspera (09 de março de 2027)'],
+    ['cliente em en', (d) => confirmacaoClienteEmail({ ...d, idioma: 'en' }), 'Pick-up time', '23:45 the day before (09 March 2027)'],
+    ['operador', (d) => notificacaoOperadorEmail(d), 'Hora de recolha', '23:45 na véspera (09 de março de 2027)'],
+  ])('email ao %s diz o dia da recolha', (_n, email, rotulo, esperado) => {
+    const e = email({ ...DADOS, ...VESPERA });
+    expect(linha(e.html, rotulo)).toBe(esperado);
+    expect(e.text).toContain(`- ${rotulo}: ${esperado}\n`);
+    expect(linha(email({ ...DADOS, ...VESPERA, startTime: '23:50' }).html, rotulo)).toBe('23:45');
+  });
+
+  it('quem envia passa a hora da saida: avisos da reserva publica e voucher', async () => {
+    const reserva = {
+      id: 'r1', status: 'confirmed', customer_name: 'Ana', customer_email: 'ana@exemplo.cv', customer_country: 'PT', check_in: '2027-03-10',
+      check_out: '2027-03-10', guests: 2, total_price: 90, start_time: '00:15:00', pickup_name: 'Hotel A', pickup_time: '23:45:00', notes_guest: null,
+    };
+    const operador = { id: 'op1', name: 'Sal Aventura', email: 'op@exemplo.cv', currency: 'EUR', language: 'pt', operator_type: 'activity' };
+    enviarEmail.mockClear();
+    await avisarNovaReserva({ reserva, operator: operador, unitName: 'Volta à ilha' });
+    Object.assign(mockTabelas, { reservations: reserva, operators: operador });
+    const res = { status: jest.fn(() => res), json: jest.fn(() => res) };
+    await enviarVoucher({ operator: { id: 'op1' }, params: { id: 'r1' } }, res, jest.fn());
+    expect(enviarEmail).toHaveBeenCalledTimes(3);
+    enviarEmail.mock.calls.forEach(([m]) => expect(m.text).toContain('23:45 na véspera (09 de março de 2027)'));
+  });
+});

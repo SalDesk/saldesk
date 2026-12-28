@@ -5,7 +5,7 @@
    enfileirarAutomacao:  mensagem de uma automacao (cron), entra na outbox e o worker trata. */
 
 const { supabaseAdmin } = require('../config/supabase');
-const { renderTemplate, pontoDeEncontro } = require('../helpers/automationTemplate');
+const { renderTemplate, encontroOuRecolha } = require('../helpers/automationTemplate');
 const { detectarIdioma } = require('../helpers/languageHelper');
 const { nomeDoGuia, criarLinkAvaliacao } = require('./context');
 const { GATILHOS, ESTADOS_PERMITIDOS, idiomaValido, obterCorpo } = require('./templates');
@@ -21,7 +21,7 @@ const ROTULOS_GATILHO = {
 async function carregarReserva(operatorId, reservationId) {
   const { data } = await supabaseAdmin
     .from('reservations')
-    .select('id, status, source, customer_id, customer_name, customer_phone, customer_country, check_in, check_out, start_time, total_price, whatsapp_opt_in, customers(language, phone), units(name, description)')
+    .select('id, status, source, customer_id, customer_name, customer_phone, customer_country, check_in, check_out, start_time, pickup_name, pickup_time, total_price, whatsapp_opt_in, customers(language, phone), units(name, description)')
     .eq('id', reservationId).eq('operator_id', operatorId)
     .maybeSingle();
   return data || null;
@@ -71,7 +71,7 @@ async function enviarParaReserva({ operatorId, reservationId, trigger, resend = 
     total_price: reserva.total_price,
     operator_name: operador?.name,
     guide_name: await nomeDoGuia(reserva.id),
-    meeting_point: pontoDeEncontro(reserva.units),
+    meeting_point: encontroOuRecolha(reserva, idioma),
   };
   if (trigger === 'review_request') dados.review_link = await criarLinkAvaliacao(operatorId, reserva);
 

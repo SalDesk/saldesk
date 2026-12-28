@@ -10,7 +10,7 @@ const { expirarReservasNaoPagas } = require('../helpers/lugarRetido');
 const { avisarGyg } = require('./gygAviso');
 
 // Variáveis das mensagens (modelos prontos e formulário manual): ver helpers/automationTemplate.js
-const { renderTemplate, pontoDeEncontro } = require('../helpers/automationTemplate');
+const { renderTemplate, encontroOuRecolha } = require('../helpers/automationTemplate');
 const { FONTES_DIRECTAS, ESTADOS_AVALIAVEIS, hojeCaboVerde } = require('../helpers/pedidoAvaliacao');
 const { isPlanActive } = require('../helpers/planoActivo');
 const { detectarIdioma } = require('../helpers/languageHelper');
@@ -67,7 +67,7 @@ async function processarAutomacoes() {
 async function processarUmaAutomacao(auto, hoje) {
   let q = supabaseAdmin
     .from('reservations')
-    .select('id, customer_id, customer_name, customer_email, customer_phone, customer_country, check_in, check_out, start_time, total_price, customers(language, phone), units(name, description)')
+    .select('id, customer_id, customer_name, customer_email, customer_phone, customer_country, check_in, check_out, start_time, pickup_name, pickup_time, total_price, customers(language, phone), units(name, description)')
     .eq('operator_id', auto.operators.id)
     .neq('status', 'cancelled')
     /* So reservas directas: as de parceiro (o cliente e o outro operador) e as de OTA (as regras delas
@@ -136,7 +136,7 @@ async function enviarMensagem(auto, reserva) {
     // a consulta das reservas nao traz o operador: vem da propria automacao
     operator_name: auto.operators?.name,
     guide_name: await nomeDoGuia(reserva.id),
-    meeting_point: pontoDeEncontro(reserva.units),
+    meeting_point: encontroOuRecolha(reserva, idioma),
     booking_link: auto.operators?.slug ? `${frontendBase()}/book/${auto.operators.slug}` : '',
   };
   const mensagem = renderTemplate(idioma === 'en' ? auto.message_en : auto.message_pt, dados);

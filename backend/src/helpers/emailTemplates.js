@@ -4,6 +4,8 @@
  * Paleta: ocean-700 (#0D5470) + sand-500 (#D4A82A). Sem emojis.
  */
 
+const { diaDaRecolha } = require('./saidas');
+
 const OCEAN  = '#0D5470';
 const SAND   = '#D4A82A';
 const INK    = '#1A2332';
@@ -140,6 +142,14 @@ function horaCurta(hora) {
   return hora ? String(hora).slice(0, 5) : null;
 }
 
+/* Hora do local de recolha escolhido; quando e na vespera da saida, tambem o dia ("23:45 na véspera (…)"). */
+function horaDaRecolha(checkIn, pickupTime, startTime, idioma) {
+  const hora = horaCurta(pickupTime);
+  const dia = diaDaRecolha(checkIn, pickupTime, startTime);
+  if (!hora || dia === checkIn) return hora;
+  return `${hora} ${idioma === 'en' ? 'the day before' : 'na véspera'} (${formatDate(dia, idioma)})`;
+}
+
 /* ── a) Confirmacao ao cliente ── */
 
 /* Janela de recolha por omissao para actividades com recolha no
@@ -150,7 +160,8 @@ function horaCurta(hora) {
 const DEFAULT_PICKUP_WINDOW_PT = '09:00 — 09:30';
 const DEFAULT_PICKUP_WINDOW_EN = '9:00 AM — 9:30 AM';
 
-/* pickupName e pickupTime: local de recolha escolhido e a hora gravada (pode nao haver).
+/* pickupName e pickupTime: local de recolha escolhido e a hora gravada (pode nao haver). startTime: hora da
+   saida, para saber se a recolha e na vespera.
    pickupLocation: hotel do cliente; so conta quando nao ha local escolhido. */
 function confirmacaoClienteEmail({
   idioma = 'pt',
@@ -165,6 +176,7 @@ function confirmacaoClienteEmail({
   status = 'pending',
   pickupName,
   pickupTime,
+  startTime,
   pickupLocation,
 }) {
   const en = idioma === 'en';
@@ -191,7 +203,7 @@ function confirmacaoClienteEmail({
 
   const localRecolha = pickupName || pickupLocation;
   let horaRecolha = null;
-  if (pickupName) horaRecolha = horaCurta(pickupTime);
+  if (pickupName) horaRecolha = horaDaRecolha(checkIn, pickupTime, startTime, idioma);
   else if (pickupLocation) horaRecolha = en ? DEFAULT_PICKUP_WINDOW_EN : DEFAULT_PICKUP_WINDOW_PT;
   const ondeRecolha = en
     ? `at the location${horaRecolha ? ' and time' : ''} above`
@@ -285,6 +297,7 @@ function notificacaoOperadorEmail({
   confirmada = false,
   pickupName,
   pickupTime,
+  startTime,
   hotel,
 }) {
   /* Confirmacao automatica: a reserva paga no local ja chega confirmada, o operador nao a tem de aceitar */
@@ -301,7 +314,7 @@ function notificacaoOperadorEmail({
   const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">${introText}</p>`
     + (confirmada ? `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:#15803d;font-weight:600;">${avisoConfirmada}</p>` : '');
 
-  const horaRecolha = pickupName ? horaCurta(pickupTime) : null;
+  const horaRecolha = pickupName ? horaDaRecolha(checkIn, pickupTime, startTime, 'pt') : null;
 
   const reservaDetails = detailsTable([
     detailRow('Serviço',  tourName),

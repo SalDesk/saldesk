@@ -6,6 +6,8 @@
    Antes, o envio so conhecia o segundo, por isso as mensagens criadas a partir dos
    modelos prontos chegavam ao cliente com as chavetas por preencher. */
 
+const { diaDaRecolha } = require('./saidas');
+
 function formatarData(d) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || '');
   return m ? `${m[3]}/${m[2]}/${m[1]}` : (d || '');
@@ -99,4 +101,16 @@ function pontoDeEncontro(unidade) {
   return typeof v === 'string' ? v.trim() : '';
 }
 
-module.exports = { pontoDeEncontro, renderTemplate, formatarData, formatarHora, VARIAVEIS_CONHECIDAS, variaveisDesconhecidas, usaVariavel };
+/* Valor de {ponto_encontro} numa reserva: com recolha, o local e a hora dela ("Hotel X, 08:15"; na vespera,
+   tambem a data desse dia); sem recolha, o ponto de encontro da actividade.
+   reserva: check_in, start_time, pickup_name, pickup_time e units(description). */
+function encontroOuRecolha(reserva, idioma) {
+  if (!reserva?.pickup_name) return pontoDeEncontro(reserva?.units);
+  const hora = formatarHora(reserva.pickup_time);
+  if (!hora) return reserva.pickup_name;
+  const dia = diaDaRecolha(reserva.check_in, reserva.pickup_time, reserva.start_time);
+  const vespera = dia === reserva.check_in ? '' : ` ${idioma === 'en' ? 'the day before' : 'na véspera'} (${formatarData(dia)})`;
+  return `${reserva.pickup_name}, ${hora}${vespera}`;
+}
+
+module.exports = { encontroOuRecolha, pontoDeEncontro, renderTemplate, formatarData, formatarHora, VARIAVEIS_CONHECIDAS, variaveisDesconhecidas, usaVariavel };
