@@ -33,6 +33,18 @@ function formatDateShort(dateStr) {
   return d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
+/* Texto que vem de fora (cliente, operador, vendedor) antes de entrar em HTML ou num atributo */
+function escapar(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+/* Valor usado no assunto: sem quebras de linha */
+function umaLinha(valor) {
+  return String(valor ?? '').replace(/[\r\n]+/g, ' ');
+}
+
 /* ── Building blocks ── */
 
 function logoBlock() {
@@ -61,12 +73,13 @@ function ctaButton(url, label) {
     </table>`;
 }
 
+/* value: texto simples, escapado aqui */
 function detailRow(label, value) {
   if (value === null || value === undefined || value === '') return '';
   return `
     <tr>
       <td style="padding:9px 0;border-bottom:1px solid ${BORDER};font-family:${FONT};font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:0.5px;color:${MUTED};width:42%;">${label}</td>
-      <td style="padding:9px 0;border-bottom:1px solid ${BORDER};font-family:${FONT};font-size:14px;color:${INK};text-align:right;">${value}</td>
+      <td style="padding:9px 0;border-bottom:1px solid ${BORDER};font-family:${FONT};font-size:14px;color:${INK};text-align:right;">${escapar(value)}</td>
     </tr>`;
 }
 
@@ -78,8 +91,9 @@ function sectionLabel(text) {
   return `<p style="margin:24px 0 4px;font-family:${FONT};font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:0.5px;color:${OCEAN};">${text}</p>`;
 }
 
-function paragraph(text) {
-  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:14px;line-height:1.6;color:${INK};">${text}</p>`;
+/* html: quem chama escapa o que vem de fora */
+function paragraph(html) {
+  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:14px;line-height:1.6;color:${INK};">${html}</p>`;
 }
 
 /* ── Layout ── */
@@ -148,21 +162,23 @@ function confirmacaoClienteEmail({
   const en = idioma === 'en';
   const confirmed = status === 'confirmed';
   const operatorName = operator?.name || (en ? 'the operator' : 'o operador');
+  const operatorNameHtml = escapar(operatorName);
+  const customerNameHtml = escapar(customerName);
 
-  const subject = confirmed
+  const subject = umaLinha(confirmed
     ? (en ? `Booking confirmed with ${operatorName} — ${tourName}` : `Reserva confirmada com ${operatorName} — ${tourName}`)
-    : (en ? `Booking received — ${tourName}`  : `Reserva recebida — ${tourName}`);
+    : (en ? `Booking received — ${tourName}`  : `Reserva recebida — ${tourName}`));
 
   const dateLabel = (checkOut && checkOut !== checkIn)
     ? `${formatDate(checkIn, idioma)} → ${formatDate(checkOut, idioma)}`
     : formatDate(checkIn, idioma);
 
   const introConfirmed = en
-    ? `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Hello ${customerName}, your reservation with <strong>${operatorName}</strong> is confirmed. Here is your summary.</p>`
-    : `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${customerName}, a sua reserva com <strong>${operatorName}</strong> está confirmada. Aqui fica o resumo.</p>`;
+    ? `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Hello ${customerNameHtml}, your reservation with <strong>${operatorNameHtml}</strong> is confirmed. Here is your summary.</p>`
+    : `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${customerNameHtml}, a sua reserva com <strong>${operatorNameHtml}</strong> está confirmada. Aqui fica o resumo.</p>`;
   const introPending = en
-    ? `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Hello ${customerName}, we received your reservation request with <strong>${operatorName}</strong>. Here is a summary. Our team will confirm availability shortly.</p>`
-    : `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${customerName}, recebemos o seu pedido de reserva com <strong>${operatorName}</strong>. Aqui fica o resumo. A nossa equipa vai confirmar a disponibilidade em breve.</p>`;
+    ? `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Hello ${customerNameHtml}, we received your reservation request with <strong>${operatorNameHtml}</strong>. Here is a summary. Our team will confirm availability shortly.</p>`
+    : `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${customerNameHtml}, recebemos o seu pedido de reserva com <strong>${operatorNameHtml}</strong>. Aqui fica o resumo. A nossa equipa vai confirmar a disponibilidade em breve.</p>`;
   const intro = confirmed ? introConfirmed : introPending;
 
   const resolvedPickupTime = pickupLocation
@@ -179,23 +195,23 @@ function confirmacaoClienteEmail({
   ].join(''));
 
   const contactBits = [];
-  if (operator?.email) contactBits.push(`<a href="mailto:${operator.email}" style="color:${OCEAN};">${operator.email}</a>`);
-  if (operator?.phone) contactBits.push(operator.phone);
+  if (operator?.email) contactBits.push(`<a href="mailto:${escapar(operator.email)}" style="color:${OCEAN};">${escapar(operator.email)}</a>`);
+  if (operator?.phone) contactBits.push(escapar(operator.phone));
   const contact = contactBits.length ? ` (${contactBits.join(' · ')})` : '';
 
   const nextStepsConfirmed = en
-    ? paragraph(`<strong>Good to know:</strong> ${pickupLocation ? 'our team will pick you up at the location and time above. For' : 'for'} any questions, contact ${operatorName}${contact}.`)
-    : paragraph(`<strong>A saber:</strong> ${pickupLocation ? 'a nossa equipa vai recolhê-lo(a) no local e hora acima. Para' : 'para'} qualquer questão, contacte ${operatorName}${contact}.`);
+    ? paragraph(`<strong>Good to know:</strong> ${pickupLocation ? 'our team will pick you up at the location and time above. For' : 'for'} any questions, contact ${operatorNameHtml}${contact}.`)
+    : paragraph(`<strong>A saber:</strong> ${pickupLocation ? 'a nossa equipa vai recolhê-lo(a) no local e hora acima. Para' : 'para'} qualquer questão, contacte ${operatorNameHtml}${contact}.`);
   const nextStepsPending = en
-    ? paragraph(`<strong>Next steps:</strong> our team will review your request and confirm by email. For any questions, contact ${operatorName}${contact}.`)
-    : paragraph(`<strong>Próximos passos:</strong> a nossa equipa vai analisar o seu pedido e confirmar por email. Para qualquer questão, contacte ${operatorName}${contact}.`);
+    ? paragraph(`<strong>Next steps:</strong> our team will review your request and confirm by email. For any questions, contact ${operatorNameHtml}${contact}.`)
+    : paragraph(`<strong>Próximos passos:</strong> a nossa equipa vai analisar o seu pedido e confirmar por email. Para qualquer questão, contacte ${operatorNameHtml}${contact}.`);
   const nextSteps = confirmed ? nextStepsConfirmed : nextStepsPending;
 
   const html = wrapEmail({
     title: confirmed ? (en ? 'Booking confirmed' : 'Reserva confirmada') : (en ? 'Booking received' : 'Reserva recebida'),
     introHtml: intro,
     bodyHtml: details + nextSteps,
-    ctaUrl: operator?.slug ? `https://saldesk.cv/book/${operator.slug}` : undefined,
+    ctaUrl: operator?.slug ? `https://saldesk.cv/book/${escapar(operator.slug)}` : undefined,
     ctaLabel: en ? 'View booking details' : 'Ver detalhes da reserva',
   });
 
@@ -256,15 +272,15 @@ function notificacaoOperadorEmail({
 }) {
   /* Confirmacao automatica: a reserva paga no local ja chega confirmada, o operador nao a tem de aceitar */
   const avisoConfirmada = 'Esta reserva ficou confirmada automaticamente (pagamento no local). Não precisa de a aceitar.';
-  const subject = `${confirmada ? 'Nova reserva confirmada' : 'Nova reserva'} — ${tourName} | ${formatDateShort(checkIn)}`;
+  const subject = `${confirmada ? 'Nova reserva confirmada' : 'Nova reserva'} — ${umaLinha(tourName)} | ${formatDateShort(checkIn)}`;
 
   const dateLabel = (checkOut && checkOut !== checkIn)
     ? `${formatDate(checkIn, 'pt')} → ${formatDate(checkOut, 'pt')}`
     : formatDate(checkIn, 'pt');
 
   const introText = sellerName
-    ? `Olá ${operatorName}, o seu colaborador <strong>${sellerName}</strong> registou uma nova reserva.`
-    : `Olá ${operatorName}, recebeu uma nova reserva através da SalDesk.`;
+    ? `Olá ${escapar(operatorName)}, o seu colaborador <strong>${escapar(sellerName)}</strong> registou uma nova reserva.`
+    : `Olá ${escapar(operatorName)}, recebeu uma nova reserva através da SalDesk.`;
   const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">${introText}</p>`
     + (confirmada ? `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:#15803d;font-weight:600;">${avisoConfirmada}</p>` : '');
 
@@ -283,7 +299,7 @@ function notificacaoOperadorEmail({
   ].join(''));
 
   const notesBlock = notes
-    ? sectionLabel('Notas especiais') + paragraph(notes)
+    ? sectionLabel('Notas especiais') + paragraph(escapar(notes))
     : '';
 
   const html = wrapEmail({
@@ -327,7 +343,7 @@ function notificacaoOperadorEmail({
 function staffInviteEmail({ name, operatorName, link }) {
   const subject = 'O seu acesso à SalDesk';
 
-  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${name}, a equipa de <strong>${operatorName}</strong> criou o seu acesso à SalDesk. Defina a sua password para começar a usar o portal de colaborador.</p>`;
+  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${escapar(name)}, a equipa de <strong>${escapar(operatorName)}</strong> criou o seu acesso à SalDesk. Defina a sua password para começar a usar o portal de colaborador.</p>`;
 
   const body = paragraph('Depois de definir a password, faça login em app.saldesk.cv com o seu email.');
 
@@ -356,7 +372,7 @@ function staffInviteEmail({ name, operatorName, link }) {
 function passwordResetEmail({ name, link }) {
   const subject = 'Repor a sua password SalDesk';
 
-  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${name || ''}, recebemos um pedido para repor a sua password. Clique no botão abaixo para definir uma nova.</p>`;
+  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá ${escapar(name)}, recebemos um pedido para repor a sua password. Clique no botão abaixo para definir uma nova.</p>`;
 
   const body = paragraph('Se não foi você a pedir, pode ignorar este email. A sua password actual não muda.');
 
@@ -386,7 +402,7 @@ function travelerVerifyEmail({ name, link, lang = 'pt' }) {
   const en = lang === 'en';
   const ola = en ? `Hi${name ? ` ${name}` : ''},` : `Olá${name ? ` ${name}` : ''},`;
   const subject = en ? 'Confirm your email on SalDesk' : 'Confirme o seu email na SalDesk';
-  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">${ola} ${en
+  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">${escapar(ola)} ${en
     ? 'thank you for creating your traveller account on SalDesk.'
     : 'obrigado por criar a sua conta de viajante na SalDesk.'}</p>`;
   const body = paragraph(en
@@ -425,9 +441,9 @@ function travelerVerifyEmail({ name, link, lang = 'pt' }) {
    pela equipa SalDesk, nunca passou pelo /register) ── */
 
 function operatorFirstAccessEmail({ name, operatorName, link }) {
-  const subject = `Bem-vindo à SalDesk, ${operatorName}`;
+  const subject = `Bem-vindo à SalDesk, ${umaLinha(operatorName)}`;
 
-  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá! Sou o Rits, fundador da SalDesk. Configurei pessoalmente o seu painel e fico contente por ter a <strong>${operatorName}</strong> entre os primeiros operadores na plataforma.</p>`;
+  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá! Sou o Rits, fundador da SalDesk. Configurei pessoalmente o seu painel e fico contente por ter a <strong>${escapar(operatorName)}</strong> entre os primeiros operadores na plataforma.</p>`;
 
   const body = paragraph('A SalDesk nasceu aqui na Ilha do Sal para que os operadores turísticos de Cabo Verde recebam reservas directas sem pagar comissão a nenhuma OTA.')
     + paragraph('Para começar, só falta definir a sua password de acesso.');
@@ -471,18 +487,11 @@ function operatorFirstAccessEmail({ name, operatorName, link }) {
    operador ja tem sessao propria iniciada -- so falta configurar o
    primeiro servico, sem nenhum link magico envolvido. */
 function operatorWelcomeEmail({ operatorName }) {
-  const subject = `Bem-vindo à SalDesk, ${operatorName}!`;
+  const subject = `Bem-vindo à SalDesk, ${umaLinha(operatorName)}!`;
   const ctaUrl = 'https://app.saldesk.cv/unidades';
   const ctaLabel = 'Adicionar o meu primeiro tour';
 
-  /* operatorName vem directamente do nome de negocio escolhido no onboarding
-     (texto livre do utilizador) -- escapar antes de interpolar em HTML,
-     nomes reais ja incluem "&" (ex. "Silva & Santos"). */
-  const operatorNameHtml = String(operatorName ?? '').replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[c]));
-
-  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá! Bem-vindo à SalDesk. Fico contente por ter a <strong>${operatorNameHtml}</strong> na plataforma.</p>`;
+  const intro = `<p style="margin:0 0 20px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">Olá! Bem-vindo à SalDesk. Fico contente por ter a <strong>${escapar(operatorName)}</strong> na plataforma.</p>`;
 
   const body = paragraph('Falta só um passo para começarem a receber reservas directas, sem pagar comissão nenhuma: adicionar o vosso primeiro tour/actividade no painel, em "Tours &amp; Actividades".')
     + paragraph('Basta o nome, uma foto e o preço. Depois já podem partilhar o link de reserva directa com os vossos clientes.');
@@ -517,9 +526,6 @@ function operatorWelcomeEmail({ operatorName }) {
 /* ── g) Aviso ao operador sobre uma reserva entre parceiros (nova, cancelada).
    So vai para operators.email; nunca leva dados de contacto do turista. ── */
 function avisoParceiroEmail({ titulo, texto, ctaUrl }) {
-  const escapar = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[c]));
   const ctaLabel = 'Abrir no SalDesk';
   const html = wrapEmail({
     title: escapar(titulo),
