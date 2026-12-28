@@ -383,6 +383,36 @@ describe('trocar uma reserva retida por outra', () => {
     log.mockRestore();
   });
 
+  describe('retida sem saida, de antes de ligar as saidas', () => {
+    const recusar = async () => {
+      mockBd.erroInsert = { code: 'P0001', message: 'DEPARTURE_FULL' };
+      expect(await reservar({ pickup_point_id: 'B' })).toMatchObject({ status: 409, corpo: { code: 'DEPARTURE_FULL' } });
+    };
+    beforeEach(() => { Object.assign(reservas()[0], { departure_id: null, start_time: '14:00' }); });
+
+    it('volta ja ligada a saida da sua hora, no mesmo update', async () => {
+      await recusar();
+      const criada = mockBd.tabelas.departures.find((d) => d.start_time === '14:00');
+      expect(criada).toMatchObject({ operator_id: 'op1', date: DIA, capacity: 4 });
+      expect(antiga()).toMatchObject({ ...intacta, departure_id: criada.id });
+    });
+
+    it('se a saida ja nao tiver lugares fica cancelada, como as outras', async () => {
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      mockBd.erroRepor = { code: 'P0001', message: 'DEPARTURE_CLOSED' };
+      await recusar();
+      expect(antiga()).toMatchObject({ status: 'cancelled', cancel_reason: 'replaced', departure_id: null });
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('repor'), 'antiga', 'DEPARTURE_CLOSED');
+      log.mockRestore();
+    });
+
+    it('hora que ja nao esta na ficha: volta sem saida, como antes', async () => {
+      reservas()[0].start_time = '11:30';
+      await recusar();
+      expect(antiga()).toMatchObject({ ...intacta, departure_id: null });
+    });
+  });
+
   it('so repoe as que esta reserva cancelou', async () => {
     reservas().push({ ...RETIDA, id: 'mais-antiga', status: 'cancelled', cancel_reason: 'replaced' });
     mockBd.erroInsert = { code: 'P0001', message: 'DEPARTURE_FULL' };

@@ -5,7 +5,7 @@ const {
   parseUnitMeta, hojeEHoraCaboVerde, slotJaComecou, normalizarHora,
 } = require('./bookingHelpers');
 const { padraoEmail, mesmoEmail } = require('./emailPadrao');
-const { erroDeLugar } = require('./saidas');
+const { erroDeLugar, saidaAoRepor } = require('./saidas');
 const { criarAviso, textoAviso } = require('./textosAvisos');
 const { avisarGyg } = require('../services/gygAviso');
 
@@ -174,7 +174,7 @@ async function prepararPagamento(supabase, reservationId, agora = new Date()) {
 async function decidirPagamento(supabase, reservationId, agora, podeRepetir) {
   const { data: reserva, error } = await supabase
     .from('reservations')
-    .select('id, unit_id, check_in, check_out, start_time, duration_minutes, guests, is_group_booking, status, cancel_reason, hold_expires_at, payment_status')
+    .select('id, operator_id, unit_id, departure_id, check_in, check_out, start_time, duration_minutes, guests, is_group_booking, status, cancel_reason, hold_expires_at, payment_status')
     .eq('id', reservationId)
     .maybeSingle();
   if (error) throw error;
@@ -201,9 +201,10 @@ async function decidirPagamento(supabase, reservationId, agora, podeRepetir) {
 
   if (reserva.status === 'cancelled' && reserva.cancel_reason === 'payment_not_completed') {
     if (!(await lugarAindaLivre(supabase, reserva, agora))) return { ok: false, code: 'HOLD_EXPIRED' };
+    const saida = await saidaAoRepor(supabase, reserva);
     const { data: reposta, error: errRepor } = await supabase
       .from('reservations')
-      .update({ status: 'pending', cancel_reason: null, hold_expires_at: fimDaRetencao(agora) })
+      .update({ status: 'pending', cancel_reason: null, hold_expires_at: fimDaRetencao(agora), ...saida })
       .eq('id', reservationId)
       .eq('status', 'cancelled')
       .eq('cancel_reason', 'payment_not_completed')

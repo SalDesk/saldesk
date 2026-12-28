@@ -27,6 +27,7 @@ const { updateUnit } = require('../../controllers/unitsController');
 const saidas = require('../../controllers/departuresController');
 const pontos = require('../../controllers/pickupPointsController');
 const { createReservation } = require('../../controllers/gygIntegratorController');
+const { prepararPagamento } = require('../../helpers/lugarRetido');
 
 jest.setTimeout(60000);
 
@@ -170,6 +171,52 @@ descrever('API de saidas (BD de testes)', () => {
     expect((await mudar(un, { capacity: 3 })).corpo.data).toMatchObject({ capacity: 3, capacity_custom: true, booked: 2, held: 1 });
     expect((await mudar(un, { status: 'closed' })).corpo.data).toMatchObject({ status: 'closed', capacity: 3, capacity_custom: true });
     expect((await pedirGyg(un, 1, `${un.marca}-x`)).corpo.errorCode).toBe('NO_AVAILABILITY');
+  });
+
+  test('subir os lugares pelo PATCH liga a reserva recusada, que passa a contar na quota e na saida', async () => {
+    const un = await novaActividade('subir', { description: ficha(['09:00', 10]), pickup_mode: 'quota' });
+    const hotel = await inserir('pickup_points', { operator_id: un.operator_id, name_pt: 'Hotel A' });
+    await inserir('unit_pickups', { operator_id: un.operator_id, unit_id: un.id, pickup_point_id: hotel, quota: 4 });
+    const primeira = await reservar(un, 8);
+    const grupo = await reservar(un, 4, { pickup_point_id: hotel });
+    const cheia = [{ reservation_id: grupo, date: DATA, start_time: '09:00', code: 'DEPARTURE_FULL' }];
+    expect((await editar(un, { uses_departures: true })).corpo.warnings).toEqual(cheia);
+    const saida = await saidaDe('reservations', primeira);
+
+    /* 11 lugares ainda nao chegam para as 12 pessoas */
+    const pouco = await mudar(un, { capacity: 11 });
+    expect(pouco.corpo).toMatchObject({ data: { capacity: 11, booked: 12 }, warnings: cheia });
+    expect(await saidaDe('reservations', grupo)).toBeNull();
+
+    const r = await mudar(un, { capacity: 20 });
+    expect(r.corpo.warnings).toEqual([]);
+    expect(r.corpo.data).toMatchObject({ departure_id: saida, capacity: 20, booked: 12, held: 0 });
+    expect(await saidaDe('reservations', grupo)).toBe(saida);
+
+    /* Da quinta a oitava pessoa no Hotel A */
+    const locais = await comErro(chamar(pontos.disponiveis, { ...quem(un), params: { id: un.id }, query: { date: DATA, time: '09:00' } }));
+    expect(locais.corpo.data[0]).toMatchObject({ pickup_point_id: hotel, remaining: 0 });
+    for (const pessoas of [4, 1]) {
+      await expect(reservar(un, pessoas, { departure_id: saida, pickup_point_id: hotel })).rejects.toMatchObject({ message: expect.stringContaining('PICKUP_FULL') });
+    }
+
+    await reservar(un, 7, { departure_id: saida });
+    const respostas = await Promise.all(['a', 'b'].map((s) => pedirGyg(un, 1, `${un.marca}-${s}`)));
+    expect(respostas.filter((x) => x.corpo.data)).toHaveLength(1);
+    expect(respostas.filter((x) => x.corpo.errorCode === 'NO_AVAILABILITY')).toHaveLength(1);
+    expect((await listar(un))[0]).toMatchObject({ capacity: 20, booked: 19, held: 1 });
+  });
+
+  test('duas reservas por pagar, de antes das saidas, voltam ao mesmo tempo para o ultimo lugar: so uma volta', async () => {
+    const un = await novaActividade('repor');
+    await reservar(un, 3);
+    const porPagar = { status: 'cancelled', cancel_reason: 'payment_not_completed', payment_method: 'paypal', source: 'public' };
+    const ids = [await reservar(un, 1, porPagar), await reservar(un, 1, porPagar)];
+    await editar(un, { uses_departures: true });
+    const respostas = await Promise.all(ids.map((id) => prepararPagamento(db, id)));
+    expect(respostas.map((x) => (x.ok ? 'ok' : x.code)).sort()).toEqual(['HOLD_EXPIRED', 'ok']);
+    expect(await saidaDe('reservations', ids[respostas.findIndex((x) => x.ok)])).toBeTruthy();
+    expect((await listar(un))[0]).toMatchObject({ capacity: 4, booked: 4 });
   });
 
   test('desligar e voltar a ligar: as reservas feitas entretanto ficam ligadas', async () => {

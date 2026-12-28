@@ -90,41 +90,50 @@ async function retidosComReserva(supabase, operatorId, retidos) {
   return new Set(retidos.filter((h) => comReserva.has(h.id) || reservas.has(h.reservation_id)).map((h) => h.id));
 }
 
-/* Uma linha por dia e horario entre `de` e `ate` (inclusive), mais as saidas cuja hora ja saiu da
-   ficha. booked e held contam pessoas pela data e hora, com ou sem departure_id, como o resto da app. */
-async function linhasDeSaidas(supabase, unit, de, ate) {
-  const fim = addDays(ate, 1);
-  const daUnidade = (tabela, colunas) => supabase.from(tabela).select(colunas)
-    .eq('operator_id', unit.operator_id).eq('unit_id', unit.id);
-  const [saidas, reservas, retidos, bloqueados] = await Promise.all([
-    lerTudo(() => daUnidade('departures', 'id, date, start_time, capacity, status, capacity_custom, pickup_mode')
-      .gte('date', de).lt('date', fim).order('id')),
-    lerTudo(() => daUnidade('reservations', 'id, check_in, start_time, guests, is_group_booking')
+const chaveDaSaida = (dia, hora) => `${dia} ${normalizarHora(hora)}`;
+const daUnidade = (supabase, unit, tabela, colunas) => supabase.from(tabela).select(colunas)
+  .eq('operator_id', unit.operator_id).eq('unit_id', unit.id);
+
+/* Pessoas por chaveDaSaida, de `de` ate antes de `fim`: { booked, held, private }. Conta pela data e hora,
+   com ou sem departure_id, como o resto da app; um retido que ja deu reserva nao conta duas vezes. */
+async function ocupacaoPorSaida(supabase, unit, de, fim) {
+  const [reservas, retidos] = await Promise.all([
+    lerTudo(() => daUnidade(supabase, unit, 'reservations', 'id, check_in, start_time, guests, is_group_booking')
       .in('status', ESTADOS_ACTIVOS).gte('check_in', de).lt('check_in', fim).order('id')),
-    lerTudo(() => daUnidade('ota_reservation_holds', 'id, reservation_id, check_in, start_time, participants, is_group_booking')
+    lerTudo(() => daUnidade(supabase, unit, 'ota_reservation_holds', 'id, reservation_id, check_in, start_time, participants, is_group_booking')
       .eq('status', 'held').gt('expires_at', new Date().toISOString()).gte('check_in', de).lt('check_in', fim).order('id')),
-    diasBloqueadosEmLote(supabase, unit.id, de, fim),
   ]);
   const convertidos = await retidosComReserva(supabase, unit.operator_id, retidos);
 
-  const chave = (dia, hora) => `${dia} ${normalizarHora(hora)}`;
   const ocupacao = {};
   const soma = (r, campo, pessoas) => {
-    const k = chave(r.check_in, r.start_time);
+    const k = chaveDaSaida(r.check_in, r.start_time);
     const o = (ocupacao[k] = ocupacao[k] || { booked: 0, held: 0, private: false });
     o[campo] += Number(pessoas) || 0;
     if (r.is_group_booking) o.private = true;
   };
   reservas.forEach((r) => soma(r, 'booked', r.guests));
   retidos.filter((h) => !convertidos.has(h.id)).forEach((h) => soma(h, 'held', h.participants));
+  return ocupacao;
+}
 
-  const porSaida = Object.fromEntries(saidas.map((s) => [chave(s.date, s.start_time), s]));
+/* Uma linha por dia e horario entre `de` e `ate` (inclusive), mais as saidas cuja hora ja saiu da ficha. */
+async function linhasDeSaidas(supabase, unit, de, ate) {
+  const fim = addDays(ate, 1);
+  const [saidas, ocupacao, bloqueados] = await Promise.all([
+    lerTudo(() => daUnidade(supabase, unit, 'departures', 'id, date, start_time, capacity, status, capacity_custom, pickup_mode')
+      .gte('date', de).lt('date', fim).order('id')),
+    ocupacaoPorSaida(supabase, unit, de, fim),
+    diasBloqueadosEmLote(supabase, unit.id, de, fim),
+  ]);
+
+  const porSaida = Object.fromEntries(saidas.map((s) => [chaveDaSaida(s.date, s.start_time), s]));
   const horarios = lugaresPorHora(unit);
   const linhas = [];
   for (let dia = de; dia < fim; dia = addDays(dia, 1)) {
     const horas = new Set([...horarios.keys(), ...saidas.filter((s) => s.date === dia).map((s) => normalizarHora(s.start_time))]);
     for (const hora of [...horas].sort()) {
-      const saida = porSaida[chave(dia, hora)];
+      const saida = porSaida[chaveDaSaida(dia, hora)];
       linhas.push({
         date: dia,
         start_time: hora,
@@ -136,7 +145,7 @@ async function linhasDeSaidas(supabase, unit, de, ate) {
         booked: 0,
         held: 0,
         private: false,
-        ...ocupacao[chave(dia, hora)],
+        ...ocupacao[chaveDaSaida(dia, hora)],
         blocked: bloqueados.has(dia),
       });
     }
@@ -146,12 +155,11 @@ async function linhasDeSaidas(supabase, unit, de, ate) {
 
 /* Retidos validos da GYG sem saida, menos os que ja deram uma reserva e os que substituem uma reserva
    existente (mudar quantidade): esses ficam sem saida, senao os lugares contavam em dobro. */
-async function retidosPorLigar(supabase, unit, hoje) {
-  const retidos = await lerTudo(() => supabase.from('ota_reservation_holds')
+async function retidosPorLigar(supabase, unit, quais) {
+  const retidos = await lerTudo(() => quais(supabase.from('ota_reservation_holds')
     .select('id, created_at, external_ref, reservation_id, check_in, start_time')
     .eq('operator_id', unit.operator_id).eq('unit_id', unit.id).eq('status', 'held')
-    .gt('expires_at', new Date().toISOString()).is('departure_id', null).gte('check_in', hoje)
-    .order('id'));
+    .gt('expires_at', new Date().toISOString()).is('departure_id', null)).order('id'));
   if (!retidos.length) return [];
   const referencias = [...new Set(retidos.map((h) => h.external_ref).filter(Boolean))];
   // Todos os retidos dessas referencias, em qualquer estado, incluindo os proprios
@@ -165,12 +173,16 @@ async function retidosPorLigar(supabase, unit, hoje) {
 /* Liga as saidas as reservas e aos retidos que ja existiam, uma linha de cada vez, da mais antiga para a
    mais nova, criando as saidas que faltam: sem departure_id o gatilho da 085 nao os conta. As que nao
    cabem ficam como estao e vem na lista devolvida. So toca no que ainda nao tem saida, por isso correr
-   outra vez so acaba o que ficou a meio. */
-async function ligarReservasExistentes(supabase, unit, hoje) {
-  const reservas = await lerTudo(() => supabase.from('reservations').select('id, created_at, check_in, start_time')
+   outra vez so acaba o que ficou a meio.
+   desde: o primeiro dia a ver. saida { id, date, start_time }: so as desse dia e hora, ligadas a ela. */
+async function ligarReservasExistentes(supabase, unit, { desde, saida }) {
+  const quais = (consulta) => (saida
+    ? consulta.eq('check_in', saida.date).eq('start_time', saida.start_time)
+    : consulta.gte('check_in', desde));
+  const reservas = await lerTudo(() => quais(supabase.from('reservations').select('id, created_at, check_in, start_time')
     .eq('operator_id', unit.operator_id).eq('unit_id', unit.id).in('status', ESTADOS_ACTIVOS)
-    .is('departure_id', null).gte('check_in', hoje).order('id'));
-  const retidos = await retidosPorLigar(supabase, unit, hoje);
+    .is('departure_id', null)).order('id'));
+  const retidos = await retidosPorLigar(supabase, unit, quais);
   const porLigar = [
     ...reservas.map((r) => ({ ...r, tabela: 'reservations', campo: 'reservation_id', estados: ESTADOS_ACTIVOS })),
     ...retidos.map((h) => ({ ...h, tabela: 'ota_reservation_holds', campo: 'hold_id', estados: ['held'] })),
@@ -178,16 +190,16 @@ async function ligarReservasExistentes(supabase, unit, hoje) {
 
   const meta = parseUnitMeta(unit);
   const horarios = lugaresPorHora(unit);
-  const saidas = {};
+  const saidas = saida ? { [chaveDaSaida(saida.date, saida.start_time)]: saida.id } : {};
   const avisos = [];
   for (const linha of porLigar) {
     const hora = normalizarHora(linha.start_time) || null;
     const avisar = (code) => avisos.push({ [linha.campo]: linha.id, date: linha.check_in, start_time: hora, code });
-    if (!horarios.has(hora)) {
+    const chave = chaveDaSaida(linha.check_in, hora);
+    if (!saidas[chave] && !horarios.has(hora)) {
       avisar('INVALID_TIME_SLOT');
       continue;
     }
-    const chave = `${linha.check_in} ${hora}`;
     saidas[chave] = saidas[chave] || (await obterOuCriarSaida(supabase, unit, meta, linha.check_in, hora)).id;
     const { error } = await supabase.from(linha.tabela).update({ departure_id: saidas[chave] })
       .eq('id', linha.id).eq('operator_id', unit.operator_id).eq('unit_id', unit.id)
@@ -200,25 +212,34 @@ async function ligarReservasExistentes(supabase, unit, hoje) {
 }
 
 /* Saidas de hoje em diante que o operador nao mudou a mao passam a ter os lugares do seu horario. As que
-   ja tem mais pessoas ficam como estao e vem na lista devolvida. */
+   ja tem mais pessoas ficam como estao e vem na lista devolvida: contam tambem as reservas por ligar, que o
+   gatilho nao ve. */
 async function acertarCapacidades(supabase, unit, hoje) {
   const horarios = lugaresPorHora(unit);
   if (!horarios.size) return [];
-  const { data, error } = await supabase.from('departures').select('id, date, start_time, capacity')
-    .eq('operator_id', unit.operator_id).eq('unit_id', unit.id).eq('capacity_custom', false).gte('date', hoje)
-    .order('date').order('start_time');
-  if (error) throw error;
+  const saidas = await lerTudo(() => daUnidade(supabase, unit, 'departures', 'id, date, start_time, capacity')
+    .eq('capacity_custom', false).gte('date', hoje).order('date').order('start_time'));
+  const porAcertar = saidas
+    .map((s) => ({ ...s, lugares: inteiro(horarios.get(normalizarHora(s.start_time)), 1) }))
+    .filter((s) => s.lugares !== null && s.lugares !== s.capacity); // null: hora que saiu da ficha, ou horario sem lugares
+  const aBaixar = porAcertar.filter((s) => s.lugares < s.capacity);
+  const ocupacao = aBaixar.length
+    ? await ocupacaoPorSaida(supabase, unit, aBaixar[0].date, addDays(aBaixar[aBaixar.length - 1].date, 1))
+    : {};
 
   const avisos = [];
-  for (const saida of data || []) {
-    const hora = normalizarHora(saida.start_time);
-    const lugares = inteiro(horarios.get(hora), 1); // null: hora que saiu da ficha, ou horario sem lugares
-    if (lugares === null || lugares === saida.capacity) continue;
+  for (const { lugares, ...saida } of porAcertar) {
+    const avisar = (code) => avisos.push({ date: saida.date, start_time: normalizarHora(saida.start_time), code });
+    const { booked, held } = ocupacao[chaveDaSaida(saida.date, saida.start_time)] || { booked: 0, held: 0 };
+    if (lugares < saida.capacity && booked + held > lugares) {
+      avisar('CAPACITY_BELOW_BOOKED');
+      continue;
+    }
     const { error: erro } = await supabase.from('departures').update({ capacity: lugares })
       .eq('id', saida.id).eq('operator_id', unit.operator_id).eq('capacity_custom', false);
     const recusa = erro && erroDeLugar(erro);
     if (erro && !recusa) throw erro;
-    if (recusa) avisos.push({ date: saida.date, start_time: hora, code: recusa.code });
+    if (recusa) avisar(recusa.code);
   }
   return avisos;
 }
@@ -234,7 +255,7 @@ async function acertarSaidas(supabase, unit, { modo = false, horarios = false, l
     if (error) throw error;
   }
   if (horarios || ligar) avisos.push(...await acertarCapacidades(supabase, unit, hoje));
-  if (ligar) avisos.push(...await ligarReservasExistentes(supabase, unit, hoje));
+  if (ligar) avisos.push(...await ligarReservasExistentes(supabase, unit, { desde: hoje }));
   return avisos;
 }
 
@@ -279,6 +300,6 @@ async function pickupsParaEscolher(supabase, unit, query) {
 }
 
 module.exports = {
-  ERROS_SAIDAS, horaValida, inteiro, horariosServemSaidas, unidadeDoOperador, linhasDeSaidas, acertarSaidas,
-  lerDataEHora, pickupsParaEscolher,
+  ERROS_SAIDAS, horaValida, inteiro, horariosServemSaidas, unidadeDoOperador, linhasDeSaidas, ligarReservasExistentes,
+  acertarSaidas, lerDataEHora, pickupsParaEscolher,
 };

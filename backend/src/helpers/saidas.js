@@ -2,7 +2,7 @@
    As regras de lugares vivem na BD (migracao 085); aqui ficam a criacao da saida
    quando e precisa, a capacidade/estado aplicados as vagas, o pickup e o seu preco,
    e a traducao dos erros da BD. */
-const { normalizarHora } = require('./bookingHelpers');
+const { normalizarHora, parseUnitMeta } = require('./bookingHelpers');
 
 const ERROS_LUGAR = {
   DEPARTURE_FULL: { error: 'Esta saída já não tem lugares suficientes.', message_en: 'This departure no longer has enough places.' },
@@ -97,6 +97,24 @@ async function obterOuCriarSaida(supabase, unit, meta, date, time) {
   return data;
 }
 
+/* Reserva que volta a ocupar lugar (estava cancelada) e ainda nao tem saida: { departure_id } para juntar
+   ao update que muda o estado, e assim o gatilho da 085 decide se cabe. {} quando nao ha nada a juntar:
+   ja tem saida, a actividade nao usa saidas, ou a hora nao e um dos horarios. */
+async function saidaAoRepor(supabase, reserva) {
+  if (reserva.departure_id || !reserva.start_time) return {};
+  const { data: unit, error } = await supabase.from('units')
+    .select('id, operator_id, description, uses_departures, pickup_mode')
+    .eq('id', reserva.unit_id).eq('operator_id', reserva.operator_id).maybeSingle();
+  if (error) throw error;
+  try {
+    const saida = await obterOuCriarSaida(supabase, unit, parseUnitMeta(unit), reserva.check_in, reserva.start_time);
+    return saida ? { departure_id: saida.id } : {};
+  } catch (err) {
+    if (err.code !== 'INVALID_TIME_SLOT') throw err;
+    return {};
+  }
+}
+
 async function pickupsDaActividade(supabase, unitId, { saida, startTime, lang } = {}) {
   const { data: unit, error: eu } = await supabase.from('units')
     .select('operator_id, pickup_mode').eq('id', unitId).maybeSingle();
@@ -188,6 +206,6 @@ async function pickupTemLugar(supabase, saida, pickupPointId, pessoas, excluir =
 }
 
 module.exports = {
-  horaRecolha, basePickup, precoPickup, capacidadeEfectiva, saidasEmLote, obterOuCriarSaida,
+  horaRecolha, basePickup, precoPickup, capacidadeEfectiva, saidasEmLote, obterOuCriarSaida, saidaAoRepor,
   erroDeLugar, pickupsDaActividade, resolverPickup, pickupTemLugar, ERROS_PICKUP,
 };

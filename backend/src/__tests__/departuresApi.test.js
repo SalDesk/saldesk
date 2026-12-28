@@ -174,6 +174,15 @@ describe('PATCH /departures', () => {
     expect((await patch({ capacity: 4 })).status).toBe(200);
   });
 
+  it('baixar conta reservas e retidos por ligar, sem contar duas vezes o retido que ja deu reserva', async () => {
+    t().departures.push(saida('d1'));
+    t().reservations.push(reserva('r1', { guests: 3, ota_hold_id: 'h1' }));
+    t().ota_reservation_holds.push(retido('h1', { participants: 3 }), retido('h2', { participants: 2 }));
+    expect(await patch({ capacity: 4 })).toMatchObject({ status: 409, corpo: { code: 'CAPACITY_BELOW_BOOKED' } });
+    expect(t().departures[0].capacity).toBe(10);
+    expect((await patch({ capacity: 5 })).corpo.data).toMatchObject({ capacity: 5, booked: 3, held: 2 });
+  });
+
   it('subir a capacidade passa mesmo com mais pessoas do que lugares', async () => {
     t().departures.push(saida('d1', { capacity: 4 }));
     t().reservations.push(reserva('r1', { guests: 8 }));
@@ -225,6 +234,66 @@ describe('PATCH /departures', () => {
     expect(await patch({ unit_id: 'u9', status: 'closed' })).toMatchObject({ status: 404, corpo: { code: 'NOT_FOUND' } });
     expect(await patch({ status: 'closed' }, { staff: { operator_id: 'op1' } })).toMatchObject({ status: 403, corpo: { code: 'OPERATOR_ONLY' } });
     expect(bd.escritas).toEqual([]);
+  });
+
+  describe('reservas que ficaram por ligar', () => {
+    const ligacao = (tabela, id) => t()[tabela].find((r) => r.id === id).departure_id;
+
+    it('reabrir a saida liga as desse dia e hora, e so essas', async () => {
+      t().departures.push(saida('d1', { status: 'closed' }));
+      t().reservations.push(
+        reserva('r1'), reserva('tarde', { start_time: '14:00:00' }), reserva('outro-dia', { check_in: '2027-03-11' }), reserva('cancelada', { status: 'cancelled' }),
+        reserva('alheia', { unit_id: 'u9', operator_id: 'op2' }),
+      );
+      t().ota_reservation_holds.push(retido('h1'), retido('h-tarde', { start_time: '14:00:00' }));
+      const r = await patch({ status: 'open' });
+      expect(r.corpo).toEqual({
+        data: vazia('09:00', 10, { departure_id: 'd1', booked: 2, held: 1 }), warnings: [], message: expect.any(String),
+      });
+      expect(ligacao('reservations', 'r1')).toBe('d1');
+      expect(ligacao('ota_reservation_holds', 'h1')).toBe('d1');
+      ['tarde', 'outro-dia', 'cancelada', 'alheia'].forEach((id) => expect(ligacao('reservations', id)).toBeNull());
+      expect(ligacao('ota_reservation_holds', 'h-tarde')).toBeNull();
+      expect(t().departures).toHaveLength(1);
+    });
+
+    it('a que continua sem caber fica por ligar e vem em warnings', async () => {
+      t().departures.push(saida('d1', { capacity: 2 }));
+      t().reservations.push(reserva('cabe', { created_at: '2027-02-01T10:00:00Z' }), reserva('grande', { guests: 9, created_at: '2027-02-02T10:00:00Z' }));
+      bd.gancho = ({ tabela, accao, linhas }) => (tabela === 'reservations' && accao === 'mudar' && linhas[0]?.id === 'grande' ? { code: 'P0001', message: 'DEPARTURE_FULL' } : null);
+      const r = await patch({ capacity: 6 });
+      expect(r.status).toBe(200);
+      expect(r.corpo.warnings).toEqual([{ reservation_id: 'grande', date: DIA, start_time: '09:00', code: 'DEPARTURE_FULL' }]);
+      expect(r.corpo.data).toMatchObject({ capacity: 6, booked: 11 });
+      expect(ligacao('reservations', 'cabe')).toBe('d1');
+      expect(ligacao('reservations', 'grande')).toBeNull();
+    });
+
+    it('uma saida que fica fechada nao liga nada', async () => {
+      t().departures.push(saida('d1'));
+      t().reservations.push(reserva('r1'));
+      expect((await patch({ status: 'closed' })).corpo.warnings).toEqual([]);
+      expect((await patch({ capacity: 12 })).corpo.warnings).toEqual([]);
+      expect(ligacao('reservations', 'r1')).toBeNull();
+    });
+
+    it('saida cuja hora ja nao esta na ficha: liga a essa saida', async () => {
+      t().departures.push(saida('d1', { start_time: '11:30:00', status: 'closed' }));
+      t().reservations.push(reserva('r1', { start_time: '11:30:00' }));
+      expect((await patch({ start_time: '11:30', status: 'open' })).corpo.warnings).toEqual([]);
+      expect(ligacao('reservations', 'r1')).toBe('d1');
+    });
+
+    it('um erro a ligar e lancado, e a GYG e avisada da saida que ja mudou', async () => {
+      t().departures.push(saida('d1', { status: 'closed' }));
+      t().reservations.push(reserva('r1'));
+      bd.gancho = ({ tabela, accao }) => (tabela === 'reservations' && accao === 'mudar' ? { code: '08006', message: 'sem ligacao' } : null);
+      expect((await patch({ status: 'open' })).lancou).toMatchObject({ code: '08006' });
+      expect(avisarGyg).toHaveBeenCalledWith('u1');
+      bd.gancho = null;
+      expect((await patch({ status: 'open' })).status).toBe(200);
+      expect(ligacao('reservations', 'r1')).toBe('d1');
+    });
   });
 
   it('outro erro da BD segue para o tratamento geral', async () => {

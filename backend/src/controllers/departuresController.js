@@ -1,7 +1,7 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { parseUnitMeta, normalizarHora, hojeEHoraCaboVerde, addDays } = require('../helpers/bookingHelpers');
 const { obterOuCriarSaida, erroDeLugar } = require('../helpers/saidas');
-const { ERROS_SAIDAS, horaValida, inteiro, unidadeDoOperador, linhasDeSaidas } = require('../helpers/saidasActividade');
+const { ERROS_SAIDAS, horaValida, inteiro, unidadeDoOperador, linhasDeSaidas, ligarReservasExistentes } = require('../helpers/saidasActividade');
 const { dataValida } = require('../helpers/reservaEstadia');
 const { avisarGyg } = require('../services/gygAviso');
 
@@ -40,7 +40,8 @@ async function saidaExistente(unit, date, hora) {
 }
 
 /* PATCH /departures { unit_id, date, start_time, capacity?, status? }: fecha, reabre ou muda os lugares de
-   uma saida, criando-a se ainda nao existir. */
+   uma saida, criando-a se ainda nao existir. Se ficar aberta, liga-lhe as reservas e os retidos desse dia e
+   hora que ainda nao tinham saida; warnings: os que continuam sem caber. */
 async function mudar(req, res, next) {
   try {
     if (!req.operator) return recusar(res, 'OPERATOR_ONLY', 'Apenas operadores podem gerir saídas', 403);
@@ -75,14 +76,15 @@ async function mudar(req, res, next) {
     }
     if (saida.status === 'cancelled') return recusarLugar(res, 'DEPARTURE_CLOSED');
     /* O gatilho so conta as reservas ligadas a saida; as que ficaram por ligar tambem ocupam lugar */
-    if (lugares !== null && lugares < saida.capacity && (await linha()).booked > lugares) {
-      return recusarLugar(res, 'CAPACITY_BELOW_BOOKED');
+    if (lugares !== null && lugares < saida.capacity) {
+      const { booked, held } = await linha();
+      if (booked + held > lugares) return recusarLugar(res, 'CAPACITY_BELOW_BOOKED');
     }
 
     const { data: mudada, error } = await supabaseAdmin.from('departures')
       .update({ ...(status ? { status } : {}), ...(lugares !== null ? { capacity: lugares, capacity_custom: true } : {}) })
       .eq('id', saida.id).eq('operator_id', unit.operator_id).neq('status', 'cancelled')
-      .select('id').maybeSingle();
+      .select('id, status').maybeSingle();
     if (error) {
       const recusa = erroDeLugar(error);
       if (recusa) return recusarLugar(res, recusa.code);
@@ -91,7 +93,10 @@ async function mudar(req, res, next) {
     if (!mudada) return recusarLugar(res, 'DEPARTURE_CLOSED'); // cancelada entretanto
     avisarGyg(unit.id);
 
-    return res.json({ data: await linha(), message: 'Saída actualizada com sucesso' });
+    const warnings = mudada.status === 'open'
+      ? await ligarReservasExistentes(supabaseAdmin, unit, { saida: { id: saida.id, date, start_time: hora } })
+      : [];
+    return res.json({ data: await linha(), warnings, message: 'Saída actualizada com sucesso' });
   } catch (err) {
     next(err);
   }

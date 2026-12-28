@@ -3,7 +3,7 @@ const { estadoInicialReserva } = require('../helpers/politicaOperador');
 const { criarNotificacaoViajante } = require('../helpers/travelerNotificationHelper');
 const { frontendBase } = require('../utils/urls');
 const { verificarDisponibilidade, calcularPreco, verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta, verificarDisponibilidadeSlot, listarSlotsComDisponibilidade, calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, slotJaComecou, diasLivresDoMes, perdeuOLugar, verificarLugarDia } = require('../helpers/bookingHelpers');
-const { obterOuCriarSaida, erroDeLugar, resolverPickup, basePickup, pickupTemLugar, ERROS_PICKUP } = require('../helpers/saidas');
+const { obterOuCriarSaida, saidaAoRepor, erroDeLugar, resolverPickup, basePickup, pickupTemLugar, ERROS_PICKUP } = require('../helpers/saidas');
 const { lerDataEHora, pickupsParaEscolher } = require('../helpers/saidasActividade');
 const { obterOuCriarCliente, procurarClientePorEmail } = require('../helpers/customerHelper');
 const chatSessao = require('../helpers/chatPublicoSessao');
@@ -433,14 +433,16 @@ async function desfazerReserva({ id, unit_id: unitId }, operatorId) {
 }
 
 /* Repoe os lugares retidos que uma reserva recusada tinha substituido, com o prazo que ja tinham.
+   retidos: { id, departure_id, check_in, start_time }. A que ainda nao tinha saida ganha-a aqui.
    Uma a uma (a recusa de uma nao impede as outras) e sem lancar: quem chama ja esta a responder
    com a recusa original. */
-async function reporSubstituidas(ids, unitId, operatorId) {
-  for (const id of ids) {
+async function reporSubstituidas(retidos, unitId, operatorId) {
+  for (const { id, ...retido } of retidos) {
     try {
+      const saida = await saidaAoRepor(supabaseAdmin, { ...retido, unit_id: unitId, operator_id: operatorId });
       const { error } = await supabaseAdmin
         .from('reservations')
-        .update({ status: 'pending', cancel_reason: null, updated_at: new Date().toISOString() })
+        .update({ status: 'pending', cancel_reason: null, updated_at: new Date().toISOString(), ...saida })
         .eq('id', id)
         .eq('operator_id', operatorId)
         .eq('status', 'cancelled')
@@ -899,11 +901,10 @@ async function criarReserva(req, res, next) {
         .in('id', excluirRetidos)
         .eq('status', 'pending')
         .eq('payment_status', 'pending')
-        .select('id');
+        .select('id, departure_id, check_in, start_time');
       if (errSubstituir) throw errSubstituir;
-      const ids = (substituidas || []).map((r) => r.id);
-      reporRetidos = () => reporSubstituidas(ids, unit.id, operator.id);
-      if (ids.length) avisarGyg(unit.id); // sao todas desta unidade (reservasRecentesDoCliente)
+      reporRetidos = () => reporSubstituidas(substituidas || [], unit.id, operator.id);
+      if (substituidas?.length) avisarGyg(unit.id); // sao todas desta unidade (reservasRecentesDoCliente)
     }
 
     const { data, error } = await supabaseAdmin

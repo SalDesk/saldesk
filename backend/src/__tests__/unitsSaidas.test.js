@@ -242,6 +242,26 @@ describe('capacidade dos horarios e modo de recolha', () => {
     expect(t().departures.map((d) => d.capacity)).toEqual([10, 3]);
   });
 
+  it('as reservas e retidos por ligar tambem contam: a saida onde nao cabem fica com os lugares que tinha', async () => {
+    t().departures.push(saida('cheia'), saida('justa', { date: '2027-03-11' }), saida('sobe', { start_time: '14:00:00', capacity: 2 }));
+    t().reservations.push(
+      reserva('r1', { departure_id: 'cheia' }), reserva('r2'), reserva('r3', { check_in: '2027-03-11', guests: 4 }),
+      reserva('r4', { check_in: '2027-03-11', status: 'cancelled' }), reserva('r5', { start_time: '14:00:00', guests: 9 }),
+    );
+    t().ota_reservation_holds.push(retido('h1'));
+    const r = await editar({ description: ficha([{ time: '09:00', capacity: 4 }, HORARIOS[1]]) });
+    expect(r.corpo.warnings).toEqual([{ date: DIA, start_time: '09:00', code: 'CAPACITY_BELOW_BOOKED' }]);
+    expect(t().departures.map((d) => d.capacity)).toEqual([10, 4, 4]);
+  });
+
+  it('mais de 1000 saidas: acerta todas', async () => {
+    for (let i = 0; i < 1002; i += 1) {
+      t().departures.push(saida(`d${i}`, { date: new Date(Date.UTC(2027, 2, 1 + i)).toISOString().slice(0, 10) }));
+    }
+    await editar({ description: ficha([{ time: '09:00', capacity: 12 }]) });
+    expect(t().departures.filter((d) => d.capacity !== 12)).toHaveLength(0);
+  });
+
   it('ligar as saidas acerta primeiro a capacidade das que ja existiam', async () => {
     u1().uses_departures = false;
     t().departures.push(saida('d1', { capacity: 2 }));
