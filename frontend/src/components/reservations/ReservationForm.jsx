@@ -112,8 +112,12 @@ export default function ReservationForm({ reservation, initial, units, operatorT
   useEffect(() => {
     if (!esperaLista || recolha.aCarregar) return;
     setEsperaLista(false);
-    if (recolha.local || !(recolha.visivel || recolha.falhou)) formulario.current?.requestSubmit();
-    else campoRecolha.current?.focus();
+    if (recolha.local || !(recolha.visivel || recolha.falhou)) {
+      const f = formulario.current;
+      /* Safari 15 e anteriores nao tem requestSubmit */
+      if (f?.requestSubmit) f.requestSubmit();
+      else f?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    } else campoRecolha.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [esperaLista, recolha.aCarregar]);
   useEffect(() => {

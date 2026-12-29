@@ -202,7 +202,12 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
                           className={`h-[34px] rounded-md font-mono text-[11px] flex items-center justify-center ${degrau.fundo} ${degrau.texto}`}
                         >
                           {cortada ? '—' : c.fechada
-                            ? <Lock size={13} strokeWidth={1.75} role="img" aria-hidden="false" aria-label={t('units.departures.allClosed')} />
+                            ? (
+                              <span className="inline-flex items-center gap-1">
+                                <Lock size={13} strokeWidth={1.75} role="img" aria-hidden="false" aria-label={t('units.departures.allClosed')} />
+                                {c.pessoas > 0 && c.pessoas}
+                              </span>
+                            )
                             : (semCapacidade ? c.pessoas : `${c.pct}%`)}
                         </div>
                       </td>

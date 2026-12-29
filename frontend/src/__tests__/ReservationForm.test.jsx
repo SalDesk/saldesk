@@ -770,6 +770,20 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       expect(botao('Nova reserva')).toBeEnabled();
     });
 
+    it('num browser sem requestSubmit (Safari 15) tambem segue sozinho', async () => {
+      const original = HTMLFormElement.prototype.requestSubmit;
+      HTMLFormElement.prototype.requestSubmit = undefined;
+      try {
+        const pedidos = respostasAMao();
+        const props = renderForm({ initial: COMPLETO });
+        gravar();
+        pedidos[0].ok([]);
+        await waitFor(() => expect(props.onSave).toHaveBeenCalledTimes(1));
+      } finally {
+        HTMLFormElement.prototype.requestSubmit = original;
+      }
+    });
+
     it.each([
       ['com locais, para no campo', (p) => p.ok(LOCAIS), () => campo('Local de recolha')],
       ['com falha, para no aviso', (p) => p.falha(new Error('rede')), () => screen.getByRole('alert').parentElement],

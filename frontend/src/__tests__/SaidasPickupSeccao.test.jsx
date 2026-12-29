@@ -210,6 +210,13 @@ describe('locais de recolha', () => {
     expect([...campo('Local existente').options].map((o) => o.value)).toEqual(['', 'p2']);
   });
 
+  it('tirar da actividade e apagar da conta têm textos à vista diferentes', async () => {
+    servidor.lista = async () => [linha()];
+    await abrirSeccao();
+    expect(botao('Retirar Hotel Riu desta actividade')).toHaveTextContent(/^Retirar$/);
+    expect(botao('Apagar da conta: Hotel Riu')).toHaveTextContent(/^Apagar da conta$/);
+  });
+
   it('retirar um local grava a lista sem ele e não apaga o local', async () => {
     servidor.lista = async () => [linha({ active: false }), linha({ pickup_point_id: 'p2', name_pt: 'Hotel Morabeza', price: 0, sort: 1 })];
     await abrirSeccao();
@@ -307,8 +314,8 @@ describe('mudar e apagar um local', () => {
     await abrirSeccao();
   }
   const mudar = () => fireEvent.click(botao('Mudar nome ou morada: Hotel Riu'));
-  const apagar = () => fireEvent.click(botao('Apagar local: Hotel Riu'));
-  const pergunta = () => screen.getByRole('group', { name: 'Quer apagar o local de recolha Hotel Riu?' });
+  const apagar = () => fireEvent.click(botao('Apagar da conta: Hotel Riu'));
+  const pergunta = () => screen.getByRole('group', { name: 'Quer apagar Hotel Riu da sua conta?' });
 
   it('muda o nome em português e inglês e a morada, logo na conta e sem gravar a actividade', async () => {
     servidor.pontos = [{ ...PONTOS[0], name_en: 'Riu Hotel' }, PONTOS[1]];
@@ -369,14 +376,14 @@ describe('mudar e apagar um local', () => {
     expect(pergunta()).toHaveTextContent(`${frase} As reservas já feitas mantêm a recolha.`);
     fireEvent.click(within(pergunta()).getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('group', { name: /^Quer apagar/ })).not.toBeInTheDocument();
-    await waitFor(() => expect(botao('Apagar local: Hotel Riu')).toHaveFocus());
+    await waitFor(() => expect(botao('Apagar da conta: Hotel Riu')).toHaveFocus());
     expect(escritas()).toEqual([]);
   });
 
   it('confirmar apaga na conta, tira a linha, não o volta a oferecer, e a lista grava-se sem ele', async () => {
     await abrirComLocal();
     apagar();
-    fireEvent.click(within(pergunta()).getByRole('button', { name: 'Apagar local' }));
+    fireEvent.click(within(pergunta()).getByRole('button', { name: 'Apagar da conta' }));
     await waitFor(() => expect(screen.queryByText('Hotel Riu')).not.toBeInTheDocument());
     expect(escritas().map((p) => [p.method, p.url])).toEqual([['delete', '/pickup-points/p1']]);
     await waitFor(() => expect(botao('Adicionar local')).toHaveFocus());
@@ -391,7 +398,7 @@ describe('mudar e apagar um local', () => {
     servidor.apagarPonto = async () => { throw falha(500, 'INTERNAL_ERROR', 'Erro interno do servidor'); };
     await abrirComLocal();
     apagar();
-    const confirmar = () => fireEvent.click(within(pergunta()).getByRole('button', { name: 'Apagar local' }));
+    const confirmar = () => fireEvent.click(within(pergunta()).getByRole('button', { name: 'Apagar da conta' }));
     confirmar();
     expect(await screen.findByText('Erro interno do servidor')).toHaveAttribute('role', 'alert');
     expect(screen.getByText('Hotel Riu')).toBeInTheDocument();
@@ -785,7 +792,7 @@ describe('outras línguas', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Change name or address: Hotel Riu' }));
     limpo();
     fireEvent.click(within(seccao).getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete point: Hotel Riu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete from account: Hotel Riu' }));
     limpo();
   });
 });

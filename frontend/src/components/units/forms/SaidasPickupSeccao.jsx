@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import Input, { Select } from '../../ui/Input';
 import Button from '../../ui/Button';
 import Toggle from '../../ui/Toggle';
-import { SectionLabel, CAIXA_SECAO, AddRowButton, RemoveRowButton } from './editors';
+import { SectionLabel, CAIXA_SECAO, AddRowButton } from './editors';
 import { useT } from '../../../i18n';
 import { mensagemErro } from '../../../utils/mensagemErro';
 import { opcoesValidas } from '../../../utils/opcoesActividade';
@@ -401,7 +401,9 @@ function Locais({ saidas, base, semEncontro, tx }) {
               {l.morada && <p className="text-xs font-body text-n-500">{l.morada}</p>}
               {!l.visivel && <p className="text-xs font-body font-semibold text-n-800">{tx('inactive')}</p>}
             </div>
-            <RemoveRowButton label={tx('remove', { name: l.nome })} onClick={() => retirar(l.id)} />
+            {/* Com texto, e nao com o caixote do lixo: ao lado ha "Apagar da conta", que apaga mesmo o local */}
+            <Button type="button" size="sm" variant="ghost" className={`shrink-0 ${ALVO}`}
+              aria-label={tx('remove', { name: l.nome })} onClick={() => retirar(l.id)}>{tx('removeShort')}</Button>
           </div>
           <Input label={rotuloPreco} aria-label={`${rotuloPreco}: ${l.nome}`} inputMode="decimal" placeholder="0.00"
             autoFocus={saidas.ultimo === l.id} value={l.price} onChange={(e) => mudarPreco(l.id, e.target.value)}

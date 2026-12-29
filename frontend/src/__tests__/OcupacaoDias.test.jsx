@@ -76,6 +76,16 @@ describe('OcupacaoDias (mapa de 14 dias)', () => {
     expect(screen.getAllByRole('columnheader')[1]).toHaveAccessibleName('quarta-feira, 25');
   });
 
+  it('um dia com as saidas fechadas mostra o cadeado e as pessoas ja reservadas', () => {
+    const fechado = celulas([12, 0]).map((c, i) => (i < 2 ? { ...c, pct: null, capacidade: 0, fechada: true } : c));
+    render(<OcupacaoDias linhas={[{ tourId: 'a', nome: 'Buggy', celulas: fechado }]} dias={DIAS} />);
+    const [cheio, vazio] = within(screen.getByRole('row', { name: /Buggy/ })).getAllByRole('cell');
+    expect(within(cheio).getByRole('img', { name: 'Todas as saídas fechadas' })).toBeInTheDocument();
+    expect(cheio).toHaveTextContent(/^12$/);
+    expect(within(vazio).getByRole('img', { name: 'Todas as saídas fechadas' })).toBeInTheDocument();
+    expect(vazio).toHaveTextContent(/^$/);
+  });
+
   it('sem servicos activos diz-o em vez de mostrar uma tabela vazia', () => {
     render(<OcupacaoDias linhas={[]} dias={DIAS} />);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
