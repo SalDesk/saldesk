@@ -8,7 +8,8 @@
      quote: { lines, total, before } }
    e, quando ha locais de recolha, tambem pickupPointId (null: ponto de encontro) e pickup: { name, time }.
    recusa (opcional): { code } da ultima reserva que o servidor recusou; a coluna pede outra vez o que
-   deixou de servir (ver oQueEscolherDeNovo). */
+   deixou de servir (ver oQueEscolherDeNovo).
+   onTemRecolha (opcional): chamado quando se sabe que a actividade tem locais de recolha. */
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, Calendar, AlertCircle } from 'lucide-react';
 import CalendarioReserva, { mesDeCaboVerde, somarMes } from './CalendarioReserva';
@@ -29,10 +30,11 @@ const ESPERA_MES = 300;
 
 const focoVisivel = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1';
 
-/* Uma resposta nao-ok (429 do publicLimiter, 500) e uma falha, nunca "sem dados" */
-function lerJson(r) {
-  if (!r || !r.ok) throw new Error(`HTTP ${r ? r.status : 0}`);
-  return r.json();
+/* Uma resposta nao-ok (429 do publicLimiter, 500) e uma falha, nunca "sem dados". Leva o codigo do servidor. */
+async function lerJson(r) {
+  if (r?.ok) return r.json();
+  const corpo = await r?.json?.().catch(() => null);
+  throw Object.assign(new Error(`HTTP ${r ? r.status : 0}`), { code: corpo?.code });
 }
 
 function Contador({ rotulo, valor, min, max, onMudar, menos, mais }) {
@@ -109,7 +111,7 @@ function diaDeCaboVerde(agora = new Date()) {
 }
 
 export default function ReservaActividade({
-  api, slug, unit, meta = {}, lang, formatarPreco, desde, temPrivado, onReservar, recusa, children: extra,
+  api, slug, unit, meta = {}, lang, formatarPreco, desde, temPrivado, onReservar, recusa, onTemRecolha, children: extra,
 }) {
   const en = lang === 'en';
   /* Opcoes primeiro: com opcoes, substituem a tabela de precos e o toggle por pessoa / privado */
@@ -209,6 +211,7 @@ export default function ReservaActividade({
   const [falhaHorarios, setFalhaHorarios] = useState(false);
   const [tentativaHorarios, setTentativaHorarios] = useState(0);
   const [hora, setHora] = useState('');
+  const [horaRecusada, setHoraRecusada] = useState(''); // a hora que o servidor disse ja nao existir neste dia
 
   useEffect(() => {
     setHorarios([]);
@@ -229,16 +232,22 @@ export default function ReservaActividade({
     return () => { activo = false; };
   }, [base, data, temHorariosNaUnidade, tentativaHorarios]);
 
-  /* Hora que deixou de servir sai; com um so horario livre, fica escolhido */
+  /* Hora que deixou de servir sai; com um so horario livre, fica escolhido (salvo se acabou de ser recusado:
+     escolhe-lo outra vez repetia o pedido sem fim) */
   useEffect(() => {
     const livres = horarios.filter((h) => horarioDisponivel(h, pax, modo));
-    setHora((h) => (h && livres.some((x) => x.time === h) ? h : (livres.length === 1 ? livres[0].time : '')));
-  }, [horarios, pax, modo]);
+    setHora((h) => (h && livres.some((x) => x.time === h) ? h : (livres.length === 1 && livres[0].time !== horaRecusada ? livres[0].time : '')));
+  }, [horarios, pax, modo, horaRecusada]);
 
   /* Outro dia: a hora do anterior sai logo, para nao se pedirem locais de recolha com ela */
   function escolherData(d) {
     if (d !== data) setHora('');
+    setHoraRecusada('');
     setData(d);
+  }
+  function escolherHora(h) {
+    setHoraRecusada('');
+    setHora(h);
   }
 
   /* ── Cotacao do servidor (com espera de 300 ms entre mudancas) ── */
@@ -270,14 +279,28 @@ export default function ReservaActividade({
   });
   const pickupPedido = recolha.paraCotacao;
 
+  const pedirDatasEHoras = () => {
+    setTentativaMes((t) => t + 1);
+    setTentativaHorarios((t) => t + 1);
+  };
+  useEffect(() => {
+    if (!recolha.horaRecusada) return;
+    setHoraRecusada(hora);
+    pedirDatasEHoras();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recolha.horaRecusada]);
+
+  const temRecolha = recolha.locais.length > 0 || cotacao?.error?.code === 'PICKUP_REQUIRED';
+  useEffect(() => {
+    if (temRecolha) onTemRecolha?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [temRecolha]);
+
   /* Reserva recusada no envio: o que deixou de servir pede-se outra vez */
   useEffect(() => {
     const falta = oQueEscolherDeNovo(recusa?.code);
     if (falta === 'recolha') recolha.aoSerRecusada(recusa.code);
-    if (falta === 'data') {
-      setTentativaMes((t) => t + 1);
-      setTentativaHorarios((t) => t + 1);
-    }
+    if (falta === 'data') pedirDatasEHoras();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recusa]);
 
@@ -464,14 +487,21 @@ export default function ReservaActividade({
         <CalendarioReserva mes={mes} dias={dias} seleccionado={data} onEscolher={escolherData}
           onMudarMes={(n) => setMes((m) => somarMes(m, n))} podeRecuar={mes > mesInicial} lang={lang}
           falhou={falhaMes} onTentarDeNovo={() => setTentativaMes((t) => t + 1)}/>
+        {horaRecusada && (
+          <p role="alert" className="text-sm font-body text-red-700">
+            {en
+              ? `The ${horaRecusada} time is no longer available. Choose another time or another day.`
+              : `A hora das ${horaRecusada} já não está disponível. Escolha outra hora ou outro dia.`}
+          </p>
+        )}
         {data && temHorariosNaUnidade && (
           <HorariosReserva horarios={horarios} carregando={aCarregarHorarios} seleccionado={hora}
-            onEscolher={setHora} pax={pax} modo={modo} lang={lang}
+            onEscolher={escolherHora} pax={pax} modo={modo} lang={lang}
             falhou={falhaHorarios} onTentarDeNovo={() => setTentativaHorarios((t) => t + 1)}/>
         )}
       </Passo>
 
-      <PickupReserva recolha={recolha} numero={proximo()} pessoas={pax} lang={lang} formatarPreco={formatarPreco}/>
+      <PickupReserva recolha={recolha} numero={proximo()} pessoas={pax} data={data} hora={hora} lang={lang} formatarPreco={formatarPreco}/>
 
       <div data-testid="preco-reserva" aria-live="polite" className="bg-n-50 border border-n-100 rounded-xl p-4 space-y-2">
         {aCotar && !cotacao ? (

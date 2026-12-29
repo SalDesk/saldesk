@@ -906,7 +906,48 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
       expect(within(coluna()).getByRole('button', { name: 'Reservar' })).toBeDisabled();
     });
 
-    it.each(['DEPARTURE_FULL', 'DEPARTURE_CLOSED', 'UNAVAILABLE'])('%s: volta a data e hora, pedidas outra vez, com os dados guardados', async (code) => {
+    it('recolha na vespera: a revisao e o fim dizem o dia', async () => {
+      rede({
+        unit: comMeta({ time_slots: [{ time: '05:00' }] }), horarios: [{ ...HORARIO[0], time: '05:00' }],
+        recolhas: () => [{ ...MORABEZA, pickup_time: '23:00' }, PONTAO], reserva: { ...GRAVADA, start_time: '05:00:00', pickup_time: '23:00:00' },
+      });
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      const texto = 'Hotel Morabeza, às 23:00 na véspera (26 de novembro)';
+      expect(within(modal()).getByText(texto)).toBeInTheDocument();
+      confirmar();
+      expect(await screen.findByText('Tour reservado!')).toBeInTheDocument();
+      expect(within(modal()).getByText(texto)).toBeInTheDocument();
+    });
+
+    describe('"Recolha no hotel incluida" da ficha antiga', () => {
+      const INCLUIDA = /recolha no hotel (está )?incluída|^Incluída no hotel$/i;
+      const META = { time_slots: [{ time: '09:00' }], pickup_included: true, meeting_point: 'Praia de Santa Maria' };
+      it('nao aparece quando a actividade tem locais de recolha; fica o ponto de encontro', async () => {
+        rede({ unit: { ...comMeta(META), has_pickups: true } });
+        montar();
+        await screen.findByTestId('coluna-reserva');
+        expect(screen.queryAllByText(INCLUIDA)).toEqual([]);
+        expect(screen.getAllByText('Praia de Santa Maria').length).toBeGreaterThan(0);
+      });
+
+      it('aparece quando nao os tem', async () => {
+        rede({ unit: { ...comMeta(META), has_pickups: false }, recolhas: () => [], cotacao: () => COTACAO });
+        montar();
+        await screen.findByTestId('coluna-reserva');
+        expect(screen.getAllByText(INCLUIDA).length).toBeGreaterThan(0);
+      });
+
+      it('sem o campo do servidor sai assim que a coluna souber que ha locais', async () => {
+        rede({ unit: comMeta(META) });
+        montar();
+        await screen.findByTestId('coluna-reserva');
+        await waitFor(() => expect(screen.queryAllByText(INCLUIDA)).toEqual([]));
+      });
+    });
+
+    it.each(['DEPARTURE_FULL', 'DEPARTURE_CLOSED', 'UNAVAILABLE', 'INVALID_TIME_SLOT'])('%s: volta a data e hora, pedidas outra vez, com os dados guardados', async (code) => {
       let horarios = HORARIO;
       rede({ unit: comMeta({ time_slots: [{ time: '09:00' }, { time: '14:00' }] }) });
       const base = global.fetch;

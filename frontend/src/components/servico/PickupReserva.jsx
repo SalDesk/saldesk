@@ -1,16 +1,18 @@
 /* "Onde o vamos buscar?": locais de recolha da actividade para o dia e a hora escolhidos, mais o
    ponto de encontro quando a actividade o tem. `recolha` vem de useRecolhaReserva; sem locais nao
-   aparece nada. */
+   aparece nada. data e hora: as da saida, para dizer quando a recolha e na vespera. */
 import { useId, useRef, useState } from 'react';
 import FalhaComRepetir from './FalhaComRepetir';
 import Passo from './Passo';
 import { temLugares } from '../../hooks/useLocaisRecolha';
+import { textoHoraRecolha } from '../../utils/horaRecolha';
 
 const TEXTOS = {
   pt: {
     titulo: 'Onde o vamos buscar?',
     aCarregar: 'A carregar os locais de recolha…',
     falha: 'Não foi possível carregar os locais de recolha',
+    semLista: 'Não foi possível verificar se esta actividade tem recolha. Pode reservar sem recolha ou tentar de novo.',
     hora: (h) => `Recolha às ${h}`,
     porPessoa: 'por pessoa',
     porViatura: 'por viatura',
@@ -25,6 +27,7 @@ const TEXTOS = {
     titulo: 'Where should we pick you up?',
     aCarregar: 'Loading pickup points…',
     falha: 'Could not load pickup points',
+    semLista: 'We could not check whether this activity offers pickup. You can book without pickup or try again.',
     hora: (h) => `Pickup at ${h}`,
     porPessoa: 'per person',
     porViatura: 'per vehicle',
@@ -59,7 +62,7 @@ function Opcao({ grupo, titulo, morada, detalhes, nota, activa, desactivada, onE
   );
 }
 
-export default function PickupReserva({ recolha, numero, pessoas, lang, formatarPreco }) {
+export default function PickupReserva({ recolha, numero, pessoas, data, hora, lang, formatarPreco }) {
   const t = TEXTOS[lang === 'en' ? 'en' : 'pt'];
   const grupo = useId();
   const caixa = useRef(null);
@@ -85,7 +88,7 @@ export default function PickupReserva({ recolha, numero, pessoas, lang, formatar
   return (
     <div id="reserva-recolha" ref={caixa} tabIndex={-1} className={`scroll-mt-20 focus:outline-none ${recolha.visivel || recolha.aCarregar ? '' : 'sr-only'}`}>
       {recolha.falhou ? (
-        <FalhaComRepetir lang={lang} texto={t.falha} onTentar={repetir}/>
+        <FalhaComRepetir lang={lang} texto={recolha.semLista ? t.semLista : t.falha} onTentar={repetir}/>
       ) : recolha.aCarregar && !recolha.visivel ? (
         <p role="status" className="text-xs font-body text-n-500">{t.aCarregar}</p>
       ) : recolha.visivel && (
@@ -103,7 +106,7 @@ export default function PickupReserva({ recolha, numero, pessoas, lang, formatar
                 const cabe = temLugares(l, pessoas);
                 return (
                   <Opcao key={l.pickup_point_id} grupo={grupo} titulo={l.name} morada={l.address}
-                    detalhes={[l.pickup_time && t.hora(l.pickup_time), preco(l)].filter(Boolean).join(' · ')}
+                    detalhes={[l.pickup_time && t.hora(textoHoraRecolha(l.pickup_time, { saida: hora, data }, lang)), preco(l)].filter(Boolean).join(' · ')}
                     nota={nota(l, cabe)} desactivada={!cabe} activa={local?.pickup_point_id === l.pickup_point_id}
                     onEscolher={() => recolha.escolher(l.pickup_point_id)}/>
                 );

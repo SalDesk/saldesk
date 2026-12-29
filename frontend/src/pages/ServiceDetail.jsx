@@ -1,4 +1,6 @@
-import { escalaoDoGrupo } from '../utils/precosUnidade';
+import {
+  escalaoDoGrupo, precoPrivado as calcPrivatePrice, precoPrivadoDesde as startingFromPrice, temPrecoPrivado,
+} from '../utils/precosUnidade';
 import initialLang from '../utils/initialLang';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -47,6 +49,7 @@ import AvisoReservasFechadas from '../components/servico/AvisoReservasFechadas';
 import SeccoesActividade from '../components/servico/SeccoesActividade';
 import ReservaActividade, { textoDaLinha } from '../components/servico/ReservaActividade';
 import { oQueEscolherDeNovo } from '../hooks/useRecolhaReserva';
+import { textoHoraRecolha } from '../utils/horaRecolha';
 import BarraReservaMovel, { irParaReserva } from '../components/servico/BarraReservaMovel';
 import { diaSemanaCaboVerde } from '../utils/hojeCaboVerde';
 
@@ -181,27 +184,6 @@ function metaDaActividade(unit, meta, lang) {
     m = { ...m, included_items: [...itens, ...comodidades.filter((a) => !ja.has(a.trim().toLowerCase()))] };
   }
   return m;
-}
-
-/* Preco de tour privado/em grupo -- por escaloes de numero de pessoas
-   (price_tiers) ou valor fixo unico (price_private). Espelha exactamente
-   calcularPrecoPrivado() do backend (bookingHelpers.js) para o preview do
-   cliente nunca divergir do que e realmente cobrado na submissao. */
-function calcPrivatePrice(unitMeta, numPessoas) {
-  const tier = escalaoDoGrupo(unitMeta.price_tiers, numPessoas);
-  if (tier) return Number(tier.price) || 0;
-  return Number(unitMeta.price_private) || 0;
-}
-function temPrecoPrivado(unitMeta) {
-  return !!unitMeta.price_private || (Array.isArray(unitMeta.price_tiers) && unitMeta.price_tiers.length > 0);
-}
-/* "A partir de EUR X" -- usado quando o tour nao tem preco por pessoa
-   (base_price), so privado/escaloes. Mesma prioridade do backend: o
-   escalao mais barato tem prioridade sobre o preco privado fixo. */
-function startingFromPrice(unitMeta) {
-  const tiers = Array.isArray(unitMeta.price_tiers) ? unitMeta.price_tiers : [];
-  const tierMin = tiers.length ? Math.min(...tiers.map(t => Number(t.price) || 0)) : null;
-  return tierMin || (Number(unitMeta.price_private) || null);
 }
 
 function fmtPrice(price, priceUnit, opCurrency, viewCurrency, lang) {
@@ -388,7 +370,7 @@ const TEXTOS_RECOLHA = {
 };
 const textosRecolha = (lang) => TEXTOS_RECOLHA[lang === 'en' ? 'en' : 'pt'];
 
-/* recolha (opcional): { name, time } do local de recolha com que a reserva ficou gravada */
+/* recolha (opcional): { name, time } do local de recolha com que a reserva ficou gravada; time ja pronto a mostrar */
 export function BS({ resId, lang, type, confirmed, recolha, onClose }) {
   const T = { hotel:{pt:'Quarto reservado!',en:'Room booked!'}, activity:{pt:'Tour reservado!',en:'Tour booked!'}, rentacar:{pt:'Viatura reservada!',en:'Vehicle reserved!'}, restaurant:{pt:'Mesa reservada!',en:'Table reserved!'} };
   const m = T[type]||T.activity;
@@ -818,9 +800,9 @@ function ActivityModal({ unit, op, slug, lang, onClose, onVoltar, refCode, trave
   function next(){ if(falta){ onVoltar(); irParaReserva(`reserva-${falta}`); return; } if(!valid())return; step<3?ss(s=>s+1):submit(); }
   const tr=textosRecolha(lang);
   /* So quando a actividade tem locais de recolha; sem local escolhido, o cliente vai ao ponto de encontro */
-  const linhaRecolha=!col||col.pickupPointId===undefined?[]:[col.pickup?{label:tr.local,value:tr.comHora(col.pickup.name,col.pickup.time)}:{label:tr.ponto,value:pontoEncontroDe(unit,unitMeta).texto}];
+  const linhaRecolha=!col||col.pickupPointId===undefined?[]:[col.pickup?{label:tr.local,value:tr.comHora(col.pickup.name,textoHoraRecolha(col.pickup.time,{saida:time,data:date},lang))}:{label:tr.ponto,value:pontoEncontroDe(unit,unitMeta).texto}];
   /* No fim, o que ficou gravado (o nome na lingua do cliente, se for o local que ele escolheu) */
-  const recolhaFeita=resFeita?.pickup_name?{name:col?.pickup&&resFeita.pickup_point_id===col.pickupPointId?col.pickup.name:resFeita.pickup_name,time:String(resFeita.pickup_time||'').slice(0,5)}:null;
+  const recolhaFeita=resFeita?.pickup_name?{name:col?.pickup&&resFeita.pickup_point_id===col.pickupPointId?col.pickup.name:resFeita.pickup_name,time:textoHoraRecolha(resFeita.pickup_time,{saida:resFeita.start_time||time,data:date},lang)}:null;
   const sumL=[{label:lang==='en'?'Tour / Activity':'Tour / Actividade',value:unit.name},{label:lang==='en'?'Date':'Data',value:date},...(time?[{label:lang==='en'?'Time':'Horário',value:time}]:[]),...linhaRecolha,{label:lang==='en'?'Group':'Grupo',value:`${textoAdultos(adults,lang)}${kids>0?` + ${textoCriancas(kids,lang)}`:''}`},...(tourLang?[{label:lang==='en'?'Language':'Idioma',value:col?nomeLingua(tourLang,lang):tourLang}]:[]),...(info.hotel.trim()?[{label:lang==='en'?'Accommodation':'Alojamento',value:info.hotel.trim()}]:[]),...(hasPerPerson&&hasPrivate&&!(col&&opcoesUnidade.length>0)?[{label:lang==='en'?'Booking type':'Tipo de reserva',value:isPrivateMode?(lang==='en'?'Private / group':'Privado / grupo'):(lang==='en'?'Per person':'Por pessoa')}]:[]),...(col?linhasDaCotacao():(total?[{label:'Total',value:fmtTotalBoth(rawTotal,op.currency,lang),hi:true}]:[]))];
   /* Linhas e total da cotacao do servidor para a seleccao da coluna (total tambem em CVE, exigencia SISP) */
   function linhasDaCotacao(){
@@ -1225,6 +1207,7 @@ function ServiceDetailPagina() {
      cotacao do servidor): o ActivityModal abre com ela nos dados do cliente. */
   const [seleccao, setSeleccao]       = useState(null);
   const [recusa, setRecusa]           = useState(null); // { code } da ultima reserva recusada, para a coluna
+  const [comRecolha, setComRecolha]   = useState('');   // id da actividade que a coluna viu ter locais de recolha
   const dadosCliente                  = useRef(null);   // dados escritos no ActivityModal, enquanto nao houver reserva
   const [traveler, setTraveler]       = useState(null); // sessao de viajante (cookie partilhada), ver useEffect abaixo
   // Coluna de reserva fixa ao rolar (lg), sem barra de scroll propria (ver useTopoColante)
@@ -1437,7 +1420,12 @@ function ServiceDetailPagina() {
   /* ── Pagina completa de actividade: dados das seccoes (utils/paginaActividade) e os blocos de
      sempre (itinerario com mapa, ponto de encontro com mapa, avaliacoes, outros servicos), que
      entram na SeccoesActividade pela ordem da spec. ── */
-  const metaActividade = isActivity ? metaDaActividade(unit, unitMeta, lang) : unitMeta;
+  /* "Recolha incluida" e a caixa antiga da ficha: com locais de recolha, que tem preco, nao se mostra. O campo
+     has_pickups falta quando o servidor nao conseguiu saber; nesse caso di-lo a coluna de reserva. */
+  const temLocaisRecolha = unit.has_pickups === true || comRecolha === unit.id;
+  const metaActividade = isActivity
+    ? { ...metaDaActividade(unit, unitMeta, lang), pickup_included: unitMeta.pickup_included === true && !temLocaisRecolha }
+    : unitMeta;
   const tituloActividade = (lang === 'en' && typeof unitMeta.name_en === 'string' && unitMeta.name_en.trim()) || unit.name;
   const factos = isActivity ? factosActividade(unit, metaActividade, lang) : [];
   const idsSeccoes = isActivity ? seccoesActividade({ meta: metaActividade, op, reviews, related, lang, unit }) : [];
@@ -1488,7 +1476,7 @@ function ServiceDetailPagina() {
         <div className={`grid grid-cols-1 ${temPonto?'lg:grid-cols-2':''} gap-6 items-start`}>
           <div className="space-y-3">
             {texto && <p className="font-body text-n-800 text-base leading-relaxed">{texto}</p>}
-            {unitMeta.pickup_included === true && (
+            {metaActividade.pickup_included === true && (
               <p className="font-body text-sm text-n-600">{lang==='en'?'Hotel pickup is included.':'A recolha no hotel está incluída.'}</p>
             )}
             {temPonto && (
@@ -2077,7 +2065,7 @@ function ServiceDetailPagina() {
                   {reservasFechadas ? <AvisoReservasFechadas op={op} lang={lang}/> : (
                   <ReservaActividade api={API} slug={slug} unit={unit} meta={unitMeta} lang={lang}
                     formatarPreco={formatarPrecoReserva} desde={desdeReserva} temPrivado={temPrecoPrivado(unitMeta)}
-                    onReservar={reservarSeleccao} recusa={recusa}>
+                    onReservar={reservarSeleccao} recusa={recusa} onTemRecolha={() => setComRecolha(unit.id)}>
                   {recentBookings > 0 && (
                     <p className="text-xs font-body font-semibold text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
                       <span className="font-bold">{recentBookings}</span> {lang==='en'?'bookings this month':'reservas este mês'}

@@ -53,6 +53,7 @@ function simularRede({ meses = { '2026-11': { '2026-11-25': true, '2026-11-27': 
     }
     if (u.includes('/pickups')) {
       if (falhar.recolhas) return resposta({ error: 'Erro interno' }, false);
+      if (falhar.recolhasSemHora?.(params)) return resposta({ error: 'Horário inválido para esta actividade', code: 'INVALID_TIME_SLOT' }, false);
       return Promise.resolve(recolhas(params)).then((data) => resposta({ data }));
     }
     if (u.includes('/quote')) {
@@ -1171,18 +1172,101 @@ describe('Coluna de reserva com locais de recolha', () => {
     expect(pedidosRecolha()).toHaveLength(2);
   });
 
-  it('lista que falha: uma frase, repetir, e a reserva fica bloqueada', async () => {
+  const SEM_SABER = {
+    pt: 'Não foi possível verificar se esta actividade tem recolha. Pode reservar sem recolha ou tentar de novo.',
+    en: 'We could not check whether this activity offers pickup. You can book without pickup or try again.',
+  };
+  it('lista que falha e cotacao sem exigir recolha: avisa e deixa reservar sem recolha', async () => {
     const falhar = { recolhas: true };
+    const onReservar = vi.fn();
     simularRede({ falhar, cotacao: cotar(false) });
+    montarColuna({ onReservar });
+    await escolherDia();
+    expect(await screen.findByText(SEM_SABER.pt)).toBeInTheDocument();
+    await waitFor(() => expect(reservar()).toBeEnabled());
+    fireEvent.click(reservar());
+    expect(onReservar.mock.calls[0][0]).not.toHaveProperty('pickupPointId');
+    falhar.recolhas = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(screen.queryByText(/recolha/)).toBeNull());
+    await waitFor(() => expect(reservar()).toBeEnabled());
+  });
+
+  it('o mesmo aviso em ingles', async () => {
+    simularRede({ falhar: { recolhas: true }, cotacao: cotar(false) });
+    montarColuna({ lang: 'en' });
+    await escolherDia();
+    expect(await screen.findByText(SEM_SABER.en)).toBeInTheDocument();
+  });
+
+  it('lista que falha com a cotacao a exigir recolha: nao diz que se pode reservar, e bloqueia', async () => {
+    const falhar = { recolhas: true };
+    simularRede({ falhar, cotacao: cotar(), recolhas: () => [MORABEZA, PONTAO] });
     montarColuna();
     await escolherDia();
     expect(await screen.findByText('Não foi possível carregar os locais de recolha')).toBeInTheDocument();
     await pausa(350);
+    expect(screen.queryByText(SEM_SABER.pt)).toBeNull();
     expect(reservar()).toBeDisabled();
     falhar.recolhas = false;
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await opcao('Morabeza')).toBeInTheDocument();
+  });
+
+  it('lista que falha com um local ja escolhido: continua bloqueada', async () => {
+    const falhar = { recolhas: false };
+    simularRede({ falhar, cotacao: cotar(false), recolhas: () => [MORABEZA, PONTAO] });
+    montarColuna({ meta: { meeting_point: 'Praia' } });
+    await escolherDia();
+    fireEvent.click(await opcao('Morabeza'));
     await waitFor(() => expect(reservar()).toBeEnabled());
-    expect(screen.queryByText(/locais de recolha/)).toBeNull();
+    falhar.recolhas = true;
+    await escolherDia('2026-11-27');
+    expect(await screen.findByText('Não foi possível carregar os locais de recolha')).toBeInTheDocument();
+    await pausa(350);
+    expect(reservar()).toBeDisabled();
+  });
+
+  it('a hora escolhida ja nao existe: diz qual, e pede outra vez os dias e as horas', async () => {
+    const horarios = { ...HORAS };
+    simularRede({ horarios, falhar: { recolhasSemHora: (p) => p.get('time') === '09:00' }, recolhas: () => [MORABEZA, PONTAO], cotacao: cotar() });
+    montarColuna({ meta: { time_slots: SLOTS } });
+    await escolherDia();
+    await waitFor(() => expect(document.querySelector('[data-horario="09:00"]')).toBeEnabled());
+    horarios['2026-11-25'] = [livre('14:00'), livre('16:00')];
+    await escolherHora('09:00');
+    expect(await screen.findByText('A hora das 09:00 já não está disponível. Escolha outra hora ou outro dia.')).toHaveAttribute('role', 'alert');
+    await waitFor(() => expect(document.querySelector('[data-horario="16:00"]')).toBeEnabled());
+    expect(document.querySelector('[data-horario="09:00"]')).toBeNull();
+    expect(chamadas('/availability-month')).toHaveLength(2);
+    expect(screen.queryByText(/Não foi possível/)).toBeNull();
+    expect(reservar()).toBeDisabled();
+    await escolherHora('14:00');
+    expect(await opcao('Morabeza')).toBeInTheDocument();
+    expect(screen.queryByText(/já não está disponível/)).toBeNull();
+  });
+
+  it('a hora recusada continua na lista e e a unica: nao se escolhe sozinha outra vez, nem ha pedidos sem fim', async () => {
+    simularRede({ horarios: { '2026-11-25': [livre('09:00')] }, falhar: { recolhasSemHora: () => true }, cotacao: cotar(false) });
+    montarColuna({ meta: { time_slots: [{ time: '09:00' }] }, lang: 'en' });
+    await escolherDia();
+    expect(await screen.findByText('The 09:00 time is no longer available. Choose another time or another day.')).toBeInTheDocument();
+    await pausa(700);
+    expect(pedidosRecolha()).toHaveLength(1);
+    expect(chamadas('/slot-availability')).toHaveLength(2);
+    expect(reservar()).toBeDisabled();
+  });
+
+  it('recolha depois da hora da saida: a lista diz que e na vespera, com o dia', async () => {
+    simularRede({ horarios: { '2026-11-25': [livre('05:00')] }, recolhas: () => [{ ...MORABEZA, pickup_time: '23:00' }, { ...PONTAO, pickup_time: '04:30' }], cotacao: cotar() });
+    montarColuna({ meta: { time_slots: [{ time: '05:00' }] } });
+    await escolherDia();
+    expect((await opcao('Morabeza')).closest('label')).toHaveTextContent('Recolha às 23:00 na véspera (24 de novembro) · +€5 por pessoa');
+    expect((await opcao('Pontão')).closest('label')).toHaveTextContent('Recolha às 04:30 · Grátis');
+    cleanup();
+    montarColuna({ meta: { time_slots: [{ time: '05:00' }] }, lang: 'en' });
+    await escolherDia();
+    expect((await opcao('Morabeza')).closest('label')).toHaveTextContent('Pickup at 23:00 the day before (24 November) · +€5 per person');
   });
 
   it('lista vazia com a cotacao a exigir recolha: conta como falha, nunca um bloqueio mudo', async () => {
