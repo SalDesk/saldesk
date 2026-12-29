@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useLingua, formatarData, diaSemanaCurto } from '../../utils/formatoLingua';
 
@@ -49,7 +50,7 @@ function Nota({ children }) {
   return <p className="text-[13px] font-body text-n-600">{children}</p>;
 }
 
-function Barras({ linhas, dias, erro, cortada }) {
+function Barras({ linhas, dias, erro, cortada, saidasFalhou }) {
   const t = useT();
   const lang = useLingua();
   const totais = dias.map((data, i) => {
@@ -65,7 +66,8 @@ function Barras({ linhas, dias, erro, cortada }) {
         pessoasComLotacao += c.pessoas || 0;
       }
     });
-    return { data, pessoas, pessoasComLotacao, capacidade };
+    const fechado = linhas.length > 0 && linhas.every((l) => l.celulas?.[i]?.fechada);
+    return { data, pessoas, pessoasComLotacao, capacidade, fechado };
   });
   const maximo = totais.reduce((m, x) => Math.max(m, x.pessoas), 0);
 
@@ -73,32 +75,40 @@ function Barras({ linhas, dias, erro, cortada }) {
     <section aria-labelledby="ocupacao-semana" className="bg-white border border-n-200 rounded-md p-4 space-y-3">
       <h2 id="ocupacao-semana" className="font-display font-semibold text-sm text-n-900">{t('dashboard.activity.next7Days')}</h2>
       {(erro || cortada) ? <Nota>{erro || t('dashboard.mare.truncated.days')}</Nota> : (
+      <>
+      {saidasFalhou && <Nota>{t('units.departures.placesError')}</Nota>}
       <div className="grid grid-cols-7 gap-1.5">
-        {totais.map(({ data, pessoas, pessoasComLotacao, capacidade }) => {
+        {totais.map(({ data, pessoas, pessoasComLotacao, capacidade, fechado }) => {
           const { altura, degrau } = barraDe(pessoas, pessoasComLotacao, capacidade, maximo);
           const dia = diaSemanaCurto(data, lang);
           return (
             <div key={data} className="flex flex-col items-center gap-1.5">
               <div
                 role="img"
-                aria-label={t('dashboard.mare.occupancy.barAria', { day: dia, people: pessoas })}
-                className="w-full h-16 rounded-md bg-ocean-50 flex items-end overflow-hidden"
+                aria-label={fechado && pessoas === 0
+                  ? `${dia}: ${t('units.departures.allClosed')}`
+                  : t('dashboard.mare.occupancy.barAria', { day: dia, people: pessoas })}
+                className={`w-full h-16 rounded-md flex overflow-hidden ${fechado && pessoas === 0 ? 'bg-n-100 items-center justify-center' : 'bg-ocean-50 items-end'}`}
               >
-                <div className={`w-full ${degrau.fundo}`} style={{ height: `${altura}%` }} />
+                {fechado && pessoas === 0
+                  ? <Lock size={14} strokeWidth={1.75} aria-hidden="true" className="text-n-600" />
+                  : <div className={`w-full ${degrau.fundo}`} style={{ height: `${altura}%` }} />}
               </div>
               <span className={`font-mono text-[11px] capitalize ${eFimDeSemana(data) ? 'text-n-900 font-medium' : 'text-n-600'}`}>{dia}</span>
             </div>
           );
         })}
       </div>
+      </>
       )}
     </section>
   );
 }
 
 /* erro: texto quando as reservas ou os servicos nao carregaram; cortada: a lista de reservas pode ter ficado
-   pelo limite de linhas, por isso as percentagens nao se mostram (travessao) e ha uma nota */
-export default function OcupacaoDias({ linhas = [], dias = [], compacto = false, erro = null, cortada = false, tipo = 'activity' }) {
+   pelo limite de linhas, por isso as percentagens nao se mostram (travessao) e ha uma nota;
+   saidasFalhou: os lugares das saidas nao carregaram, e essas actividades ficam so com as pessoas */
+export default function OcupacaoDias({ linhas = [], dias = [], compacto = false, erro = null, cortada = false, saidasFalhou = false, tipo = 'activity' }) {
   const t = useT();
   /* restaurante: titulo, subtitulo e legenda da tabela falam de almoco e jantar */
   const ns = tipo === 'restaurant' ? 'dashboard.mare.occupancy.restaurant' : 'dashboard.mare.occupancy';
@@ -106,9 +116,23 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
   const rows = lista(linhas);
   const days = lista(dias);
 
-  if (compacto) return <Barras linhas={rows} dias={days} erro={erro} cortada={cortada} />;
+  if (compacto) return <Barras linhas={rows} dias={days} erro={erro} cortada={cortada} saidasFalhou={saidasFalhou} />;
 
-  const haNeutra = rows.some((l) => lista(l.celulas).some((c) => c.pct === null || c.pct === undefined));
+  const celulas = rows.flatMap((l) => lista(l.celulas));
+  const haNeutra = celulas.some((c) => (c.pct === null || c.pct === undefined) && !c.fechada && !c.porLer);
+  const haFechada = celulas.some((c) => c.fechada);
+
+  /* O que a celula quer dizer, por extenso */
+  const descricao = (c) => {
+    if (c.porLer) return t('dashboard.saidas.people', { n: c.pessoas });
+    const fechadas = c.fechada
+      ? t('units.departures.allClosed')
+      : c.horasFechadas?.length > 0 && t('units.departures.closedTimes', { times: c.horasFechadas.join(', ') });
+    const lugares = c.pct === null || c.pct === undefined
+      ? !c.fechada && t('dashboard.mare.occupancy.cellNoCapacity', { people: c.pessoas })
+      : t('dashboard.mare.occupancy.cell', { people: c.pessoas, capacity: c.capacidade });
+    return [lugares, fechadas].filter(Boolean).join(' · ');
+  };
 
   return (
     <section aria-labelledby="ocupacao-titulo" className="bg-white border border-n-200 rounded-md p-4 md:p-5 space-y-4">
@@ -127,6 +151,12 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
               <span>{t('dashboard.mare.occupancy.legendNoCapacity')}</span>
             </>
           )}
+          {haFechada && (
+            <>
+              <Lock size={12} strokeWidth={1.75} aria-hidden="true" className="ml-2" />
+              <span>{t('units.departures.allClosed')}</span>
+            </>
+          )}
         </div>
       </div>
 
@@ -137,6 +167,7 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
       ) : (
         <>
         {cortada && <Nota>{t('dashboard.mare.truncated.days')}</Nota>}
+        {saidasFalhou && <Nota>{t('units.departures.placesError')}</Nota>}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-separate border-spacing-1">
             <caption className="sr-only">{t(`${ns}.caption`)}</caption>
@@ -162,17 +193,17 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
                 <tr key={linha.tourId}>
                   <th scope="row" className="text-left text-[13px] font-body font-semibold text-n-900 whitespace-nowrap pr-2">{linha.nome}</th>
                   {lista(linha.celulas).map((c) => {
-                    const degrau = cortada ? NEUTRO : degrauDe(c.pct);
+                    const degrau = cortada || c.fechada ? NEUTRO : degrauDe(c.pct);
                     const semCapacidade = c.pct === null || c.pct === undefined;
                     return (
                       <td key={c.data} className="p-0">
                         <div
-                          title={cortada ? undefined : semCapacidade
-                            ? t('dashboard.mare.occupancy.cellNoCapacity', { people: c.pessoas })
-                            : t('dashboard.mare.occupancy.cell', { people: c.pessoas, capacity: c.capacidade })}
+                          title={cortada ? undefined : descricao(c)}
                           className={`h-[34px] rounded-md font-mono text-[11px] flex items-center justify-center ${degrau.fundo} ${degrau.texto}`}
                         >
-                          {cortada ? '—' : (semCapacidade ? c.pessoas : `${c.pct}%`)}
+                          {cortada ? '—' : c.fechada
+                            ? <Lock size={13} strokeWidth={1.75} role="img" aria-hidden="false" aria-label={t('units.departures.allClosed')} />
+                            : (semCapacidade ? c.pessoas : `${c.pct}%`)}
                         </div>
                       </td>
                     );

@@ -40,8 +40,26 @@ export function positivo(valor) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/* Capacidade do horario (time_slots da ficha) se existir, senao a do tour, senao null */
-export function capacidadeDe(tour, meta, horario) {
+/* Linhas de listStoredDepartures por actividade, dia e hora; null se o pedido falhou ou ainda nao respondeu */
+export function indexarSaidas(linhas) {
+  if (!Array.isArray(linhas)) return null;
+  return new Map(linhas.map((s) => [`${s.unit_id}|${s.date}|${paraMinutos(s.start_time)}`, s]));
+}
+
+/* A linha gravada da saida (tour, data, horario em minutos), se a actividade usa saidas */
+export function saidaGravada(tour, horario, { saidas, data } = {}) {
+  return (tour.uses_departures && saidas?.get(`${tour.id}|${data}|${horario}`)) || null;
+}
+
+/* Capacidade do horario (time_slots da ficha) se existir, senao a do tour, senao null.
+   Com saidas ligadas a linha gravada desse dia e hora decide: 0 se estiver fechada ou cancelada. Sem as
+   linhas (saidas null) nao se sabe a capacidade: null. */
+export function capacidadeDe(tour, meta, horario, { saidas = null, data } = {}) {
+  if (tour.uses_departures && horario !== null) {
+    if (!saidas) return null;
+    const saida = saidaGravada(tour, horario, { saidas, data });
+    if (saida) return saida.status === 'open' ? positivo(saida.capacity) : 0;
+  }
   if (horario !== null && Array.isArray(meta.time_slots)) {
     const slot = meta.time_slots.find((s) => s && paraMinutos(String(s.time ?? '')) === horario);
     const cap = positivo(slot?.capacity);
@@ -56,8 +74,9 @@ export function duracaoDe(meta) {
   return horas !== null ? Math.round(horas * 60) : DURACAO_POR_OMISSAO_MIN;
 }
 
-/* Reservas de hoje -> um evento por (tour, horario), pela ordem em que aparecem */
-export function eventosAtividades({ reservas, tours, atribuicoes, incluirConcluidas = false } = {}) {
+/* Reservas de hoje -> um evento por (tour, horario), pela ordem em que aparecem.
+   saidas: de indexarSaidas; estadoSaida so vem quando a saida esta fechada ou cancelada. */
+export function eventosAtividades({ reservas, tours, atribuicoes, saidas = null, incluirConcluidas = false } = {}) {
   /* incluirConcluidas: mantem tambem as reservas com check-out (a agenda das saidas nao perde uma saida ja feita) */
   const estados = incluirConcluidas ? [...ESTADOS_ATIVOS, 'checked_out'] : ESTADOS_ATIVOS;
   const toursPorId = new Map((Array.isArray(tours) ? tours : []).filter(Boolean).map((t) => [t.id, t]));
@@ -82,6 +101,7 @@ export function eventosAtividades({ reservas, tours, atribuicoes, incluirConclui
     const id = `${tour.id}|${horario === null ? 'sem-hora' : paraHora(horario)}`;
 
     if (!eventos.has(id)) {
+      const estadoSaida = saidaGravada(tour, horario, { saidas, data: r.check_in })?.status;
       eventos.set(id, {
         id,
         inicio: horario === null ? null : paraHora(horario),
@@ -90,7 +110,8 @@ export function eventosAtividades({ reservas, tours, atribuicoes, incluirConclui
         titulo: tour.name || '',
         local: typeof meta.meeting_point === 'string' ? meta.meeting_point : '',
         pessoas: 0,
-        capacidade: capacidadeDe(tour, meta, horario),
+        capacidade: capacidadeDe(tour, meta, horario, { saidas, data: r.check_in }),
+        ...(estadoSaida && estadoSaida !== 'open' ? { estadoSaida } : {}),
         pendentes: 0,
         guias: [],
         clientes: [],

@@ -8,6 +8,7 @@ import { estadiaEm, estadiaProximosDias, estadiaUltimosDias } from '../../servic
 import { getWeatherForecast, weatherInfo, isBadWeather } from '../../services/weatherService';
 import { useT } from '../../i18n';
 import useAgora from '../../hooks/useAgora';
+import useSaidasGravadas from '../../hooks/useSaidasGravadas';
 import AttentionPanel from '../../components/dashboard/AttentionPanel';
 import AgendaSaidas from '../../components/dashboard/AgendaSaidas';
 import TilesTendencia from '../../components/dashboard/TilesTendencia';
@@ -24,7 +25,7 @@ import { buildAttentionItems, unpaidReservations } from './dashboardLogic';
 import { eventosAtividades, porReceber } from './agendaLogic';
 import { listaPossivelmenteCortada } from './resumoLogic';
 import {
-  curvaMare, serieDias, valorDoDia, variacaoSemana, variacaoSemanaPct, ocupacaoDias,
+  curvaMare, lugaresDoDia, serieDias, valorDoDia, variacaoSemana, variacaoSemanaPct, ocupacaoDias,
 } from './mareLogic';
 
 /* ─── Activity dashboard (vista "Hoje") ──────────────────────── */
@@ -129,10 +130,13 @@ export default function ActivityDashboard() {
   const hojeCortada = listaPossivelmenteCortada(todayRes);
   const diasCortados = listaPossivelmenteCortada(res14);
 
+  /* Lugares das saidas gravadas, so se alguma actividade as usar */
+  const { saidas, falhou: saidasFalhou } = useSaidasGravadas(toursL.some(u => u.uses_departures), dias14[0], dias14[DIAS_OCUPACAO - 1]);
+
   /* Agenda: um evento por (tour, horario) */
   const eventos = useMemo(
-    () => eventosAtividades({ reservas: hojeL, tours: toursL, atribuicoes: atribuicoesL, incluirConcluidas: true }),
-    [hojeL, toursL, atribuicoesL],
+    () => eventosAtividades({ reservas: hojeL, tours: toursL, atribuicoes: atribuicoesL, saidas, incluirConcluidas: true }),
+    [hojeL, toursL, atribuicoesL, saidas],
   );
 
   /* Reservas activas de hoje agrupadas por tour (para "quase cheio" em "Requer atencao") */
@@ -147,19 +151,25 @@ export default function ActivityDashboard() {
       });
     return Object.entries(map)
       .map(([id, data]) => ({ tour: toursL.find(t => t.id === id), ...data }))
-      .filter(g => g.tour);
-  }, [hojeL, toursL]);
+      .filter(g => g.tour)
+      .map(g => {
+        if (!g.tour.uses_departures) return { ...g, capacidade: g.tour.capacity || 0 };
+        /* com saidas contam os lugares das saidas de hoje; um dia todo fechado nao esta "quase cheio" */
+        const dia = lugaresDoDia(g.tour, g.reservations, { saidas, data: TODAY });
+        return { ...g, capacidade: dia.fechada ? 0 : dia.capacidade || 0 };
+      });
+  }, [hojeL, toursL, saidas]);
 
   const alertas = useMemo(() => ({
     pendentes:       hojeL.filter(r => r.status === 'pending'),
-    quaseEsgotados:  todayByTour.filter(g => (g.tour?.capacity || 0) > 0 && g.guests / g.tour.capacity >= 0.8),
+    quaseEsgotados:  todayByTour.filter(g => g.capacidade > 0 && g.guests / g.capacidade >= 0.8),
   }), [hojeL, todayByTour]);
 
   /* Reservas dos primeiros 7 dias (meteorologia e "Requer atencao") */
   const weekRes = useMemo(() => dias14L.filter(r => next7.includes(r.check_in)), [dias14L, next7]);
 
   /* Ocupacao por servico activo nos proximos 14 dias */
-  const linhasOcupacao = useMemo(() => ocupacaoDias(dias14L, toursL, dias14), [dias14L, toursL, dias14]);
+  const linhasOcupacao = useMemo(() => ocupacaoDias(dias14L, toursL, dias14, saidas), [dias14L, toursL, dias14, saidas]);
 
   const porPagar = useMemo(() => unpaidReservations(unpaidRes, TODAY), [unpaidRes]);
 
@@ -197,7 +207,7 @@ export default function ActivityDashboard() {
     pendingToday: alertas.pendentes,
     unpaid:       porPagar,
     nearlyFull:   alertas.quaseEsgotados.map(g => ({
-      name: g.tour.name, guests: g.guests, capacity: g.tour.capacity,
+      name: g.tour.name, guests: g.guests, capacity: g.capacidade,
     })),
     weather: wxAlerts.map(wx => ({
       date:       wx.date,
@@ -306,10 +316,10 @@ export default function ActivityDashboard() {
 
       {/* Mapa de 14 dias no ecra largo; no telemovel, as barras dos proximos 7 dias */}
       <div className="hidden md:block">
-        <OcupacaoDias linhas={linhasOcupacao} dias={dias14} erro={erroMapa} cortada={diasCortados} />
+        <OcupacaoDias linhas={linhasOcupacao} dias={dias14} erro={erroMapa} cortada={diasCortados} saidasFalhou={saidasFalhou} />
       </div>
       <div className="md:hidden">
-        <OcupacaoDias compacto linhas={linhasOcupacao} dias={next7} erro={erroMapa} cortada={diasCortados} />
+        <OcupacaoDias compacto linhas={linhasOcupacao} dias={next7} erro={erroMapa} cortada={diasCortados} saidasFalhou={saidasFalhou} />
       </div>
 
       {manifesto && (
