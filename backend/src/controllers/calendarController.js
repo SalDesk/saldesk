@@ -1,5 +1,6 @@
 const { supabaseAdmin } = require('../config/supabase');
 const { parseUnitMeta } = require('../helpers/bookingHelpers');
+const { lugaresPorHora } = require('../helpers/saidasActividade');
 const { semItensDoMenu } = require('../helpers/tiposMenu');
 const { avisarGyg } = require('../services/gygAviso');
 
@@ -14,6 +15,14 @@ function lugaresDoDia(unidade, tipo) {
   return total > 0 ? total : null;
 }
 
+/* So nas actividades: se usam saidas e, nesse caso, os horarios da ficha (capacity null quando falta). */
+function saidasDaUnidade(unidade, tipo) {
+  if (tipo !== 'activity') return {};
+  if (!unidade.uses_departures) return { uses_departures: false };
+  const time_slots = [...lugaresPorHora(unidade)].map(([time, lugares]) => ({ time, capacity: lugares || null }));
+  return { uses_departures: true, time_slots };
+}
+
 async function getCalendar(req, res, next) {
   try {
     const { start, end } = req.query;
@@ -25,7 +34,7 @@ async function getCalendar(req, res, next) {
     // Obter IDs das unidades do operador para filtrar blocked_dates
     const { data: todasUnidades } = await supabaseAdmin
       .from('units')
-      .select('id, name, unit_type, capacity, description')
+      .select('id, name, unit_type, capacity, description, uses_departures')
       .eq('operator_id', req.operator.id)
       .eq('status', 'active')
       .order('name');
@@ -62,7 +71,7 @@ async function getCalendar(req, res, next) {
 
     return res.json({
       data: {
-        units: (unidades || []).map((u) => ({ id: u.id, name: u.name, unit_type: u.unit_type, lugares_dia: lugaresDoDia(u, tipo) })),
+        units: (unidades || []).map((u) => ({ id: u.id, name: u.name, unit_type: u.unit_type, lugares_dia: lugaresDoDia(u, tipo), ...saidasDaUnidade(u, tipo) })),
         // um so dia (check_in === check_out) conta; hotel que sai no 1.o dia nao.
         // staff_ids: guias/motoristas atribuidos (job_assignments), para o filtro de guia
         reservations: (reservasRes.data || [])

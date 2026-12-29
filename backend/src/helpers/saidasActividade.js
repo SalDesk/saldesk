@@ -288,6 +288,6 @@ async function pickupsParaEscolher(supabase, unit, query) {
 }
 
 module.exports = {
-  ERROS_SAIDAS, horaValida, inteiro, horariosServemSaidas, unidadeDoOperador, linhasDeSaidas, ligarReservasExistentes,
+  ERROS_SAIDAS, horaValida, inteiro, horariosServemSaidas, lugaresPorHora, unidadeDoOperador, linhasDeSaidas, ligarReservasExistentes,
   acertarSaidas, lerDataEHora, pickupsParaEscolher,
 };
