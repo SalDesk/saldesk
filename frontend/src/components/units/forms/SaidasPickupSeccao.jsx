@@ -7,7 +7,9 @@ import { SectionLabel, CAIXA_SECAO, AddRowButton, RemoveRowButton } from './edit
 import { useT } from '../../../i18n';
 import { mensagemErro } from '../../../utils/mensagemErro';
 import { opcoesValidas } from '../../../utils/opcoesActividade';
-import { listPickupPoints, createPickupPoint, getUnitPickups } from '../../../services/pickupsService';
+import {
+  listPickupPoints, createPickupPoint, updatePickupPoint, deletePickupPoint, getUnitPickups,
+} from '../../../services/pickupsService';
 
 /* Saidas (actividade + data + hora) e locais de recolha de uma actividade ja criada.
    useSaidasPickup guarda o estado, valida e diz ao TourForm o que enviar; a seccao so desenha.
@@ -87,6 +89,11 @@ export function baseDaRecolha(form) {
   return Number(form.base_price) > 0 ? 'both' : 'vehicle';
 }
 
+/* Os campos de um local prontos a enviar */
+const dadosDoLocal = (campos) => ({
+  name_pt: campos.name_pt.trim(), name_en: campos.name_en.trim() || null, address: campos.address.trim() || null,
+});
+
 const PRECO_CHAVE = { person: 'pricePerson', vehicle: 'priceVehicle', both: 'priceBoth' };
 
 /* ---------- estado ---------- */
@@ -115,6 +122,9 @@ export function useSaidasPickup(unit, horarios) {
   const [aCriar, setACriar] = useState(false);
   const [ultimo, setUltimo] = useState(null); // o local acabado de adicionar recebe o foco no preco
 
+  /* O local que esta a ser mudado ou apagado: { id, apagar, campos, erro, faltaNome, aEnviar } ou null */
+  const [mexer, setMexer] = useState(null);
+
   useEffect(() => {
     if (!unitId || !pedir) return undefined;
     let cancelado = false;
@@ -141,12 +151,21 @@ export function useSaidasPickup(unit, horarios) {
     setAberta(!aberta);
   }
 
+  /* O local como esta na conta; o que veio com a actividade se ele faltar na lista da conta */
+  function pontoDe(id) {
+    const l = (lista || []).find((x) => x.id === id);
+    return pontos.find((p) => p.id === id) || { name_pt: l.nome, name_en: null, address: l.morada };
+  }
+
   const erros = (lista || []).map((l) => errosDaLinha(l, modo));
   const erroHorarios = ligadas && !horariosServem(horarios);
   /* Um local escolhido ou escrito e ainda fora da lista perdia-se ao guardar */
   const porAdicionar = (adicionar === 'escolher' && !!escolhido)
     || (adicionar === 'novo' && Object.values(novo).some((v) => v.trim()));
-  const temErros = !!unitId && (erroHorarios || porAdicionar || erros.some((e) => Object.keys(e).length > 0));
+  /* Uma mudanca escrita num local e por guardar tambem */
+  const porMudar = !!mexer && !mexer.apagar
+    && Object.entries(dadosDoLocal(mexer.campos)).some(([campo, valor]) => valor !== (pontoDe(mexer.id)[campo] || null));
+  const temErros = !!unitId && (erroHorarios || porAdicionar || porMudar || erros.some((e) => Object.keys(e).length > 0));
 
   /* true quando se pode guardar; senao abre o que tem erros */
   function validar() {
@@ -201,9 +220,7 @@ export function useSaidasPickup(unit, horarios) {
     if (!novo.name_pt.trim()) return;
     setACriar(true);
     try {
-      const ponto = await createPickupPoint({
-        name_pt: novo.name_pt.trim(), name_en: novo.name_en.trim() || null, address: novo.address.trim() || null,
-      });
+      const ponto = await createPickupPoint(dadosDoLocal(novo));
       setPontos((p) => [...p, ponto]);
       juntar(ponto);
     } catch (err) {
@@ -213,7 +230,54 @@ export function useSaidasPickup(unit, horarios) {
     }
   }
 
+  /* Mudar e apagar um local vale para a conta toda e fica logo gravado, sem esperar pela actividade.
+     Devolvem true quando ficou feito. */
+  function abrirMudar(id) {
+    const { name_pt, name_en, address } = pontoDe(id);
+    setMexer({ id, campos: { name_pt, name_en: name_en || '', address: address || '' } });
+  }
+
+  async function mudarLocal() {
+    const { id, campos, aEnviar } = mexer;
+    if (aEnviar) return false;
+    if (!campos.name_pt.trim()) {
+      setMexer({ id, campos, faltaNome: true });
+      return false;
+    }
+    setMexer({ id, campos, aEnviar: true });
+    try {
+      const ponto = await updatePickupPoint(id, dadosDoLocal(campos));
+      setPontos((ps) => ps.map((p) => (p.id === id ? { ...p, ...ponto } : p)));
+      setLista((ls) => ls.map((l) => (l.id === id ? { ...l, nome: ponto.name_pt, morada: ponto.address || '' } : l)));
+      setMexer(null);
+      return true;
+    } catch (err) {
+      setMexer({ id, campos, erro: mensagemErro(err, t, t('units.departures.editError')) });
+      return false;
+    }
+  }
+
+  async function apagarLocal() {
+    const { id, aEnviar } = mexer;
+    if (aEnviar) return false;
+    setMexer({ id, apagar: true, aEnviar: true });
+    try {
+      await deletePickupPoint(id);
+    } catch (err) {
+      /* 404: ja nao existe, que e o que se pediu */
+      if (err.response?.status !== 404) {
+        setMexer({ id, apagar: true, erro: mensagemErro(err, t, t('units.departures.deleteError')) });
+        return false;
+      }
+    }
+    setPontos((ps) => ps.filter((p) => p.id !== id));
+    setLista((ls) => ls.filter((l) => l.id !== id));
+    setMexer(null);
+    return true;
+  }
+
   return {
+    mexer, setMexer, porMudar, pontoDe, abrirMudar, mudarLocal, apagarLocal,
     unitId, ligadas, setLigadas, modo, setModo, aberta, alternar, avancadas, setAvancadas,
     podeLigar: horariosServem(horarios), erroHorarios, erroCarga, carregar, lista, setLista, erros,
     disponiveis: pontos.filter((p) => p.active && !(lista || []).some((l) => l.id === p.id)),
@@ -277,7 +341,7 @@ export default function SaidasPickupSeccao({ saidas, form }) {
               <Toggle checked={ligadas} label={tx('toggle')} hint={dica}
                 onChange={(v) => { if (!v || podeLigar) saidas.setLigadas(v); }} />
             </fieldset>
-            <Locais saidas={saidas} base={baseDaRecolha(form)} tx={tx} />
+            <Locais saidas={saidas} base={baseDaRecolha(form)} semEncontro={!form.meeting_point} tx={tx} />
             <Avancadas saidas={saidas} tx={tx} />
           </>
         )}
@@ -286,7 +350,7 @@ export default function SaidasPickupSeccao({ saidas, form }) {
   );
 }
 
-function Locais({ saidas, base, tx }) {
+function Locais({ saidas, base, semEncontro, tx }) {
   const t = useT();
   const { lista, setLista, erros, mostrarErros } = saidas;
   const rotuloPreco = tx(PRECO_CHAVE[base]);
@@ -300,10 +364,20 @@ function Locais({ saidas, base, tx }) {
   useEffect(() => {
     if (pedidosDeFoco) zonaAdicionar.current?.querySelector('button, input, select')?.focus();
   }, [pedidosDeFoco]);
+  function retirar(id) {
+    if (saidas.mexer?.id === id) {
+      if (saidas.mexer.aEnviar) return; // o resultado do pedido precisa da linha
+      saidas.setMexer(null);
+    }
+    setLista((ls) => ls.filter((x) => x.id !== id));
+    focarAdicionar();
+  }
   return (
     <div className="space-y-2">
       <p className="font-display text-sm font-semibold text-n-800">{tx('pickupsTitle')}</p>
       <p className="text-xs font-body text-n-500">{tx('pickupsHint')}</p>
+      {/* Regra do servidor: sem ponto de encontro, e com locais activos, a escolha e obrigatoria */}
+      {semEncontro && (lista || []).some((l) => l.visivel) && <p className="text-xs font-body font-semibold text-n-800">{tx('choiceRequired')}</p>}
       {!lista && !saidas.erroCarga && <p role="status" className="text-xs font-body text-n-500">{t('common.loading')}</p>}
       {saidas.erroCarga && (
         <div className="space-y-2">
@@ -327,15 +401,89 @@ function Locais({ saidas, base, tx }) {
               {l.morada && <p className="text-xs font-body text-n-500">{l.morada}</p>}
               {!l.visivel && <p className="text-xs font-body font-semibold text-n-800">{tx('inactive')}</p>}
             </div>
-            <RemoveRowButton label={tx('remove', { name: l.nome })} onClick={() => { setLista((ls) => ls.filter((x) => x.id !== l.id)); focarAdicionar(); }} />
+            <RemoveRowButton label={tx('remove', { name: l.nome })} onClick={() => retirar(l.id)} />
           </div>
           <Input label={rotuloPreco} aria-label={`${rotuloPreco}: ${l.nome}`} inputMode="decimal" placeholder="0.00"
             autoFocus={saidas.ultimo === l.id} value={l.price} onChange={(e) => mudarPreco(l.id, e.target.value)}
             error={mostrarErros && erros[i].price ? tx(erros[i].price) : undefined} />
+          <MexerNoLocal saidas={saidas} linha={l} tx={tx} aoApagar={focarAdicionar} />
         </div>
       ))}
       <div ref={zonaAdicionar}>
         {lista && <AdicionarLocal saidas={saidas} tx={tx} aoCancelar={focarAdicionar} />}
+      </div>
+    </div>
+  );
+}
+
+/* Mudar os dados do local, ou apaga-lo, na conta do operador */
+function MexerNoLocal({ saidas, linha, tx, aoApagar }) {
+  const t = useT();
+  const id = useId();
+  const { mexer, setMexer } = saidas;
+  const aberto = mexer?.id === linha.id ? mexer : null;
+  /* Ao fechar, o foco volta ao botao que abriu */
+  const botoes = useRef(null);
+  const [foco, setFoco] = useState(null);
+  useEffect(() => {
+    if (foco) botoes.current?.querySelector(`[data-foco="${foco.alvo}"]`)?.focus();
+  }, [foco]);
+
+  if (!aberto) {
+    return (
+      <div ref={botoes} className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="ghost" className={ALVO} data-foco="mudar" disabled={!!mexer}
+          aria-label={`${tx('edit')}: ${linha.nome}`} onClick={() => saidas.abrirMudar(linha.id)}>{tx('edit')}</Button>
+        <Button type="button" size="sm" variant="ghost" className={ALVO} data-foco="apagar" disabled={!!mexer}
+          aria-label={`${tx('delete')}: ${linha.nome}`} onClick={() => setMexer({ id: linha.id, apagar: true })}>{tx('delete')}</Button>
+      </div>
+    );
+  }
+
+  const { campos, erro, aEnviar, apagar } = aberto;
+  const fechar = () => { setMexer(null); setFoco({ alvo: apagar ? 'apagar' : 'mudar' }); };
+  const cancelar = (
+    <Button type="button" size="sm" variant="ghost" autoFocus={apagar} disabled={aEnviar} className={ALVO} onClick={fechar}>{t('common.cancel')}</Button>
+  );
+  const falha = erro && <p role="alert" className="text-xs font-body text-error">{erro}</p>;
+
+  if (apagar) {
+    const usos = saidas.pontoDe(linha.id).units || [];
+    const outras = usos.filter((u) => u.id !== saidas.unitId).map((u) => u.name);
+    const uso = outras.length ? tx('deleteOthers', { names: outras.join(', ') }) : tx(usos.length ? 'deleteOnlyThis' : 'deleteGeneral');
+    return (
+      <div role="group" aria-labelledby={id} aria-describedby={`${id}-uso`} className="space-y-2 break-words">
+        <p id={id} className="text-sm font-body font-semibold text-n-800">{tx('deleteAsk', { name: linha.nome })}</p>
+        <p id={`${id}-uso`} className="text-xs font-body text-n-700">{uso} {tx('deleteKeeps')}</p>
+        {falha}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="danger" loading={aEnviar} className={ALVO}
+            onClick={async () => { if (await saidas.apagarLocal()) aoApagar(); }}>{tx('delete')}</Button>
+          {cancelar}
+        </div>
+      </div>
+    );
+  }
+
+  const guardar = async () => { if (await saidas.mudarLocal()) setFoco({ alvo: 'mudar' }); };
+  const campo = (nome, maximo) => ({
+    value: campos[nome],
+    maxLength: maximo,
+    readOnly: aEnviar,
+    onChange: (e) => setMexer({ id: linha.id, campos: { ...campos, [nome]: e.target.value } }),
+    onKeyDown: (e) => { if (e.key === 'Enter') guardar(); },
+  });
+  const erroNome = aberto.faltaNome ? tx('errName') : saidas.mostrarErros && saidas.porMudar ? tx('errEditPending') : undefined;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-body text-n-500">{tx('editNote')}</p>
+      <Input label={tx('namePt')} aria-required="true" autoFocus {...campo('name_pt', 120)} error={erroNome} />
+      <Input label={tx('nameEn')} {...campo('name_en', 120)} />
+      <Input label={tx('address')} {...campo('address', 300)} />
+      {falha}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" loading={aEnviar} className={ALVO} onClick={guardar}>{tx('editSave')}</Button>
+        {cancelar}
       </div>
     </div>
   );

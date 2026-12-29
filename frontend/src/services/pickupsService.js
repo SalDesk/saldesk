@@ -11,6 +11,17 @@ export async function createPickupPoint(dados) {
   return data.data;
 }
 
+/* Vale para todas as actividades que usam o local. Devolve o local gravado. */
+export async function updatePickupPoint(id, dados) {
+  const { data } = await api.put(`/pickup-points/${id}`, dados);
+  return data.data;
+}
+
+/* Um local em uso numa actividade ou numa reserva nao se apaga: o servidor deixa-o inactivo */
+export async function deletePickupPoint(id) {
+  await api.delete(`/pickup-points/${id}`);
+}
+
 /* Locais de recolha de uma actividade, com preco, minutos antes e quota */
 export async function getUnitPickups(unitId) {
   const { data } = await api.get(`/units/${unitId}/pickups`);

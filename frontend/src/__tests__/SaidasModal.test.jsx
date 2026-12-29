@@ -172,9 +172,11 @@ describe('o que cada linha diz', () => {
     );
     const descricao = (hora) => noLinha(/^Fechar saída/, linhaDe(hora));
     expect(descricao('09:00')).toHaveAccessibleDescription(
-      `${RESERVAS} Se fechar, a GetYourGuide deixa de poder confirmar as 2 pessoas que estão à espera.`,
+      `${RESERVAS} Fechar só impede novas reservas: a GetYourGuide ainda pode confirmar as 2 pessoas que estão à espera, enquanto durar o prazo desses lugares.`,
     );
-    expect(descricao('14:00')).toHaveAccessibleDescription('Se fechar, a GetYourGuide deixa de poder confirmar a pessoa que está à espera.');
+    expect(descricao('14:00')).toHaveAccessibleDescription(
+      'Fechar só impede novas reservas: a GetYourGuide ainda pode confirmar a pessoa que está à espera, enquanto durar o prazo desse lugar.',
+    );
     expect(linhaDe('14:00')).not.toHaveTextContent(RESERVAS);
     expect(descricao('16:00')).not.toHaveAccessibleDescription();
   });
@@ -571,6 +573,70 @@ describe('pedido que falha sem se saber se gravou', () => {
     fireEvent.click(noLinha(/^Ligar as reservas/));
     await waitFor(() => expect(screen.queryByText(LUGARES_POR_LIGAR)).not.toBeInTheDocument());
     expect(mudancas.map(([c]) => c.capacity)).toEqual([20, 20]);
+  });
+
+  /* Entre a mensagem e o clique outra pessoa pode ter mudado a saida: repetir o pedido antigo desfazia isso */
+  it.each([
+    ['fechada', { status: 'closed' }, 'Fechada', '7 de 10 lugares'],
+    ['cancelada', { status: 'cancelled' }, 'Esta saída foi cancelada entretanto.', '7 de 10 lugares'],
+    ['sem ninguém', { booked: 0 }, 'Aberta', '0 de 10 lugares'],
+  ])('reabrir por ligar, e a saída entretanto ficou %s: não envia, tira a mensagem e mostra a linha actual', async (_, mudou, texto, lugares) => {
+    perderResposta({ gravou: true });
+    await abrirSaidas(saida({ status: 'closed' }));
+    carregarEm(/^Reabrir/);
+    await aviso();
+    servidor.saidas = [saida(mudou)];
+    servidor.mudar = gravar;
+    carregarEm(/^Ligar as reservas/);
+    await waitFor(() => expect(screen.queryByText(ABERTA_POR_LIGAR)).not.toBeInTheDocument());
+    expect(linhaDe('09:00')).toHaveTextContent(texto);
+    expect(linhaDe('09:00')).toHaveTextContent(lugares);
+    expect(mudancas).toHaveLength(1);
+    expect(linhaDe('09:00')).toHaveFocus();
+  });
+
+  it('lugares por ligar, e outra pessoa mudou os lugares: não volta a pôr os antigos', async () => {
+    perderResposta({ gravou: true });
+    await abrirSaidas();
+    alterarPara('20');
+    await aviso();
+    servidor.saidas = [saida({ capacity: 15 })];
+    servidor.mudar = gravar;
+    carregarEm(/^Ligar as reservas/);
+    expect(await screen.findByText('7 de 15 lugares')).toBeInTheDocument();
+    expect(screen.queryByText(LUGARES_POR_LIGAR)).not.toBeInTheDocument();
+    expect(mudancas).toHaveLength(1);
+  });
+
+  it('uma leitura das datas que já mostra outros lugares tira a mensagem', async () => {
+    perderResposta({ gravou: true });
+    await abrirSaidas(saida({ date: '2027-01-12' }));
+    const linha = () => linhaDe('09:00', /12 de janeiro/);
+    fireEvent.click(noLinha(/^Alterar lugares/, linha()));
+    fireEvent.change(campo(), { target: { value: '20' } });
+    fireEvent.click(botao('Guardar'));
+    expect(await screen.findByText(LUGARES_POR_LIGAR)).toBeInTheDocument();
+    servidor.saidas = [saida({ date: '2027-01-12', capacity: 15 })];
+    fireEvent.click(botao('Semana seguinte'));
+    await waitFor(() => expect(linha()).toHaveTextContent('7 de 15 lugares'));
+    expect(screen.queryByText(LUGARES_POR_LIGAR)).not.toBeInTheDocument();
+  });
+
+  it('se não conseguir ler a saída antes de ligar, não envia, diz isso e deixa repetir', async () => {
+    perderResposta({ gravou: true });
+    await abrirSaidas(saida({ status: 'closed' }));
+    carregarEm(/^Reabrir/);
+    await aviso();
+    const ler = servidor.ler;
+    semLeitura();
+    servidor.mudar = gravar;
+    carregarEm(/^Ligar as reservas/);
+    expect(await screen.findByText('Não foi possível ler esta saída outra vez. As reservas não foram ligadas.')).toBeInTheDocument();
+    expect(mudancas).toHaveLength(1);
+    servidor.ler = ler;
+    fireEvent.click(noLinha(/^Ligar as reservas/));
+    await waitFor(() => expect(screen.queryByText(ABERTA_POR_LIGAR)).not.toBeInTheDocument());
+    expect(mudancas).toHaveLength(2);
   });
 
   it('lugares de uma saída fechada, gravados: não há nada a ligar, fica feito', async () => {

@@ -48,7 +48,7 @@ function ligarServidor() {
     const chave = `${method} ${url}`;
     if (chave === 'get /units') return { data: { data: [servidor.unit, ...servidor.outras] } };
     if (chave === 'get /units/u1/pickups') return { data: { data: await servidor.lista() } };
-    if (chave === 'get /pickup-points') return { data: { data: PONTOS } };
+    if (chave === 'get /pickup-points') return { data: { data: servidor.pontos } };
     if (chave === 'put /units/u1') {
       servidor.unit = { ...servidor.unit, ...body };
       if (servidor.falhaDepoisDeGravar) throw servidor.falhaDepoisDeGravar;
@@ -57,10 +57,12 @@ function ligarServidor() {
     if (chave === 'put /units/u1/pickups') return { data: { data: await servidor.gravarLista(body), warnings: servidor.avisosDaLista } };
     if (chave === 'post /pickup-points') return { data: { data: await servidor.criarPonto(body) } };
     if (chave === 'post /units') return { data: { data: { id: 'u9', status: 'active', images: [], ...body } } };
+    if (chave === 'put /pickup-points/p1') return { data: { data: await servidor.mudarPonto(body) } };
+    if (chave === 'delete /pickup-points/p1') return { data: { data: await servidor.apagarPonto() } };
     if (url.startsWith('/partner-offers/')) return { data: { data: null } };
     throw new Error(`pedido inesperado: ${chave}`);
   };
-  for (const m of ['get', 'put', 'post']) api[m].mockReset().mockImplementation(responder(m));
+  for (const m of ['get', 'put', 'post', 'delete']) api[m].mockReset().mockImplementation(responder(m));
 }
 
 const escritas = () => pedidos.filter((p) => p.method !== 'get');
@@ -97,7 +99,8 @@ beforeEach(() => {
   pedidos = [];
   servidor = {
     unit: null, outras: [], avisos: [], avisosDaLista: [], falhaDepoisDeGravar: null,
-    lista: async () => [], gravarLista: async (l) => l,
+    lista: async () => [], gravarLista: async (l) => l, pontos: PONTOS,
+    mudarPonto: async (b) => ({ ...PONTOS[0], ...b }), apagarPonto: async () => ({ deactivated: true }),
     criarPonto: async (b) => ({ id: 'p9', name_en: null, address: null, active: true, ...b }),
   };
   ligarServidor();
@@ -293,6 +296,134 @@ describe('local novo', () => {
     const tipos = within(seccao).getAllByRole('button').map((b) => b.getAttribute('type'));
     expect(tipos.length).toBeGreaterThan(3);
     expect(new Set(tipos)).toEqual(new Set(['button']));
+  });
+});
+
+describe('mudar e apagar um local', () => {
+  const usadoEm = (...units) => [{ ...PONTOS[0], units }, ...PONTOS.slice(1)];
+  const ESTA = { id: 'u1', name: 'Volta à ilha' };
+  async function abrirComLocal() {
+    servidor.lista = async () => [linha()];
+    await abrirSeccao();
+  }
+  const mudar = () => fireEvent.click(botao('Mudar nome ou morada: Hotel Riu'));
+  const apagar = () => fireEvent.click(botao('Apagar local: Hotel Riu'));
+  const pergunta = () => screen.getByRole('group', { name: 'Quer apagar o local de recolha Hotel Riu?' });
+
+  it('muda o nome em português e inglês e a morada, logo na conta e sem gravar a actividade', async () => {
+    servidor.pontos = [{ ...PONTOS[0], name_en: 'Riu Hotel' }, PONTOS[1]];
+    await abrirComLocal();
+    mudar();
+    expect(campo('Nome (PT)')).toHaveFocus();
+    expect(campo('Nome (EN, opcional)')).toHaveValue('Riu Hotel');
+    expect(campo('Morada (opcional)')).toHaveValue('Santa Maria');
+    expect(screen.getByText('A mudança fica guardada na sua conta e vale para todas as actividades que usam este local.')).toBeInTheDocument();
+    escrever('Nome (PT)', ' Riu Palace ');
+    escrever('Nome (EN, opcional)', '');
+    fireEvent.click(botao('Guardar local'));
+    expect(await screen.findByText('Riu Palace')).toBeInTheDocument();
+    expect(escritas()).toEqual([{ method: 'put', url: '/pickup-points/p1', body: { name_pt: 'Riu Palace', name_en: null, address: 'Santa Maria' } }]);
+    await waitFor(() => expect(botao('Mudar nome ou morada: Riu Palace')).toHaveFocus());
+    /* o preco e os minutos nao mudaram: ao guardar a actividade a lista nao segue */
+    guardar();
+    await janelaFechou();
+    expect(listasGravadas()).toEqual([]);
+  });
+
+  it('sem nome não envia; com um erro fica o que foi escrito', async () => {
+    await abrirComLocal();
+    mudar();
+    escrever('Nome (PT)', '  ');
+    fireEvent.click(botao('Guardar local'));
+    expect(campo('Nome (PT)')).toHaveAccessibleDescription('Escreva o nome do local.');
+    expect(escritas()).toEqual([]);
+    servidor.mudarPonto = async () => { throw falha(400, 'NAME_TOO_LONG', 'O nome tem no máximo 120 caracteres'); };
+    escrever('Nome (PT)', 'Hotel');
+    fireEvent.click(botao('Guardar local'));
+    expect(await screen.findByText('O nome tem no máximo 120 caracteres')).toHaveAttribute('role', 'alert');
+    expect(campo('Nome (PT)')).toHaveValue('Hotel');
+  });
+
+  it('uma mudança escrita e por guardar não se perde ao guardar a actividade; sem mudança não impede', async () => {
+    await abrirComLocal();
+    mudar();
+    escrever('Nome (PT)', 'Outro');
+    guardar();
+    expect(campo('Nome (PT)')).toHaveAccessibleDescription('Guarde este local ou cancele, antes de guardar a actividade.');
+    expect(escritas()).toEqual([]);
+    escrever('Nome (PT)', 'Hotel Riu');
+    guardar();
+    await janelaFechou();
+    expect(escritas().map((p) => p.url)).toEqual(['/units/u1']);
+  });
+
+  it.each([
+    ['outras actividades', usadoEm(ESTA, { id: 'u2', name: 'Mergulho' }, { id: 'u3', name: 'Pesca' }), 'Também deixa de ser oferecido nestas actividades: Mergulho, Pesca.'],
+    ['só esta', usadoEm(ESTA), 'Só esta actividade usa este local.'],
+    ['lista vazia', usadoEm(), 'Deixa de ser oferecido em todas as actividades que o usam.'],
+    ['sem lista', PONTOS, 'Deixa de ser oferecido em todas as actividades que o usam.'],
+  ])('antes de apagar pergunta e diz onde é usado (%s); cancelar não apaga', async (_, pontos, frase) => {
+    servidor.pontos = pontos;
+    await abrirComLocal();
+    apagar();
+    expect(pergunta()).toHaveTextContent(`${frase} As reservas já feitas mantêm a recolha.`);
+    fireEvent.click(within(pergunta()).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('group', { name: /^Quer apagar/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(botao('Apagar local: Hotel Riu')).toHaveFocus());
+    expect(escritas()).toEqual([]);
+  });
+
+  it('confirmar apaga na conta, tira a linha, não o volta a oferecer, e a lista grava-se sem ele', async () => {
+    await abrirComLocal();
+    apagar();
+    fireEvent.click(within(pergunta()).getByRole('button', { name: 'Apagar local' }));
+    await waitFor(() => expect(screen.queryByText('Hotel Riu')).not.toBeInTheDocument());
+    expect(escritas().map((p) => [p.method, p.url])).toEqual([['delete', '/pickup-points/p1']]);
+    await waitFor(() => expect(botao('Adicionar local')).toHaveFocus());
+    fireEvent.click(botao('Adicionar local'));
+    expect([...campo('Local existente').options].map((o) => o.value)).toEqual(['', 'p2']);
+    guardar();
+    await janelaFechou();
+    expect(listasGravadas()).toEqual([[]]);
+  });
+
+  it('um erro ao apagar aparece e o local fica; se já não existir, sai da lista', async () => {
+    servidor.apagarPonto = async () => { throw falha(500, 'INTERNAL_ERROR', 'Erro interno do servidor'); };
+    await abrirComLocal();
+    apagar();
+    const confirmar = () => fireEvent.click(within(pergunta()).getByRole('button', { name: 'Apagar local' }));
+    confirmar();
+    expect(await screen.findByText('Erro interno do servidor')).toHaveAttribute('role', 'alert');
+    expect(screen.getByText('Hotel Riu')).toBeInTheDocument();
+    servidor.apagarPonto = async () => { throw falha(404, 'NOT_FOUND', 'Local de recolha não encontrado'); };
+    confirmar();
+    await waitFor(() => expect(screen.queryByText('Hotel Riu')).not.toBeInTheDocument());
+  });
+});
+
+describe('o que a página pública faz com os locais', () => {
+  const OBRIGATORIA = 'A actividade não tem ponto de encontro: o cliente tem de escolher um destes locais para reservar.';
+  it('sem ponto de encontro diz que a escolha é obrigatória, e deixa de o dizer quando se escreve um', async () => {
+    servidor.lista = async () => [linha()];
+    await abrirSeccao();
+    expect(screen.getByText(OBRIGATORIA)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ponto de encontro' }), { target: { value: 'Pontão' } });
+    expect(screen.queryByText(OBRIGATORIA)).not.toBeInTheDocument();
+  });
+
+  it('sem locais à vista dos clientes não o diz', async () => {
+    servidor.lista = async () => [linha({ active: false })];
+    await abrirSeccao();
+    expect(screen.queryByText(OBRIGATORIA)).not.toBeInTheDocument();
+  });
+
+  it('a caixa "Inclui recolha no hotel" diz que os locais de recolha têm prioridade', async () => {
+    const TEXTO = 'Se a actividade tiver locais de recolha, a página pública mostra esses locais e o preço em vez deste texto.';
+    await abrirFicha();
+    const caixa = screen.getByRole('checkbox', { name: 'Inclui recolha no hotel' });
+    expect(screen.queryByText(TEXTO)).not.toBeInTheDocument();
+    fireEvent.click(caixa);
+    expect(caixa).toHaveAccessibleDescription(TEXTO);
   });
 });
 
@@ -637,5 +768,24 @@ describe('outras línguas', () => {
     expect(within(seccao).getByRole('switch', { name: 'Manage departures by date' })).toBeDisabled();
     expect(portuguesNoEcra([], seccao)).toEqual([]);
     expect(chavesCruas(['units', 'common'], seccao)).toEqual([]);
+  });
+
+  it('em inglês mudar e apagar um local também não', async () => {
+    useUiStore.setState({ lang: 'en' });
+    servidor.lista = async () => [linha()];
+    servidor.unit = actividade({ name: 'Island tour', meta: { pickup_included: true } });
+    render(<Units />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Departures and pickup points/ }));
+    const seccao = screen.getByRole('button', { name: /^Departures and pickup points/ }).parentElement;
+    const limpo = () => {
+      expect(portuguesNoEcra([], seccao)).toEqual([]);
+      expect(chavesCruas(['units', 'common', 'unitForm'])).toEqual([]);
+    };
+    fireEvent.click(await screen.findByRole('button', { name: 'Change name or address: Hotel Riu' }));
+    limpo();
+    fireEvent.click(within(seccao).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete point: Hotel Riu' }));
+    limpo();
   });
 });

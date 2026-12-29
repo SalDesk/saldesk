@@ -15,9 +15,6 @@ vi.mock('../services/unitsService', () => ({ listUnits: vi.fn() }));
 vi.mock('../services/reservationsService', () => ({ createReservation: vi.fn() }));
 vi.mock('../services/pickupsService', () => ({ getPickupsAvailability: vi.fn(() => new Promise(() => {})) }));
 vi.mock('../services/staffService', () => ({ getMyProfile: vi.fn().mockResolvedValue({ commission_pct: 12 }) }));
-vi.mock('../services/sellerService', () => ({
-  getSellerMeta: vi.fn().mockReturnValue({}),
-}));
 vi.mock('../components/fleet/FleetSelector', () => ({ default: () => null }));
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
@@ -155,6 +152,7 @@ describe('BeachSale: opções da actividade', () => {
   beforeEach(() => {
     useUiStore.setState({ lang: 'pt' });
     createReservation.mockReset().mockResolvedValue({ id: 'r1' });
+    getPickupsAvailability.mockReset().mockResolvedValue([]);
     errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -268,6 +266,7 @@ describe('BeachSale: lingua do painel', () => {
   beforeEach(() => {
     useUiStore.setState({ lang: 'pt' });
     createReservation.mockReset().mockResolvedValue({ id: 'r1' });
+    getPickupsAvailability.mockReset().mockResolvedValue([]);
     errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -511,6 +510,83 @@ describe('BeachSale: local de recolha e total do servidor', () => {
     await preencherCliente();
     return pedidos;
   }
+
+  it('confirmar com a lista ainda a caminho espera por ela', async () => {
+    const pedidos = await continuarAntesDaLista();
+    confirmar();
+    expect(createReservation).not.toHaveBeenCalled();
+    pedidos[0].ok([]);
+    await waitFor(() => expect(screen.queryByText(/A carregar os locais/)).not.toBeInTheDocument());
+    confirmar();
+    await screen.findByText('Total cobrado');
+  });
+
+  it('a saida fechou entretanto: diz isso e fica tudo o que se escreveu', async () => {
+    await ateAoCliente();
+    createReservation.mockRejectedValueOnce({ response: { status: 409, data: { error: 'Esta saída está fechada.', code: 'DEPARTURE_CLOSED' } } });
+    confirmar();
+    expect(await screen.findByText('Esta saída está fechada.')).toHaveAttribute('role', 'alert');
+    expect(screen.getByPlaceholderText('Nome e apelido do cliente')).toHaveValue('Ana Lima');
+    expect(screen.getByPlaceholderText('+238 900 0000')).toHaveValue('+238 911 1111');
+    fireEvent.click(screen.getAllByRole('button')[0]); // voltar ao passo 2: a hora e o local continuam escolhidos
+    expect(screen.getByRole('button', { name: '09:00' }).className).toContain('bg-turquoise-500');
+    expect(screen.getByLabelText('Local de recolha')).toHaveValue('p1');
+  });
+
+  it('recolha na vespera: a lista, o resumo, o fim e a mensagem ao cliente dizem o dia', async () => {
+    getPickupsAvailability.mockResolvedValue([local({ pickup_time: '23:00', address: 'Santa Maria' })]);
+    createReservation.mockResolvedValue({ ...GRAVADA, pickup_time: '23:00:00', start_time: '05:00:00' });
+    await abrirPassoDois(tour({ time_slots: [{ time: '05:00', capacity: 8 }] }));
+    hora('05:00');
+    const NA_VESPERA = /23:00 na véspera \(\d+ de [a-zç]+\)/;
+    expect(await screen.findByRole('option', { name: /^Hotel Morabeza · Santa Maria · 23:00 na véspera \(\d+ de [a-zç]+\) · €5\.00 por pessoa$/ })).toBeInTheDocument();
+    escolher('p1');
+    continuar();
+    await preencherCliente();
+    expect(screen.getByText(/^Local de recolha:/)).toHaveTextContent(NA_VESPERA);
+    confirmar();
+    await screen.findByText('Total cobrado');
+    expect(screen.getByText('Local de recolha').parentElement).toHaveTextContent(NA_VESPERA);
+    const mensagem = decodeURIComponent(screen.getByRole('link', { name: /WhatsApp/ }).getAttribute('href'));
+    expect(mensagem).toMatch(/Local de recolha: Hotel Morabeza, às 23:00 na véspera \(\d+ de [a-zç]+\)\. Até breve!$/);
+  });
+
+  describe('tour so com preco privado', () => {
+    const privado = (meta) => ({ ...tour({ ...HORARIOS, ...meta }), base_price: 0 });
+    const total = () => screen.getByText('Total estimado').parentElement;
+    const ESCALOES = [{ pax_min: 1, pax_max: 1, price: 120 }, { pax_min: 2, pax_max: 2, price: 200 }];
+
+    it('o cartao, o resumo e o total sao do grupo; a recolha segue a base do servidor', async () => {
+      getPickupsAvailability.mockResolvedValue([local({ price: 20, price_basis: 'vehicle' })]);
+      listUnits.mockResolvedValue([privado({ price_private: 150 })]);
+      render(<MemoryRouter future={FUTURE}><BeachSale /></MemoryRouter>);
+      const cartao = await screen.findByRole('button', { name: /Buggy Tour/ });
+      expect(cartao).toHaveTextContent(/€150por grupo$/);
+      expect(cartao).not.toHaveTextContent('€0');
+      fireEvent.click(cartao);
+      expect(await screen.findByText('€150 por grupo')).toBeInTheDocument();
+      maisAdultos();
+      expect(total()).toHaveTextContent('€1502 pax · por grupo');
+      hora('09:00');
+      await screen.findByLabelText('Local de recolha');
+      escolher('p1');
+      expect(total()).toHaveTextContent('€170');
+    });
+
+    it('com escaloes: "desde" no cartao, o preco do escalao no total, e sem preco para o grupo diz isso', async () => {
+      await abrirPassoDois(privado({ price_tiers: ESCALOES }));
+      expect(screen.getByText('desde €120 por grupo')).toBeInTheDocument();
+      expect(total()).toHaveTextContent('€120');
+      maisAdultos();
+      expect(total()).toHaveTextContent('€200');
+      maisAdultos();
+      expect(screen.getByText('Sem preço para este grupo.')).toBeInTheDocument();
+      expect(screen.queryByText(/€0/)).toBeNull();
+      hora('09:00');
+      continuar();
+      expect(screen.queryByPlaceholderText('Nome e apelido do cliente')).toBeNull();
+    });
+  });
 
   it('a lista chega depois de sair do passo 2: o campo aparece no passo 3', async () => {
     const pedidos = await continuarAntesDaLista();

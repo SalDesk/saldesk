@@ -288,7 +288,7 @@ describe('Automações: pre-visualizacao', () => {
     const corpo = container.querySelector('pre').textContent;
     expect(corpo).toContain('Olá Maria Santos,');
     expect(corpo).toContain('Kitesurf Lesson em 15/06/2026 às 09:00');
-    expect(corpo).toContain('Ponto de encontro: Praia de Santa Maria, Sal');
+    expect(corpo).toContain('Encontro ou recolha: Praia de Santa Maria, Sal');
     expect(corpo).toContain('Guia: João Silva');
     expect(corpo).not.toMatch(/\{[a-z_]+\}/);
     expect(screen.getByText('Preview com dados de exemplo. Variáveis substituídas no envio real.')).toBeInTheDocument();

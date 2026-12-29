@@ -15,10 +15,10 @@ export function temLugares(local, pessoas) {
 /* Locais de recolha de uma reserva nova (painel, venda de praia e, por useRecolhaReserva, pagina publica).
    pedido: { date, time, option, lang }, ou null enquanto faltar escolher o dia ou a hora.
    pedir(unitId, pedido): devolve a lista; por omissao, a rota do painel.
-   A escolha nunca se perde em silencio: se o local deixar de servir fica escolhido, com aviso, e
-   podeGravar passa a false. So outra actividade a apaga. */
+   A escolha nunca se perde em silencio: se o local deixar de servir, ou a lista falhar, fica escolhido
+   e podeGravar passa a false. So outra actividade a apaga. */
 export default function useLocaisRecolha({ unitId, pedido, pessoas, viaturas, pedir = getPickupsAvailability }) {
-  const [resposta, setResposta] = useState({ pedido: null, unitId: '', locais: [], erro: false });
+  const [resposta, setResposta] = useState({ pedido: null, unitId: '', locais: [], erro: false, codigo: '' });
   const [escolhido, setEscolhido] = useState(null);
   const [tentativa, setTentativa] = useState(0);
   const chave = unitId && pedido ? JSON.stringify([unitId, pedido, tentativa]) : '';
@@ -33,8 +33,10 @@ export default function useLocaisRecolha({ unitId, pedido, pessoas, viaturas, pe
     if (!chave) return undefined;
     let activo = true;
     pedir(unitId, pedido)
-      .then((locais) => { if (activo) setResposta({ pedido: actual, unitId, locais: locais || [], erro: false }); })
-      .catch(() => { if (activo) setResposta({ pedido: actual, unitId, locais: [], erro: true }); });
+      .then((locais) => { if (activo) setResposta({ pedido: actual, unitId, locais: locais || [], erro: false, codigo: '' }); })
+      .catch((e) => {
+        if (activo) setResposta({ pedido: actual, unitId, locais: [], erro: true, codigo: e?.response?.data?.code || e?.code || '' });
+      });
     return () => { activo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actual]);
@@ -58,6 +60,7 @@ export default function useLocaisRecolha({ unitId, pedido, pessoas, viaturas, pe
     /* ainda nao se sabe se a actividade tem locais (e nao ha campo onde o dizer) */
     primeiraCarga: aCarregar && !jaRespondeu && !escolhido,
     falhou: carregado && resposta.erro,
+    codigoFalha: carregado ? resposta.codigo : '',
     indisponivel: !!escolhido && carregado && !resposta.erro && !local,
     visivel: !!escolhido || locais.length > 0 || tinhaLocais,
     podeGravar: !escolhido || !!local,

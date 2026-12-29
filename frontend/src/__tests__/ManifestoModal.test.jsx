@@ -25,6 +25,18 @@ describe('ManifestoModal: local de recolha e hotel', () => {
     expect(coluna(RECOLHA)).toHaveTextContent(/^Hotel A · 08:30$/);
   });
 
+  it('recolha depois da hora da saida: diz que e na vespera, com o dia', () => {
+    expect(coluna({ ...RECOLHA, start_time: '05:00:00', pickup_time: '23:00:00' })).toHaveTextContent(/^Hotel A · 23:00 na véspera \(9 de março\)$/);
+  });
+
+  it('dados do cliente que nao sao texto nem numero sao ignorados, sem partir a lista', () => {
+    const celulas = coluna({ notes_guest: JSON.stringify({ hotel: { nome: 'X' }, room: ['1'], special_requirements: { a: 1 } }) }).closest('tr').querySelectorAll('td');
+    expect(celulas[3]).toHaveTextContent(/^—$/);
+    expect(celulas[5]).toHaveTextContent(/^—$/);
+    cleanup();
+    expect(coluna({ notes_guest: JSON.stringify({ hotel: 'Hotel B', room: 12 }) })).toHaveTextContent(/^Hotel B — 12$/);
+  });
+
   it('sem hora gravada mostra so o local', () => {
     expect(coluna({ ...RECOLHA, pickup_time: null })).toHaveTextContent(/^Hotel A$/);
   });

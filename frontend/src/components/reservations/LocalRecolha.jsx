@@ -1,23 +1,28 @@
-import { forwardRef, useId, useRef, useState } from 'react';
+import { forwardRef, useId, useImperativeHandle, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { Select } from '../ui/Input';
 import { eurosDecimais } from '../../pages/reservations/shared';
 import { temLugares } from '../../hooks/useLocaisRecolha';
+import { textoHoraRecolha } from '../../utils/horaRecolha';
 
 /* Escolha do local de recolha numa reserva nova. `recolha` vem de useLocaisRecolha.
-   Sem locais nao ocupa espaco nenhum. */
-const LocalRecolha = forwardRef(function LocalRecolha({ recolha, pessoas }, ref) {
+   data e hora: as da saida, para dizer quando a recolha e na vespera. Sem locais nao ocupa espaco nenhum.
+   ref: o campo ou, enquanto nao existe, a caixa com o aviso. */
+const LocalRecolha = forwardRef(function LocalRecolha({ recolha, pessoas, data, hora }, ref) {
   const t = useT();
   const avisoId = useId();
   const falhaId = useId();
   const caixa = useRef(null);
+  const campo = useRef(null);
+  useImperativeHandle(ref, () => ({ focus: () => (campo.current || caixa.current)?.focus() }), []);
   const [repetiu, setRepetiu] = useState(false);
   const { locais, escolhido, local, indisponivel, falhou, primeiraCarga } = recolha;
   const vazio = !recolha.visivel && !falhou && !primeiraCarga;
   if (vazio && !repetiu) return null;
 
   const detalhes = (l) => [
-    l.pickup_time,
+    l.address,
+    textoHoraRecolha(l.pickup_time, { saida: hora, data }),
     l.price > 0
       ? `${eurosDecimais(l.price)} ${t(l.price_basis === 'vehicle' ? 'pickupPlace.perVehicle' : 'pickupPlace.perPerson')}`
       : t('pickupPlace.free'),
@@ -41,7 +46,7 @@ const LocalRecolha = forwardRef(function LocalRecolha({ recolha, pessoas }, ref)
       )}
       {recolha.visivel && (
         <Select
-          ref={ref}
+          ref={campo}
           label={t('pickupPlace.label')}
           value={escolhido?.pickup_point_id || ''}
           onChange={(e) => recolha.escolher(e.target.value)}
@@ -64,7 +69,7 @@ const LocalRecolha = forwardRef(function LocalRecolha({ recolha, pessoas }, ref)
       )}
       {falhou && (
         <div role="alert" className="text-sm font-body text-n-700">
-          <p id={falhaId}>{t('pickupPlace.loadError')}</p>
+          <p id={falhaId}>{t(escolhido ? 'pickupPlace.loadErrorChosen' : 'pickupPlace.loadError')}</p>
           <button
             type="button" onClick={repetir}
             className="min-h-11 font-semibold text-ocean-700 underline rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-300"

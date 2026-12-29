@@ -15,14 +15,3 @@ export async function markCommissionPaid(commissionId, notes = '') {
   });
   return data.data;
 }
-
-/* ── Seller metadata (commission %, zone, tour_ids) ── */
-
-export function getSellerMeta(sellerId) {
-  try { return JSON.parse(localStorage.getItem(SELLER_META_KEY(sellerId)) || '{}'); }
-  catch { return {}; }
-}
-
-export function saveSellerMeta(sellerId, meta) {
-  localStorage.setItem(SELLER_META_KEY(sellerId), JSON.stringify(meta));
-}

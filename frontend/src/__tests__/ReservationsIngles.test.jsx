@@ -30,6 +30,7 @@ import { listStaff } from '../services/staffService';
 import { createCompositeAssignment } from '../services/assignmentService';
 import { listFleet, getFleetAvailability } from '../services/fleetService';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
+import { getPickupsAvailability } from '../services/pickupsService';
 
 vi.mock('../services/reservationsService', () => ({
   listReservations: vi.fn(),
@@ -558,7 +559,8 @@ describe('Detalhe, cartao e formulario da reserva', () => {
     expect(screen.getByText('xyz')).toBeInTheDocument();
   });
 
-  it('formulario de actividade em ingles; origem e hora gravadas como sempre', () => {
+  it('formulario de actividade em ingles; origem e hora gravadas como sempre', async () => {
+    getPickupsAvailability.mockResolvedValueOnce([]);
     const onSave = vi.fn();
     const unidades = [{
       id: 't2', name: 'Tour Pedra de Lume', base_price: 25,
@@ -581,6 +583,7 @@ describe('Detalhe, cartao e formulario da reserva', () => {
     fireEvent.change(campo('Source'), { target: { value: 'airbnb' } });
     semPortugues(['alfa@exemplo.cv']);
     fireEvent.click(botao('New Booking'));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ unit_id: 't2', source: 'airbnb', start_time: '09:00', notes: 'Hora: 09:00' }));
   });
 

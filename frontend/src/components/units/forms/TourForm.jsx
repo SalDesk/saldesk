@@ -332,13 +332,17 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
               placeholder={t('unitForm.tour.meetingPointPh')}
             />
           </div>
-          {/* Mostrado nos cartoes do catalogo como "Recolha no hotel" */}
+          {/* Mostrado nos cartoes do catalogo como "Recolha no hotel"; a pagina publica so o mostra quando a
+              actividade nao tem locais de recolha */}
           <label className="mt-3 flex items-center gap-2 min-h-11 md:min-h-0 text-sm font-body text-n-700 cursor-pointer">
-            <input type="checkbox" checked={form.pickup_included}
+            <input type="checkbox" checked={form.pickup_included} aria-describedby={form.pickup_included ? 'recolha-incluida-dica' : undefined}
               onChange={e => setForm(f => ({ ...f, pickup_included: e.target.checked }))}
               className="w-4 h-4 accent-[var(--ocean-700)]" />
             {t('unitForm.tour.pickup')}
           </label>
+          {form.pickup_included && (
+            <p id="recolha-incluida-dica" className="mt-1 text-xs font-body text-n-500">{t('unitForm.tour.pickupHidden')}</p>
+          )}
           {/* Mapa do ponto de encontro: mostrado na pagina do servico e no mapa do catalogo */}
           <LocalizacaoPontoEncontro lat={form.lat} lng={form.lng}
             onChange={({ lat, lng }) => setForm(f => ({ ...f, lat, lng }))} />

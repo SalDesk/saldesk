@@ -20,6 +20,9 @@ const ALVO = 'min-h-11';
 const VARIANTE = { open: 'confirmed', closed: 'default', cancelled: 'cancelled' };
 const chaveDe = (s) => `${s.date} ${s.start_time}`;
 const pessoasDe = (s) => s.booked + s.held;
+const ficouComo = (s, campos) => (campos.capacity === undefined ? s.status === campos.status : s.capacity === campos.capacity);
+/* Repetir um pedido so liga reservas, sem mudar mais nada, com a saida aberta, com gente e ainda como se pediu */
+const porLigar = (s, campos) => s.status === 'open' && pessoasDe(s) > 0 && ficouComo(s, campos);
 
 export default function SaidasModal({ unit, onClose }) {
   const t = useT();
@@ -103,11 +106,9 @@ export default function SaidasModal({ unit, onClose }) {
   function avaliar(actual, { campos, erro, antes }) {
     if (!actual) return { como: 'por_saber', estado: { pendente: { tipo: 'ler', campos, erro, antes } } };
     if (actual.status === 'cancelled') return { como: 'recusada', estado: { erro: tx('cancelledMeanwhile') } };
-    const gravou = campos.capacity === undefined ? actual.status === campos.status : actual.capacity === campos.capacity;
-    if (!gravou) return { como: 'recusada', estado: { erro, pendente: actual.status === 'open' ? antes : undefined } };
+    if (!ficouComo(actual, campos)) return { como: 'recusada', estado: { erro, pendente: actual.status === 'open' ? antes : undefined } };
     /* O servidor so liga as reservas depois de gravar, e so com a saida aberta: repetir o pedido acaba isso */
-    const porLigar = actual.status === 'open' && pessoasDe(actual) > 0;
-    return { como: 'confirmada', estado: porLigar ? { pendente: { tipo: 'ligar', campos } } : {} };
+    return { como: 'confirmada', estado: porLigar(actual, campos) ? { pendente: { tipo: 'ligar', campos } } : {} };
   }
 
   /* Um pedido de cada vez por saida. Devolve 'gravada', 'confirmada' (gravou, mas so se soube ao ler outra
@@ -161,6 +162,23 @@ export default function SaidasModal({ unit, onClose }) {
     return como;
   }
 
+  /* Repete o pedido que gravou sem ligar as reservas. Le primeiro a saida: se entretanto alguem a mudou, repetir
+     desfazia essa mudanca, por isso nao envia e a linha fica como esta agora. */
+  async function ligar(saida) {
+    const chave = chaveDe(saida);
+    if (emCurso.current.has(chave)) return null;
+    emCurso.current.add(chave);
+    const { pendente } = estados[chave];
+    anotar(chave, { aGravar: true, pendente });
+    const actual = await reler(saida);
+    emCurso.current.delete(chave);
+    if (actual && porLigar(actual, pendente.campos)) return mudar(actual, pendente.campos);
+    if (!emCurso.current.size) setQuisFechar(false);
+    if (!actual) anotar(chave, { erro: tx('linkReadError'), pendente });
+    else anotar(chave, actual.status === 'cancelled' ? { erro: tx('cancelledMeanwhile') } : {});
+    return 'recusada';
+  }
+
   /* Fechar a meio de uma gravacao perdia o resultado, e a saida podia ser enviada outra vez */
   const aGuardar = Object.values(estados).some((e) => e.aGravar);
   const fechar = () => (aGuardar ? setQuisFechar(true) : onClose());
@@ -199,7 +217,7 @@ export default function SaidasModal({ unit, onClose }) {
             <Dia key={dia} nome={nome} bloqueado={saidas.some((s) => s.blocked)} tx={tx}>
               {saidas.map((s) => (
                 <LinhaSaida key={s.start_time} saida={s} quando={`${nome}, ${s.start_time}`} estado={estados[chaveDe(s)] || {}} tx={tx}
-                  onMudar={(campos) => mudar(s, campos)} onConfirmar={() => confirmar(s)} onLimpar={() => limpar(chaveDe(s))} />
+                  onMudar={(campos) => mudar(s, campos)} onConfirmar={() => confirmar(s)} onLigar={() => ligar(s)} onLimpar={() => limpar(chaveDe(s))} />
               ))}
             </Dia>
           );
@@ -220,7 +238,7 @@ function Dia({ nome, bloqueado, tx, children }) {
   );
 }
 
-function LinhaSaida({ saida, quando, estado, tx, onMudar, onConfirmar, onLimpar }) {
+function LinhaSaida({ saida, quando, estado, tx, onMudar, onConfirmar, onLigar, onLimpar }) {
   const t = useT();
   const id = useId();
   const caixa = useRef(null);
@@ -228,7 +246,9 @@ function LinhaSaida({ saida, quando, estado, tx, onMudar, onConfirmar, onLimpar 
   const [texto, setTexto] = useState(null); // null: por mexer, mostra os lugares actuais
   const [invalido, setInvalido] = useState(false);
   const [foco, setFoco] = useState(null);
-  const { erro, avisos = [], pendente } = estado;
+  const { erro, avisos = [] } = estado;
+  /* A linha pode ter mudado noutra leitura desde o pedido: ja nao ha nada a ligar */
+  const pendente = estado.pendente?.tipo === 'ligar' && !porLigar(saida, estado.pendente.campos) ? undefined : estado.pendente;
   const ocupada = !!(estado.aGravar || estado.aLer);
   const porSaber = pendente?.tipo === 'ler';
   const cancelada = saida.status === 'cancelled';
@@ -285,9 +305,8 @@ function LinhaSaida({ saida, quando, estado, tx, onMudar, onConfirmar, onLimpar 
     acabar(await onMudar({ status: aberta ? 'closed' : 'open' }), 'estado', 'estado');
   }
 
-  /* Repete o pedido (falta ligar reservas) ou le a saida outra vez (nao se sabe se gravou) */
   async function resolver() {
-    if (!porSaber) acabar(await onMudar(pendente.campos), 'linha', 'pendente');
+    if (!porSaber) acabar(await onLigar(), 'linha', 'pendente');
     else acabar(await onConfirmar(), 'linha', pendente.campos.capacity === undefined ? 'estado' : 'campo');
   }
 
