@@ -11,10 +11,17 @@
 --     pickup_total onde departure_id ou pickup_name nao estejam vazios. Os clientes com recolha marcada
 --     continuam a contar com ela.
 --
--- Caminho leve, que nao perde nada: se o problema for so a venda de lugares, basta desligar as saidas. As
--- tabelas, as colunas e as recolhas ficam, e serve com o backend da Fase 1 ou com o anterior. Para voltar atras,
--- criar de novo os dois gatilhos (texto na 085, seccao 6) e ligar as saidas em cada actividade pela app, que
--- volta a ligar as reservas feitas entretanto. Correr so isto, sem o resto do ficheiro:
+-- Caminho leve, que nao apaga nada: se o problema for so a venda de lugares, basta desligar as saidas. As
+-- tabelas, as colunas e as recolhas ficam, e serve com o backend da Fase 1 ou com o anterior.
+-- ATENCAO: com as saidas desligadas voltam a contar so os horarios da actividade. As saidas fechadas voltam a
+-- vender e os lugares mudados a mao deixam de contar. Antes, guardar estas duas listas e avisar os operadores:
+--
+--   select id, name from public.units where uses_departures;
+--   select d.unit_id, u.name, d.date, d.start_time, d.capacity, d.status from public.departures d
+--     join public.units u on u.id = d.unit_id
+--    where d.date >= current_date and (d.status <> 'open' or d.capacity_custom);
+--
+-- Correr so isto, sem o resto do ficheiro:
 --
 --   begin;
 --   set local lock_timeout = '3s';
@@ -23,6 +30,14 @@
 --   drop trigger if exists reservations_lugares_saida on public.reservations;
 --   drop trigger if exists ota_holds_lugares_saida on public.ota_reservation_holds;
 --   commit;
+--
+-- Para voltar a ligar: primeiro soltar as reservas que mudaram de dia ou hora com o backend anterior (ele nao
+-- conhece departure_id), depois criar de novo os dois gatilhos (texto na 085, seccao 6) e ligar as saidas em
+-- cada actividade pela app, que volta a ligar as reservas sem saida:
+--
+--   update public.reservations r set departure_id = null from public.departures d
+--    where d.id = r.departure_id
+--      and (d.unit_id <> r.unit_id or d.date <> r.check_in or d.start_time is distinct from r.start_time);
 
 begin;
 
