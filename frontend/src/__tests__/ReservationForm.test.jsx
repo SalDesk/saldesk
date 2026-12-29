@@ -784,6 +784,26 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       }
     });
 
+    it('sem requestSubmit, um campo obrigatorio apagado durante a espera nao deixa gravar', async () => {
+      const original = HTMLFormElement.prototype.requestSubmit;
+      HTMLFormElement.prototype.requestSubmit = undefined;
+      const reportar = vi.spyOn(HTMLFormElement.prototype, 'reportValidity');
+      try {
+        const pedidos = respostasAMao();
+        const props = renderForm({ initial: COMPLETO });
+        gravar();
+        const nome = document.querySelector('form input[required]');
+        fireEvent.change(nome, { target: { value: '' } });
+        expect(nome).toBeInvalid();
+        pedidos[0].ok([]);
+        await waitFor(() => expect(reportar).toHaveBeenCalled());
+        expect(props.onSave).not.toHaveBeenCalled();
+      } finally {
+        reportar.mockRestore();
+        HTMLFormElement.prototype.requestSubmit = original;
+      }
+    });
+
     it.each([
       ['com locais, para no campo', (p) => p.ok(LOCAIS), () => campo('Local de recolha')],
       ['com falha, para no aviso', (p) => p.falha(new Error('rede')), () => screen.getByRole('alert').parentElement],

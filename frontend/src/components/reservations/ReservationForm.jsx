@@ -114,9 +114,9 @@ export default function ReservationForm({ reservation, initial, units, operatorT
     setEsperaLista(false);
     if (recolha.local || !(recolha.visivel || recolha.falhou)) {
       const f = formulario.current;
-      /* Safari 15 e anteriores nao tem requestSubmit */
+      /* Safari 15 e anteriores nao tem requestSubmit, que tambem confirma os campos obrigatorios */
       if (f?.requestSubmit) f.requestSubmit();
-      else f?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      else if (f?.reportValidity()) f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     } else campoRecolha.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [esperaLista, recolha.aCarregar]);

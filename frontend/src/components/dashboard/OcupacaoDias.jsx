@@ -129,7 +129,9 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
       ? t('units.departures.allClosed')
       : c.horasFechadas?.length > 0 && t('units.departures.closedTimes', { times: c.horasFechadas.join(', ') });
     const lugares = c.pct === null || c.pct === undefined
-      ? !c.fechada && t('dashboard.mare.occupancy.cellNoCapacity', { people: c.pessoas })
+      ? (c.fechada
+        ? c.pessoas > 0 && t('dashboard.saidas.people', { n: c.pessoas })
+        : t('dashboard.mare.occupancy.cellNoCapacity', { people: c.pessoas }))
       : t('dashboard.mare.occupancy.cell', { people: c.pessoas, capacity: c.capacidade });
     return [lugares, fechadas].filter(Boolean).join(' · ');
   };
@@ -204,8 +206,8 @@ export default function OcupacaoDias({ linhas = [], dias = [], compacto = false,
                           {cortada ? '—' : c.fechada
                             ? (
                               <span className="inline-flex items-center gap-1">
-                                <Lock size={13} strokeWidth={1.75} role="img" aria-hidden="false" aria-label={t('units.departures.allClosed')} />
-                                {c.pessoas > 0 && c.pessoas}
+                                <Lock size={13} strokeWidth={1.75} role="img" aria-hidden="false" aria-label={descricao(c)} />
+                                {c.pessoas > 0 && <span aria-hidden="true">{c.pessoas}</span>}
                               </span>
                             )
                             : (semCapacidade ? c.pessoas : `${c.pct}%`)}
