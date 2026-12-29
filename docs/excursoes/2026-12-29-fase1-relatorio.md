@@ -12,7 +12,7 @@ Relatório de 2026-12-29. Ramo `feat/excursoes-fase1`, nada em produção.
 
 ## Testes
 
-- Servidor: 145 suites, 2439 testes, todos passam.
+- Servidor: 146 suites, 2472 testes, todos passam (já com a correcção dos emails).
 - Base de dados, no projecto saldesk-testes: 5 suites, 44 testes, todos passam. Incluem reservas simultâneas para o último lugar, máximo por local esgotado e isolamento entre operadores.
 - App: 203 ficheiros, 5133 testes, todos passam. Build sem erros.
 - Migração 085 e reversão ensaiadas no saldesk-testes.
