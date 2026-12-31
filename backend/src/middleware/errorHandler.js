@@ -1,8 +1,8 @@
 const { addLog } = require('../services/logStore');
 
 /* Erros da base de dados que sao do pedido, e nao falhas do servidor: um valor que nao serve para a coluna
-   (id, data ou numero mal escritos) ou um registo que nao existe / e de outro operador. */
-const VALOR_INVALIDO = ['22P02', '22007', '22008', '22003'];
+   (id, data ou numero mal escritos, ou fora da lista de valores aceites) ou um registo que nao existe / e de outro operador. */
+const VALOR_INVALIDO = ['22P02', '22007', '22008', '22003', '23514'];
 
 function erroDoPedido(err) {
   if (err.status) return null;

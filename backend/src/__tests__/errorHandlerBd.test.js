@@ -19,6 +19,7 @@ it.each([
   ['22007', 'invalid input syntax for type date: "nada"'],
   ['22008', 'date/time field value out of range: "2026-13-40"'],
   ['22003', 'numeric field overflow'],
+  ['23514', 'new row for relation "reservations" violates check constraint "reservations_source_check"'],
 ])('valor invalido (%s) e 400 INVALID_VALUE, sem o texto da base de dados', (code, message) => {
   const r = chamar({ code, message });
   expect(r.status).toBe(400);
