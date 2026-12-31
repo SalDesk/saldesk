@@ -1,4 +1,6 @@
-import { escalaoDoGrupo } from '../utils/precosUnidade';
+import {
+  escalaoDoGrupo, precoPrivado as calcPrivatePrice, precoPrivadoDesde as startingFromPrice, temPrecoPrivado,
+} from '../utils/precosUnidade';
 import initialLang from '../utils/initialLang';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -46,6 +48,8 @@ import { erroDoServidor } from '../utils/mensagemErro';
 import AvisoReservasFechadas from '../components/servico/AvisoReservasFechadas';
 import SeccoesActividade from '../components/servico/SeccoesActividade';
 import ReservaActividade, { textoDaLinha } from '../components/servico/ReservaActividade';
+import { oQueEscolherDeNovo } from '../hooks/useRecolhaReserva';
+import { textoHoraRecolha } from '../utils/horaRecolha';
 import BarraReservaMovel, { irParaReserva } from '../components/servico/BarraReservaMovel';
 import { diaSemanaCaboVerde } from '../utils/hojeCaboVerde';
 
@@ -180,27 +184,6 @@ function metaDaActividade(unit, meta, lang) {
     m = { ...m, included_items: [...itens, ...comodidades.filter((a) => !ja.has(a.trim().toLowerCase()))] };
   }
   return m;
-}
-
-/* Preco de tour privado/em grupo -- por escaloes de numero de pessoas
-   (price_tiers) ou valor fixo unico (price_private). Espelha exactamente
-   calcularPrecoPrivado() do backend (bookingHelpers.js) para o preview do
-   cliente nunca divergir do que e realmente cobrado na submissao. */
-function calcPrivatePrice(unitMeta, numPessoas) {
-  const tier = escalaoDoGrupo(unitMeta.price_tiers, numPessoas);
-  if (tier) return Number(tier.price) || 0;
-  return Number(unitMeta.price_private) || 0;
-}
-function temPrecoPrivado(unitMeta) {
-  return !!unitMeta.price_private || (Array.isArray(unitMeta.price_tiers) && unitMeta.price_tiers.length > 0);
-}
-/* "A partir de EUR X" -- usado quando o tour nao tem preco por pessoa
-   (base_price), so privado/escaloes. Mesma prioridade do backend: o
-   escalao mais barato tem prioridade sobre o preco privado fixo. */
-function startingFromPrice(unitMeta) {
-  const tiers = Array.isArray(unitMeta.price_tiers) ? unitMeta.price_tiers : [];
-  const tierMin = tiers.length ? Math.min(...tiers.map(t => Number(t.price) || 0)) : null;
-  return tierMin || (Number(unitMeta.price_private) || null);
 }
 
 function fmtPrice(price, priceUnit, opCurrency, viewCurrency, lang) {
@@ -366,7 +349,29 @@ function CancelPolicyCheck({ op, lang, checked, onChange }) {
   );
 }
 
-export function BS({ resId, lang, type, confirmed, onClose }) {
+/* Recolha na reserva de uma actividade: revisao, ecra final e regresso a coluna */
+const TEXTOS_RECOLHA = {
+  pt: {
+    local: 'Local de recolha',
+    ponto: 'Ponto de encontro',
+    comHora: (nome, hora) => (hora ? `${nome}, às ${hora}` : nome),
+    escolherRecolha: 'Escolher o local de recolha',
+    escolherData: 'Escolher outra data',
+    escolherDataHora: 'Escolher outra data ou hora',
+  },
+  en: {
+    local: 'Pickup point',
+    ponto: 'Meeting point',
+    comHora: (nome, hora) => (hora ? `${nome}, at ${hora}` : nome),
+    escolherRecolha: 'Choose a pickup point',
+    escolherData: 'Choose another date',
+    escolherDataHora: 'Choose another date or time',
+  },
+};
+const textosRecolha = (lang) => TEXTOS_RECOLHA[lang === 'en' ? 'en' : 'pt'];
+
+/* recolha (opcional): { name, time } do local de recolha com que a reserva ficou gravada; time ja pronto a mostrar */
+export function BS({ resId, lang, type, confirmed, recolha, onClose }) {
   const T = { hotel:{pt:'Quarto reservado!',en:'Room booked!'}, activity:{pt:'Tour reservado!',en:'Tour booked!'}, rentacar:{pt:'Viatura reservada!',en:'Vehicle reserved!'}, restaurant:{pt:'Mesa reservada!',en:'Table reserved!'} };
   const m = T[type]||T.activity;
   return (
@@ -381,12 +386,13 @@ export function BS({ resId, lang, type, confirmed, onClose }) {
           : (lang==='en'?'You will receive a confirmation email shortly. The operator will confirm within 24h.':'Receberá um email de confirmação em breve. O operador confirmará a sua reserva em 24h.')}
       </p>
       {resId&&<div className="bg-n-50 border border-n-200 rounded-xl px-4 py-3 inline-block mb-6"><p className="text-xs text-n-400 font-body mb-1">{lang==='en'?'Booking reference':'Referência da reserva'}</p><p className="font-mono font-bold text-n-800 text-sm tracking-widest">{resId.slice(0,8).toUpperCase()}</p></div>}
+      {recolha&&<div className="mb-6"><p className="text-xs text-n-500 font-body mb-1">{textosRecolha(lang).local}</p><p className="font-body font-semibold text-n-800 text-sm break-words">{textosRecolha(lang).comHora(recolha.name,recolha.time)}</p></div>}
       <button onClick={onClose} className="border-2 border-n-200 text-n-700 font-body font-semibold py-3 px-8 rounded-xl hover:border-brand-700 hover:text-brand-700 transition-colors">{lang==='en'?'Close':'Fechar'}</button>
     </div>
   );
 }
 
-function MS({ icon, title, step, lang, onClose, children, onPrev, onNext, nextLabel, nextDis, sub, err, ok, hideNext }) {
+function MS({ icon, title, step, lang, onClose, children, onPrev, onNext, nextLabel, nextDis, sub, err, ok, hideNext, hidePrev }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-brand-900/60 backdrop-blur-sm p-0 sm:p-4">
       <div className="bg-white w-full sm:max-w-[480px] rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
@@ -408,9 +414,9 @@ function MS({ icon, title, step, lang, onClose, children, onPrev, onNext, nextLa
         <div className="flex-1 overflow-y-auto">{children}</div>
         {!ok&&(
           <div className="flex-shrink-0 px-5 py-4 border-t border-n-100">
-            {err&&<p className="text-xs text-red-600 font-body text-center mb-3 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
+            {err&&<p role="alert" className="text-xs text-red-600 font-body text-center mb-3 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
             <div className="flex gap-3">
-              {step>1&&<button type="button" onClick={onPrev} className="flex-1 border-2 border-n-200 text-n-700 font-body font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-1.5 hover:border-brand-700 hover:text-brand-700 transition-colors"><ChevronLeft size={15} strokeWidth={2.5}/>{lang==='en'?'Back':'Anterior'}</button>}
+              {step>1&&!hidePrev&&<button type="button" onClick={onPrev} className="flex-1 border-2 border-n-200 text-n-700 font-body font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-1.5 hover:border-brand-700 hover:text-brand-700 transition-colors"><ChevronLeft size={15} strokeWidth={2.5}/>{lang==='en'?'Back':'Anterior'}</button>}
               {!hideNext&&<button type="button" onClick={onNext} disabled={nextDis||sub}
                 className={`font-body font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-brand-700 text-white hover:bg-brand-500 ${step===1?'w-full':'flex-[2]'}`}>
                 {sub?<><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"/>{lang==='en'?'Please wait...':'A aguardar...'}</>:<>{nextLabel}<ArrowRight size={15} strokeWidth={2.5}/></>}
@@ -426,7 +432,11 @@ function MS({ icon, title, step, lang, onClose, children, onPrev, onNext, nextLa
 async function postReservation(slug, payload, lingua) {
   const r = await fetch(`${API}/public/${slug}/reservations`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
   const j = await r.json();
-  if (!r.ok) throw new Error(erroDoServidor(j,lingua,lingua==='en'?'Could not submit the booking':'Erro ao submeter reserva'));
+  if (!r.ok) {
+    const erro = new Error(erroDoServidor(j,lingua,lingua==='en'?'Could not submit the booking':'Erro ao submeter reserva'));
+    erro.code = j.code;
+    throw erro;
+  }
   return j.data || { id: 'ok' };
 }
 
@@ -704,12 +714,19 @@ function HotelModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
 /* ── ActivityModal ────────────────────────────────── */
 /* seleccao (opcional) -- vem do "Reservar" da coluna de reserva (ReservaActividade):
    { date, time|null, adults, children, mode, language|null, voucher|null, optionId|null, vehicles|null,
-     guideLanguage|null, quote: { lines, total, before } }.
+     guideLanguage|null, quote: { lines, total, before } }, e com locais de recolha tambem
+     pickupPointId (null: vai ter ao ponto de encontro) e pickup: { name, time }|null.
    Com ela o modal abre nos dados do cliente (o passo 1 ja foi feito na coluna, e "Anterior"
    no passo 2 fecha o modal), a revisao mostra as linhas e o total da cotacao do servidor
    (o modal nao calcula total nenhum) e o voucher e o que a coluna aplicou (sem campo proprio).
-   Sem seleccao fica tudo como sempre: fallback para qualquer entrada antiga. */
-function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, seleccao }) {
+   Sem seleccao fica tudo como sempre: fallback para qualquer entrada antiga.
+   rascunho (ref) -- os dados do cliente, guardados na pagina enquanto nao houver reserva feita.
+   onVoltar() -- volta a coluna para escolher outra coisa e guarda-os. onClose() fecha de vez e a pagina
+   apaga-os: o aparelho pode ser partilhado (tablet de uma recepcao). O consentimento do WhatsApp nunca
+   se guarda: so conta o que o cliente marca antes de enviar.
+   onRecusa({ code }) -- o servidor recusou por algo que se escolhe na coluna: ela pede-o outra vez,
+   e aqui so fica o botao que leva la. */
+function ActivityModal({ unit, op, slug, lang, onClose, onVoltar, refCode, traveler, seleccao, rascunho, onRecusa }) {
   const unitMeta=getUnitMeta(unit);
   const hasPerPerson=!!unit.base_price;
   const hasPrivate=temPrecoPrivado(unitMeta);
@@ -726,15 +743,19 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
      Tours: preco privado nao pode continuar a ser forcado por pessoa).
      Sem preco por pessoa, cai automaticamente para privado, sem toggle. */
   const [bookingMode,setBookingMode]=useState(hasPerPerson?'per_person':'private');
-  const [info,si]=useState(()=>({name:traveler?.name||'',email:traveler?.email||'',phone:traveler?.phone||'',country:traveler?.country||'',needs:'',hotel:'',arrival:'',departure:'',referredBy:refCode||'',whatsappOptIn:false})); const [pay,sp]=useState('cash'); const [sub,ssub]=useState(false); const [resId,sr]=useState(null); const [resOk,sro]=useState(false); const [pendingRes,spr]=useState(null); const [err,se]=useState('');
+  const [info,si]=useState(()=>({name:traveler?.name||'',email:traveler?.email||'',phone:traveler?.phone||'',country:traveler?.country||'',needs:'',hotel:'',arrival:'',departure:'',referredBy:refCode||'',whatsappOptIn:false,...rascunho?.current,...(traveler?.email?{email:traveler.email}:{})})); const [pay,sp]=useState('cash'); const [sub,ssub]=useState(false); const [resId,sr]=useState(null); const [resOk,sro]=useState(false); const [pendingRes,spr]=useState(null); const [err,se]=useState('');
   const [voucherCode,svc]=useState(null); const [policyOk,setPolicyOk]=useState(false);
+  const [resFeita,srf]=useState(null); /* a reserva como o servidor a gravou */
+  const [falta,sfalta]=useState(null); /* 'recolha' ou 'data': o que ha a escolher de novo na coluna */
+  useEffect(()=>{ if(rascunho) rascunho.current=resId?null:{...info,whatsappOptIn:false}; },[rascunho,info,resId]);
   const numPessoas=adults+kids;
   const isPrivateMode=col?col.mode==='private':hasPrivate&&(bookingMode==='private'||!hasPerPerson);
   /* Sem seleccao o total e calculado aqui (como sempre); com seleccao vem do /quote */
   const rawTotal=col?null:(isPrivateMode?calcPrivatePrice(unitMeta,numPessoas):numPessoas*(unit.base_price||0));
   const total=rawTotal?fmtPrice(rawTotal,null,op.currency||'EUR','EUR',lang):null;
-  /* Total 0 (preco a combinar, ou voucher que cobre tudo): nada a cobrar online, so no local */
-  const semCobranca=(col?Number(col.quote?.total)||0:Number(rawTotal)||0)<=0;
+  /* Preco a combinar (mesmo com uma recolha paga, que nao e o preco todo) ou total 0 (voucher que
+     cobre tudo): nada a cobrar online, so no local */
+  const semCobranca=semPreco||(col?Number(col.quote?.total)||0:Number(rawTotal)||0)<=0;
   /* So vai na reserva o voucher que a cotacao aceitou (a linha de desconto e do codigo); um voucher
      recusado (INVALID_VOUCHER) faria o POST falhar com 400, e um vencido por uma oferta nao conta */
   const voucherDaColuna=col&&col.voucher&&(col.quote?.lines||[]).some(l=>l.type==='discount'&&l.source==='voucher')?col.voucher:null;
@@ -753,14 +774,16 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
   /* Alojamento e datas de estadia (pedido real da Logan Tours: precisam de
      saber onde recolher e quando o turista chega/parte). Tudo opcional. */
   const stayLine=[info.hotel.trim()?`${lang==='en'?'Accommodation':'Alojamento'}: ${info.hotel.trim()}`:'',info.arrival?`${lang==='en'?'arrival':'chegada'} ${info.arrival}`:'',info.departure?`${lang==='en'?'departure':'partida'} ${info.departure}`:''].filter(Boolean).join(', ');
-  function buildPayload(){ const notes=[time?`${lang==='en'?'Time':'Hora'}: ${time}`:'',`${textoAdultos(adults,lang)}, ${textoCriancas(kids,lang)}`,tourLang?(lang==='en'?'Language: ':'Idioma: ')+tourLang:'',stayLine,info.needs?(lang==='en'?'Additional request:':'Pedido adicional:')+' '+info.needs:''].filter(Boolean).join('. '); return {unit_id:unit.id,customer_name:info.name,customer_email:info.email,customer_phone:info.phone||null,customer_country:info.country||null,check_in:date,check_out:date,guests:adults+kids,...(col?{adults,children:kids,option_id:col.optionId||undefined,vehicles:col.vehicles||undefined,guide_language:col.guideLanguage||undefined}:{}),notes,tour_time:col?(col.time||undefined):(hasSlots?time:undefined),voucher_code:(col?voucherDaColuna:voucherCode)||undefined,ref_code:refCode||undefined,referred_by:info.referredBy.trim()||undefined,whatsapp_opt_in:info.whatsappOptIn||undefined,booking_mode:isPrivateMode?'private':undefined,payment_method:pay}; }
+  function buildPayload(){ const notes=[time?`${lang==='en'?'Time':'Hora'}: ${time}`:'',`${textoAdultos(adults,lang)}, ${textoCriancas(kids,lang)}`,tourLang?(lang==='en'?'Language: ':'Idioma: ')+tourLang:'',stayLine,info.needs?(lang==='en'?'Additional request:':'Pedido adicional:')+' '+info.needs:''].filter(Boolean).join('. '); return {unit_id:unit.id,customer_name:info.name,customer_email:info.email,customer_phone:info.phone||null,customer_country:info.country||null,check_in:date,check_out:date,guests:adults+kids,...(col?{adults,children:kids,option_id:col.optionId||undefined,vehicles:col.vehicles||undefined,guide_language:col.guideLanguage||undefined,pickup_point_id:col.pickupPointId||undefined}:{}),notes,tour_time:col?(col.time||undefined):(hasSlots?time:undefined),voucher_code:(col?voucherDaColuna:voucherCode)||undefined,ref_code:refCode||undefined,referred_by:info.referredBy.trim()||undefined,whatsapp_opt_in:info.whatsappOptIn||undefined,booking_mode:isPrivateMode?'private':undefined,payment_method:pay}; }
   const postGen=useRef(0);
   useEffect(()=>{ if(step<3){ postGen.current++; if(pendingRes) spr(null); ssub(false); } },[step]);
   /* Voucher mudado ja com a reserva PayPal publicada (ou a caminho): essa reserva tem o total antigo.
      Larga-se como ao voltar atras e publica-se de novo com o voucher (o servidor substitui o lugar retido). */
   const voucherEnviado=buildPayload().voucher_code; const [repost,srp]=useState(0);
   useEffect(()=>{ if(pendingRes||(pay==='paypal'&&sub)){ postGen.current++; spr(null); ssub(false); srp(n=>n+1); } },[voucherEnviado]);
-  useEffect(()=>{ if(step===3&&pay==='paypal'&&!pendingRes&&!sub){ const g=postGen.current; ssub(true); postReservation(slug,buildPayload(),lang).then(r=>{ if(g===postGen.current) spr(r); }).catch(e=>{ if(g===postGen.current) se(e.message); }).finally(()=>{ if(g===postGen.current) ssub(false); }); } },[step,pay,repost]);
+  useEffect(()=>{ if(step===3&&pay==='paypal'&&!pendingRes&&!sub&&!falta){ const g=postGen.current; ssub(true); postReservation(slug,buildPayload(),lang).then(r=>{ if(g===postGen.current) spr(r); }).catch(e=>{ if(g===postGen.current) recusada(e); }).finally(()=>{ if(g===postGen.current) ssub(false); }); } },[step,pay,repost]);
+  /* Uma recusa por algo que se escolhe na coluna avisa-a logo: a lista nova ja la esta ao voltar */
+  function recusada(e){ se(e.message); const f=col?oQueEscolherDeNovo(e.code):null; if(f){ sfalta(f); onRecusa?.({code:e.code}); } }
   function valid(){ if(step===1){if(!date){se(lang==='en'?'Select a date':'Seleccione uma data');return false;} if(hasSlots&&!time){se(lang==='en'?'Select a time slot':'Seleccione um horário');return false;} if(adults<1){se(lang==='en'?'At least 1 adult required':'Mínimo 1 adulto');return false;}} if(step===2&&(!info.name||!info.email)){se(lang==='en'?'Name and email required':'Nome e email obrigatórios');return false;} if(step===2&&info.arrival&&info.departure&&info.departure<info.arrival){se(lang==='en'?'Departure date must be after arrival':'A data de partida deve ser depois da chegada');return false;} se('');return true; }
   async function submit(){
     ssub(true);se('');
@@ -771,27 +794,33 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
         await iniciarPagamentoSisp(slug, newRes.id, toCVE(col ? Number(newRes.total_price) : (newRes.total_price ?? rawTotal), op.currency), lang);
         return;
       }
-      sro(newRes.status==='confirmed'); sr(newRes.id);
-    }catch(e){se(e.message);}finally{ssub(false);}
+      srf(newRes); sro(newRes.status==='confirmed'); sr(newRes.id);
+    }catch(e){recusada(e);}finally{ssub(false);}
   }
-  function next(){ if(!valid())return; step<3?ss(s=>s+1):submit(); }
-  const sumL=[{label:lang==='en'?'Tour / Activity':'Tour / Actividade',value:unit.name},{label:lang==='en'?'Date':'Data',value:date},...(time?[{label:lang==='en'?'Time':'Horário',value:time}]:[]),{label:lang==='en'?'Group':'Grupo',value:`${textoAdultos(adults,lang)}${kids>0?` + ${textoCriancas(kids,lang)}`:''}`},...(tourLang?[{label:lang==='en'?'Language':'Idioma',value:col?nomeLingua(tourLang,lang):tourLang}]:[]),...(info.hotel.trim()?[{label:lang==='en'?'Accommodation':'Alojamento',value:info.hotel.trim()}]:[]),...(hasPerPerson&&hasPrivate&&!(col&&opcoesUnidade.length>0)?[{label:lang==='en'?'Booking type':'Tipo de reserva',value:isPrivateMode?(lang==='en'?'Private / group':'Privado / grupo'):(lang==='en'?'Per person':'Por pessoa')}]:[]),...(col?linhasDaCotacao():(total?[{label:'Total',value:fmtTotalBoth(rawTotal,op.currency,lang),hi:true}]:[]))];
+  function next(){ if(falta){ onVoltar(); irParaReserva(`reserva-${falta}`); return; } if(!valid())return; step<3?ss(s=>s+1):submit(); }
+  const tr=textosRecolha(lang);
+  /* So quando a actividade tem locais de recolha; sem local escolhido, o cliente vai ao ponto de encontro */
+  const linhaRecolha=!col||col.pickupPointId===undefined?[]:[col.pickup?{label:tr.local,value:tr.comHora(col.pickup.name,textoHoraRecolha(col.pickup.time,{saida:time,data:date},lang))}:{label:tr.ponto,value:pontoEncontroDe(unit,unitMeta).texto}];
+  /* No fim, o que ficou gravado (o nome na lingua do cliente, se for o local que ele escolheu) */
+  const recolhaFeita=resFeita?.pickup_name?{name:col?.pickup&&resFeita.pickup_point_id===col.pickupPointId?col.pickup.name:resFeita.pickup_name,time:textoHoraRecolha(resFeita.pickup_time,{saida:resFeita.start_time||time,data:date},lang)}:null;
+  const sumL=[{label:lang==='en'?'Tour / Activity':'Tour / Actividade',value:unit.name},{label:lang==='en'?'Date':'Data',value:date},...(time?[{label:lang==='en'?'Time':'Horário',value:time}]:[]),...linhaRecolha,{label:lang==='en'?'Group':'Grupo',value:`${textoAdultos(adults,lang)}${kids>0?` + ${textoCriancas(kids,lang)}`:''}`},...(tourLang?[{label:lang==='en'?'Language':'Idioma',value:col?nomeLingua(tourLang,lang):tourLang}]:[]),...(info.hotel.trim()?[{label:lang==='en'?'Accommodation':'Alojamento',value:info.hotel.trim()}]:[]),...(hasPerPerson&&hasPrivate&&!(col&&opcoesUnidade.length>0)?[{label:lang==='en'?'Booking type':'Tipo de reserva',value:isPrivateMode?(lang==='en'?'Private / group':'Privado / grupo'):(lang==='en'?'Per person':'Por pessoa')}]:[]),...(col?linhasDaCotacao():(total?[{label:'Total',value:fmtTotalBoth(rawTotal,op.currency,lang),hi:true}]:[]))];
   /* Linhas e total da cotacao do servidor para a seleccao da coluna (total tambem em CVE, exigencia SISP) */
   function linhasDaCotacao(){
     const en=lang==='en'; const cur=op.currency||'EUR';
     const valor=(v)=>{ const n=Number(v)||0; if(n===0) return en?'Free':'Grátis'; return n<0?`-${fmtExato(-n,cur,'EUR',lang)}`:fmtExato(n,cur,'EUR',lang); };
     const totalCot=Number(col.quote?.total)||0;
-    if(semPreco) return [{label:'Total',value:en?'Price agreed with the operator':'Preço a combinar com o operador',hi:true}];
+    const linhas=(col.quote?.lines||[]).filter(l=>!semPreco||l.type==='pickup').map(l=>({label:textoDaLinha(l,col.mode,col.voucher,en,{opcao:opcaoDaColuna,meta:unitMeta}),value:valor(l.total)}));
+    if(semPreco) return [...linhas,{label:'Total',value:en?'Price agreed with the operator':'Preço a combinar com o operador',hi:true}];
     return [
-      ...(col.quote?.lines||[]).map(l=>({label:textoDaLinha(l,col.mode,col.voucher,en,{opcao:opcaoDaColuna,meta:unitMeta}),value:valor(l.total)})),
+      ...linhas,
       {label:'Total',value:totalCot>0?fmtTotalBoth(totalCot,op.currency,lang,true):valor(0),hi:true},
     ];
   }
   /* Com seleccao nao ha passo 1 no modal: "Anterior" no passo 2 fecha e volta a coluna */
-  function prev(){ if(col&&step===2){ onClose(); return; } ss(s=>s-1); }
+  function prev(){ if(col&&step===2){ onVoltar(); return; } ss(s=>s-1); }
   return (
-    <MS icon={<Compass size={18} strokeWidth={1.75}/>} title={lang==='en'?'Book tour':'Reservar tour'} step={step} lang={lang} onClose={onClose} onPrev={prev} onNext={next} nextLabel={step<3?(lang==='en'?'Continue':'Continuar'):(lang==='en'?'Confirm booking':'Confirmar reserva')} nextDis={(step===1&&(!date||(hasSlots&&!time)))||(step===3&&!policyOk)} sub={sub} err={err} ok={!!resId} hideNext={step===3&&pay==='paypal'}>
-      {resId?<div className="p-5"><BS resId={resId} lang={lang} type="activity" confirmed={resOk} onClose={onClose}/></div>
+    <MS icon={<Compass size={18} strokeWidth={1.75}/>} title={lang==='en'?'Book tour':'Reservar tour'} step={step} lang={lang} onClose={onClose} onPrev={prev} onNext={next} hidePrev={!!falta} nextLabel={falta?(falta==='recolha'?tr.escolherRecolha:hasSlots?tr.escolherDataHora:tr.escolherData):step<3?(lang==='en'?'Continue':'Continuar'):(lang==='en'?'Confirm booking':'Confirmar reserva')} nextDis={!falta&&((step===1&&(!date||(hasSlots&&!time)))||(step===3&&!policyOk))} sub={sub} err={err} ok={!!resId} hideNext={step===3&&pay==='paypal'&&!falta}>
+      {resId?<div className="p-5"><BS resId={resId} lang={lang} type="activity" confirmed={resOk} recolha={recolhaFeita} onClose={onClose}/></div>
       :step===1?<div className="p-5 space-y-4"><p className={SH}>{lang==='en'?'Select date, time & group':'Data, horário e grupo'}</p>
         {hasPerPerson&&hasPrivate&&(
           <div className="flex gap-1 p-1 bg-n-100 rounded-xl">
@@ -839,7 +868,7 @@ function ActivityModal({ unit, op, slug, lang, onClose, refCode, traveler, selec
         {!col&&rawTotal>0&&<VoucherField slug={slug} unitId={unit.id} amount={rawTotal} lang={lang} onApplied={(c)=>svc(c)}/>}
         <p className="text-xs font-body font-semibold text-n-700">{lang==='en'?'Payment method':'Método de pagamento'}</p><PO lang={lang} v={pay} set={sp} soNoLocal={semCobranca} metodos={op.payment_methods}/>
         <CancelPolicyCheck op={op} lang={lang} checked={policyOk} onChange={setPolicyOk}/>
-        {pay==='paypal'&&!semCobranca&&(policyOk?<PayPalButton slug={slug} reservationId={pendingRes?.id} amount={col?toEUR(Number(pendingRes?.total_price)||0,op.currency):toEUR(pendingRes?.total_price ?? rawTotal,op.currency)} lang={lang} onSuccess={()=>{ sro(true); sr(pendingRes?.id); }} onError={se}/>:<p className="text-xs font-body text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{lang==='en'?'Accept the cancellation policy above to pay.':'Aceite a política de cancelamento acima para pagar.'}</p>)}
+        {pay==='paypal'&&!semCobranca&&!falta&&(policyOk?<PayPalButton slug={slug} reservationId={pendingRes?.id} amount={col?toEUR(Number(pendingRes?.total_price)||0,op.currency):toEUR(pendingRes?.total_price ?? rawTotal,op.currency)} lang={lang} onSuccess={()=>{ srf(pendingRes); sro(true); sr(pendingRes?.id); }} onError={se}/>:<p className="text-xs font-body text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{lang==='en'?'Accept the cancellation policy above to pay.':'Aceite a política de cancelamento acima para pagar.'}</p>)}
       </div>}
     </MS>
   );
@@ -929,13 +958,13 @@ function RentACarModal({ unit, op, slug, lang, onClose, refCode, traveler }) {
    reservadas via o formulario proprio em PublicBooking.jsx). RestaurantModal,
    REST_SLOTS e OCCASIONS foram removidos por serem codigo morto: nunca sao
    alcançados, dado que este ecrã cai sempre no NotFoundPage para esse tipo. */
-function BookingModal({ unit, op, slug, lang, onClose, refCode, traveler, seleccao }) {
+function BookingModal({ unit, op, slug, lang, onClose, onVoltar, refCode, traveler, seleccao, rascunho, onRecusa }) {
   if (!unit||!op) return null;
   const t=op.operator_type;
   const props={unit,op,slug,lang,onClose,refCode,traveler};
   if (t==='hotel') return <HotelModal {...props}/>;
   /* seleccao (coluna de reserva) so existe na pagina de actividade */
-  if (t==='activity') return <ActivityModal {...props} seleccao={seleccao}/>;
+  if (t==='activity') return <ActivityModal {...props} seleccao={seleccao} rascunho={rascunho} onVoltar={onVoltar} onRecusa={onRecusa}/>;
   if (t==='rentacar') return <RentACarModal {...props}/>;
   return <ActivityModal {...props}/>;
 }
@@ -1177,6 +1206,9 @@ function ServiceDetailPagina() {
   /* Seleccao da coluna de reserva da actividade (data, hora, pessoas, modo, idioma, voucher e a
      cotacao do servidor): o ActivityModal abre com ela nos dados do cliente. */
   const [seleccao, setSeleccao]       = useState(null);
+  const [recusa, setRecusa]           = useState(null); // { code } da ultima reserva recusada, para a coluna
+  const [comRecolha, setComRecolha]   = useState('');   // id da actividade que a coluna viu ter locais de recolha
+  const dadosCliente                  = useRef(null);   // dados escritos no ActivityModal, enquanto nao houver reserva
   const [traveler, setTraveler]       = useState(null); // sessao de viajante (cookie partilhada), ver useEffect abaixo
   // Coluna de reserva fixa ao rolar (lg), sem barra de scroll propria (ver useTopoColante)
   const colunaColante = useTopoColante();
@@ -1371,9 +1403,13 @@ function ServiceDetailPagina() {
     setSeleccao(s);
     setBookOpen(true);
   }
-  function fecharReserva() {
+  function voltarAColuna() {
     setBookOpen(false);
     setSeleccao(null);
+  }
+  function fecharReserva() {
+    dadosCliente.current = null;
+    voltarAColuna();
   }
   const currSymbol   = currency === 'CVE' ? 'CVE' : '€';
 
@@ -1384,7 +1420,12 @@ function ServiceDetailPagina() {
   /* ── Pagina completa de actividade: dados das seccoes (utils/paginaActividade) e os blocos de
      sempre (itinerario com mapa, ponto de encontro com mapa, avaliacoes, outros servicos), que
      entram na SeccoesActividade pela ordem da spec. ── */
-  const metaActividade = isActivity ? metaDaActividade(unit, unitMeta, lang) : unitMeta;
+  /* "Recolha incluida" e a caixa antiga da ficha: com locais de recolha, que tem preco, nao se mostra. O campo
+     has_pickups falta quando o servidor nao conseguiu saber; nesse caso di-lo a coluna de reserva. */
+  const temLocaisRecolha = unit.has_pickups === true || comRecolha === unit.id;
+  const metaActividade = isActivity
+    ? { ...metaDaActividade(unit, unitMeta, lang), pickup_included: unitMeta.pickup_included === true && !temLocaisRecolha }
+    : unitMeta;
   const tituloActividade = (lang === 'en' && typeof unitMeta.name_en === 'string' && unitMeta.name_en.trim()) || unit.name;
   const factos = isActivity ? factosActividade(unit, metaActividade, lang) : [];
   const idsSeccoes = isActivity ? seccoesActividade({ meta: metaActividade, op, reviews, related, lang, unit }) : [];
@@ -1435,7 +1476,7 @@ function ServiceDetailPagina() {
         <div className={`grid grid-cols-1 ${temPonto?'lg:grid-cols-2':''} gap-6 items-start`}>
           <div className="space-y-3">
             {texto && <p className="font-body text-n-800 text-base leading-relaxed">{texto}</p>}
-            {unitMeta.pickup_included === true && (
+            {metaActividade.pickup_included === true && (
               <p className="font-body text-sm text-n-600">{lang==='en'?'Hotel pickup is included.':'A recolha no hotel está incluída.'}</p>
             )}
             {temPonto && (
@@ -2024,7 +2065,7 @@ function ServiceDetailPagina() {
                   {reservasFechadas ? <AvisoReservasFechadas op={op} lang={lang}/> : (
                   <ReservaActividade api={API} slug={slug} unit={unit} meta={unitMeta} lang={lang}
                     formatarPreco={formatarPrecoReserva} desde={desdeReserva} temPrivado={temPrecoPrivado(unitMeta)}
-                    onReservar={reservarSeleccao}>
+                    onReservar={reservarSeleccao} recusa={recusa} onTemRecolha={() => setComRecolha(unit.id)}>
                   {recentBookings > 0 && (
                     <p className="text-xs font-body font-semibold text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
                       <span className="font-bold">{recentBookings}</span> {lang==='en'?'bookings this month':'reservas este mês'}
@@ -2125,7 +2166,7 @@ function ServiceDetailPagina() {
       {/* ── Booking Modal ── */}
       {bookOpen && !reservasFechadas && (
         <BookingModal unit={unit} op={op} slug={slug} lang={lang} onClose={fecharReserva} refCode={refCode} traveler={traveler}
-          seleccao={seleccao}/>
+          seleccao={seleccao} rascunho={dadosCliente} onVoltar={voltarAColuna} onRecusa={setRecusa}/>
       )}
 
       {/* ── Lightbox ── */}

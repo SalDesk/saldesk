@@ -1,5 +1,6 @@
 /* Horarios ja comecados (hora de Cabo Verde): deixam de se poder reservar e
    aparecem como indisponiveis em slot-availability. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/customerHelper', () => ({ obterOuCriarCliente: jest.fn(() => Promise.resolve({ id: 'cli1' })) }));
 jest.mock('../helpers/emailHelper', () => ({ enviarEmail: jest.fn(() => Promise.resolve()) }));
 jest.mock('../helpers/languageHelper', () => ({ detectarIdioma: jest.fn(() => 'pt') }));
@@ -19,7 +20,7 @@ const estado = { operador: null, unidade: null, inseridas: [] };
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     const b = { tabela, linha: null };
-    ['select', 'eq', 'order', 'in', 'limit', 'or', 'gte', 'lte', 'lt', 'gt', 'neq', 'not', 'ilike'].forEach((m) => { b[m] = jest.fn(() => b); });
+    ['select', 'eq', 'order', 'in', 'limit', 'range', 'or', 'gte', 'lte', 'lt', 'gt', 'neq', 'not', 'ilike'].forEach((m) => { b[m] = jest.fn(() => b); });
     b.insert = jest.fn((linha) => {
       b.linha = linha;
       if (tabela === 'reservations') estado.inseridas.push(linha);

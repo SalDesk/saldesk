@@ -1,8 +1,11 @@
 /* Reserva publica (criarReserva): estado inicial pela confirmacao automatica do operador e
    o que acontece quando a reserva ja nasce confirmada (notificacao do viajante, aviso ao operador). */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   perdeuOLugar: jest.fn(() => Promise.resolve(false)),
+  ocupaDiaInteiro: jest.requireActual('../helpers/bookingHelpers').ocupaDiaInteiro,
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),
+  verificarLugarDia: jest.fn(() => Promise.resolve(true)),
   parseUnitMeta: jest.fn(() => ({})),
   calcularPreco: jest.fn(),
   DEFAULT_SEATING_MINUTES: 90,

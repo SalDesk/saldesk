@@ -4,7 +4,8 @@
    usa-se o texto por omissao daqui. As variaveis sao as mesmas das automacoes
    (helpers/automationTemplate.js): {nome_cliente} {nome_tour} {data} {hora} {guia}
    {ponto_encontro} {operador} {link_avaliacao}. As linhas do guia e do ponto de
-   encontro desaparecem sozinhas quando nao ha valor.
+   encontro desaparecem sozinhas quando nao ha valor. {ponto_encontro} leva o local e a
+   hora da recolha quando a reserva a tem.
 
    Fase 1: so PT e EN. DE e NL entram quando customers.language os aceitar. */
 
@@ -16,12 +17,12 @@ const IDIOMAS = ['pt', 'en'];
 
 const POR_OMISSAO = {
   booking_confirmed: {
-    pt: 'Olá {nome_cliente}! A sua reserva de {nome_tour} em {data} às {hora} está confirmada.\n\nPonto de encontro: {ponto_encontro}\nGuia: {guia}\n\nQualquer dúvida, responda a esta mensagem. Obrigado por escolher {operador}!',
-    en: 'Hello {nome_cliente}! Your booking for {nome_tour} on {data} at {hora} is confirmed.\n\nMeeting point: {ponto_encontro}\nGuide: {guia}\n\nIf you have any questions, just reply to this message. Thank you for choosing {operador}!',
+    pt: 'Olá {nome_cliente}! A sua reserva de {nome_tour} em {data} às {hora} está confirmada.\n\nEncontro ou recolha: {ponto_encontro}\nGuia: {guia}\n\nQualquer dúvida, responda a esta mensagem. Obrigado por escolher {operador}!',
+    en: 'Hello {nome_cliente}! Your booking for {nome_tour} on {data} at {hora} is confirmed.\n\nMeeting or pick-up point: {ponto_encontro}\nGuide: {guia}\n\nIf you have any questions, just reply to this message. Thank you for choosing {operador}!',
   },
   reminder_d1: {
-    pt: 'Olá {nome_cliente}! Um lembrete: amanhã, {data}, tem {nome_tour} às {hora}.\n\nPonto de encontro: {ponto_encontro}\nGuia: {guia}\n\nSe precisar de alterar alguma coisa, responda a esta mensagem. Até amanhã!',
-    en: 'Hello {nome_cliente}! A reminder: tomorrow, {data}, you have {nome_tour} at {hora}.\n\nMeeting point: {ponto_encontro}\nGuide: {guia}\n\nIf you need to change anything, just reply to this message. See you tomorrow!',
+    pt: 'Olá {nome_cliente}! Um lembrete: amanhã, {data}, tem {nome_tour} às {hora}.\n\nEncontro ou recolha: {ponto_encontro}\nGuia: {guia}\n\nSe precisar de alterar alguma coisa, responda a esta mensagem. Até amanhã!',
+    en: 'Hello {nome_cliente}! A reminder: tomorrow, {data}, you have {nome_tour} at {hora}.\n\nMeeting or pick-up point: {ponto_encontro}\nGuide: {guia}\n\nIf you need to change anything, just reply to this message. See you tomorrow!',
   },
   review_request: {
     pt: 'Olá {nome_cliente}! Esperamos que tenha gostado de {nome_tour}. A sua opinião ajuda-nos muito, pode deixá-la aqui:\n{link_avaliacao}\n\nObrigado, {operador}',

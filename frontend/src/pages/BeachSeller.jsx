@@ -8,9 +8,9 @@ import {
 } from 'lucide-react';
 import { listReservations } from '../services/reservationsService';
 import {
-  listSellerCommissions, getSellerCommissionPct,
+  listSellerCommissions,
 } from '../services/sellerService';
-import { comissaoConta, somaComissoes } from '../utils/comissoes';
+import { comissaoConta, comissaoDe, somaComissoes } from '../utils/comissoes';
 import { getMyProfile } from '../services/staffService';
 import useAuthStore from '../store/authStore';
 import Logo from '../components/shared/Logo';
@@ -94,12 +94,9 @@ export default function BeachSeller() {
   const sellerName = user?.user_metadata?.name || user?.email?.split('@')[0] || t('beachSeller.fallbackName');
 
   const [profile, setProfile] = useState(null);
-  /* commission_pct real vem do proprio perfil (GET /staff/me) -- o
-     mecanismo antigo (getSellerCommissionPct/localStorage) nunca era
-     preenchido em lado nenhum do codigo, por isso mostrava sempre o
-     valor por omissao (10%) em vez da percentagem real configurada
-     pelo operador. Fica so como ultimo recurso se o perfil falhar. */
-  const commPct = profile?.commission_pct ?? getSellerCommissionPct(sellerId, 10);
+  /* Percentagem do proprio perfil (GET /staff/me). Sem percentagem o servidor nao cria comissao; enquanto
+     o perfil nao chega, ou se falhar, nao se sabe: nos dois casos nao se mostra comissao nenhuma. */
+  const commPct = Number(profile?.commission_pct) || 0;
 
   useEffect(() => {
     getMyProfile().then(setProfile).catch(() => {});
@@ -424,7 +421,6 @@ export default function BeachSeller() {
                 const estado = Object.prototype.hasOwnProperty.call(STATUS_CFG, r.status) ? r.status : 'pending';
                 const sc  = STATUS_CFG[estado];
                 const val = Number(r.total_price || 0);
-                const com = val * (commPct / 100);
                 const iconBg = TOUR_ICON_BG[i % TOUR_ICON_BG.length];
                 return (
                   <div key={r.id} className="bg-white rounded-3xl border border-n-200 shadow-sm px-4 py-4 space-y-3">
@@ -465,7 +461,7 @@ export default function BeachSeller() {
                       </div>
                       <div className="text-right">
                         <p className="font-display font-bold text-lg text-ocean-700">{fmtMoney(val)}</p>
-                        {estado !== 'cancelled' && <p className="text-xs font-body text-turquoise-700">{t('beachSeller.list.commission', { amount: fmtMoney(com) })}</p>}
+                        {commPct > 0 && estado !== 'cancelled' && <p className="text-xs font-body text-turquoise-700">{t('beachSeller.list.commission', { amount: fmtMoney(comissaoDe(val, commPct)) })}</p>}
                       </div>
                     </div>
                   </div>

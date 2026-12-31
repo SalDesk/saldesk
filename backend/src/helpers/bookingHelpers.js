@@ -23,8 +23,7 @@ function aplicarExclusao(query, excluirReservaId) {
 // Normaliza para "dia seguinte" so para efeitos de comparacao (o que fica
 // gravado na BD continua check_in === check_out, sem alteracao).
 // comHolds: conta tambem os lugares retidos pela GetYourGuide (ota_reservation_holds 'held', por
-// expirar). Pedido pela reserva publica e pelo painel; a propria GYG (reserve) nao o pede, porque o
-// seu retido pode ser o que esta a ser convertido.
+// expirar). Pedido pela reserva publica e pelo painel.
 async function verificarDisponibilidade(supabase, unitId, checkIn, checkOut, excluirReservaId = null, { comHolds = false } = {}) {
   const effectiveCheckOut = checkOut > checkIn ? checkOut : addDays(checkIn, 1);
 
@@ -148,6 +147,13 @@ function calcularPrecoPrivado(unitMeta, numPessoas) {
 
 function temPrecoPrivadoConfigurado(unitMeta) {
   return !!unitMeta.price_private || (Array.isArray(unitMeta.price_tiers) && unitMeta.price_tiers.length > 0);
+}
+
+/* Modo de preco quando quem reserva nao diz qual: privado se for o unico preco da actividade (sem opcoes,
+   sem preco por pessoa e com preco privado), a mesma regra da pagina publica. */
+function modoPorDefeito(unit, unitMeta) {
+  const soPrivado = !opcoesDaActividade(unitMeta).length && !(Number(unit?.base_price) > 0) && temPrecoPrivadoConfigurado(unitMeta);
+  return soPrivado ? 'private' : 'per_person';
 }
 
 /* Preco de actividade -- fonte unica do valor mostrado e do valor cobrado.
@@ -388,7 +394,7 @@ function slotJaComecou(date, time, agora = new Date()) {
 // Math.max(0, capacidade - Infinity) da sempre 0, por isso o resto do
 // codigo (listarSlotsComDisponibilidade, etc.) nao precisa de tratamento
 // especial para este caso.
-async function ocupacaoDoSlot(supabase, unitId, date, time, excluirReservaId = null) {
+async function ocupacaoDoSlot(supabase, unitId, date, time, excluirReservaId = null, retido = null) {
   let query = supabase
     .from('reservations')
     .select('id, start_time, guests, is_group_booking')
@@ -397,7 +403,8 @@ async function ocupacaoDoSlot(supabase, unitId, date, time, excluirReservaId = n
     .in('status', ['pending', 'confirmed', 'checked_in']);
   query = aplicarExclusao(query, excluirReservaId);
 
-  const [{ data }, retidos] = await Promise.all([query, retidosGygDoDia(supabase, unitId, date)]);
+  const [{ data, error }, retidos] = await Promise.all([query, retidosGygDoDia(supabase, unitId, date, retido)]);
+  if (error) throw error; // um erro nunca pode ser lido como "vazio"
   const hora = normalizarHora(time);
   const doSlot = (data || []).filter((r) => normalizarHora(r.start_time) === hora);
   const retidosDoSlot = retidos.filter((h) => normalizarHora(h.start_time) === hora);
@@ -406,18 +413,28 @@ async function ocupacaoDoSlot(supabase, unitId, date, time, excluirReservaId = n
     + retidosDoSlot.reduce((soma, h) => soma + (h.participants || 0), 0);
 }
 
+// Recontagem de um retido da GYG acabado de gravar: dos outros retidos so contam os gravados antes
+// dele (created_at, depois id), para dois pedidos simultaneos nao se recusarem um ao outro.
+// Sem `retido` contam todos.
+function retidosAntesDe(retidos, retido) {
+  if (!retido) return retidos;
+  const chave = (h) => String(h.created_at || '');
+  return retidos.filter((h) => (chave(h) === chave(retido) ? h.id < retido.id : chave(h) < chave(retido)));
+}
+
 // Lugares retidos pela GetYourGuide num dia (reserve() feito, book() ainda nao): ocupam vagas ate
 // expirarem, como em ocupacaoSlotsEmLote. So os que tem hora (horarios de actividades).
-async function retidosGygDoDia(supabase, unitId, date) {
-  const { data } = await supabase
+async function retidosGygDoDia(supabase, unitId, date, retido = null) {
+  const { data, error } = await supabase
     .from('ota_reservation_holds')
-    .select('start_time, participants, is_group_booking')
+    .select('id, created_at, start_time, participants, is_group_booking')
     .eq('unit_id', unitId)
     .eq('check_in', date)
     .eq('status', 'held')
     .gt('expires_at', new Date().toISOString())
     .not('start_time', 'is', null);
-  return data || [];
+  if (error) throw error;
+  return retidosAntesDe(data || [], retido);
 }
 
 // Um dia bloqueado pelo operador (ferias, manutencao, etc. -- blocked_dates)
@@ -425,25 +442,138 @@ async function retidosGygDoDia(supabase, unitId, date) {
 // existem -- ao contrario da ocupacao por reserva, isto e um UNICO dia, nao
 // um intervalo, por isso uma consulta pequena e directa.
 async function diaBloqueado(supabase, unitId, date) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('blocked_dates')
     .select('id')
     .eq('unit_id', unitId)
     .eq('date', date)
     .limit(1);
+  if (error) throw error; // um erro nunca pode ser lido como "dia livre"
   return (data?.length || 0) > 0;
+}
+
+/* Saidas (helpers/saidas.js) de uma unidade num intervalo, so quando a actividade as usa: uma
+   actividade que desligou uses_departures volta a regra dos horarios, mesmo com saidas na BD.
+   saidas.js importa normalizarHora deste ficheiro; o require fica dentro da funcao para nao
+   criar um ciclo no arranque. Sem saidas no intervalo nao le a unidade. */
+async function saidasActivas(supabase, unitOuId, dataInicio, dataFimExclusiva) {
+  const { saidasEmLote } = require('./saidas');
+  const unit = unitOuId && typeof unitOuId === 'object' ? unitOuId : { id: unitOuId };
+  if (unit.uses_departures === false) return {};
+  const mapa = await saidasEmLote(supabase, unit.id, dataInicio, dataFimExclusiva);
+  if (unit.uses_departures || !Object.keys(mapa).length) return mapa;
+  return await usaSaidas(supabase, unit.id) ? mapa : {};
+}
+
+async function usaSaidas(supabase, unitId) {
+  const { data, error } = await supabase.from('units').select('uses_departures').eq('id', unitId).maybeSingle();
+  if (error) throw error;
+  return !!(data && data.uses_departures);
+}
+
+// Fim efectivo (exclusivo) de um intervalo de reserva ou retido: actividades gravam
+// check_out = check_in (um so dia), retidos antigos da GYG gravam check_in + 1.
+function fimEfectivo(r) {
+  return r.check_out > r.check_in ? r.check_out : addDays(r.check_in, 1);
+}
+
+// Retidos da GYG validos (held, por expirar) que cobrem algum dia de [dataInicio, dataFimExclusiva),
+// com ou sem hora.
+async function retidosGygQueCobrem(supabase, unitId, dataInicio, dataFimExclusiva, retido = null) {
+  const { data, error } = await supabase
+    .from('ota_reservation_holds')
+    .select('id, created_at, check_in, check_out, participants, is_group_booking')
+    .eq('unit_id', unitId)
+    .eq('status', 'held')
+    .gt('expires_at', new Date().toISOString())
+    .lt('check_in', dataFimExclusiva);
+  if (error) throw error;
+  return retidosAntesDe(data || [], retido).filter((h) => fimEfectivo(h) > dataInicio);
+}
+
+/* Ocupacao por dia de uma actividade SEM horarios: soma dos guests das reservas activas com
+   check_in no dia mais os retidos validos da GYG que cobrem o dia. Uma reserva ou retido privado
+   (is_group_booking) conta Infinity. Devolve { 'YYYY-MM-DD': number | Infinity } so com os dias
+   ocupados. */
+async function ocupacaoDias(supabase, unitId, dataInicio, dataFimExclusiva, excluirReservaId = null, retido = null) {
+  let query = supabase
+    .from('reservations')
+    .select('id, check_in, guests, is_group_booking')
+    .eq('unit_id', unitId)
+    .in('status', ['pending', 'confirmed', 'checked_in'])
+    .gte('check_in', dataInicio)
+    .lt('check_in', dataFimExclusiva);
+  query = aplicarExclusao(query, excluirReservaId);
+  const [{ data: reservas, error }, retidos] = await Promise.all([
+    query, retidosGygQueCobrem(supabase, unitId, dataInicio, dataFimExclusiva, retido),
+  ]);
+  if (error) throw error;
+
+  const mapa = {};
+  const soma = (dia, pessoas, privado) => {
+    if (dia < dataInicio || dia >= dataFimExclusiva || mapa[dia] === Infinity) return;
+    mapa[dia] = privado ? Infinity : (mapa[dia] || 0) + (Number(pessoas) || 0);
+  };
+  (reservas || []).forEach((r) => soma(r.check_in, r.guests, r.is_group_booking));
+  retidos.forEach((h) => {
+    const fim = fimEfectivo(h);
+    for (let d = h.check_in < dataInicio ? dataInicio : h.check_in; d < fim && d < dataFimExclusiva; d = addDays(d, 1)) {
+      soma(d, h.participants, h.is_group_booking);
+    }
+  });
+  return mapa;
+}
+
+async function ocupacaoDiasEmLote(supabase, unitId, dataInicio, dataFimExclusiva) {
+  return ocupacaoDias(supabase, unitId, dataInicio, dataFimExclusiva);
+}
+
+// Lotacao de uma actividade sem horarios: units.capacity, 1 quando vazia.
+function capacidadeDoDia(unit) {
+  return Number(unit && unit.capacity) || 1;
+}
+
+// Regra de lugar de uma actividade sem horarios: privada so com 0 ocupados, em grupo cabe se
+// ocupados + pessoas <= capacidade.
+function cabeNoDia(ocupados, pessoas, privado, capacidade) {
+  if (privado) return ocupados === 0;
+  return ocupados + (Number(pessoas) || 0) <= capacidade;
+}
+
+/* Passeio privado sem horarios: uma reserva, por pessoa ou por grupo e de quantas pessoas for, ocupa o
+   dia inteiro. Os lugares so se partilham nos passeios de grupo. */
+function ocupaDiaInteiro(meta) {
+  return meta?.tour_type === 'privado' && !(Array.isArray(meta.time_slots) && meta.time_slots.length);
+}
+
+/* Lugar numa actividade SEM horarios (erro 1: antes uma so reserva ocupava o dia inteiro).
+   Dias bloqueados nunca tem lugar. excluirReservaId: id ou lista (edicao de uma reserva).
+   retido: recontagem de um retido da GYG ja gravado (ver retidosAntesDe). */
+async function verificarLugarDia(supabase, unit, date, pessoas, privado, excluirReservaId = null, retido = null) {
+  if (await diaBloqueado(supabase, unit.id, date)) return false;
+  const mapa = await ocupacaoDias(supabase, unit.id, date, addDays(date, 1), excluirReservaId, retido);
+  return cabeNoDia(mapa[date] || 0, pessoas, privado || ocupaDiaInteiro(parseUnitMeta(unit)), capacidadeDoDia(unit));
 }
 
 // Confirma se `partySize` pessoas ainda cabem num slot (hora) de uma
 // actividade nesse dia, dada a capacidade configurada desse slot.
 // isGroupBooking=true ignora partySize/capacidade -- uma reserva de grupo
 // (preco fixo, tour privado) so cabe se o slot estiver COMPLETAMENTE livre
-// (0 ocupados), independentemente do numero de pessoas do grupo.
-async function verificarDisponibilidadeSlot(supabase, unitId, date, time, partySize, capacidade, excluirReservaId = null, isGroupBooking = false) {
+// (0 ocupados), independentemente do numero de pessoas do grupo. Excepcao: com
+// uses_departures o grupo tem de caber na capacidade, porque o gatilho da saida (085) recusa mais.
+// Com uma saida (helpers/saidas.js) nesse dia e hora, vale a capacidade e o estado da saida: uma
+// saida fechada nunca tem lugar.
+// retido: recontagem de um retido da GYG ja gravado (ver retidosAntesDe).
+async function verificarDisponibilidadeSlot(supabase, unitId, date, time, partySize, capacidade, excluirReservaId = null, isGroupBooking = false, retido = null) {
   if (await diaBloqueado(supabase, unitId, date)) return false;
-  const ocupados = await ocupacaoDoSlot(supabase, unitId, date, time, excluirReservaId);
-  if (isGroupBooking) return ocupados === 0;
-  return ocupados + partySize <= capacidade;
+  const { capacidadeEfectiva } = require('./saidas');
+  const saidas = await saidasActivas(supabase, unitId, date, addDays(date, 1));
+  const efectiva = capacidadeEfectiva({ capacity: capacidade }, (saidas[date] || {})[normalizarHora(time)]);
+  if (efectiva.closed) return false;
+  const ocupados = await ocupacaoDoSlot(supabase, unitId, date, time, excluirReservaId, retido);
+  const lotacao = Number(efectiva.capacity) || 0;
+  if (isGroupBooking) return ocupados === 0 && (partySize <= lotacao || !(await usaSaidas(supabase, unitId)));
+  return ocupados + partySize <= lotacao;
 }
 
 // Lugares restantes em cada slot configurado de uma unidade, para um dia --
@@ -451,11 +581,14 @@ async function verificarDisponibilidadeSlot(supabase, unitId, date, time, partyS
 // booking publico para desactivar slots ja esgotados sem inventar/assumir
 // disponibilidade. `privateAvailable` indica se o slot esta completamente
 // livre (necessario para oferecer a opcao de reserva privada/grupo).
+// Com saidas: a capacidade vem da saida desse horario, e uma saida fechada (closed: true) da
+// remaining 0 e privateAvailable false. Um dia bloqueado fecha todos os horarios.
 async function listarSlotsComDisponibilidade(supabase, unitId, date, slots) {
   if (await diaBloqueado(supabase, unitId, date)) {
-    return (slots || []).map((s) => ({ time: s.time, capacity: Number(s.capacity) || 0, remaining: 0, privateAvailable: false }));
+    return (slots || []).map((s) => ({ time: s.time, capacity: Number(s.capacity) || 0, remaining: 0, privateAvailable: false, closed: true }));
   }
 
+  const { capacidadeEfectiva } = require('./saidas');
   let query = supabase
     .from('reservations')
     .select('start_time, guests, is_group_booking')
@@ -463,7 +596,11 @@ async function listarSlotsComDisponibilidade(supabase, unitId, date, slots) {
     .eq('check_in', date)
     .in('status', ['pending', 'confirmed', 'checked_in']);
 
-  const [{ data }, retidos] = await Promise.all([query, retidosGygDoDia(supabase, unitId, date)]);
+  const [{ data, error }, retidos, saidas] = await Promise.all([
+    query, retidosGygDoDia(supabase, unitId, date), saidasActivas(supabase, unitId, date, addDays(date, 1)),
+  ]);
+  if (error) throw error;
+  const saidasDoDia = saidas[date] || {};
   const ocupadosPorHora = {};
   const acumula = (r, pessoas) => {
     const h = normalizarHora(r.start_time);
@@ -475,12 +612,15 @@ async function listarSlotsComDisponibilidade(supabase, unitId, date, slots) {
   retidos.forEach((h) => acumula(h, h.participants));
 
   return (slots || []).map((s) => {
-    const capacidade = Number(s.capacity) || 0;
-    const ocupados = ocupadosPorHora[normalizarHora(s.time)] || 0;
+    const hora = normalizarHora(s.time);
+    const efectiva = capacidadeEfectiva({ capacity: Number(s.capacity) || 0 }, saidasDoDia[hora]);
+    const capacidade = Number(efectiva.capacity) || 0;
+    const ocupados = ocupadosPorHora[hora] || 0;
     return {
       time: s.time, capacity: capacidade,
-      remaining: Math.max(0, capacidade - ocupados),
-      privateAvailable: ocupados === 0,
+      remaining: efectiva.closed ? 0 : Math.max(0, capacidade - ocupados),
+      privateAvailable: !efectiva.closed && ocupados === 0,
+      closed: efectiva.closed,
     };
   });
 }
@@ -488,8 +628,8 @@ async function listarSlotsComDisponibilidade(supabase, unitId, date, slots) {
 // Ocupacao de cada slot de uma unidade, para um INTERVALO de dias -- uma so
 // consulta a BD para o intervalo inteiro (nao uma por dia), reduzida em JS.
 // Usado pela GetYourGuide (queryAvailability), que pede disponibilidade de
-// varios dias de uma vez -- mesmo principio de diasIndisponiveisEmLote
-// (gygIntegratorController.js), so que por slot em vez de por dia inteiro.
+// varios dias de uma vez -- mesmo principio de ocupacaoDiasEmLote, so que
+// por slot em vez de por dia inteiro.
 // Devolve { "YYYY-MM-DD": { "HH:MM": ocupados, ... }, ... }.
 async function ocupacaoSlotsEmLote(supabase, unitId, dataInicio, dataFimExclusiva) {
   /* Inclui tambem HOLDS activos (ota_reservation_holds, status='held', ainda
@@ -498,8 +638,7 @@ async function ocupacaoSlotsEmLote(supabase, unitId, dataInicio, dataFimExclusiv
      virou reservation, so acontece em book()), mostrando um slot como livre
      quando ja tinha um hold pendente a ocupa-lo. Bug real encontrado a
      testar reserve() seguido de get-availabilities directamente (2026-08-25).
-     Mesmo principio ja usado em ocupacaoSlotComHolds (gygIntegratorController.js),
-     agora tambem na versao em lote/intervalo. */
+     Mesmo principio de ocupacaoDoSlot, na versao em lote/intervalo. */
   const agora = new Date().toISOString();
   const [resReservas, resHolds] = await Promise.all([
     supabase.from('reservations').select('check_in, start_time, guests, is_group_booking')
@@ -511,6 +650,8 @@ async function ocupacaoSlotsEmLote(supabase, unitId, dataInicio, dataFimExclusiv
       .gte('check_in', dataInicio).lt('check_in', dataFimExclusiva)
       .not('start_time', 'is', null),
   ]);
+  const erroLeitura = resReservas.error || resHolds.error;
+  if (erroLeitura) throw erroLeitura;
 
   const mapa = {};
   const acumula = (r, guests) => {
@@ -533,12 +674,13 @@ async function ocupacaoSlotsEmLote(supabase, unitId, dataInicio, dataFimExclusiv
 // para zerar TODOS os slots de um dia bloqueado, mesmo intervalo que
 // ocupacaoSlotsEmLote ja cobre para reservas.
 async function diasBloqueadosEmLote(supabase, unitId, dataInicio, dataFimExclusiva) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('blocked_dates')
     .select('date')
     .eq('unit_id', unitId)
     .gte('date', dataInicio)
     .lt('date', dataFimExclusiva);
+  if (error) throw error;
   return new Set((data || []).map((b) => b.date));
 }
 
@@ -546,8 +688,9 @@ async function diasBloqueadosEmLote(supabase, unitId, dataInicio, dataFimExclusi
 // inteiro (ocupacaoSlotsEmLote + diasBloqueadosEmLote), nunca uma por dia.
 // Com time_slots: o dia esta livre se algum slot ainda nao comecou e tem
 // lugar (per_person: capacidade - ocupados >= pax; private: 0 ocupados, e
-// Infinity -- reserva privada -- conta como ocupado). Sem time_slots:
-// regra de uma reserva por dia (pending/confirmed/checked_in no check_in).
+// Infinity -- reserva privada -- conta como ocupado); com saidas, vale a
+// capacidade e o estado da saida, e o grupo privado tambem tem de caber nela. Sem time_slots: a regra de cabeNoDia
+// (soma de pessoas do dia contra units.capacity; num passeio privado, so o dia vazio).
 // Dias passados e bloqueados nunca estao livres. Devolve { month, days }
 // com so os dias livres presentes ({ 'YYYY-MM-DD': true }).
 async function diasLivresDoMes(supabase, unit, meta, { month, pax = 1, mode = 'per_person', agora = new Date() } = {}) {
@@ -558,34 +701,35 @@ async function diasLivresDoMes(supabase, unit, meta, { month, pax = 1, mode = 'p
   const dataFimExclusiva = `${proximo.getUTCFullYear()}-${String(proximo.getUTCMonth() + 1).padStart(2, '0')}-01`;
   const slots = Array.isArray(meta && meta.time_slots) ? meta.time_slots : [];
   const { hoje } = hojeEHoraCaboVerde(agora);
+  const exclusivo = mode === 'private' || ocupaDiaInteiro(meta);
 
-  let ocupacao = {};
-  let reservadosPorDia = new Set();
-  const bloqueadosPromise = diasBloqueadosEmLote(supabase, unit.id, dataInicio, dataFimExclusiva);
-  if (slots.length) {
-    ocupacao = await ocupacaoSlotsEmLote(supabase, unit.id, dataInicio, dataFimExclusiva);
-  } else {
-    const { data } = await supabase.from('reservations').select('check_in')
-      .eq('unit_id', unit.id).in('status', ['pending', 'confirmed', 'checked_in'])
-      .gte('check_in', dataInicio).lt('check_in', dataFimExclusiva);
-    reservadosPorDia = new Set((data || []).map((r) => r.check_in));
-  }
-  const bloqueados = await bloqueadosPromise;
+  const { capacidadeEfectiva } = require('./saidas');
+  const [bloqueados, ocupacao, saidas] = await Promise.all([
+    diasBloqueadosEmLote(supabase, unit.id, dataInicio, dataFimExclusiva),
+    slots.length
+      ? ocupacaoSlotsEmLote(supabase, unit.id, dataInicio, dataFimExclusiva)
+      : ocupacaoDiasEmLote(supabase, unit.id, dataInicio, dataFimExclusiva),
+    slots.length ? saidasActivas(supabase, unit, dataInicio, dataFimExclusiva) : {},
+  ]);
 
   const days = {};
   for (let d = 1; d <= nDias; d++) {
     const dia = `${month}-${String(d).padStart(2, '0')}`;
     if (dia < hoje || bloqueados.has(dia)) continue;
     if (!slots.length) {
-      if (!reservadosPorDia.has(dia)) days[dia] = true;
+      if (cabeNoDia(ocupacao[dia] || 0, pax, exclusivo, capacidadeDoDia(unit))) days[dia] = true;
       continue;
     }
     const doDia = ocupacao[dia] || {};
     const livre = slots.some((s) => {
       if (slotJaComecou(dia, s.time, agora)) return false;
-      const ocupados = doDia[normalizarHora(s.time)] || 0;
-      if (mode === 'private') return ocupados === 0;
-      return (Number(s.capacity) || 0) - ocupados >= pax;
+      const hora = normalizarHora(s.time);
+      const efectiva = capacidadeEfectiva(s, (saidas[dia] || {})[hora]);
+      if (efectiva.closed) return false;
+      const ocupados = doDia[hora] || 0;
+      const lotacao = Number(efectiva.capacity) || 0;
+      if (mode === 'private') return ocupados === 0 && (!unit.uses_departures || pax <= lotacao);
+      return lotacao - ocupados >= pax;
     });
     if (livre) days[dia] = true;
   }
@@ -596,14 +740,17 @@ async function diasLivresDoMes(supabase, unit, meta, { month, pax = 1, mode = 'p
 // mesmo tempo (nao ha restricao na BD para lugares partilhados). Depois de gravada, a reserva volta a
 // contar: as reservas activas do mesmo horario (ou do dia, sem horarios) por ordem de gravacao
 // (created_at, depois id -- a mesma ordem para as duas) e os retidos da GYG, que contam antes.
+// Sem horarios: com capacidade > 0 vale a soma de pessoas (cabeNoDia); sem capacidade, qualquer
+// reserva anterior ou retido no dia faz perder o lugar (e assim num passeio privado, ocupaDiaInteiro).
 // Devolve true se esta reserva ja nao cabe e tem de ser desfeita.
 async function perdeuOLugar(supabase, reserva, { slotTime = null, capacidade = 0 } = {}) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('reservations')
     .select('id, start_time, guests, is_group_booking, created_at')
     .eq('unit_id', reserva.unit_id)
     .eq('check_in', reserva.check_in)
     .in('status', ['pending', 'confirmed', 'checked_in']);
+  if (error) throw error;
   const chave = (r) => String(r.created_at || '');
   const ordem = (data || []).slice().sort((x, y) => (
     chave(x) < chave(y) ? -1 : chave(x) > chave(y) ? 1 : (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)));
@@ -614,18 +761,15 @@ async function perdeuOLugar(supabase, reserva, { slotTime = null, capacidade = 0
   }
 
   if (!slotTime) {
-    if (antes.length) return true;
-    const { data: retidos } = await supabase
-      .from('ota_reservation_holds')
-      .select('check_in, check_out')
-      .eq('unit_id', reserva.unit_id)
-      .eq('status', 'held')
-      .gt('expires_at', new Date().toISOString())
-      .lte('check_in', reserva.check_in);
-    return (retidos || []).some((h) => {
-      const fim = h.check_out > h.check_in ? h.check_out : addDays(h.check_in, 1);
-      return fim > reserva.check_in;
-    });
+    const lotacao = Number(capacidade) || 0;
+    const porSoma = lotacao > 0 && !reserva.is_group_booking;
+    if (antes.length && !porSoma) return true;
+    const retidosDoDia = await retidosGygQueCobrem(supabase, reserva.unit_id, reserva.check_in, addDays(reserva.check_in, 1));
+    if (!porSoma) return retidosDoDia.length > 0;
+    if (antes.some((r) => r.is_group_booking) || retidosDoDia.some((h) => h.is_group_booking)) return true;
+    const ocupadosNoDia = antes.reduce((s, r) => s + (r.guests || 0), 0)
+      + retidosDoDia.reduce((s, h) => s + (h.participants || 0), 0);
+    return !cabeNoDia(ocupadosNoDia, reserva.guests, false, lotacao);
   }
 
   const hora = normalizarHora(slotTime);
@@ -640,10 +784,10 @@ async function perdeuOLugar(supabase, reserva, { slotTime = null, capacidade = 0
 }
 
 module.exports = {
-  perdeuOLugar,
+  addDays, perdeuOLugar, verificarLugarDia, ocupacaoDiasEmLote, capacidadeDoDia, ocupaDiaInteiro,
   verificarDisponibilidade, calcularPreco,
   verificarDisponibilidadeMesa, listarMesasDisponiveis, DEFAULT_SEATING_MINUTES, parseUnitMeta,
   verificarDisponibilidadeSlot, listarSlotsComDisponibilidade,
   normalizarHora, hojeEHoraCaboVerde, slotJaComecou, ocupacaoSlotsEmLote, diasBloqueadosEmLote, diasLivresDoMes,
-  calcularPrecoPrivado, temPrecoPrivadoConfigurado, precoActividade, diaBloqueado,
+  calcularPrecoPrivado, temPrecoPrivadoConfigurado, modoPorDefeito, precoActividade, diaBloqueado,
 };

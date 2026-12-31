@@ -1,8 +1,11 @@
 /* Definicoes, bloco 1 (verificacao de 2026-12-09): a reserva publica recusa PayPal ou Vinti4 quando o
    operador nao os configurou, antes de criar a reserva e de prender o lugar. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   perdeuOLugar: jest.fn(() => Promise.resolve(false)),
+  ocupaDiaInteiro: jest.requireActual('../helpers/bookingHelpers').ocupaDiaInteiro,
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),
+  verificarLugarDia: jest.fn(() => Promise.resolve(true)),
   parseUnitMeta: jest.fn(() => ({})),
   calcularPreco: jest.fn(),
   DEFAULT_SEATING_MINUTES: 90,

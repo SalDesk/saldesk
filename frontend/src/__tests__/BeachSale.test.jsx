@@ -4,17 +4,17 @@ import { MemoryRouter } from 'react-router-dom';
 import BeachSale from '../pages/BeachSale';
 import { listUnits } from '../services/unitsService';
 import { createReservation } from '../services/reservationsService';
+import { getPickupsAvailability } from '../services/pickupsService';
+import { getMyProfile } from '../services/staffService';
+import { comissaoDe } from '../utils/comissoes';
 import useUiStore from '../store/uiStore';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
 
 /* Sem rede: servicos simulados. O seletor de buggys e testado a parte. */
 vi.mock('../services/unitsService', () => ({ listUnits: vi.fn() }));
 vi.mock('../services/reservationsService', () => ({ createReservation: vi.fn() }));
+vi.mock('../services/pickupsService', () => ({ getPickupsAvailability: vi.fn(() => new Promise(() => {})) }));
 vi.mock('../services/staffService', () => ({ getMyProfile: vi.fn().mockResolvedValue({ commission_pct: 12 }) }));
-vi.mock('../services/sellerService', () => ({
-  getSellerCommissionPct: vi.fn().mockReturnValue(10),
-  getSellerMeta: vi.fn().mockReturnValue({}),
-}));
 vi.mock('../components/fleet/FleetSelector', () => ({ default: () => null }));
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
@@ -154,6 +154,7 @@ describe('BeachSale: opções da actividade', () => {
   beforeEach(() => {
     useUiStore.setState({ lang: 'pt' });
     createReservation.mockReset().mockResolvedValue({ id: 'r1' });
+    getPickupsAvailability.mockReset().mockResolvedValue([]);
     errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -216,7 +217,8 @@ describe('BeachSale: opções da actividade', () => {
     fireEvent.click(contador('Adultos').mais);
     expect(screen.getAllByText('€100').length).toBeGreaterThan(0);
     const corpo = await confirmar();
-    expect(corpo).toMatchObject({ unit_id: 't1', guests: 2, option_id: 'o1', total_amount: 100 });
+    expect(corpo).toMatchObject({ unit_id: 't1', guests: 2, option_id: 'o1' });
+    expect(corpo).not.toHaveProperty('total_amount');
     expect(corpo).not.toHaveProperty('vehicles');
   });
 
@@ -231,7 +233,8 @@ describe('BeachSale: opções da actividade', () => {
     expect(contador('Veículos').valor()).toBe(4);
     expect(screen.getAllByText('€360').length).toBeGreaterThan(0);
     const corpo = await confirmar();
-    expect(corpo).toMatchObject({ unit_id: 't1', guests: 5, option_id: 'o3', vehicles: 4, total_amount: 360 });
+    expect(corpo).toMatchObject({ unit_id: 't1', guests: 5, option_id: 'o3', vehicles: 4 });
+    expect(corpo).not.toHaveProperty('total_amount');
   });
 
   it('as crianças contam como pessoas (sem preço de criança neste ecrã)', async () => {
@@ -250,7 +253,8 @@ describe('BeachSale: opções da actividade', () => {
     await screen.findByText('Horário');
     expect(screen.queryByText('Opção')).toBeNull();
     const corpo = await confirmar();
-    expect(corpo).toMatchObject({ unit_id: 't1', guests: 1, total_amount: 40 });
+    expect(corpo).toMatchObject({ unit_id: 't1', guests: 1 });
+    expect(corpo).not.toHaveProperty('total_amount');
     expect(corpo).not.toHaveProperty('option_id');
     expect(corpo).not.toHaveProperty('vehicles');
   });
@@ -277,6 +281,7 @@ describe('BeachSale: lingua do painel', () => {
   beforeEach(() => {
     useUiStore.setState({ lang: 'pt' });
     createReservation.mockReset().mockResolvedValue({ id: 'r1' });
+    getPickupsAvailability.mockReset().mockResolvedValue([]);
     errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -367,6 +372,366 @@ describe('BeachSale: lingua do painel', () => {
     useUiStore.setState({ lang: 'en' });
     const en = await venderAteAoFim({ continuar: /Continue/, nome: 'Ana Lima', placeholder: 'Customer first and last name', confirmar: /Confirm booking/ });
     expect(en).toEqual(pt);
-    expect(en).toMatchObject({ unit_id: 't1', total_amount: 1234, payment_method: 'cash' });
+    expect(en).toMatchObject({ unit_id: 't1', payment_method: 'cash' });
+    expect(en).not.toHaveProperty('total_amount');
+  });
+});
+
+describe('BeachSale: local de recolha e total do servidor', () => {
+  const HORARIOS = { time_slots: [{ time: '09:00', capacity: 8 }, { time: '14:00', capacity: 8 }] };
+  const local = (over) => ({
+    pickup_point_id: 'p1', name: 'Hotel Morabeza', address: null, minutes_before: 30, pickup_time: '08:30',
+    price: 5, quota: null, remaining: null, price_basis: 'person', ...over,
+  });
+  const GRAVADA = { id: 'r1', total_price: 51.5, pickup_name: 'Hotel Morabeza', pickup_time: '08:30:00' };
+  const AVISO = 'O local escolhido já não está disponível para esta reserva. Escolha outro local ou «Sem recolha».';
+
+  beforeEach(() => {
+    useUiStore.setState({ lang: 'pt' });
+    createReservation.mockReset().mockResolvedValue(GRAVADA);
+    getPickupsAvailability.mockReset().mockResolvedValue([local()]);
+  });
+  afterEach(() => {
+    cleanup();
+    getPickupsAvailability.mockReset().mockImplementation(() => new Promise(() => {}));
+  });
+
+  const hora = (h) => fireEvent.click(screen.getByRole('button', { name: h }));
+  const maisAdultos = () => fireEvent.click(within(screen.getByText('Adultos').parentElement).getAllByRole('button')[1]);
+  const escolher = (id) => fireEvent.change(screen.getByLabelText('Local de recolha'), { target: { value: id } });
+  const continuar = () => fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
+  const confirmar = () => fireEvent.click(screen.getByRole('button', { name: /Confirmar reserva/ }));
+  async function preencherCliente() {
+    fireEvent.change(await screen.findByPlaceholderText('Nome e apelido do cliente'), { target: { value: 'Ana Lima' } });
+    escreverEmail();
+    fireEvent.change(screen.getByPlaceholderText('+238 900 0000'), { target: { value: '+238 911 1111' } });
+  }
+  async function ateAoCliente() {
+    await abrirPassoDois(tour(HORARIOS));
+    hora('09:00');
+    await screen.findByLabelText('Local de recolha');
+    escolher('p1');
+    continuar();
+    await preencherCliente();
+  }
+
+  it('a lista aparece depois da hora e o total estimado inclui a recolha, numa linha propria', async () => {
+    await abrirPassoDois(tour(HORARIOS));
+    expect(getPickupsAvailability).not.toHaveBeenCalled();
+    hora('09:00');
+    expect(await screen.findByLabelText('Local de recolha')).toHaveValue('');
+    expect(getPickupsAvailability).toHaveBeenCalledWith('t1', expect.objectContaining({ time: '09:00', lang: 'pt' }));
+    expect(screen.getByText('Total estimado').parentElement).toHaveTextContent('€40');
+    maisAdultos();
+    escolher('p1');
+    expect(screen.getByText('Total estimado').parentElement).toHaveTextContent('€90');
+    expect(screen.getByText('Local de recolha: €10')).toBeInTheDocument();
+    expect(screen.getByText('Comissão estimada')).toBeInTheDocument();
+  });
+
+  it('tour sem horarios pede os locais so com o dia', async () => {
+    await abrirPassoDois(tour({}));
+    await screen.findByLabelText('Local de recolha');
+    expect(getPickupsAvailability).toHaveBeenCalledTimes(1);
+    expect(getPickupsAvailability.mock.calls[0][1].time).toBeUndefined();
+  });
+
+  it('sem locais nao mostra nada e nao envia pickup_point_id', async () => {
+    getPickupsAvailability.mockResolvedValue([]);
+    await abrirPassoDois(tour(HORARIOS));
+    hora('09:00');
+    await waitFor(() => expect(getPickupsAvailability).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument());
+    continuar();
+    await preencherCliente();
+    confirmar();
+    await screen.findByText('Total cobrado');
+    expect(createReservation.mock.calls[0][0]).not.toHaveProperty('pickup_point_id');
+  });
+
+  it('envia o local sem total; o fim mostra o total, a comissao e a recolha da resposta', async () => {
+    await ateAoCliente();
+    expect(screen.getByText('Total estimado: €45')).toBeInTheDocument();
+    expect(screen.getByText('Comissão estimada nesta reserva')).toBeInTheDocument();
+    expect(screen.getByText('Hotel')).toBeInTheDocument();
+    confirmar();
+    const linha = await screen.findByText('Total cobrado');
+    const corpo = createReservation.mock.calls[0][0];
+    expect(corpo).toMatchObject({ unit_id: 't1', start_time: '09:00', pickup_point_id: 'p1' });
+    expect(corpo).not.toHaveProperty('total_amount');
+    expect(linha.parentElement).toHaveTextContent('€51.50'); // o do servidor, nao os 45 da estimativa
+    expect(screen.getByText('12% de €51.50')).toBeInTheDocument();
+    expect(screen.getByText('Ganhaste nesta reserva').parentElement).toHaveTextContent('€6.18'); // 12% de 51,50
+    expect(screen.getByText('Local de recolha').parentElement).toHaveTextContent('Hotel Morabeza · 08:30');
+    const mensagem = decodeURIComponent(screen.getByRole('link', { name: /WhatsApp/ }).getAttribute('href'));
+    expect(mensagem).toContain('está confirmada. Local de recolha: Hotel Morabeza, às 08:30. Até breve!');
+  });
+
+  it('o local deixa de chegar para o grupo: avisa e nao deixa continuar', async () => {
+    getPickupsAvailability.mockResolvedValue([local({ quota: 1, remaining: 1 })]);
+    await abrirPassoDois(tour(HORARIOS));
+    hora('09:00');
+    await screen.findByLabelText('Local de recolha');
+    escolher('p1');
+    maisAdultos();
+    expect(screen.getByRole('alert')).toHaveTextContent(AVISO);
+    continuar();
+    expect(screen.queryByPlaceholderText('Nome e apelido do cliente')).not.toBeInTheDocument();
+    escolher('');
+    continuar();
+    expect(await screen.findByPlaceholderText('Nome e apelido do cliente')).toBeInTheDocument();
+  });
+
+  it('a lista falha: diz, repete, e a venda segue sem recolha', async () => {
+    getPickupsAvailability.mockRejectedValueOnce(new Error('rede'));
+    await abrirPassoDois(tour(HORARIOS));
+    hora('09:00');
+    expect(await screen.findByText(/Não foi possível carregar os locais de recolha/)).toBeInTheDocument();
+    continuar();
+    await preencherCliente();
+    confirmar();
+    await screen.findByText('Total cobrado');
+    expect(createReservation.mock.calls[0][0]).not.toHaveProperty('pickup_point_id');
+    cleanup();
+    getPickupsAvailability.mockRejectedValueOnce(new Error('rede'));
+    await abrirPassoDois(tour(HORARIOS));
+    hora('09:00');
+    fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByLabelText('Local de recolha')).toBeInTheDocument();
+  });
+
+  it('PICKUP_FULL ao confirmar: mensagem, lista nova no proprio passo e nada do que se escreveu se perde', async () => {
+    await ateAoCliente();
+    createReservation.mockRejectedValueOnce({
+      response: { status: 409, data: { error: 'Este local de recolha já não tem lugares suficientes.', code: 'PICKUP_FULL' } },
+    });
+    getPickupsAvailability.mockResolvedValue([local({ quota: 1, remaining: 0 }), local({ pickup_point_id: 'p2', name: 'Hotel Belorizonte' })]);
+    confirmar();
+    expect(await screen.findByText('Este local de recolha já não tem lugares suficientes.')).toBeInTheDocument();
+    expect(await screen.findByText(AVISO)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Nome e apelido do cliente')).toHaveValue('Ana Lima');
+    confirmar();
+    expect(createReservation).toHaveBeenCalledTimes(1);
+    escolher('p2');
+    confirmar();
+    await screen.findByText('Total cobrado');
+    expect(createReservation.mock.calls[1][0].pickup_point_id).toBe('p2');
+  });
+
+  /* Leva a venda ao passo 3 sem esperar pela lista; devolve os pedidos, para responder a mao */
+  async function continuarAntesDaLista() {
+    const pedidos = [];
+    getPickupsAvailability.mockImplementation(() => new Promise((ok, falha) => { pedidos.push({ ok, falha }); }));
+    await abrirPassoDois(tour(HORARIOS));
+    hora('09:00');
+    expect(screen.getByRole('status')).toHaveTextContent('A carregar os locais de recolha...');
+    continuar();
+    await preencherCliente();
+    return pedidos;
+  }
+
+  it('confirmar com a lista ainda a caminho espera por ela', async () => {
+    const pedidos = await continuarAntesDaLista();
+    confirmar();
+    expect(createReservation).not.toHaveBeenCalled();
+    pedidos[0].ok([]);
+    await waitFor(() => expect(screen.queryByText(/A carregar os locais/)).not.toBeInTheDocument());
+    confirmar();
+    await screen.findByText('Total cobrado');
+  });
+
+  it('a saida fechou entretanto: diz isso e fica tudo o que se escreveu', async () => {
+    await ateAoCliente();
+    createReservation.mockRejectedValueOnce({ response: { status: 409, data: { error: 'Esta saída está fechada.', code: 'DEPARTURE_CLOSED' } } });
+    confirmar();
+    expect(await screen.findByText('Esta saída está fechada.')).toHaveAttribute('role', 'alert');
+    expect(screen.getByPlaceholderText('Nome e apelido do cliente')).toHaveValue('Ana Lima');
+    expect(screen.getByPlaceholderText('+238 900 0000')).toHaveValue('+238 911 1111');
+    fireEvent.click(screen.getAllByRole('button')[0]); // voltar ao passo 2: a hora e o local continuam escolhidos
+    expect(screen.getByRole('button', { name: '09:00' }).className).toContain('bg-turquoise-500');
+    expect(screen.getByLabelText('Local de recolha')).toHaveValue('p1');
+  });
+
+  it('recolha na vespera: a lista, o resumo, o fim e a mensagem ao cliente dizem o dia', async () => {
+    getPickupsAvailability.mockResolvedValue([local({ pickup_time: '23:00', address: 'Santa Maria' })]);
+    createReservation.mockResolvedValue({ ...GRAVADA, pickup_time: '23:00:00', start_time: '05:00:00' });
+    await abrirPassoDois(tour({ time_slots: [{ time: '05:00', capacity: 8 }] }));
+    hora('05:00');
+    const NA_VESPERA = /23:00 na véspera \(\d+ de [a-zç]+\)/;
+    expect(await screen.findByRole('option', { name: /^Hotel Morabeza · Santa Maria · 23:00 na véspera \(\d+ de [a-zç]+\) · €5\.00 por pessoa$/ })).toBeInTheDocument();
+    escolher('p1');
+    continuar();
+    await preencherCliente();
+    expect(screen.getByText(/^Local de recolha:/)).toHaveTextContent(NA_VESPERA);
+    confirmar();
+    await screen.findByText('Total cobrado');
+    expect(screen.getByText('Local de recolha').parentElement).toHaveTextContent(NA_VESPERA);
+    const mensagem = decodeURIComponent(screen.getByRole('link', { name: /WhatsApp/ }).getAttribute('href'));
+    expect(mensagem).toMatch(/Local de recolha: Hotel Morabeza, às 23:00 na véspera \(\d+ de [a-zç]+\)\. Até breve!$/);
+  });
+
+  describe('tour so com preco privado', () => {
+    const privado = (meta) => ({ ...tour({ ...HORARIOS, ...meta }), base_price: 0 });
+    const total = () => screen.getByText('Total estimado').parentElement;
+    const ESCALOES = [{ pax_min: 1, pax_max: 1, price: 120 }, { pax_min: 2, pax_max: 2, price: 200 }];
+
+    it('o cartao, o resumo e o total sao do grupo; a recolha segue a base do servidor', async () => {
+      getPickupsAvailability.mockResolvedValue([local({ price: 20, price_basis: 'vehicle' })]);
+      listUnits.mockResolvedValue([privado({ price_private: 150 })]);
+      render(<MemoryRouter future={FUTURE}><BeachSale /></MemoryRouter>);
+      const cartao = await screen.findByRole('button', { name: /Buggy Tour/ });
+      expect(cartao).toHaveTextContent(/€150por grupo$/);
+      expect(cartao).not.toHaveTextContent('€0');
+      fireEvent.click(cartao);
+      expect(await screen.findByText('€150 por grupo')).toBeInTheDocument();
+      maisAdultos();
+      expect(total()).toHaveTextContent('€1502 pax · por grupo');
+      hora('09:00');
+      await screen.findByLabelText('Local de recolha');
+      escolher('p1');
+      expect(total()).toHaveTextContent('€170');
+    });
+
+    it('com escaloes: "desde" no cartao, o preco do escalao no total, e sem preco para o grupo diz isso', async () => {
+      await abrirPassoDois(privado({ price_tiers: ESCALOES }));
+      expect(screen.getByText('desde €120 por grupo')).toBeInTheDocument();
+      expect(total()).toHaveTextContent('€120');
+      maisAdultos();
+      expect(total()).toHaveTextContent('€200');
+      maisAdultos();
+      expect(screen.getByText('Sem preço para este grupo.')).toBeInTheDocument();
+      expect(screen.queryByText(/€0/)).toBeNull();
+      hora('09:00');
+      continuar();
+      expect(screen.queryByPlaceholderText('Nome e apelido do cliente')).toBeNull();
+    });
+  });
+
+  it('a lista chega depois de sair do passo 2: o campo aparece no passo 3', async () => {
+    const pedidos = await continuarAntesDaLista();
+    pedidos[0].ok([local()]);
+    expect(await screen.findByLabelText('Local de recolha')).toHaveValue('');
+    escolher('p1');
+    confirmar();
+    await screen.findByText('Total cobrado');
+    expect(createReservation.mock.calls[0][0].pickup_point_id).toBe('p1');
+  });
+
+  it('a lista falha depois de sair do passo 2: o erro aparece no passo 3', async () => {
+    const pedidos = await continuarAntesDaLista();
+    pedidos[0].falha(new Error('rede'));
+    expect(await screen.findByText(/Não foi possível carregar os locais de recolha/)).toBeInTheDocument();
+  });
+
+  it('a lista chega vazia depois de sair do passo 2: nao fica nada no passo 3', async () => {
+    const pedidos = await continuarAntesDaLista();
+    pedidos[0].ok([]);
+    await waitFor(() => expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument());
+  });
+
+  it('uma venda nova do mesmo tour espera pela lista nova', async () => {
+    await ateAoCliente();
+    confirmar();
+    await screen.findByText('Total cobrado');
+    getPickupsAvailability.mockImplementation(() => new Promise(() => {}));
+    fireEvent.click(screen.getByRole('button', { name: 'Nova reserva' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Buggy Tour/ }));
+    hora('09:00');
+    expect(screen.queryByRole('option', { name: /Hotel Morabeza/ })).not.toBeInTheDocument();
+    expect(screen.getByText('A carregar os locais de recolha...')).toBeInTheDocument();
+  });
+
+  it('confirmar com o local recusado: o foco vai para o campo e a recusa e anunciada', async () => {
+    await ateAoCliente();
+    createReservation.mockRejectedValueOnce({ response: { status: 400, data: { error: 'Local recusado', code: 'INVALID_PICKUP' } } });
+    confirmar();
+    expect(await screen.findByText('Local recusado')).toHaveAttribute('role', 'alert');
+    expect(screen.getByLabelText('Local de recolha')).toHaveFocus();
+  });
+
+  it('primeira confirmacao bloqueada no passo 3: o campo aparece e recebe o foco', async () => {
+    await ateAoCliente();
+    getPickupsAvailability.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole('button', { name: 'en' })); // outra lingua pede a lista outra vez
+    await waitFor(() => expect(screen.queryByText(/Hotel Morabeza/)).not.toBeInTheDocument());
+    expect(screen.queryByLabelText('Pickup point')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Confirm booking/ }));
+    expect(createReservation).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Pickup point')).toHaveFocus();
+  });
+
+  it('outro tour: a hora fica se ele a tiver, senao tem de se escolher de novo', async () => {
+    const outro = { ...tour({ time_slots: [{ time: '14:00', capacity: 4 }, { time: '16:30', capacity: 4 }] }), id: 't9', name: 'Passeio de barco' };
+    listUnits.mockResolvedValue([tour(HORARIOS), outro]);
+    render(<MemoryRouter future={FUTURE}><BeachSale /></MemoryRouter>);
+    const marcada = (h) => screen.getByRole('button', { name: h }).className.includes('bg-turquoise-500');
+    fireEvent.click(await screen.findByRole('button', { name: /Buggy Tour/ }));
+    hora('14:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Mudar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Passeio de barco/ }));
+    expect(marcada('14:00')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Mudar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Buggy Tour/ }));
+    hora('09:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Mudar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Passeio de barco/ }));
+    continuar();
+    expect(screen.getByRole('alert')).toHaveTextContent('Selecciona um horário.');
+  });
+
+  describe('comissao do vendedor', () => {
+    const COMISSAO = /comissão|Ganhaste|%/i;
+    async function vender() {
+      getPickupsAvailability.mockResolvedValue([]);
+      await abrirPassoDois(tour(HORARIOS));
+      hora('09:00');
+      const vistos = [screen.queryAllByText(COMISSAO).length];
+      continuar();
+      await preencherCliente();
+      vistos.push(screen.queryAllByText(COMISSAO).length);
+      confirmar();
+      await screen.findByText('Total cobrado');
+      vistos.push(screen.queryAllByText(COMISSAO).length);
+      return vistos;
+    }
+
+    it('sem percentagem (null) ou com 0 nao mostra comissao em nenhum passo', async () => {
+      getMyProfile.mockResolvedValueOnce({ commission_pct: null });
+      expect(await vender()).toEqual([0, 0, 0]);
+      cleanup();
+      getMyProfile.mockResolvedValueOnce({ commission_pct: 0 });
+      expect(await vender()).toEqual([0, 0, 0]);
+    });
+
+    it('perfil que falha ou ainda nao chegou: nao inventa percentagem', async () => {
+      getMyProfile.mockRejectedValueOnce(new Error('rede'));
+      expect(await vender()).toEqual([0, 0, 0]);
+      cleanup();
+      getMyProfile.mockImplementationOnce(() => new Promise(() => {}));
+      expect(await vender()).toEqual([0, 0, 0]);
+    });
+
+    it('com percentagem mostra a comissao com os centimos', async () => {
+      createReservation.mockResolvedValue({ id: 'r1', total_price: 40 });
+      expect((await vender()).every((n) => n > 0)).toBe(true);
+      expect(screen.getByText('€4.80')).toBeInTheDocument();
+    });
+
+    it('arredonda como o servidor: Math.round(total * pct) / 100', () => {
+      expect(comissaoDe(51.5, 12)).toBe(6.18);
+      expect(comissaoDe(40.1, 12.5)).toBe(5.01);
+      expect(comissaoDe(33.33, 7.5)).toBe(2.5);
+    });
+  });
+
+  it('em ingles o campo da recolha nao tem portugues nem chaves cruas', async () => {
+    useUiStore.setState({ lang: 'en' });
+    listUnits.mockResolvedValue([tour(HORARIOS)]);
+    render(<MemoryRouter future={FUTURE}><BeachSale /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Buggy Tour/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '09:00' }));
+    fireEvent.change(await screen.findByLabelText('Pickup point'), { target: { value: 'p1' } });
+    expect(portuguesNoEcra(['Buggy Tour', 'Hotel Morabeza'])).toEqual([]);
+    expect(chavesCruas(['pickupPlace', 'beachSeller'])).toEqual([]);
   });
 });

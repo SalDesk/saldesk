@@ -280,13 +280,14 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
   const comMeta = (meta, extra = {}) => ({ ...UNIDADE, description: JSON.stringify({ desc_pt: 'Passeio', ...meta }), ...extra });
 
   /* Rede da pagina, da coluna (meses, horarios, cotacao) e do checkout (reserva, SISP, PayPal) */
-  function redeDaReserva({ unit = UNIDADE, op = operador(), cotacao = () => COTACAO, horarios = [], reserva = RESERVA } = {}) {
+  function redeDaReserva({ unit = UNIDADE, op = operador(), cotacao = () => COTACAO, horarios = [], reserva = RESERVA, recolhas = () => [] } = {}) {
     global.fetch = vi.fn((url) => {
       const u = String(url);
       const params = u.includes('?') ? new URLSearchParams(u.slice(u.indexOf('?') + 1)) : new URLSearchParams();
       if (u.includes('/traveler-auth/session')) return resposta({}, false);
       if (u.includes('/availability-month')) return resposta({ data: { month: params.get('month'), days: { '2026-11-27': true } } });
       if (u.includes('/slot-availability')) return resposta({ data: horarios });
+      if (u.includes('/pickups')) return resposta({ data: recolhas(params) });
       if (u.includes('/quote')) return resposta({ data: cotacao(params) });
       if (u.endsWith('/public/demo/reservations')) return resposta({ data: reserva });
       if (u.includes('/payments/sisp/init')) return resposta({ data: { postUrl: 'https://sisp.teste/pagar', fields: { campo: '1' } } });
@@ -782,6 +783,314 @@ describe('ServiceDetail: reservar a partir da coluna', () => {
     expect(await screen.findByText('Passo 1 de 3')).toBeInTheDocument();
     expect(within(modal()).getByText('Adultos (1-10)')).toBeInTheDocument();
     expect(within(modal()).getByText('Crianças (0-5)')).toBeInTheDocument();
+  });
+
+  /* Tarefa 13: local de recolha escolhido na coluna */
+  describe('local de recolha', () => {
+    const MORABEZA = { pickup_point_id: 'p1', name: 'Hotel Morabeza', address: null, pickup_time: '08:30', price: 5, quota: 4, remaining: 4, price_basis: 'person' };
+    const PONTAO = { ...MORABEZA, pickup_point_id: 'p2', name: 'Pontão', pickup_time: '08:45', price: 0, quota: null, remaining: null };
+    const COM_RECOLHA = { ...COTACAO, lines: [...COTACAO.lines, { type: 'pickup', description: 'Hotel Morabeza', quantity: 2, total: 10 }], total: 100 };
+    const GRAVADA = { ...RESERVA, total_price: 100, pickup_point_id: 'p1', pickup_name: 'Hotel Morabeza', pickup_time: '08:25:00', pickup_total: 10 };
+    const cotacao = (p) => (p.get('pickup') === 'p1' ? COM_RECOLHA : { ...COTACAO, error: p.get('pickup') ? null : { code: 'PICKUP_REQUIRED', message_pt: 'x', message_en: 'x' } });
+    const HORARIO = [{ time: '09:00', capacity: 10, remaining: 10, privateAvailable: true }];
+    const rede = (extra = {}) => redeDaReserva({
+      unit: comMeta({ time_slots: [{ time: '09:00' }] }), horarios: HORARIO, recolhas: () => [MORABEZA, PONTAO], cotacao, reserva: GRAVADA, ...extra,
+    });
+    /* POST recusado com este codigo enquanto `ligado` */
+    function recusar(corpo) {
+      const base = global.fetch;
+      const estado = { ligado: true };
+      global.fetch = vi.fn((u, o) => (estado.ligado && String(u).endsWith('/public/demo/reservations') ? resposta(corpo, false) : base(u, o)));
+      return estado;
+    }
+    const coluna = () => screen.getByTestId('coluna-reserva');
+    const opcao = (nome) => within(coluna()).findByRole('radio', { name: new RegExp(nome) });
+    async function escolherEReservar(nome = 'Morabeza') {
+      const c = await screen.findByTestId('coluna-reserva');
+      await waitFor(() => expect(c.querySelector('[data-dia="2026-11-27"]')).not.toHaveAttribute('aria-disabled'));
+      fireEvent.click(c.querySelector('[data-dia="2026-11-27"]'));
+      fireEvent.click(await opcao(nome));
+      await carregarEmReservar();
+    }
+    async function carregarEmReservar() {
+      const b = within(coluna()).getByRole('button', { name: /^(Reservar|Book)$/ });
+      await waitFor(() => expect(b).toBeEnabled());
+      fireEvent.click(b);
+    }
+    const confirmar = () => { aceitarPolitica(); fireEvent.click(screen.getByRole('button', { name: /Confirmar reserva/ })); };
+
+    it('revisao com local, hora e linha; o POST leva pickup_point_id; o fim mostra o que a resposta diz', async () => {
+      rede();
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      expect(within(modal()).getByText('Local de recolha')).toBeInTheDocument();
+      expect(within(modal()).getByText('Hotel Morabeza, às 08:30')).toBeInTheDocument();
+      expect(within(modal()).getByText('Recolha × 2')).toBeInTheDocument();
+      expect(within(modal()).getByText('€10')).toBeInTheDocument();
+      expect(within(modal()).getByText(/^€100 \(≈ /)).toBeInTheDocument();
+      confirmar();
+      expect(await screen.findByText('Tour reservado!')).toBeInTheDocument();
+      expect(corpoDe('/public/demo/reservations')).toMatchObject({ pickup_point_id: 'p1', tour_time: '09:00' });
+      /* a hora e a da resposta (08:25), nao a da coluna */
+      expect(within(modal()).getByText('Hotel Morabeza, às 08:25')).toBeInTheDocument();
+    });
+
+    it('sem locais, o corpo da reserva e a revisao ficam como antes', async () => {
+      rede({ recolhas: () => [], cotacao: () => COTACAO, reserva: RESERVA });
+      montar();
+      await reservarNaColuna();
+      await preencherDadosESeguir();
+      expect(within(modal()).queryByText(/recolha|Ponto de encontro/i)).toBeNull();
+      confirmar();
+      expect(await screen.findByText('Tour reservado!')).toBeInTheDocument();
+      expect(Object.keys(corpoDe('/public/demo/reservations')).sort()).toEqual(['adults', 'check_in', 'check_out', 'children', 'customer_country',
+        'customer_email', 'customer_name', 'customer_phone', 'guests', 'notes', 'payment_method', 'tour_time', 'unit_id']);
+      expect(within(modal()).queryByText(/recolha/i)).toBeNull();
+    });
+
+    it('ponto de encontro: aparece na revisao e o corpo vai sem pickup_point_id', async () => {
+      rede({ unit: comMeta({ time_slots: [{ time: '09:00' }], meeting_point: 'Praia de Santa Maria' }), cotacao: () => COTACAO, reserva: RESERVA });
+      montar();
+      await escolherEReservar('Vou ter ao ponto de encontro');
+      await preencherDadosESeguir();
+      expect(within(modal()).getByText('Praia de Santa Maria')).toBeInTheDocument();
+      confirmar();
+      expect(await screen.findByText('Tour reservado!')).toBeInTheDocument();
+      expect(corpoDe('/public/demo/reservations')).not.toHaveProperty('pickup_point_id');
+    });
+
+    it.each([
+      ['PICKUP_FULL', 'Este local de recolha já não tem lugares suficientes.'],
+      ['INVALID_PICKUP', 'Este local de recolha não está disponível nesta actividade.'],
+    ])('%s: diz porque, volta a coluna com a lista pedida outra vez e guarda os dados', async (code, error) => {
+      let locais = [MORABEZA, PONTAO];
+      rede({ recolhas: () => locais });
+      const recusa = recusar({ error, code });
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      locais = code === 'PICKUP_FULL' ? [{ ...MORABEZA, remaining: 0 }, PONTAO] : [PONTAO];
+      confirmar();
+      expect(await screen.findByText(error)).toHaveAttribute('role', 'alert');
+      expect(screen.queryByRole('button', { name: /Confirmar reserva/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Anterior/ })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Escolher o local de recolha' }));
+      expect(modal()).toBeNull();
+      expect(document.activeElement).toHaveAttribute('id', 'reserva-recolha');
+      expect(await within(coluna()).findByText(/«Hotel Morabeza» já não está disponível/)).toBeInTheDocument();
+      expect(pedidos('/pickups')).toHaveLength(2);
+      expect(within(coluna()).getByRole('button', { name: 'Reservar' })).toBeDisabled();
+      recusa.ligado = false;
+      fireEvent.click(await opcao('Pontão'));
+      await carregarEmReservar();
+      expect(await screen.findByDisplayValue('Ana Lima')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('ana@exemplo.cv')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
+      await screen.findByText('Resumo e pagamento');
+      confirmar();
+      expect(await screen.findByText('Tour reservado!')).toBeInTheDocument();
+      expect(corpoDe('/public/demo/reservations')).toMatchObject({ pickup_point_id: 'p2', customer_name: 'Ana Lima' });
+    });
+
+    it('PICKUP_REQUIRED depois de escolher o ponto de encontro: essa opcao sai e pede um local', async () => {
+      rede({ unit: comMeta({ time_slots: [{ time: '09:00' }], meeting_point: 'Praia de Santa Maria' }), cotacao: (p) => (p.get('pickup') === 'p1' ? COM_RECOLHA : COTACAO) });
+      recusar({ error: 'Escolha um local de recolha.', code: 'PICKUP_REQUIRED' });
+      montar();
+      await escolherEReservar('Vou ter ao ponto de encontro');
+      await preencherDadosESeguir();
+      confirmar();
+      fireEvent.click(await screen.findByRole('button', { name: 'Escolher o local de recolha' }));
+      expect(await opcao('Morabeza')).not.toBeChecked();
+      expect(within(coluna()).queryByRole('radio', { name: /ponto de encontro/ })).toBeNull();
+      expect(within(coluna()).getByRole('button', { name: 'Reservar' })).toBeDisabled();
+    });
+
+    it('recolha na vespera: a revisao e o fim dizem o dia', async () => {
+      rede({
+        unit: comMeta({ time_slots: [{ time: '05:00' }] }), horarios: [{ ...HORARIO[0], time: '05:00' }],
+        recolhas: () => [{ ...MORABEZA, pickup_time: '23:00' }, PONTAO], reserva: { ...GRAVADA, start_time: '05:00:00', pickup_time: '23:00:00' },
+      });
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      const texto = 'Hotel Morabeza, às 23:00 na véspera (26 de novembro)';
+      expect(within(modal()).getByText(texto)).toBeInTheDocument();
+      confirmar();
+      expect(await screen.findByText('Tour reservado!')).toBeInTheDocument();
+      expect(within(modal()).getByText(texto)).toBeInTheDocument();
+    });
+
+    describe('"Recolha no hotel incluida" da ficha antiga', () => {
+      const INCLUIDA = /recolha no hotel (está )?incluída|^Incluída no hotel$/i;
+      const META = { time_slots: [{ time: '09:00' }], pickup_included: true, meeting_point: 'Praia de Santa Maria' };
+      it('nao aparece quando a actividade tem locais de recolha; fica o ponto de encontro', async () => {
+        rede({ unit: { ...comMeta(META), has_pickups: true } });
+        montar();
+        await screen.findByTestId('coluna-reserva');
+        expect(screen.queryAllByText(INCLUIDA)).toEqual([]);
+        expect(screen.getAllByText('Praia de Santa Maria').length).toBeGreaterThan(0);
+      });
+
+      it('aparece quando nao os tem', async () => {
+        rede({ unit: { ...comMeta(META), has_pickups: false }, recolhas: () => [], cotacao: () => COTACAO });
+        montar();
+        await screen.findByTestId('coluna-reserva');
+        expect(screen.getAllByText(INCLUIDA).length).toBeGreaterThan(0);
+      });
+
+      it('sem o campo do servidor sai assim que a coluna souber que ha locais', async () => {
+        rede({ unit: comMeta(META) });
+        montar();
+        await screen.findByTestId('coluna-reserva');
+        await waitFor(() => expect(screen.queryAllByText(INCLUIDA)).toEqual([]));
+      });
+    });
+
+    it.each(['DEPARTURE_FULL', 'DEPARTURE_CLOSED', 'UNAVAILABLE', 'INVALID_TIME_SLOT'])('%s: volta a data e hora, pedidas outra vez, com os dados guardados', async (code) => {
+      let horarios = HORARIO;
+      rede({ unit: comMeta({ time_slots: [{ time: '09:00' }, { time: '14:00' }] }) });
+      const base = global.fetch;
+      global.fetch = vi.fn((u, o) => (String(u).includes('/slot-availability') ? resposta({ data: horarios }) : base(u, o)));
+      recusar({ error: 'Esta saída já não serve.', code });
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      horarios = [{ ...HORARIO[0], remaining: 0 }, { ...HORARIO[0], time: '14:00' }, { ...HORARIO[0], time: '16:00' }];
+      confirmar();
+      expect(await screen.findByText('Esta saída já não serve.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Escolher outra data ou hora' }));
+      expect(modal()).toBeNull();
+      expect(document.activeElement).toHaveAttribute('id', 'reserva-data');
+      await waitFor(() => expect(coluna().querySelector('[data-horario="09:00"]')).toBeDisabled());
+      expect(pedidos('/availability-month')).toHaveLength(2);
+      expect(within(coluna()).getByRole('button', { name: 'Reservar' })).toBeDisabled();
+      fireEvent.click(coluna().querySelector('[data-horario="14:00"]'));
+      await opcao('Morabeza');
+      await carregarEmReservar();
+      expect(await screen.findByDisplayValue('Ana Lima')).toBeInTheDocument();
+    });
+
+    it('UNAVAILABLE numa actividade sem horarios: o botao nao fala em hora', async () => {
+      rede({ unit: comMeta({}), horarios: [] });
+      recusar({ error: 'Esta data já não está disponível.', code: 'UNAVAILABLE' });
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      confirmar();
+      fireEvent.click(await screen.findByRole('button', { name: 'Escolher outra data' }));
+      expect(modal()).toBeNull();
+      expect(document.activeElement).toHaveAttribute('id', 'reserva-data');
+    });
+
+    const consentimento = () => screen.getByLabelText(/Aceito receber mensagens sobre esta reserva por WhatsApp/);
+    const fecharNoX = () => fireEvent.click(modal().querySelector('.lucide-x').closest('button'));
+
+    it('"Anterior" guarda os dados, mas o consentimento do WhatsApp tem de ser dado outra vez', async () => {
+      rede();
+      montar();
+      await escolherEReservar();
+      fireEvent.change(await screen.findByPlaceholderText('João Silva'), { target: { value: 'Ana Lima' } });
+      fireEvent.change(screen.getByPlaceholderText('joao@email.com'), { target: { value: 'ana@exemplo.cv' } });
+      fireEvent.click(consentimento());
+      expect(consentimento()).toBeChecked();
+      fireEvent.click(screen.getByRole('button', { name: /Anterior/ }));
+      expect(modal()).toBeNull();
+      await carregarEmReservar();
+      expect(await screen.findByDisplayValue('Ana Lima')).toBeInTheDocument();
+      expect(consentimento()).not.toBeChecked();
+      fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
+      await screen.findByText('Resumo e pagamento');
+      confirmar();
+      await screen.findByText('Tour reservado!');
+      /* o servidor so grava consentimento quando o campo vai a true */
+      expect(corpoDe('/public/demo/reservations')).toMatchObject({ customer_name: 'Ana Lima' });
+      expect(corpoDe('/public/demo/reservations').whatsapp_opt_in).not.toBe(true);
+    });
+
+    it.each(['nos dados', 'na revisao', 'depois de uma recusa'])('fechar no X %s apaga os dados do cliente', async (quando) => {
+      rede();
+      if (quando === 'depois de uma recusa') recusar({ error: 'Já não tem lugares.', code: 'PICKUP_FULL' });
+      montar();
+      await escolherEReservar();
+      if (quando === 'nos dados') {
+        fireEvent.change(await screen.findByPlaceholderText('João Silva'), { target: { value: 'Ana Lima' } });
+      } else {
+        await preencherDadosESeguir();
+      }
+      if (quando === 'depois de uma recusa') { confirmar(); await screen.findByText('Já não tem lugares.'); }
+      fecharNoX();
+      expect(modal()).toBeNull();
+      await carregarEmReservar();
+      expect(await screen.findByPlaceholderText('João Silva')).toHaveValue('');
+      expect(screen.getByPlaceholderText('joao@email.com')).toHaveValue('');
+    });
+
+    it('PayPal: a recusa tambem da o caminho de volta, sem botoes de pagamento presos a preparar', async () => {
+      rede();
+      recusar({ error: 'Este local de recolha já não tem lugares suficientes.', code: 'PICKUP_FULL' });
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      fireEvent.click(screen.getByText('Cartão internacional (PayPal)'));
+      expect(await screen.findByText('Este local de recolha já não tem lugares suficientes.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Escolher o local de recolha' })).toBeEnabled();
+      aceitarPolitica();
+      expect(screen.queryByText('A preparar pagamento...')).toBeNull();
+      /* mudar de metodo e voltar nao envia outra vez a reserva recusada */
+      fireEvent.click(screen.getByText('Pagar presencialmente'));
+      fireEvent.click(screen.getByText('Cartão internacional (PayPal)'));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(pedidos('/public/demo/reservations')).toHaveLength(1);
+    });
+
+    it('outra recusa qualquer fica como antes', async () => {
+      rede();
+      recusar({ error: 'Email inválido', code: 'INVALID_EMAIL' });
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      confirmar();
+      expect(await screen.findByText('Email inválido')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Confirmar reserva/ })).toBeEnabled();
+      expect(screen.getByRole('button', { name: /Anterior/ })).toBeInTheDocument();
+      expect(pedidos('/pickups')).toHaveLength(1);
+    });
+
+    it('depois de uma reserva feita, os dados do cliente nao ficam guardados', async () => {
+      rede();
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      confirmar();
+      await screen.findByText('Tour reservado!');
+      fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+      await carregarEmReservar();
+      expect(await screen.findByPlaceholderText('João Silva')).toHaveValue('');
+    });
+
+    it('Vinti4 cobra o total da reserva gravada, com a recolha', async () => {
+      vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+      rede();
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      fireEvent.click(screen.getByText('Cartão cabo-verdiano (Vinti4)'));
+      confirmar();
+      await waitFor(() => expect(pedidos('/payments/sisp/init')).toHaveLength(1));
+      expect(corpoDe('/payments/sisp/init').amount).toBe(Math.round(100 * 110.265));
+    });
+
+    it('preco a combinar com recolha paga: a linha ve-se, o total fica por combinar e so se paga no local', async () => {
+      const semPreco = (p) => ({ lines: [{ type: 'tour', description: 'Adultos', quantity: 2, total: 0 }, ...(p.get('pickup') === 'p1' ? [COM_RECOLHA.lines[1]] : [])], total: p.get('pickup') === 'p1' ? 10 : 0, before: null, error: null });
+      rede({ unit: comMeta({ time_slots: [{ time: '09:00' }] }, { base_price: 0 }), cotacao: semPreco });
+      montar();
+      await escolherEReservar();
+      await preencherDadosESeguir();
+      expect(within(modal()).getByText('Recolha × 2')).toBeInTheDocument();
+      expect(within(modal()).getByText('Preço a combinar com o operador')).toBeInTheDocument();
+      expect(within(modal()).queryByText(/PayPal|Vinti4/)).toBeNull();
+    });
   });
 
   it('coluna_fixa_sem_barra_de_scroll_propria', async () => {

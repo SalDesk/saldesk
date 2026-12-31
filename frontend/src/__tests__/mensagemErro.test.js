@@ -73,7 +73,7 @@ describe('mensagemErro', () => {
 
 /* Todos os codigos que o backend envia tem traducao em errors.code (o teste le backend/src).
    Formas reconhecidas: { code: 'X' }, err.code = 'X', erro(400, 'X', ...), erro400(msg, 'X'),
-   erro(msg, 'X') e err.code || 'X'. O integrador GYG (erro(res, 'X')) responde a GYG, nao ao painel. */
+   erro(msg, 'X'), err.code || 'X' e tabelas de textos X: { error: ... } (helpers/saidas.js). O integrador GYG (erro(res, 'X')) responde a GYG, nao ao painel. */
 const BACKEND = path.join(__dirname, '..', '..', '..', 'backend', 'src');
 const PADROES = [
   /\bcode:\s*'([A-Z][A-Z0-9_]+)'/g,
@@ -82,6 +82,7 @@ const PADROES = [
   /\berro400\([^\n]*?,\s*'([A-Z][A-Z0-9_]+)'\)/g,
   /\berro\('[^'\n]*',\s*'([A-Z][A-Z0-9_]+)'\)/g,
   /err\.code\s*\|\|\s*'([A-Z][A-Z0-9_]+)'/g,
+  /^\s*([A-Z][A-Z0-9_]+):\s*\{\s*error:/gm,
 ];
 
 function ficheirosJs(dir) {
@@ -106,7 +107,7 @@ describe('errors.code cobre os codigos do backend', () => {
 
   it('encontra os codigos (o teste nao passa no vazio)', () => {
     expect(codigos.length).toBeGreaterThan(100);
-    expect(codigos).toEqual(expect.arrayContaining(['NOT_FOUND', 'MISSING_FIELDS', 'HOLD_EXPIRED', 'INTERNAL_ERROR', 'INVALID_RANGE', 'NO_PHONE']));
+    expect(codigos).toEqual(expect.arrayContaining(['NOT_FOUND', 'MISSING_FIELDS', 'HOLD_EXPIRED', 'INTERNAL_ERROR', 'INVALID_RANGE', 'NO_PHONE', 'DEPARTURE_FULL']));
   });
 
   it.each([['pt', pt], ['en', en], ['de', de], ['nl', nl]])('%s tem errors.code para cada codigo', (_l, dict) => {

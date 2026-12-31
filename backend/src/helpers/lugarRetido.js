@@ -1,11 +1,13 @@
 /* Lugar retido: reservas publicas pagas com cartao (PayPal/SISP) guardam o lugar 30 minutos.
    Passado o prazo sem pagamento, expiram como "Pagamento nao concluido". */
 const {
-  verificarDisponibilidade, verificarDisponibilidadeMesa, verificarDisponibilidadeSlot,
+  verificarDisponibilidade, verificarDisponibilidadeMesa, verificarDisponibilidadeSlot, verificarLugarDia,
   parseUnitMeta, hojeEHoraCaboVerde, slotJaComecou, normalizarHora,
 } = require('./bookingHelpers');
 const { padraoEmail, mesmoEmail } = require('./emailPadrao');
+const { erroDeLugar, saidaAoRepor } = require('./saidas');
 const { criarAviso, textoAviso } = require('./textosAvisos');
+const { avisarGyg } = require('../services/gygAviso');
 
 const MINUTOS_RETENCAO = 30;
 
@@ -41,8 +43,10 @@ async function lugarAindaLivre(supabase, reserva, agora = new Date()) {
     );
   }
 
-  const { data: unit } = await supabase
-    .from('units').select('id, description').eq('id', reserva.unit_id).single();
+  const { data: unit, error } = await supabase
+    .from('units').select('id, description, capacity, uses_departures, operators(operator_type)')
+    .eq('id', reserva.unit_id).maybeSingle();
+  if (error) throw error;
   const slots = parseUnitMeta(unit).time_slots;
 
   // Actividade com horarios
@@ -56,7 +60,14 @@ async function lugarAindaLivre(supabase, reserva, agora = new Date()) {
     );
   }
 
-  // Alojamento / actividade sem horarios
+  // Actividade sem horarios: soma de pessoas do dia contra a capacidade
+  if (unit?.operators?.operator_type === 'activity' && !(Array.isArray(slots) && slots.length)) {
+    return verificarLugarDia(
+      supabase, unit, reserva.check_in, reserva.guests, reserva.is_group_booking === true, reserva.id,
+    );
+  }
+
+  // Alojamento e rent-a-car
   return verificarDisponibilidade(supabase, reserva.unit_id, reserva.check_in, reserva.check_out, reserva.id, { comHolds: true });
 }
 
@@ -72,10 +83,11 @@ async function expirarReservasNaoPagas(supabase, agora = new Date()) {
     .eq('payment_status', 'pending')
     .in('payment_method', ['paypal', 'sisp'])
     .lt('hold_expires_at', agora.toISOString())
-    .select('id, operator_id, customer_name, units(name), operators(language)');
+    .select('id, operator_id, unit_id, customer_name, units(name), operators(language)');
   if (error) throw error;
 
   const expiradas = data || [];
+  new Set(expiradas.map((r) => r.unit_id)).forEach((unitId) => avisarGyg(unitId));
   for (const r of expiradas) {
     const { error: errNotif } = await criarAviso(supabase, {
       operador: { id: r.operator_id, language: r.operators?.language },
@@ -125,8 +137,8 @@ const opcaoDaLinha = (r) => {
      total tambem for igual (o chamador compara depois de calcular o preco e o voucher);
    - igualCartao: a mesma reserva com cartao e lugar ainda retido -- renova-se o prazo.
    "A mesma" inclui o nome do cliente (o mesmo email pode reservar para outras pessoas), o
-   motorista e a opcao da actividade (nova.opcao, o nome da opcao); um pedido com
-   pre-pedido nunca e repetido. */
+   motorista, a opcao da actividade (nova.opcao, o nome da opcao) e o local de recolha;
+   um pedido com pre-pedido nunca e repetido. */
 function classificarRecentes(recentes, nova, agora = new Date()) {
   const linhas = recentes || [];
   const retidosProprios = linhas.filter((r) => retencaoActiva(r, agora)
@@ -139,6 +151,7 @@ function classificarRecentes(recentes, nova, agora = new Date()) {
     && nomeNormal(r.customer_name) === nomeNormal(nova.customerName)
     && !!r.driver_included === !!nova.driverIncluded
     && opcaoDaLinha(r) === opcaoNormal(nova.opcao)
+    && (r.pickup_point_id || null) === (nova.pickupPointId || null)
     && metodoDaLinha(r) === (nova.metodo || null);
   return {
     igualSemCartao: linhas.find((r) => igual(r) && metodoDaLinha(r) === null),
@@ -161,7 +174,7 @@ async function prepararPagamento(supabase, reservationId, agora = new Date()) {
 async function decidirPagamento(supabase, reservationId, agora, podeRepetir) {
   const { data: reserva, error } = await supabase
     .from('reservations')
-    .select('id, unit_id, check_in, check_out, start_time, duration_minutes, guests, is_group_booking, status, cancel_reason, hold_expires_at, payment_status')
+    .select('id, operator_id, unit_id, departure_id, check_in, check_out, start_time, duration_minutes, guests, is_group_booking, status, cancel_reason, hold_expires_at, payment_status')
     .eq('id', reservationId)
     .maybeSingle();
   if (error) throw error;
@@ -188,20 +201,23 @@ async function decidirPagamento(supabase, reservationId, agora, podeRepetir) {
 
   if (reserva.status === 'cancelled' && reserva.cancel_reason === 'payment_not_completed') {
     if (!(await lugarAindaLivre(supabase, reserva, agora))) return { ok: false, code: 'HOLD_EXPIRED' };
+    const saida = await saidaAoRepor(supabase, reserva);
     const { data: reposta, error: errRepor } = await supabase
       .from('reservations')
-      .update({ status: 'pending', cancel_reason: null, hold_expires_at: fimDaRetencao(agora) })
+      .update({ status: 'pending', cancel_reason: null, hold_expires_at: fimDaRetencao(agora), ...saida })
       .eq('id', reservationId)
       .eq('status', 'cancelled')
       .eq('cancel_reason', 'payment_not_completed')
       .select('id')
       .maybeSingle();
     if (errRepor) {
-      // 23P01: a restricao de exclusao da BD diz que o lugar ja e de outra reserva.
-      if (errRepor.code === '23P01') return { ok: false, code: 'HOLD_EXPIRED' };
+      // 23P01 (restricao de exclusao) ou erro da saida (cheia, fechada, quota do pickup): sem lugar.
+      if (errRepor.code === '23P01' || erroDeLugar(errRepor)) return { ok: false, code: 'HOLD_EXPIRED' };
       throw errRepor;
     }
-    return reposta ? { ok: true } : { ok: false, code: 'HOLD_EXPIRED' };
+    if (!reposta) return { ok: false, code: 'HOLD_EXPIRED' };
+    avisarGyg(reserva.unit_id);
+    return { ok: true };
   }
 
   return { ok: false, code: 'HOLD_EXPIRED' };
@@ -225,7 +241,8 @@ async function registarPagoSemLugar(supabase, reservationId, { metodo, valor, ca
       .select(colunas)
       .maybeSingle();
     if (error) throw error;
-    if (!reserva) {
+    if (reserva) avisarGyg(reserva.unit_id); // ficou cancelada
+    else {
       ({ data: reserva, error } = await supabase
         .from('reservations').select(colunas).eq('id', reservationId).maybeSingle());
       if (error) throw error;

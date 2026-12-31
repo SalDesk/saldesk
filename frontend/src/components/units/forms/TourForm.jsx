@@ -11,6 +11,7 @@ import {
   SeccoesOpcoes, opcoesParaForm, suplementosParaForm, ofertasParaForm,
   temErrosOpcoes, opcoesParaMeta, suplementosParaMeta, ofertasParaMeta,
 } from './OpcoesActividade';
+import SaidasPickupSeccao, { useSaidasPickup } from './SaidasPickupSeccao';
 import PartnerOfferSection from '../../partners/PartnerOfferSection';
 import { useT } from '../../../i18n';
 import { DIFICULDADE_CHAVE, rotuloDificuldade, rotuloComodidadeActividade, rotuloTipoUnidade } from '../rotulosUnidades';
@@ -26,6 +27,11 @@ export function parseTourMeta(description) {
 
 /* Campo de coordenada de uma paragem: vazio, null ou em falta e "sem coordenada", nunca 0 */
 const numeroOuNull = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
+
+/* Horarios a gravar: linhas sem hora ou sem lugares ficam de fora */
+const horariosParaGravar = (slots) => slots
+  .filter(s => s.time && s.capacity)
+  .map(s => ({ time: s.time, capacity: Number(s.capacity) }));
 
 export default function TourForm({ unit, onSave, onCancel, loading, error }) {
   const t = useT();
@@ -73,6 +79,8 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
     lng: unit?.lng ?? '',
   });
 
+  const saidas = useSaidasPickup(unit, horariosParaGravar(form.time_slots));
+
   const set = (field) => (e) => setForm(f => ({ ...f, [field]: e.target.value }));
 
   function toggleLang(lang) {
@@ -93,8 +101,10 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
 
   function handleSubmit(e) {
     e.preventDefault();
-    /* Opcoes, suplementos e ofertas invalidos bloqueiam a gravacao; os erros aparecem nas linhas */
+    /* Opcoes, suplementos, ofertas, saidas e recolha invalidos bloqueiam a gravacao; os erros aparecem nas linhas */
+    const saidasValidas = saidas.validar();
     if (temErrosOpcoes(form)) { setTentouGuardar(true); return; }
+    if (!saidasValidas) return;
     const images = form.images || [];
     const tourMeta = {
       name_en:       form.name_en       || null,
@@ -131,9 +141,7 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
           lat: numeroOuNull(s.lat),
           lng: numeroOuNull(s.lng),
         })),
-      time_slots: form.time_slots
-        .filter(s => s.time && s.capacity)
-        .map(s => ({ time: s.time, capacity: Number(s.capacity) })),
+      time_slots: horariosParaGravar(form.time_slots),
     };
     /* So grava as chaves novas quando ha conteudo: actividades sem opcoes ficam como estavam */
     const opcoes = opcoesParaMeta(form.options);
@@ -146,6 +154,8 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
     const precoBase = opcoes.length > 0
       ? Math.min(...opcoes.map(o => o.price))
       : (form.base_price ? Number(form.base_price) : 0);
+    /* Saidas e recolha: so o que o operador mudou. recolhas (2.o argumento) grava-se depois da unidade. */
+    const { unidade, recolhas } = saidas.paraGravar();
     onSave({
       name:        form.name,
       description: JSON.stringify(tourMeta),
@@ -158,7 +168,8 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
       ota_product_ids: buildOtaProductIds(form),
       lat: form.lat !== '' ? Number(form.lat) : null,
       lng: form.lng !== '' ? Number(form.lng) : null,
-    });
+      ...unidade,
+    }, recolhas);
   }
 
   return (
@@ -321,13 +332,17 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
               placeholder={t('unitForm.tour.meetingPointPh')}
             />
           </div>
-          {/* Mostrado nos cartoes do catalogo como "Recolha no hotel" */}
+          {/* Mostrado nos cartoes do catalogo como "Recolha no hotel"; a pagina publica so o mostra quando a
+              actividade nao tem locais de recolha */}
           <label className="mt-3 flex items-center gap-2 min-h-11 md:min-h-0 text-sm font-body text-n-700 cursor-pointer">
-            <input type="checkbox" checked={form.pickup_included}
+            <input type="checkbox" checked={form.pickup_included} aria-describedby={form.pickup_included ? 'recolha-incluida-dica' : undefined}
               onChange={e => setForm(f => ({ ...f, pickup_included: e.target.checked }))}
               className="w-4 h-4 accent-[var(--ocean-700)]" />
             {t('unitForm.tour.pickup')}
           </label>
+          {form.pickup_included && (
+            <p id="recolha-incluida-dica" className="mt-1 text-xs font-body text-n-500">{t('unitForm.tour.pickupHidden')}</p>
+          )}
           {/* Mapa do ponto de encontro: mostrado na pagina do servico e no mapa do catalogo */}
           <LocalizacaoPontoEncontro lat={form.lat} lng={form.lng}
             onChange={({ lat, lng }) => setForm(f => ({ ...f, lat, lng }))} />
@@ -405,6 +420,9 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
         <TimeSlotsEditor slots={form.time_slots} onChange={time_slots => setForm(f => ({ ...f, time_slots }))} />
       </div>
 
+      {/* Saidas por data e locais de recolha: so depois de a actividade existir */}
+      <SaidasPickupSeccao saidas={saidas} form={form} />
+
       {/* Partilhar com parceiros: grava a oferta por si, so depois de o passeio existir */}
       <PartnerOfferSection unit={unit} />
 
@@ -446,8 +464,14 @@ export default function TourForm({ unit, onSave, onCancel, loading, error }) {
         </p>
       )}
 
+      {saidas.mostrarErros && saidas.temErros && (
+        <p role="alert" className="text-sm font-body px-3 py-2 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">
+          {t('units.departures.fixErrors')}
+        </p>
+      )}
+
       {error && (
-        <p className="text-sm font-body px-3 py-2 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">
+        <p role="alert" className="text-sm font-body px-3 py-2 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">
           {error}
         </p>
       )}

@@ -1,5 +1,6 @@
 /* Opcoes, veiculos, idioma do guia e ofertas: a cotacao (GET /quote) e a reserva publica
    (criarReserva) dao sempre o mesmo valor. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   ...jest.requireActual('../helpers/bookingHelpers'),
   verificarDisponibilidadeSlot: jest.fn(() => Promise.resolve(true)),

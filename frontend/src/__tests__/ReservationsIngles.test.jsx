@@ -30,6 +30,7 @@ import { listStaff } from '../services/staffService';
 import { createCompositeAssignment } from '../services/assignmentService';
 import { listFleet, getFleetAvailability } from '../services/fleetService';
 import { portuguesNoEcra, chavesCruas } from './helpers/portuguesNoEcra';
+import { getPickupsAvailability } from '../services/pickupsService';
 
 vi.mock('../services/reservationsService', () => ({
   listReservations: vi.fn(),
@@ -48,6 +49,7 @@ vi.mock('../services/fleetService', () => ({
   listFleet: vi.fn().mockResolvedValue([]),
   getFleetAvailability: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('../services/pickupsService', () => ({ getPickupsAvailability: vi.fn(() => new Promise(() => {})) }));
 vi.mock('../services/assignmentService', () => ({ createCompositeAssignment: vi.fn() }));
 vi.mock('../services/messagingService', () => ({
   sendReservationMessage: vi.fn(),
@@ -451,7 +453,7 @@ describe('ManifestoModal (o que se imprime segue a lingua do painel)', () => {
     abrir();
     expect(screen.getByRole('heading', { name: 'Participant Manifest' })).toBeInTheDocument();
     const cabecalhos = within(screen.getByRole('table')).getAllByRole('columnheader').map((th) => th.textContent);
-    expect(cabecalhos).toEqual(['#', 'Name', 'Phone', 'Hotel / Room', 'Emergency contact', 'Special reqs.', 'Guests', 'Status', 'Total']);
+    expect(cabecalhos).toEqual(['#', 'Name', 'Phone', 'Pickup point / Hotel', 'Emergency contact', 'Special reqs.', 'Guests', 'Status', 'Total']);
     expect(screen.getByText('All tours · 24/11/2026')).toBeInTheDocument();
     expect(screen.getByText('2 bookings · 3 participants')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export PDF' })).toBeInTheDocument();
@@ -557,7 +559,8 @@ describe('Detalhe, cartao e formulario da reserva', () => {
     expect(screen.getByText('xyz')).toBeInTheDocument();
   });
 
-  it('formulario de actividade em ingles; origem e hora gravadas como sempre', () => {
+  it('formulario de actividade em ingles; origem e hora gravadas como sempre', async () => {
+    getPickupsAvailability.mockResolvedValueOnce([]);
     const onSave = vi.fn();
     const unidades = [{
       id: 't2', name: 'Tour Pedra de Lume', base_price: 25,
@@ -580,6 +583,7 @@ describe('Detalhe, cartao e formulario da reserva', () => {
     fireEvent.change(campo('Source'), { target: { value: 'airbnb' } });
     semPortugues(['alfa@exemplo.cv']);
     fireEvent.click(botao('New Booking'));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ unit_id: 't2', source: 'airbnb', start_time: '09:00', notes: 'Hora: 09:00' }));
   });
 

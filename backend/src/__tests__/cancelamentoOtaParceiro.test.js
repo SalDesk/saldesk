@@ -3,6 +3,7 @@
    nem fazer falhar o fluxo OTA. */
 const estado = { respostas: {}, chamadas: [] };
 
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     const b = { op: 'select' };
@@ -110,8 +111,13 @@ describe('GYG book que substitui uma reserva', () => {
   beforeEach(() => {
     estado.respostas['ota_reservation_holds.select'] = [
       { data: HOLD, error: null },
-      { data: { id: 'h1', reservation_id: 'rAntiga' }, error: null },
+      { data: [{ id: 'h1', status: 'booked', reservation_id: 'rAntiga' }], error: null },
     ];
+    estado.respostas['reservations.select'] = [
+      { data: null, error: null }, // ainda nao ha reserva deste retido
+      { data: { id: 'rAntiga', operator_id: 'op1', status: 'confirmed', departure_id: null }, error: null },
+    ];
+    estado.respostas['reservations.update'] = { data: [{ id: 'rAntiga' }], error: null };
     estado.respostas['operators.select'] = { data: OPERADOR, error: null };
   });
 

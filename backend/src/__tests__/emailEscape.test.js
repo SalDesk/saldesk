@@ -101,6 +101,10 @@ describe('outros emails com nomes escritos por pessoas', () => {
     expect(email({ operatorName: 'Sal\r\nAventura', link }).subject).toContain('Sal Aventura');
   });
 
+  it('aviso de parceiro: o assunto fica numa linha so', () => {
+    expect(avisoParceiroEmail({ titulo: 'Reserva: Sol\r\nMar, 20/12', texto: 'x', ctaUrl: link }).subject).toBe('Reserva: Sol Mar, 20/12');
+  });
+
   it('os links pessoais ficam iguais (a copia para registo procura-os para os retirar)', () => {
     for (const email of [staffInviteEmail, passwordResetEmail, travelerVerifyEmail, operatorFirstAccessEmail]) {
       expect(email({ name: 'Ana', operatorName: 'Sal', link }).html).toContain(`href="${link}"`);

@@ -11,6 +11,8 @@ const travelerAuthRoutes = require('./src/routes/travelerAuth');
 const travelerRoutes     = require('./src/routes/traveler');
 const onboardingRoutes   = require('./src/routes/onboarding');
 const unitsRoutes        = require('./src/routes/units');
+const departuresRoutes   = require('./src/routes/departures');
+const pickupPointsRoutes = require('./src/routes/pickupPoints');
 const reservationsRoutes = require('./src/routes/reservations');
 const ordersRoutes       = require('./src/routes/orders');
 const calendarRoutes     = require('./src/routes/calendar');
@@ -76,7 +78,7 @@ const corsOrigins = process.env.FRONTEND_URL
   : [];
 app.use(cors({
   origin: process.env.NODE_ENV === 'development' ? true : corsOrigins,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   /* Necessario para a cookie de sessao partilhada (.saldesk.cv) atravessar
      saldesk.cv <-> api.saldesk.cv -- so muda comportamento para pedidos
@@ -108,6 +110,8 @@ app.use('/api/v1/traveler-auth', travelerAuthRoutes);
 app.use('/api/v1/traveler',      travelerRoutes);
 app.use('/api/v1/onboarding',    onboardingRoutes);
 app.use('/api/v1/units',         unitsRoutes);
+app.use('/api/v1/departures',    departuresRoutes);
+app.use('/api/v1/pickup-points', pickupPointsRoutes);
 app.use('/api/v1/reservations',  reservationsRoutes);
 app.use('/api/v1/orders',        ordersRoutes);
 app.use('/api/v1/calendar',      calendarRoutes);

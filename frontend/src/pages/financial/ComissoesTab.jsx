@@ -3,7 +3,7 @@ import {
   Users,
   Check,
 } from 'lucide-react';
-import { listSellerCommissions, markCommissionPaid as markCommPaid, getSellerCommissionPct } from '../../services/sellerService';
+import { listSellerCommissions, markCommissionPaid as markCommPaid } from '../../services/sellerService';
 import { listStaff } from '../../services/staffService';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -88,12 +88,17 @@ function ComissoesTab({ currency }) {
         const total   = somaComissoes(comms);
         const paid    = somaComissoes(comms.filter(c => c.status === 'paid'));
         const pending = total - paid;
+        const n       = comms.filter(comissaoConta).length;
         return (
           <section key={s.id} className={CARTAO}>
             <div className="flex flex-wrap items-start gap-4">
               <div className="flex-1 min-w-0">
                 <p className="font-display font-semibold text-base text-ocean-900 break-words">{s.name}</p>
-                <p className="text-xs font-body text-n-600">{t('financial.commissions.summary', { pct: s.commission_pct ?? getSellerCommissionPct(s.id, 10), n: comms.filter(comissaoConta).length })}</p>
+                <p className="text-xs font-body text-n-600">
+                  {s.commission_pct == null
+                    ? `${t('staff.seller.noCommission')} · ${t('financial.commissions.monthCount', { n })}`
+                    : t('financial.commissions.summary', { pct: s.commission_pct, n })}
+                </p>
               </div>
               <div className="flex flex-wrap gap-4">
                 {[{l: t('financial.commissions.total'), v: fmtMoney(total, currency), c: 'text-n-800'}, {l: t('financial.paymentStatus.paid'), v: fmtMoney(paid, currency), c: 'text-[var(--success)]'}, {l: t('financial.paymentStatus.pending'), v: fmtMoney(pending, currency), c: 'text-[var(--warning)]'}].map(m => (

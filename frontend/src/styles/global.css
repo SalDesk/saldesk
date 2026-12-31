@@ -94,3 +94,37 @@
 [data-ui="app"] table {
   font-variant-numeric: tabular-nums;
 }
+
+/* Impressao de uma lista aberta numa janela (.folha-impressao): saem so o titulo da janela e a folha, em
+   A4 deitado. O resto da pagina desaparece e as caixas a volta deixam de cortar ou de ter scroll. */
+@page folha-impressao {
+  size: A4 landscape;
+  margin: 10mm;
+}
+@media print {
+  body:has(.folha-impressao) { page: folha-impressao; }
+  body:has(.folha-impressao) *:not(:has(.folha-impressao), .folha-impressao, .folha-impressao *, [role="dialog"] > :has(> h2), [role="dialog"] h2) {
+    display: none !important;
+  }
+  :has(.folha-impressao) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+  .folha-impressao * { overflow: visible !important; }
+  .folha-impressao table { min-width: 0 !important; }
+  .folha-impressao tr { break-inside: avoid; }
+  .folha-impressao tfoot { display: table-row-group; } /* o total sai uma vez, no fim */
+  .folha-impressao .truncate { white-space: normal; }
+}

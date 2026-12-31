@@ -48,8 +48,8 @@ async function avisarOperador({ operatorId, tipo, chave, params, assunto }) {
   try {
     if (!operador?.email) return;
     const texto = textoAviso(chave, params, 'pt');
-    const { html, text } = avisoParceiroEmail({ titulo: assunto, texto, ctaUrl: `${frontendBase()}/reservas` });
-    await enviarEmail({ to: operador.email, subject: assunto, html, text });
+    const { subject, html, text } = avisoParceiroEmail({ titulo: assunto, texto, ctaUrl: `${frontendBase()}/reservas` });
+    await enviarEmail({ to: operador.email, subject, html, text });
   } catch (err) {
     console.error('[Parceiros] Erro ao enviar email de aviso:', err.message);
   }

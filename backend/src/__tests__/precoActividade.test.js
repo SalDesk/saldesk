@@ -1,5 +1,6 @@
 /* precoActividade (preco partilhado de actividade) e o seu uso em criarReserva:
    o valor mostrado tem de ser igual ao valor cobrado. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   ...jest.requireActual('../helpers/bookingHelpers'),
   verificarDisponibilidadeSlot: jest.fn(() => Promise.resolve(true)),

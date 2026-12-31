@@ -17,7 +17,7 @@ vi.mock('../services/staffService', () => ({ listStaff: vi.fn(), getMyProfile: v
 vi.mock('../services/reservationsService', () => ({ listReservations: vi.fn(), createReservation: vi.fn() }));
 vi.mock('../services/unitsService', () => ({ listUnits: vi.fn().mockResolvedValue([]) }));
 vi.mock('../services/sellerService', () => ({
-  listSellerCommissions: vi.fn(), markCommissionPaid: vi.fn(), getSellerCommissionPct: vi.fn(() => 10),
+  listSellerCommissions: vi.fn(), markCommissionPaid: vi.fn(),
 }));
 vi.mock('../components/shared/StaffChat', () => ({ default: () => null }));
 
@@ -49,6 +49,15 @@ describe('comissao cancelada', () => {
     const valor = (rotulo) => screen.getAllByText(rotulo).find((e) => e.previousElementSibling)?.previousElementSibling.textContent;
     expect(valor('Total')).toMatch(/50/);
     expect(valor('Pendente')).toMatch(/20/);
+  });
+  it.each([
+    [null, 'Sem comissão definida · 2 reserva(s) este mês'],
+    [0, '0% comissão · 2 reserva(s) este mês'],
+  ])('Financeiro: percentagem %s, e as comissoes registadas ficam', async (commission_pct, texto) => {
+    listStaff.mockResolvedValue([{ ...VENDEDOR, commission_pct }]);
+    ver(<ComissoesTab currency="EUR" />);
+    expect(await screen.findByText(texto)).toBeInTheDocument();
+    expect(screen.getByText('Total').previousElementSibling.textContent).toMatch(/50/);
   });
   it('so canceladas: nao ha nada a pagar', async () => {
     listSellerCommissions.mockResolvedValue([LISTA[2]]);

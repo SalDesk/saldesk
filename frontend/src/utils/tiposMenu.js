@@ -9,3 +9,8 @@ export function eItemDoMenu(unit) {
 export function semItensDoMenu(units) {
   return (units || []).filter(u => !eItemDoMenu(u));
 }
+
+/* Unidades que o formulario de reserva oferece (Reservas e Calendario) */
+export function unidadesParaReserva(units, tipoOperador) {
+  return (tipoOperador === 'restaurant' ? semItensDoMenu(units) : (units || [])).filter(u => u.status === 'active');
+}

@@ -6,6 +6,7 @@
    - email ao operador com o total cobrado (depois do desconto);
    - formulario de contacto valida e deixa o operador responder ao visitante;
    - codigo de desconto vale ate ao fim do ultimo dia. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   ...jest.requireActual('../helpers/bookingHelpers'),
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),
@@ -169,7 +170,7 @@ describe('corrida pelo ultimo lugar', () => {
     );
     expect(r.status).toBe(409);
     expect(r.corpo).toMatchObject({ code: 'UNAVAILABLE', error: 'Sem vagas neste horário' });
-    expect(estado.apagadas).toEqual([{ tabela: 'reservations', id: 'r1' }]);
+    expect(estado.apagadas).toEqual([{ tabela: 'reservations', id: 'r1', operator_id: 'op1' }]);
     expect(notificacaoOperadorEmail).not.toHaveBeenCalled();
   });
 

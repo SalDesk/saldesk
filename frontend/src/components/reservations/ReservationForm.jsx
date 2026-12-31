@@ -1,15 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useT } from '../../i18n';
 import Input, { Textarea, Select } from '../ui/Input';
 import Button from '../ui/Button';
 import FleetSelector from '../fleet/FleetSelector';
 import { parseTourMeta } from '../units/UnitForm';
 import useUiStore from '../../store/uiStore';
+import LocalRecolha from './LocalRecolha';
+import useLocaisRecolha, { erroDeRecolha } from '../../hooks/useLocaisRecolha';
 import PartnerServicesSection from '../partners/PartnerServicesSection';
-import { eurosDecimais } from '../../pages/reservations/shared';
+import { eurosDecimais, textoRecolha } from '../../pages/reservations/shared';
 import { quoteReservation } from '../../services/reservationsService';
 import { mensagemErro } from '../../utils/mensagemErro';
-import { descontoPorDuracao } from '../../utils/precosUnidade';
+import { descontoPorDuracao, precoPrivado, soPrecoPrivado } from '../../utils/precosUnidade';
 import {
   opcoesValidas, nomeOpcao, unidadeOpcao, limitarVeiculos, precoEstimado, opcaoMaisBarata,
 } from '../../utils/opcoesActividade';
@@ -23,9 +25,19 @@ function separarHora(notas) {
   return m ? { hora: m[1], resto: (notas || '').slice(m[0].length) } : { hora: '', resto: notas || '' };
 }
 
+function LinhaPreco({ texto, valor }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-xs font-body text-ocean-700">{texto}</span>
+      <span className="font-mono tabular-nums font-medium text-ocean-900">{eurosDecimais(valor)}</span>
+    </div>
+  );
+}
+
 /* `initial`: valores de partida de uma reserva NOVA (ex: unidade e data clicadas no Calendario).
-   `reservation`: reserva existente a editar (activa o modo de edicao). */
-export default function ReservationForm({ reservation, initial, units, operatorType, onSave, onCancel, loading, error, onPartnerChanged }) {
+   `reservation`: reserva existente a editar (activa o modo de edicao).
+   `error` e `errorCode`: texto e codigo da ultima recusa ao gravar. */
+export default function ReservationForm({ reservation, initial, units, operatorType, onSave, onCancel, loading, error, errorCode, onPartnerChanged }) {
   const t = useT();
   const lang = useUiStore((s) => s.lang);
   const langOpcao = lang === 'pt' ? 'pt' : 'en';
@@ -78,6 +90,40 @@ export default function ReservationForm({ reservation, initial, units, operatorT
   const veiculosMin = porVeiculo ? limitarVeiculos(opcaoActual.seats, pessoas) : null;
   const veiculos = porVeiculo ? limitarVeiculos(opcaoActual.seats, pessoas, form.vehicles) : null;
   const opcaoTotal = opcaoActual ? precoEstimado(opcaoActual, { adults: pessoas, children: 0, vehicles: veiculos }) : null;
+  /* So com preco privado o servidor reserva o grupo todo: a estimativa e a do grupo */
+  const privado = operatorType === 'activity' && soPrecoPrivado(selectedUnit, selectedUnitMeta);
+  const totalPrivado = privado ? precoPrivado(selectedUnitMeta, pessoas) : null;
+  /* Local de recolha, so numa reserva nova de actividade: pede-se com o dia e, havendo horarios, com um
+     deles escolhido (a hora com que o formulario abre pode nao ser nenhum) */
+  const horaEscolhida = unitSlots.some((s) => s.time === form.tour_time);
+  const recolha = useLocaisRecolha({
+    unitId: !reservation && operatorType === 'activity' ? form.unit_id : '',
+    pedido: form.check_in && (unitSlots.length === 0 || horaEscolhida)
+      ? { date: form.check_in, time: horaEscolhida ? form.tour_time : undefined, option: opcaoActual?.id, lang: langOpcao }
+      : null,
+    pessoas,
+    viaturas: veiculos,
+  });
+  const campoRecolha = useRef(null);
+  /* Gravar com a lista ainda a caminho: espera por ela. Depois segue sozinho, salvo se houver locais por
+     escolher ou se a lista falhar: ai para no campo ou no aviso. */
+  const formulario = useRef(null);
+  const [esperaLista, setEsperaLista] = useState(false);
+  useEffect(() => {
+    if (!esperaLista || recolha.aCarregar) return;
+    setEsperaLista(false);
+    if (recolha.local || !(recolha.visivel || recolha.falhou)) {
+      const f = formulario.current;
+      /* Safari 15 e anteriores nao tem requestSubmit, que tambem confirma os campos obrigatorios */
+      if (f?.requestSubmit) f.requestSubmit();
+      else if (f?.reportValidity()) f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    } else campoRecolha.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esperaLista, recolha.aCarregar]);
+  useEffect(() => {
+    if (error && erroDeRecolha(errorCode)) recolha.recarregar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error, errorCode]);
   const temOpcoesNaEdicao = !!reservation && opcoesValidas(selectedUnitMeta).length > 0;
 
   useEffect(() => {
@@ -88,10 +134,10 @@ export default function ReservationForm({ reservation, initial, units, operatorT
       // Mesas nao tem preco por reserva (base_price e sempre 0) -- sem pre-visualizacao.
       setPricePreview(null);
     } else if (operatorType === 'activity') {
-      const total = opcaoTotal !== null ? opcaoTotal : Number(unit.base_price) * Number(form.guests);
+      const total = opcaoTotal ?? totalPrivado ?? Number(unit.base_price) * Number(form.guests);
       /* unidades sem preco (ex: as do calendario) nao dao previsao, em vez de "€NaN" */
       if (form.check_in && form.guests && Number.isFinite(total) && !temOpcoesNaEdicao) {
-        setPricePreview({ total, tipo: 'activity' });
+        setPricePreview({ total, tipo: 'activity', semPreco: totalPrivado === 0 });
       } else {
         setPricePreview(null);
       }
@@ -107,7 +153,7 @@ export default function ReservationForm({ reservation, initial, units, operatorT
         setPricePreview(null);
       }
     }
-  }, [form.unit_id, form.check_in, form.check_out, form.guests, units, operatorType, opcaoTotal, temOpcoesNaEdicao, reservation]);
+  }, [form.unit_id, form.check_in, form.check_out, form.guests, units, operatorType, opcaoTotal, totalPrivado, temOpcoesNaEdicao, reservation]);
 
   /* Edicao: so quando muda unidade, datas, pessoas ou hora se pergunta ao servidor (sem gravar) */
   const horaEnviada = operatorType === 'restaurant' ? form.start_time : (unitSlots.length > 0 ? form.tour_time : null);
@@ -141,6 +187,8 @@ export default function ReservationForm({ reservation, initial, units, operatorT
 
   function handleSubmit(e) {
     e.preventDefault();
+    if (recolha.aCarregar) { setEsperaLista(true); return; }
+    if (!recolha.podeGravar) { campoRecolha.current?.focus(); return; }
     // option_id e vehicles do estado so seguem (corrigidos) quando a actividade tem opcoes
     const resto = { ...form };
     delete resto.option_id;
@@ -151,6 +199,7 @@ export default function ReservationForm({ reservation, initial, units, operatorT
     onSave({
       ...resto,
       ...escolhaOpcao,
+      ...(recolha.local ? { pickup_point_id: recolha.local.pickup_point_id } : {}),
       guests:   Number(form.guests),
       fleet_id: fleetId || null,
       start_time: operatorType === 'restaurant' ? form.start_time : (unitSlots.length > 0 ? form.tour_time : null),
@@ -161,7 +210,7 @@ export default function ReservationForm({ reservation, initial, units, operatorT
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form ref={formulario} onSubmit={handleSubmit} className="space-y-4">
       <Select label={operatorType === 'activity' ? t('reservations.form.tourActivity') : t('reservations.unit')} value={form.unit_id} onChange={(e) => setForm((f) => ({ ...f, unit_id: e.target.value, option_id: '', vehicles: '' }))} required>
         <option value="">{t('reservations.form.selectUnit')}</option>
         {units.map((u) => (
@@ -182,7 +231,10 @@ export default function ReservationForm({ reservation, initial, units, operatorT
             <Select label={t('reservations.form.timeSlot')} value={form.tour_time} onChange={set('tour_time')} required={!reservation}>
               <option value="">{t('reservations.form.selectSlot')}</option>
               {unitSlots.map((s) => (
-                <option key={s.time} value={s.time}>{t('reservations.form.slot', { time: s.time, n: s.capacity })}</option>
+                /* com saidas os lugares sao os da saida de cada dia, nao os do horario */
+                <option key={s.time} value={s.time}>
+                  {selectedUnit.uses_departures ? s.time : t('reservations.form.slot', { time: s.time, n: s.capacity })}
+                </option>
               ))}
             </Select>
           ) : (
@@ -232,6 +284,21 @@ export default function ReservationForm({ reservation, initial, units, operatorT
         </div>
       )}
 
+      <LocalRecolha
+        ref={campoRecolha} recolha={recolha} pessoas={pessoas}
+        data={form.check_in} hora={horaEscolhida ? form.tour_time : undefined}
+      />
+
+      {reservation?.pickup_name && (
+        <div className="text-sm font-body text-n-700 space-y-1">
+          <p className="text-[13px] font-semibold">{t('pickupPlace.label')}</p>
+          <p>{textoRecolha(reservation)}</p>
+          {orcamento?.preco?.pickup_removido && (
+            <p role="alert" className="text-xs px-3 py-2 rounded-[14px] bg-[var(--warning-light)] text-[var(--warning)]">{t('pickupPlace.removed')}</p>
+          )}
+        </div>
+      )}
+
       <FleetSelector
         unitId={form.unit_id}
         date={form.check_in}
@@ -254,14 +321,23 @@ export default function ReservationForm({ reservation, initial, units, operatorT
         <p className="text-xs font-body px-3 py-2 rounded-[14px] bg-[var(--warning-light)] text-[var(--warning)]" role="alert">{orcamento.erro}</p>
       )}
 
-      {pricePreview && (
-        <div className="bg-ocean-50 border border-ocean-100 rounded-[14px] px-3 py-2 flex items-center justify-between">
-          <span className="text-xs font-body text-ocean-700">
-            {pricePreview.tipo === 'activity'
+      {pricePreview?.semPreco && (
+        <p className="text-xs font-body px-3 py-2 rounded-[14px] bg-[var(--warning-light)] text-[var(--warning)]">{t('errors.code.NO_PRICE_FOR_GROUP')}</p>
+      )}
+      {pricePreview && !pricePreview.semPreco && (
+        <div className="bg-ocean-50 border border-ocean-100 rounded-[14px] px-3 py-2 space-y-1">
+          <LinhaPreco
+            texto={pricePreview.tipo === 'activity'
               ? `${t('reservations.form.people', { n: form.guests })}${porVeiculo ? ` · ${t('opcoesActividade.vehiclesCount', { n: veiculos })}` : ''}`
               : t('reservations.form.nights', { n: pricePreview.dias })}
-          </span>
-          <span className="font-mono tabular-nums font-medium text-ocean-900">{eurosDecimais(pricePreview.total)}</span>
+            valor={pricePreview.total}
+          />
+          {recolha.local && (
+            <>
+              <LinhaPreco texto={`${t('pickupPlace.label')}: ${recolha.local.name}`} valor={recolha.total} />
+              <LinhaPreco texto={t('pickupPlace.estimatedTotal')} valor={pricePreview.total + recolha.total} />
+            </>
+          )}
         </div>
       )}
 
@@ -301,12 +377,12 @@ export default function ReservationForm({ reservation, initial, units, operatorT
       {reservation?.id && <PartnerServicesSection reservation={reservation} onChanged={onPartnerChanged} />}
 
       {error && (
-        <p className="text-sm font-body px-3 py-2 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">{error}</p>
+        <p role="alert" className="text-sm font-body px-3 py-2 rounded-[14px] bg-[var(--error-light)] text-[var(--error)]">{error}</p>
       )}
 
       <div className="flex gap-3 pt-2">
         <Button type="button" variant="secondary" onClick={onCancel} className="flex-1">{t('common.cancel')}</Button>
-        <Button type="submit" loading={loading} className="flex-1">
+        <Button type="submit" loading={loading || esperaLista} className="flex-1">
           {reservation ? t('common.save') : t('reservations.new')}
         </Button>
       </div>

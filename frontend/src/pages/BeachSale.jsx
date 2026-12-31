@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ChevronLeft, ChevronRight, Plus, Minus,
@@ -8,9 +8,8 @@ import {
 import { listUnits } from '../services/unitsService';
 import { createReservation } from '../services/reservationsService';
 import FleetSelector from '../components/fleet/FleetSelector';
-import {
-  getSellerCommissionPct, getSellerMeta,
-} from '../services/sellerService';
+import LocalRecolha from '../components/reservations/LocalRecolha';
+import useLocaisRecolha, { erroDeRecolha } from '../hooks/useLocaisRecolha';
 import { getMyProfile } from '../services/staffService';
 import useAuthStore from '../store/authStore';
 import Logo from '../components/shared/Logo';
@@ -21,11 +20,14 @@ import useUiStore from '../store/uiStore';
 import {
   opcoesValidas, nomeOpcao, unidadeOpcao, limitarVeiculos, precoEstimado, opcaoMaisBarata,
 } from '../utils/opcoesActividade';
+import { precoPrivado, precoPrivadoDesde, soPrecoPrivado } from '../utils/precosUnidade';
+import { textoHoraRecolha } from '../utils/horaRecolha';
 import { mensagemErro } from '../utils/mensagemErro';
+import { comissaoDe } from '../utils/comissoes';
 import LanguageToggle from '../components/shared/LanguageToggle';
 import { rotuloMes } from '../utils/rotuloMes';
 import { rotuloDiaMes, euroPreco } from '../utils/formatoVendedor';
-import { eurosInteiros } from './reservations/shared';
+import { eurosInteiros, eurosDecimais } from './reservations/shared';
 
 /* ── helpers ── */
 /* Data local do dispositivo, nao UTC -- ver nota em BeachSeller.jsx */
@@ -34,14 +36,31 @@ const DIAS_SEMANA = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const TOUR_ICON_BG = ['bg-turquoise-100 text-turquoise-700', 'bg-sand-100 text-sand-600', 'bg-ocean-100 text-ocean-700'];
 
 /* Mensagem enviada ao cliente: fica sempre em portugues, qualquer que seja a lingua do painel */
-function mensagemConfirmacaoCliente({ clientName, tourName, date, time }) {
+function mensagemConfirmacaoCliente({ clientName, tourName, date, time, recolha }) {
   const tPt = getT('pt');
-  return tPt('beachSeller.sale.whatsappConfirm', { name: clientName, tour: tourName, date: rotuloDiaMes(date, tPt), time });
+  const horaRecolha = textoHoraRecolha(recolha?.hora, { saida: recolha?.saida, data: date }, 'pt');
+  const pickup = recolha
+    ? ` ${tPt(horaRecolha ? 'pickupPlace.customerText' : 'pickupPlace.customerTextNoTime', { place: recolha.nome, time: horaRecolha })}`
+    : '';
+  return tPt('beachSeller.sale.whatsappConfirm', { name: clientName, tour: tourName, date: rotuloDiaMes(date, tPt), time, pickup });
 }
 
 function parseMeta(description) {
   if (!description?.startsWith('{')) return {};
   try { return JSON.parse(description); } catch { return {}; }
+}
+
+/* O TourForm grava os horarios como { time, capacity }; descricoes antigas podem ter texto simples. Aqui
+   so interessa a hora (sem repeticoes). Com horarios configurados (time_slots) o servidor so aceita essas
+   horas e exige-as em start_time (senao recusa com INVALID_TIME_SLOT): mostram-se so esses. Sem horarios,
+   a hora de inicio do tour; sem nenhuma, os horarios por omissao (a hora fica so nas notas). */
+function horariosDe(meta) {
+  const extra = (Array.isArray(meta.time_slots) ? meta.time_slots : [])
+    .map(s => (typeof s === 'string' ? s : s?.time))
+    .filter(h => typeof h === 'string' && h);
+  if (extra.length > 0) return { temHorarios: true, timeSlots: [...new Set(extra)] };
+  const inicio = typeof meta.start_time === 'string' && meta.start_time;
+  return { temHorarios: false, timeSlots: inicio ? [inicio] : ['09:00', '11:00', '14:00', '16:00'] };
 }
 
 function Counter({ value, min = 0, max = 99, onChange, label }) {
@@ -75,19 +94,17 @@ export default function BeachSale() {
   const lang = useUiStore((s) => s.lang);
   const eur = (v) => eurosInteiros(v, lang);
   const preco = (v) => euroPreco(v, lang);
+  /* Totais: a recolha pode trazer centimos, que nao se arredondam */
+  const eurTotal = (v) => (Number.isInteger(Number(v)) ? eur(v) : eurosDecimais(v, lang));
   const langOpcao = lang === 'pt' ? 'pt' : 'en';
 
   const sellerId   = user?.user_metadata?.staff_id || user?.id;
   const sellerName = user?.user_metadata?.name || user?.email || 'Vendedor'; /* so vai nas notas internas da reserva, nunca se mostra */
-  const sellerMeta = getSellerMeta(sellerId);
 
   const [profile, setProfile] = useState(null);
-  /* commission_pct real vem do proprio perfil (GET /staff/me) -- o
-     mecanismo antigo (getSellerCommissionPct/localStorage) nunca era
-     preenchido em lado nenhum do codigo, por isso mostrava sempre o
-     valor por omissao (10%) em vez da percentagem real configurada
-     pelo operador. Fica so como ultimo recurso se o perfil falhar. */
-  const commPct = profile?.commission_pct ?? getSellerCommissionPct(sellerId, 10);
+  /* Percentagem do proprio perfil (GET /staff/me). Sem percentagem o servidor nao cria comissao; enquanto
+     o perfil nao chega, ou se falhar, nao se sabe: nos dois casos nao se mostra comissao nenhuma. */
+  const commPct = Number(profile?.commission_pct) || 0;
 
   useEffect(() => {
     getMyProfile().then(setProfile).catch(() => {});
@@ -118,6 +135,10 @@ export default function BeachSale() {
   /* Opcao (variante) escolhida e veiculos pedidos -- so para tours com opcoes */
   const [selectedOptionId, setSelectedOptionId] = useState(null);
   const [vehiclesReq,      setVehiclesReq]      = useState(null);
+  /* O local de recolha escolhe-se no passo 2. O campo aparece tambem no passo 3 se a lista ainda vinha
+     a caminho ao sair do passo 2, ou se o local falhar ao confirmar */
+  const [recolhaNoFim,     setRecolhaNoFim]     = useState(false);
+  const [focarRecolha,     setFocarRecolha]     = useState(0);
 
   /* Fleet state */
   const [availableFleet,  setAvailableFleet]  = useState([]);
@@ -128,16 +149,7 @@ export default function BeachSale() {
 
   useEffect(() => {
     listUnits()
-      .then(d => {
-        const active = (d || []).filter(u => u.is_active !== false && u.status !== 'inactive');
-        // Filter by seller's allowed tours if configured
-        const allowed = sellerMeta.tour_ids;
-        setTours(
-          allowed?.length > 0
-            ? active.filter(u => allowed.includes(u.id))
-            : active,
-        );
-      })
+      .then(d => setTours((d || []).filter(u => u.is_active !== false && u.status !== 'inactive')))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -155,27 +167,38 @@ export default function BeachSale() {
   const porVeiculo   = selectedOption?.type === 'per_vehicle';
   const vehiclesMin  = porVeiculo ? limitarVeiculos(selectedOption.seats, totalPax) : 0;
   const vehicles     = porVeiculo ? limitarVeiculos(selectedOption.seats, totalPax, vehiclesReq) : null;
-  const totalPrice   = selectedOption
+  /* So com preco privado o servidor reserva o grupo todo; semPreco: nenhum escalao cobre o grupo */
+  const privado      = !!selectedTour && soPrecoPrivado(selectedTour, meta);
+  const precoTour    = selectedOption
     ? precoEstimado(selectedOption, { adults: totalPax, children: 0, vehicles })
-    : tourPrice * totalPax;
-  const commission  = (totalPrice * commPct) / 100;
-  /* O TourForm grava os horarios como { time, capacity }; descricoes antigas
-     podem ter texto simples. Aqui so interessa a hora (sem repeticoes). */
-  const extraSlots = (Array.isArray(meta.time_slots) ? meta.time_slots : [])
-    .map(s => (typeof s === 'string' ? s : s?.time))
-    .filter(t => typeof t === 'string' && t);
-  /* Com horarios configurados (time_slots) o servidor so aceita essas horas e exige-as em
-     start_time (senao recusa com INVALID_TIME_SLOT): mostram-se so esses. Sem horarios, a hora
-     de inicio do tour; sem nenhuma, os horarios por omissao (a hora fica so nas notas). */
-  const temHorarios = extraSlots.length > 0;
-  const horariosDoTour = temHorarios
-    ? [...new Set(extraSlots)]
-    : [meta.start_time].filter(t => typeof t === 'string' && t);
-  const timeSlots = horariosDoTour.length ? horariosDoTour : ['09:00', '11:00', '14:00', '16:00'];
+    : privado ? precoPrivado(meta, totalPax) : tourPrice * totalPax;
+  const semPreco     = privado && !precoTour;
+  /* "desde €120 por grupo"; sem escaloes ha um so preco e nao leva "desde" */
+  const desde = (m) => (m.price_tiers?.length > 0 ? `${t('opcoesActividade.from')} ` : '');
+  const { temHorarios, timeSlots } = horariosDe(meta);
+  const horaSaida = temHorarios ? selectedTime : undefined;
+
+  /* Local de recolha: com o dia e, havendo horarios, com um deles escolhido */
+  const recolha = useLocaisRecolha({
+    unitId: selectedTour?.id || '',
+    pedido: !temHorarios || timeSlots.includes(selectedTime)
+      ? { date: selectedDate, time: horaSaida, option: selectedOption?.id, lang: langOpcao }
+      : null,
+    pessoas: totalPax,
+    viaturas: vehicles,
+  });
+  const campoRecolha = useRef(null);
+  /* Depois de desenhado: no passo 3 o campo pode so aparecer com a propria recusa */
+  useEffect(() => { if (focarRecolha) campoRecolha.current?.focus(); }, [focarRecolha]);
+  function mostrarRecolhaNoFim() { setRecolhaNoFim(true); setFocarRecolha(n => n + 1); }
+  /* Estimativas: o total que conta e o que o servidor devolve ao gravar */
+  const totalPrice = Math.round((precoTour + recolha.total) * 100) / 100;
+  const commission = comissaoDe(totalPrice, commPct);
 
   async function handleConfirm() {
     if (!clientName.trim()) { setError(t('beachSeller.sale.errName')); return; }
     if (!clientEmail.trim()) { setError(t('beachSeller.sale.errEmail')); return; }
+    if (recolha.aCarregar || !recolha.podeGravar) { mostrarRecolhaNoFim(); return; }
     setSaving(true);
     setError('');
     try {
@@ -184,7 +207,6 @@ export default function BeachSale() {
         check_in:         selectedDate,
         check_out:        selectedDate,
         guests:           totalPax,
-        total_amount:     totalPrice,
         payment_method:   'cash',
         payment_status:   'pending',
         source:           'manual',
@@ -202,18 +224,21 @@ export default function BeachSale() {
         ...(temHorarios ? { start_time: selectedTime } : {}),
         ...(selectedOption ? { option_id: selectedOption.id } : {}),
         ...(porVeiculo ? { vehicles } : {}),
+        ...(recolha.local ? { pickup_point_id: recolha.local.pickup_point_id } : {}),
       });
 
       // A comissao e criada automaticamente no backend ao criar a reserva
       // (com base em staff.commission_pct do vendedor autenticado)
+      const total = Number(reservation.total_price);
       setSuccessData({
-        reservation,
-        commission,
+        recolha: reservation.pickup_name
+          ? { nome: reservation.pickup_name, hora: reservation.pickup_time, saida: reservation.start_time || horaSaida }
+          : null,
         tourName:   selectedTour.name,
         date:       selectedDate,
         time:       selectedTime,
         pax:        totalPax,
-        total:      totalPrice,
+        total,
         clientName,
         clientPhone,
         clientHotel,
@@ -222,6 +247,7 @@ export default function BeachSale() {
       setStep(4);
     } catch (err) {
       setError(mensagemErro(err, t, t('beachSeller.sale.errCreate')));
+      if (erroDeRecolha(err.response?.data?.code)) { mostrarRecolhaNoFim(); recolha.recarregar(); }
     } finally {
       setSaving(false);
     }
@@ -299,6 +325,7 @@ export default function BeachSale() {
                       key={tour.id}
                       onClick={() => {
                         setSelectedTour(tour); setSelectedOptionId(maisBarata?.id ?? null); setVehiclesReq(null); setStep(2);
+                        if (!horariosDe(m).timeSlots.includes(selectedTime)) setSelectedTime('');
                       }}
                       className="bg-white rounded-2xl border-2 border-n-200 shadow-sm p-4 flex items-center gap-4 text-left active:scale-[0.99] transition hover:border-turquoise-400">
                       {tour.images?.[0] ? (
@@ -329,6 +356,12 @@ export default function BeachSale() {
                           <p className="font-display font-bold text-lg text-ocean-700">{preco(maisBarata.price)}</p>
                           <p className="text-[10px] font-mono text-n-400">{unidadeOpcao(maisBarata, langOpcao)}</p>
                         </div>
+                      ) : soPrecoPrivado(tour, m) ? (
+                        <div className="text-right shrink-0">
+                          {desde(m) && <p className="text-[10px] font-mono text-n-400">{desde(m).trim()}</p>}
+                          <p className="font-display font-bold text-lg text-ocean-700">{preco(precoPrivadoDesde(m))}</p>
+                          <p className="text-[10px] font-mono text-n-400">{t('opcoesActividade.perGroup')}</p>
+                        </div>
                       ) : (
                         <div className="text-right shrink-0">
                           <p className="font-display font-bold text-lg text-ocean-700">{preco(tour.base_price)}</p>
@@ -353,7 +386,9 @@ export default function BeachSale() {
                 <p className="text-xs font-mono text-ocean-600">
                   {selectedOption
                     ? `${nomeOpcao(selectedOption, langOpcao)} · ${preco(selectedOption.price)} ${unidadeOpcao(selectedOption, langOpcao)}`
-                    : t('beachSeller.sale.perPax', { price: preco(selectedTour.base_price) })}
+                    : privado
+                      ? `${desde(meta)}${preco(precoPrivadoDesde(meta))} ${t('opcoesActividade.perGroup')}`
+                      : t('beachSeller.sale.perPax', { price: preco(selectedTour.base_price) })}
                 </p>
               </div>
               <button onClick={() => setStep(1)} className="text-xs font-body text-ocean-700 underline">{t('beachSeller.sale.change')}</button>
@@ -509,31 +544,43 @@ export default function BeachSale() {
               </div>
             </div>
 
+            <LocalRecolha ref={campoRecolha} recolha={recolha} pessoas={totalPax} data={selectedDate} hora={horaSaida} />
+
             {/* Total */}
             <div className="bg-ocean-700 rounded-2xl px-5 py-4 flex items-center justify-between text-white">
               <div>
                 <p className="text-white/70 text-xs font-mono uppercase tracking-wide">{t('beachSeller.sale.total')}</p>
-                <p className="font-display font-bold text-2xl mt-0.5">{eur(totalPrice)}</p>
+                {semPreco
+                  ? <p role="status" className="font-body font-semibold text-base mt-0.5">{t('errors.code.NO_PRICE_FOR_GROUP')}</p>
+                  : <p className="font-display font-bold text-2xl mt-0.5">{eurTotal(totalPrice)}</p>}
                 <p className="text-white/70 text-xs">
                   {!selectedOption
-                    ? t('beachSeller.sale.paxTimes', { pax: totalPax, price: preco(tourPrice) })
+                    ? privado
+                      ? t('beachSeller.sale.paxOption', { pax: totalPax, name: t('opcoesActividade.perGroup') })
+                      : t('beachSeller.sale.paxTimes', { pax: totalPax, price: preco(tourPrice) })
                     : porVeiculo
                       ? t('beachSeller.sale.vehiclesTimes', { vehicles: t('opcoesActividade.vehiclesCount', { n: vehicles }), price: preco(selectedOption.price) })
                       : selectedOption.type === 'per_group'
                         ? t('beachSeller.sale.paxOption', { pax: totalPax, name: nomeOpcao(selectedOption, langOpcao) })
                         : t('beachSeller.sale.paxTimes', { pax: totalPax, price: preco(selectedOption.price) })}
                 </p>
+                {recolha.local && !semPreco && (
+                  <p className="text-white/70 text-xs">{t('pickupPlace.label')}: {eurTotal(recolha.total)}</p>
+                )}
               </div>
-              <div className="text-right">
-                <p className="text-white/70 text-xs font-mono uppercase tracking-wide">{t('beachSeller.sale.yourCommission')}</p>
-                <p className="font-display font-bold text-xl mt-0.5 text-sand-300">{eur(commission)}</p>
-                <p className="text-white/70 text-xs">{commPct}%</p>
-              </div>
+              {commPct > 0 && !semPreco && (
+                <div className="text-right">
+                  <p className="text-white/70 text-xs font-mono uppercase tracking-wide">{t('beachSeller.sale.yourCommission')}</p>
+                  <p className="font-display font-bold text-xl mt-0.5 text-sand-300">{eurTotal(commission)}</p>
+                  <p className="text-white/70 text-xs">{commPct}%</p>
+                </div>
+              )}
             </div>
 
             <button
               onClick={() => {
                 if (!selectedTime) { setError(t('beachSeller.sale.errTime')); return; }
+                if (semPreco) { setError(''); return; } // o servidor recusa; o total ja o diz
                 if (availableFleet.length > 0) {
                   if (availableFleet.every(v => !v.available)) {
                     setError(t('beachSeller.sale.errNoBuggies'));
@@ -544,13 +591,14 @@ export default function BeachSale() {
                     return;
                   }
                 }
-                setError(''); setStep(3);
+                if (!recolha.podeGravar) { setError(''); campoRecolha.current?.focus(); return; }
+                setError(''); setRecolhaNoFim(recolha.aCarregar); setStep(3);
               }}
               className="w-full h-16 bg-ocean-700 text-white rounded-2xl font-display font-bold text-lg flex items-center justify-center gap-2 active:scale-[0.99] transition hover:opacity-90">
               {t('beachSeller.sale.next')}
               <ChevronRight size={20} strokeWidth={2} />
             </button>
-            {error && <p className="text-center text-sm text-error">{error}</p>}
+            {error && <p role="alert" className="text-center text-sm text-error">{error}</p>}
           </div>
         )}
 
@@ -566,7 +614,12 @@ export default function BeachSale() {
               <p className="text-xs font-body text-n-500 flex items-center gap-1.5">
                 <Users size={12} strokeWidth={1.75} />{t('beachSeller.sale.adultsCount', { n: adults })}{kids > 0 ? t('beachSeller.sale.childrenExtra', { n: kids }) : ''}
               </p>
-              <p className="font-display font-semibold text-ocean-700">{eur(totalPrice)}</p>
+              {recolha.local && (
+                <p className="text-xs font-body text-n-500 flex items-center gap-1.5">
+                  <MapPin size={12} strokeWidth={1.75} />{t('pickupPlace.label')}: {[recolha.local.name, textoHoraRecolha(recolha.local.pickup_time, { saida: horaSaida, data: selectedDate })].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              <p className="font-display font-semibold text-ocean-700">{t('beachSeller.sale.total')}: {eurTotal(totalPrice)}</p>
             </div>
 
             {/* Client fields */}
@@ -641,15 +694,19 @@ export default function BeachSale() {
 
             {error && (
               <div className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3">
-                <p className="text-sm text-error">{error}</p>
+                <p role="alert" className="text-sm text-error">{error}</p>
               </div>
             )}
 
+            {recolhaNoFim && <LocalRecolha ref={campoRecolha} recolha={recolha} pessoas={totalPax} data={selectedDate} hora={horaSaida} />}
+
             {/* Commission preview */}
-            <div className="bg-turquoise-50 border border-turquoise-300 rounded-2xl px-4 py-3 flex items-center justify-between">
-              <p className="text-sm font-body text-turquoise-700">{t('beachSeller.sale.commissionPreview')}</p>
-              <p className="font-display font-bold text-xl text-turquoise-700">{eur(commission)}</p>
-            </div>
+            {commPct > 0 && (
+              <div className="bg-turquoise-50 border border-turquoise-300 rounded-2xl px-4 py-3 flex items-center justify-between">
+                <p className="text-sm font-body text-turquoise-700">{t('beachSeller.sale.commissionPreview')}</p>
+                <p className="font-display font-bold text-xl text-turquoise-700">{eurTotal(commission)}</p>
+              </div>
+            )}
 
             <button
               onClick={handleConfirm}
@@ -679,11 +736,13 @@ export default function BeachSale() {
             </div>
 
             {/* Commission earned */}
-            <div className="bg-ocean-700 rounded-3xl px-8 py-5 w-full">
-              <p className="text-white/70 text-sm font-body">{t('beachSeller.sale.earned')}</p>
-              <p className="font-display font-bold text-4xl text-white mt-1">{eur(successData.commission)}</p>
-              <p className="text-white/70 text-xs mt-1">{t('beachSeller.sale.pctOf', { pct: commPct, amount: eur(successData.total) })}</p>
-            </div>
+            {commPct > 0 && (
+              <div className="bg-ocean-700 rounded-3xl px-8 py-5 w-full">
+                <p className="text-white/70 text-sm font-body">{t('beachSeller.sale.earned')}</p>
+                <p className="font-display font-bold text-4xl text-white mt-1">{eurTotal(comissaoDe(successData.total, commPct))}</p>
+                <p className="text-white/70 text-xs mt-1">{t('beachSeller.sale.pctOf', { pct: commPct, amount: eurTotal(successData.total) })}</p>
+              </div>
+            )}
 
             <div className="bg-n-50 rounded-2xl px-4 py-3 w-full text-left space-y-1.5">
               <div className="flex justify-between text-sm">
@@ -692,8 +751,16 @@ export default function BeachSale() {
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-n-500">{t('beachSeller.sale.charged')}</span>
-                <span className="font-display font-bold text-ocean-700">{eur(successData.total)}</span>
+                <span className="font-display font-bold text-ocean-700">{eurTotal(successData.total)}</span>
               </div>
+              {successData.recolha && (
+                <div className="flex justify-between gap-3 text-sm">
+                  <span className="text-n-500 shrink-0">{t('pickupPlace.label')}</span>
+                  <span className="font-body font-semibold text-n-800 text-right">
+                    {[successData.recolha.nome, textoHoraRecolha(successData.recolha.hora, { saida: successData.recolha.saida, data: successData.date })].filter(Boolean).join(' · ')}
+                  </span>
+                </div>
+              )}
               {successData.clientHotel && (
                 <div className="flex justify-between text-sm">
                   <span className="text-n-500">{t('beachSeller.sale.hotel')}</span>

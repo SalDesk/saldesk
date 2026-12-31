@@ -2,6 +2,7 @@
    opcoes: o preco vem da opcao escolhida (ou da mais barata, para clientes antigos), as notas
    levam a opcao e os veiculos, o modo segue a opcao e o operador nunca e recusado pelo preco.
    O suplemento de idioma nao se aplica nestes ecras (o operador escolhe o idioma a mao). */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../messaging/outbox', () => ({ cancelarPorReserva: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   ...jest.requireActual('../helpers/bookingHelpers'),

@@ -21,7 +21,7 @@ vi.mock('../services/expensesService', () => ({
   getObligations: vi.fn(), setObligations: vi.fn(),
 }));
 vi.mock('../services/sellerService', () => ({
-  listSellerCommissions: vi.fn(), markCommissionPaid: vi.fn(), getSellerCommissionPct: vi.fn(() => 10),
+  listSellerCommissions: vi.fn(), markCommissionPaid: vi.fn(),
 }));
 vi.mock('../services/staffService', () => ({ listStaff: vi.fn() }));
 vi.mock('../store/authStore', () => ({ default: () => ({ operator: { plan: 'business' } }) }));

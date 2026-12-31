@@ -4,9 +4,10 @@ import { MemoryRouter } from 'react-router-dom';
 import Reservations from '../pages/Reservations';
 import useAuthStore from '../store/authStore';
 import useUiStore from '../store/uiStore';
-import { listReservations, changeStatus, getReservation, sendVoucher } from '../services/reservationsService';
+import { listReservations, createReservation, changeStatus, getReservation, sendVoucher } from '../services/reservationsService';
 import { listUnits } from '../services/unitsService';
 import { listStaff } from '../services/staffService';
+import { getPickupsAvailability } from '../services/pickupsService';
 
 /* Sem rede: todos os servicos usados pela pagina e pelos componentes que ela renderiza
    sao simulados */
@@ -33,6 +34,7 @@ vi.mock('../services/fleetService', () => ({
   listFleet: vi.fn().mockResolvedValue([]),
   getFleetAvailability: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('../services/pickupsService', () => ({ getPickupsAvailability: vi.fn() }));
 vi.mock('../services/assignmentService', () => ({
   createCompositeAssignment: vi.fn(),
 }));
@@ -391,6 +393,29 @@ describe('Reservations', () => {
       expect(within(dialogo).getByRole('heading', { name: 'Nova reserva' })).toBeInTheDocument();
       fireEvent.click(within(dialogo).getByRole('button', { name: 'Fechar' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('local de recolha cheio ao gravar: mostra a mensagem e pede a lista outra vez', async () => {
+      getPickupsAvailability.mockReset().mockResolvedValue([{
+        pickup_point_id: 'p1', name: 'Hotel Morabeza', pickup_time: null, price: 0, remaining: null, price_basis: 'person',
+      }]);
+      createReservation.mockReset().mockRejectedValue({ response: { status: 409, data: { error: 'Este local de recolha já não tem lugares suficientes.', code: 'PICKUP_FULL' } } });
+      renderPagina('activity');
+      await screen.findByText('Tour');
+      fireEvent.click(screen.getByRole('button', { name: 'Nova reserva' }));
+      const dialogo = within(await screen.findByRole('dialog'));
+      const mudar = (etiqueta, value) => fireEvent.change(dialogo.getByLabelText(etiqueta), { target: { value } });
+      mudar(/^Tour \/ Actividade/, 'u1');
+      mudar(/^Data do tour/, AMANHA);
+      mudar(/^Cliente/, 'Maria Silva');
+      mudar(/^Email/, 'maria@exemplo.cv');
+      fireEvent.change(await dialogo.findByLabelText('Local de recolha'), { target: { value: 'p1' } });
+      fireEvent.click(dialogo.getByRole('button', { name: 'Nova reserva' }));
+      expect(await dialogo.findByText('Este local de recolha já não tem lugares suficientes.')).toBeInTheDocument();
+      await waitFor(() => expect(getPickupsAvailability).toHaveBeenCalledTimes(2));
+      expect(createReservation).toHaveBeenCalledWith(expect.objectContaining({ pickup_point_id: 'p1' }));
+      await waitFor(() => expect(dialogo.queryByText('A carregar os locais de recolha...')).not.toBeInTheDocument());
+      expect(dialogo.getByLabelText('Local de recolha')).toHaveValue('p1');
     });
 
     it('o botão Ver abre o detalhe da reserva', async () => {

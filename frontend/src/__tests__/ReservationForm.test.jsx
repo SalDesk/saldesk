@@ -6,6 +6,7 @@ import ReservationCard from '../components/reservations/ReservationCard';
 import useUiStore from '../store/uiStore';
 import { getReservation, changeStatus, deleteReservation, quoteReservation } from '../services/reservationsService';
 import { getFleetAvailability } from '../services/fleetService';
+import { getPickupsAvailability } from '../services/pickupsService';
 import { precoEstimado } from '../utils/opcoesActividade';
 
 /* Sem rede: so os servicos que estes componentes importam */
@@ -20,6 +21,7 @@ vi.mock('../services/partnerBookingsService', () => ({ listPartnerBookings: vi.f
 vi.mock('../services/fleetService', () => ({
   getFleetAvailability: vi.fn(),
 }));
+vi.mock('../services/pickupsService', () => ({ getPickupsAvailability: vi.fn() }));
 vi.mock('../services/messagingService', () => ({
   sendReservationMessage: vi.fn(),
   markMessageOpened: vi.fn(),
@@ -62,6 +64,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
     quoteReservation.mockReset();
     /* por omissao a disponibilidade de buggys nunca responde: nenhuma actualizacao fora do teste */
     getFleetAvailability.mockReset().mockImplementation(() => new Promise(() => {}));
+    getPickupsAvailability.mockReset().mockImplementation(() => new Promise(() => {}));
     errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -254,6 +257,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
     });
 
     it('a escolha de um buggy livre entra no objecto como fleet_id', async () => {
+      getPickupsAvailability.mockResolvedValue([]);
       getFleetAvailability.mockReset().mockResolvedValue([
         { id: 'f1', name: 'Buggy 1', capacity: 4, available: true },
         { id: 'f2', name: 'Buggy 2', capacity: 4, available: false },
@@ -264,11 +268,13 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       fireEvent.click(await screen.findByRole('button', { name: /Buggy 1/ }));
       preencherCliente();
       fireEvent.click(botao('Nova reserva'));
+      await waitFor(() => expect(props.onSave).toHaveBeenCalled());
       expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ fleet_id: 'f1', unit_id: 't1' }));
       expect(getFleetAvailability).toHaveBeenCalledWith('t1', AMANHA);
     });
 
-    it('actividade sem horários: hora livre, data repetida na saída e hora nas notas', () => {
+    it('actividade sem horários: hora livre, data repetida na saída e hora nas notas', async () => {
+      getPickupsAvailability.mockResolvedValue([]);
       const props = renderForm({ operatorType: 'activity' });
       preencher('Tour / Actividade', 't1');
       preencher('Data do tour', AMANHA);
@@ -279,6 +285,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       expect(screen.getByText('2 pessoa(s)')).toBeInTheDocument();
       expect(screen.getByText('€50.00')).toBeInTheDocument();
       fireEvent.click(botao('Nova reserva'));
+      await waitFor(() => expect(props.onSave).toHaveBeenCalled());
       expect(props.onSave).toHaveBeenCalledWith({
         unit_id: 't1',
         customer_name: 'Maria Silva',
@@ -297,7 +304,8 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       });
     });
 
-    it('actividade com horários: escolhe um horário e o start_time acompanha-o', () => {
+    it('actividade com horários: escolhe um horário e o start_time acompanha-o', async () => {
+      getPickupsAvailability.mockResolvedValue([]);
       const props = renderForm({ operatorType: 'activity' });
       preencher('Tour / Actividade', 't2');
       preencher('Data do tour', AMANHA);
@@ -307,6 +315,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       preencher('Horário', '14:00');
       preencherCliente();
       fireEvent.click(botao('Nova reserva'));
+      await waitFor(() => expect(props.onSave).toHaveBeenCalled());
       expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({
         unit_id: 't2', check_in: AMANHA, check_out: AMANHA, tour_time: '14:00', start_time: '14:00', notes: 'Hora: 14:00',
       }));
@@ -319,7 +328,8 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       expect(screen.queryByText('Veículos')).not.toBeInTheDocument();
     });
 
-    it('actividade com opções: comeca na mais barata, a previsão e a da opção e envia option_id', () => {
+    it('actividade com opções: comeca na mais barata, a previsão e a da opção e envia option_id', async () => {
+      getPickupsAvailability.mockResolvedValue([]);
       const props = renderForm({ operatorType: 'activity' });
       preencher('Tour / Actividade', 't3');
       preencher('Data do tour', AMANHA);
@@ -336,12 +346,14 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       preencher('Horário', '09:00');
       preencherCliente();
       fireEvent.click(botao('Nova reserva'));
+      await waitFor(() => expect(props.onSave).toHaveBeenCalled());
       const enviado = props.onSave.mock.calls[0][0];
       expect(enviado).toMatchObject({ unit_id: 't3', guests: 2, option_id: 'o1', start_time: '09:00' });
       expect(enviado).not.toHaveProperty('vehicles');
     });
 
-    it('opção por veiculo: mostra os veiculos (mínimo pelas pessoas), previsão = precoEstimado e envia vehicles', () => {
+    it('opção por veiculo: mostra os veiculos (mínimo pelas pessoas), previsão = precoEstimado e envia vehicles', async () => {
+      getPickupsAvailability.mockResolvedValue([]);
       const props = renderForm({ operatorType: 'activity' });
       preencher('Tour / Actividade', 't3');
       preencher('Data do tour', AMANHA);
@@ -360,6 +372,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       preencher('Horário', '09:00');
       preencherCliente();
       fireEvent.click(botao('Nova reserva'));
+      await waitFor(() => expect(props.onSave).toHaveBeenCalled());
       expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ unit_id: 't3', guests: 5, option_id: 'o3', vehicles: 4 }));
     });
 
@@ -400,7 +413,8 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       expect(campo('Veículos').value).toBe('1');
     });
 
-    it('opção por veiculo: menos pessoas baixa o mínimo e os veiculos acompanham', () => {
+    it('opção por veiculo: menos pessoas baixa o mínimo e os veiculos acompanham', async () => {
+      getPickupsAvailability.mockResolvedValue([]);
       const props = renderForm({ operatorType: 'activity' });
       preencher('Tour / Actividade', 't3');
       preencher('Data do tour', AMANHA);
@@ -414,6 +428,7 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       preencher('Horário', '09:00');
       preencherCliente();
       fireEvent.click(botao('Nova reserva'));
+      await waitFor(() => expect(props.onSave).toHaveBeenCalled());
       expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ option_id: 'o3', vehicles: 1, guests: 1 }));
     });
 
@@ -571,6 +586,437 @@ describe('Formulário, detalhe e cartão de reserva', () => {
   });
 
   /* ---------------------------------------------------------------- */
+  describe('ReservationForm: local de recolha', () => {
+    const horarios = { time_slots: [{ time: '09:00', capacity: 8 }, { time: '14:00', capacity: 6 }] };
+    const TOUR = { id: 't2', name: 'Tour Sul', base_price: 25, description: JSON.stringify(horarios) };
+    const TOUR_LIVRE = { id: 't1', name: 'Tour Norte', base_price: 25, description: 'Passeio' };
+    const BUGGY = {
+      id: 't3', name: 'Buggy Sal', base_price: 25,
+      description: JSON.stringify({ ...horarios, options: [{ id: 'o3', name_pt: 'Buggy 2h', type: 'per_vehicle', price: 90, seats: 2 }] }),
+    };
+    const local = (over) => ({
+      pickup_point_id: 'p1', name: 'Hotel Morabeza', address: null, minutes_before: 30, pickup_time: '08:30',
+      price: 5, quota: null, remaining: null, price_basis: 'person', ...over,
+    });
+    const LOCAIS = [
+      local(),
+      local({ pickup_point_id: 'p2', name: 'Hotel Belorizonte', pickup_time: '08:15', price: 0, quota: 4, remaining: 1 }),
+    ];
+
+    function renderForm(over = {}) {
+      const props = {
+        reservation: null, units: [TOUR, TOUR_LIVRE, BUGGY], operatorType: 'activity',
+        onSave: vi.fn(), onCancel: vi.fn(), loading: false, error: '', ...over,
+      };
+      const { rerender } = render(<ReservationForm {...props} />);
+      return { ...props, mudarProps: (mais) => rerender(<ReservationForm {...props} {...mais} />) };
+    }
+    /* Actividade com horarios, dia e hora escolhidos, e o cliente preenchido */
+    async function comLocais(unidade = 't2') {
+      const props = renderForm();
+      preencher('Tour / Actividade', unidade);
+      preencher('Data do tour', AMANHA);
+      preencher('Cliente', 'Maria Silva');
+      preencher('Email', 'maria@exemplo.com');
+      await screen.findByLabelText('Local de recolha');
+      return props;
+    }
+    const gravar = () => fireEvent.click(botao('Nova reserva'));
+    const AVISO = 'O local escolhido já não está disponível para esta reserva. Escolha outro local ou «Sem recolha».';
+
+    it('so pede os locais com actividade, dia e um horario da actividade', async () => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      renderForm({ initial: { tour_time: '10:00' } });
+      preencher('Tour / Actividade', 't2');
+      preencher('Data do tour', AMANHA);
+      expect(getPickupsAvailability).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText('Local de recolha')).not.toBeInTheDocument();
+      preencher('Horário', '14:00');
+      expect(await screen.findByLabelText('Local de recolha')).toHaveValue('');
+      expect(getPickupsAvailability).toHaveBeenCalledTimes(1);
+      expect(getPickupsAvailability).toHaveBeenCalledWith('t2', { date: AMANHA, time: '14:00', option: undefined, lang: 'pt' });
+    });
+
+    it('sem horarios manda so o dia; com opcao manda a opcao e, em alemao, lang en', async () => {
+      getPickupsAvailability.mockResolvedValue([]);
+      renderForm();
+      preencher('Tour / Actividade', 't1');
+      preencher('Data do tour', AMANHA);
+      await waitFor(() => expect(getPickupsAvailability).toHaveBeenLastCalledWith('t1', { date: AMANHA, time: undefined, option: undefined, lang: 'pt' }));
+      cleanup();
+      useUiStore.setState({ lang: 'de' });
+      renderForm({ initial: { unit_id: 't3', check_in: AMANHA, check_out: AMANHA } });
+      await waitFor(() => expect(getPickupsAvailability).toHaveBeenLastCalledWith('t3', { date: AMANHA, time: '09:00', option: 'o3', lang: 'en' }));
+    });
+
+    it('uma resposta atrasada da hora anterior e ignorada', async () => {
+      const respostas = {};
+      getPickupsAvailability.mockImplementation((id, { time }) => new Promise((ok) => { respostas[time] = ok; }));
+      renderForm({ initial: { unit_id: 't2', check_in: AMANHA, check_out: AMANHA } });
+      preencher('Horário', '14:00');
+      respostas['14:00']([local({ name: 'Local da tarde' })]);
+      expect(await screen.findByRole('option', { name: /Local da tarde/ })).toBeInTheDocument();
+      respostas['09:00']([local({ name: 'Local da manha' })]);
+      await Promise.resolve();
+      await waitFor(() => expect(screen.queryByRole('option', { name: /Local da manha/ })).not.toBeInTheDocument());
+      expect(screen.getByRole('option', { name: /Local da tarde/ })).toBeInTheDocument();
+    });
+
+    it('actividade sem locais: nada de novo no ecra e o corpo de sempre', async () => {
+      getPickupsAvailability.mockResolvedValue([]);
+      const props = renderForm({ initial: { unit_id: 't2', check_in: AMANHA, check_out: AMANHA, customer_name: 'Ana', customer_email: 'ana@exemplo.cv' } });
+      await waitFor(() => expect(getPickupsAvailability).toHaveBeenCalled());
+      await waitFor(() => expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument());
+      gravar();
+      expect(props.onSave).toHaveBeenCalledWith({
+        unit_id: 't2', customer_name: 'Ana', customer_email: 'ana@exemplo.cv', customer_phone: '', customer_country: '',
+        check_in: AMANHA, check_out: AMANHA, guests: 1, tour_time: '09:00', start_time: '09:00', source: 'manual',
+        notes: 'Hora: 09:00', whatsapp_opt_in: false, fleet_id: null,
+      });
+    });
+
+    it('cada local mostra hora, preco com a base e lugares; sem lugares para todos fica desactivado', async () => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      await comLocais();
+      const opcoes = () => within(screen.getByLabelText('Local de recolha')).getAllByRole('option');
+      expect(opcoes().map((o) => [o.textContent, o.disabled])).toEqual([
+        ['Sem recolha', false],
+        ['Hotel Morabeza · 08:30 · €5.00 por pessoa', false],
+        ['Hotel Belorizonte · 08:15 · recolha gratuita · lugares livres: 1', false],
+      ]);
+      preencher('Hóspedes', '2');
+      expect(opcoes().map((o) => o.disabled)).toEqual([false, false, true]);
+    });
+
+    it('o local escolhido segue em pickup_point_id, entra na estimativa e nenhum total e enviado', async () => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      const props = await comLocais();
+      preencher('Hóspedes', '2');
+      expect(screen.queryByText('Total estimado')).not.toBeInTheDocument();
+      preencher('Local de recolha', 'p1');
+      expect(screen.getByText('Local de recolha: Hotel Morabeza').parentElement).toHaveTextContent('€10.00');
+      expect(screen.getByText('Total estimado').parentElement).toHaveTextContent('€60.00');
+      gravar();
+      const corpo = props.onSave.mock.calls[0][0];
+      expect(corpo).toMatchObject({ unit_id: 't2', guests: 2, start_time: '09:00', pickup_point_id: 'p1' });
+      expect(Object.keys(corpo).filter((k) => /total|price|amount/.test(k))).toEqual([]);
+    });
+
+    it('sem recolha escolhida o corpo nao leva pickup_point_id', async () => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      const props = await comLocais();
+      gravar();
+      expect(props.onSave.mock.calls[0][0]).not.toHaveProperty('pickup_point_id');
+    });
+
+    it('preco por viatura multiplica pelos veiculos da reserva', async () => {
+      getPickupsAvailability.mockResolvedValue([local({ price: 20, price_basis: 'vehicle' })]);
+      await comLocais('t3');
+      preencher('Hóspedes', '3');
+      preencher('Local de recolha', 'p1');
+      expect(screen.getByRole('option', { name: /€20\.00 por viatura/ })).toBeInTheDocument();
+      expect(screen.getByText('Total estimado').parentElement).toHaveTextContent('€220.00');
+    });
+
+    it('mais pessoas do que os lugares do local: avisa, mantem a escolha e nao deixa gravar', async () => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      const props = await comLocais();
+      preencher('Local de recolha', 'p2');
+      preencher('Hóspedes', '2');
+      expect(screen.getByRole('alert')).toHaveTextContent(AVISO);
+      expect(campo('Local de recolha')).toHaveValue('p2');
+      gravar();
+      expect(props.onSave).not.toHaveBeenCalled();
+      expect(campo('Local de recolha')).toHaveFocus();
+      preencher('Local de recolha', '');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      gravar();
+      expect(props.onSave.mock.calls[0][0]).not.toHaveProperty('pickup_point_id');
+    });
+
+    it('outra hora sem esse local: o nome continua la, com o aviso, e nao grava', async () => {
+      getPickupsAvailability.mockImplementation(async (id, { time }) => (time === '09:00' ? LOCAIS : [LOCAIS[1]]));
+      const props = await comLocais();
+      preencher('Local de recolha', 'p1');
+      preencher('Horário', '14:00');
+      gravar(); // ainda sem resposta: tambem nao segue
+      expect(await screen.findByText(AVISO)).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'Hotel Morabeza' })).toBeDisabled();
+      expect(campo('Local de recolha')).toHaveValue('p1');
+      gravar();
+      expect(props.onSave).not.toHaveBeenCalled();
+    });
+
+    it('outra actividade volta a Sem recolha, mesmo que tenha o mesmo local', async () => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      const props = await comLocais();
+      preencher('Local de recolha', 'p1');
+      preencher('Tour / Actividade', 't3');
+      expect(await screen.findByLabelText('Local de recolha')).toHaveValue('');
+      preencher('Tour / Actividade', 't2');
+      expect(await screen.findByLabelText('Local de recolha')).toHaveValue('');
+      gravar();
+      expect(props.onSave.mock.calls[0][0]).not.toHaveProperty('pickup_point_id');
+    });
+
+    it('gravar com a lista a caminho espera por ela: sem locais segue sozinho', async () => {
+      const pedidos = respostasAMao();
+      const props = renderForm({ initial: COMPLETO });
+      gravar();
+      expect(botao('Nova reserva')).toBeDisabled();
+      expect(props.onSave).not.toHaveBeenCalled();
+      pedidos[0].ok([]);
+      await waitFor(() => expect(props.onSave).toHaveBeenCalledTimes(1));
+      expect(botao('Nova reserva')).toBeEnabled();
+    });
+
+    it('num browser sem requestSubmit (Safari 15) tambem segue sozinho', async () => {
+      const original = HTMLFormElement.prototype.requestSubmit;
+      HTMLFormElement.prototype.requestSubmit = undefined;
+      try {
+        const pedidos = respostasAMao();
+        const props = renderForm({ initial: COMPLETO });
+        gravar();
+        pedidos[0].ok([]);
+        await waitFor(() => expect(props.onSave).toHaveBeenCalledTimes(1));
+      } finally {
+        HTMLFormElement.prototype.requestSubmit = original;
+      }
+    });
+
+    it('sem requestSubmit, um campo obrigatorio apagado durante a espera nao deixa gravar', async () => {
+      const original = HTMLFormElement.prototype.requestSubmit;
+      HTMLFormElement.prototype.requestSubmit = undefined;
+      const reportar = vi.spyOn(HTMLFormElement.prototype, 'reportValidity');
+      try {
+        const pedidos = respostasAMao();
+        const props = renderForm({ initial: COMPLETO });
+        gravar();
+        const nome = document.querySelector('form input[required]');
+        fireEvent.change(nome, { target: { value: '' } });
+        expect(nome).toBeInvalid();
+        pedidos[0].ok([]);
+        await waitFor(() => expect(reportar).toHaveBeenCalled());
+        expect(props.onSave).not.toHaveBeenCalled();
+      } finally {
+        reportar.mockRestore();
+        HTMLFormElement.prototype.requestSubmit = original;
+      }
+    });
+
+    it.each([
+      ['com locais, para no campo', (p) => p.ok(LOCAIS), () => campo('Local de recolha')],
+      ['com falha, para no aviso', (p) => p.falha(new Error('rede')), () => screen.getByRole('alert').parentElement],
+    ])('gravar com a lista a caminho: %s', async (_nome, responder, foco) => {
+      const pedidos = respostasAMao();
+      const props = renderForm({ initial: COMPLETO });
+      gravar();
+      responder(pedidos[0]);
+      await waitFor(() => expect(botao('Nova reserva')).toBeEnabled());
+      expect(props.onSave).not.toHaveBeenCalled();
+      expect(foco()).toHaveFocus();
+      gravar();
+      expect(props.onSave).toHaveBeenCalledTimes(1);
+    });
+
+    it('a lista falha com um local ja escolhido: diz para escolher «Sem recolha» ou tentar de novo', async () => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      const props = await comLocais();
+      preencher('Local de recolha', 'p1');
+      getPickupsAvailability.mockRejectedValue(new Error('rede'));
+      preencher('Horário', '14:00');
+      expect(await screen.findByText('Não foi possível carregar os locais de recolha. Escolha «Sem recolha» ou tente de novo.')).toBeInTheDocument();
+      expect(screen.queryByText(/pode ser gravada/)).toBeNull();
+      gravar();
+      expect(props.onSave).not.toHaveBeenCalled();
+      preencher('Local de recolha', '');
+      expect(screen.getByText(/a reserva pode ser gravada sem recolha/)).toBeInTheDocument();
+      gravar();
+      expect(props.onSave.mock.calls[0][0]).not.toHaveProperty('pickup_point_id');
+    });
+
+    it('a morada do local aparece na lista e por baixo do campo', async () => {
+      getPickupsAvailability.mockResolvedValue([local({ address: 'Rua 1 de Junho, Santa Maria' })]);
+      await comLocais();
+      expect(screen.getByRole('option', { name: 'Hotel Morabeza · Rua 1 de Junho, Santa Maria · 08:30 · €5.00 por pessoa' })).toBeInTheDocument();
+      preencher('Local de recolha', 'p1');
+      expect(campo('Local de recolha')).toHaveAccessibleDescription('Rua 1 de Junho, Santa Maria · 08:30 · €5.00 por pessoa');
+    });
+
+    it('recolha depois da hora da saida: diz que e na vespera, com o dia', async () => {
+      const cedo = { ...TOUR, description: JSON.stringify({ time_slots: [{ time: '05:00', capacity: 8 }] }) };
+      getPickupsAvailability.mockResolvedValue([local({ pickup_time: '23:00' })]);
+      renderForm({ units: [cedo], initial: { unit_id: 't2', check_in: '2027-01-15', check_out: '2027-01-15', tour_time: '05:00' } });
+      expect(await screen.findByRole('option', { name: 'Hotel Morabeza · 23:00 na véspera (14 de janeiro) · €5.00 por pessoa' })).toBeInTheDocument();
+    });
+
+    it('com saidas a lista de horas nao mostra os lugares do horario', () => {
+      renderForm({ units: [{ ...TOUR, uses_departures: true }], initial: { unit_id: 't2' } });
+      expect(within(campo('Horário')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Seleccionar horário...', '09:00', '14:00']);
+    });
+
+    describe('actividade so com preco privado', () => {
+      const privado = (meta) => ({ id: 'tp', name: 'Barco privado', base_price: 0, description: JSON.stringify({ ...horarios, ...meta }) });
+      const abrir = (unit, guests) => renderForm({ units: [unit], initial: { unit_id: 'tp', check_in: AMANHA, check_out: AMANHA, guests } });
+      const ESCALOES = [{ pax_min: 1, pax_max: 4, price: 120 }, { pax_min: 5, pax_max: 8, price: 200 }];
+
+      it.each([
+        ['preco fixo', { price_private: 150 }, 3, '€150.00'],
+        ['escalao do grupo', { price_tiers: ESCALOES }, 5, '€200.00'],
+      ])('a estimativa e o total do grupo, com a recolha pela base do servidor: %s', async (_n, meta, pessoas, total) => {
+        getPickupsAvailability.mockResolvedValue([local({ price: 20, price_basis: 'vehicle' })]);
+        abrir(privado(meta), pessoas);
+        await screen.findByLabelText('Local de recolha');
+        expect(screen.getByText(total)).toBeInTheDocument();
+        preencher('Local de recolha', 'p1');
+        expect(screen.getByText('Local de recolha: Hotel Morabeza').parentElement).toHaveTextContent('€20.00');
+      });
+
+      it('sem preco para o grupo diz isso, nunca €0.00', () => {
+        abrir(privado({ price_tiers: ESCALOES }), 9);
+        expect(screen.getByText('Sem preço para este grupo.')).toBeInTheDocument();
+        expect(screen.queryByText('€0.00')).toBeNull();
+      });
+
+      it('com preco por pessoa continua a ser por pessoa', () => {
+        abrir({ ...privado({ price_private: 150 }), base_price: 30 }, 2);
+        expect(screen.getByText('€60.00')).toBeInTheDocument();
+      });
+    });
+
+    it('a lista falha: uma frase, repetir, e a reserva grava-se sem recolha', async () => {
+      getPickupsAvailability.mockRejectedValueOnce(new Error('rede')).mockResolvedValue(LOCAIS);
+      const props = renderForm({ initial: { unit_id: 't2', check_in: AMANHA, check_out: AMANHA, customer_name: 'Ana', customer_email: 'ana@exemplo.cv' } });
+      expect(await screen.findByText('Não foi possível carregar os locais de recolha; a reserva pode ser gravada sem recolha.')).toBeInTheDocument();
+      gravar();
+      expect(props.onSave.mock.calls[0][0]).not.toHaveProperty('pickup_point_id');
+      fireEvent.click(botao('Tentar de novo'));
+      expect(await screen.findByLabelText('Local de recolha')).toBeInTheDocument();
+      expect(screen.queryByText(/Não foi possível carregar/)).not.toBeInTheDocument();
+    });
+
+    it.each(['PICKUP_FULL', 'INVALID_PICKUP'])('%s ao gravar: mostra a mensagem e pede a lista outra vez, sem perder nada', async (codigo) => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      const props = await comLocais();
+      preencher('Local de recolha', 'p1');
+      gravar();
+      const antes = getPickupsAvailability.mock.calls.length;
+      getPickupsAvailability.mockResolvedValue([LOCAIS[1]]);
+      props.mudarProps({ error: 'Mensagem do servidor', errorCode: codigo });
+      expect(screen.getByText('Mensagem do servidor')).toBeInTheDocument();
+      expect(await screen.findByText(AVISO)).toBeInTheDocument();
+      expect(getPickupsAvailability).toHaveBeenCalledTimes(antes + 1);
+      expect(campo('Cliente')).toHaveValue('Maria Silva');
+    });
+
+    it('um erro que nao e da recolha nao pede a lista outra vez', async () => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      const props = await comLocais();
+      const antes = getPickupsAvailability.mock.calls.length;
+      props.mudarProps({ error: 'Sem vagas neste horário', errorCode: 'UNAVAILABLE' });
+      expect(getPickupsAvailability).toHaveBeenCalledTimes(antes);
+    });
+
+    /* Respostas pela ordem dos pedidos, para as dar quando o teste quiser */
+    function respostasAMao() {
+      const pedidos = [];
+      getPickupsAvailability.mockImplementation(() => new Promise((ok, falha) => { pedidos.push({ ok, falha }); }));
+      return pedidos;
+    }
+    const COMPLETO = { unit_id: 't2', check_in: AMANHA, check_out: AMANHA, customer_name: 'Ana', customer_email: 'ana@exemplo.cv' };
+
+    it('voltar a mesma hora nao aproveita a resposta antiga: espera pela nova', async () => {
+      const pedidos = respostasAMao();
+      const props = renderForm({ initial: COMPLETO });
+      pedidos[0].ok(LOCAIS);
+      await screen.findByLabelText('Local de recolha');
+      preencher('Local de recolha', 'p1');
+      preencher('Horário', '14:00');
+      preencher('Horário', '09:00');
+      expect(pedidos).toHaveLength(3);
+      expect(screen.queryByRole('option', { name: /€5\.00/ })).not.toBeInTheDocument();
+      gravar();
+      expect(props.onSave).not.toHaveBeenCalled();
+      pedidos[2].ok([LOCAIS[1]]);
+      expect(await screen.findByText(AVISO)).toBeInTheDocument();
+    });
+
+    it('a primeira carga diz que esta a carregar; sem locais nao fica nada, nem ao mudar de dia', async () => {
+      const pedidos = respostasAMao();
+      renderForm({ initial: COMPLETO });
+      expect(screen.getByRole('status')).toHaveTextContent('A carregar os locais de recolha...');
+      pedidos[0].ok([]);
+      await waitFor(() => expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument());
+      preencher('Data do tour', MAIS_QUATRO);
+      expect(pedidos).toHaveLength(2);
+      expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument();
+    });
+
+    it('com o campo das pessoas vazio conta uma pessoa', async () => {
+      getPickupsAvailability.mockResolvedValue([LOCAIS[1], local({ pickup_point_id: 'p3', name: 'Cheio', remaining: 0 })]);
+      await comLocais();
+      preencher('Hóspedes', '');
+      expect(screen.getByRole('option', { name: /Cheio/ })).toBeDisabled();
+      expect(screen.getByRole('option', { name: /Hotel Belorizonte/ })).toBeEnabled();
+    });
+
+    it('com um local escolhido, a falha da lista descreve o campo e a recusa ao gravar e anunciada', async () => {
+      getPickupsAvailability.mockResolvedValue(LOCAIS);
+      const props = await comLocais();
+      preencher('Local de recolha', 'p1');
+      getPickupsAvailability.mockRejectedValue(new Error('rede'));
+      preencher('Horário', '14:00');
+      const falha = await screen.findByText(/Não foi possível carregar os locais/);
+      expect(campo('Local de recolha')).toHaveAccessibleDescription(falha.textContent);
+      props.mudarProps({ error: 'Sem vagas neste horário', errorCode: 'UNAVAILABLE' });
+      expect(screen.getByText('Sem vagas neste horário')).toHaveAttribute('role', 'alert');
+    });
+
+    it.each([['com locais', LOCAIS], ['sem locais', []]])('repetir a lista nao perde o foco quando o botao desaparece (%s)', async (_nome, lista) => {
+      const pedidos = respostasAMao();
+      renderForm({ initial: COMPLETO });
+      pedidos[0].falha(new Error('rede'));
+      const repetir = await screen.findByRole('button', { name: 'Tentar de novo' });
+      repetir.focus();
+      fireEvent.click(repetir);
+      expect(repetir).not.toBeInTheDocument();
+      expect(document.body).not.toHaveFocus();
+      expect(document.activeElement).toHaveTextContent('A carregar os locais de recolha...');
+      pedidos[1].ok(lista);
+      await waitFor(() => expect(screen.queryByText('A carregar os locais de recolha...')).not.toBeInTheDocument());
+      expect(document.body).not.toHaveFocus();
+    });
+
+    describe('ao editar', () => {
+      const RESERVA = {
+        id: 'r1', unit_id: 't2', customer_name: 'Ana', customer_email: 'ana@exemplo.cv', check_in: AMANHA, check_out: AMANHA,
+        guests: 2, start_time: '09:00:00', notes: '', source: 'manual',
+        pickup_point_id: 'p1', pickup_name: 'Hotel Morabeza', pickup_time: '08:30:00',
+      };
+
+      it('mostra o local gravado em texto, sem campo, e nao o envia', () => {
+        const props = renderForm({ reservation: RESERVA });
+        expect(screen.getByText('Local de recolha').parentElement).toHaveTextContent('Hotel Morabeza · 08:30');
+        expect(campo('Local de recolha')).toBeNull();
+        expect(getPickupsAvailability).not.toHaveBeenCalled();
+        fireEvent.click(botao('Guardar'));
+        expect(props.onSave.mock.calls[0][0]).not.toHaveProperty('pickup_point_id');
+      });
+
+      it('sem recolha gravada nao mostra nada', () => {
+        renderForm({ reservation: { ...RESERVA, pickup_point_id: null, pickup_name: null, pickup_time: null } });
+        expect(screen.queryByText('Local de recolha')).not.toBeInTheDocument();
+      });
+
+      it('pickup_removido: diz que a nova actividade nao tem o local e que a recolha sai', async () => {
+        quoteReservation.mockResolvedValue({ anterior: 60, novo: 50, recalculado: true, motivo: null, pickup_removido: true });
+        renderForm({ reservation: RESERVA });
+        preencher('Tour / Actividade', 't1');
+        expect(await screen.findByText('A nova actividade não tem este local de recolha. Ao gravar, a recolha sai da reserva.')).toBeInTheDocument();
+      });
+    });
+  });
+
   describe('ReservationDetailModal', () => {
     const COMPLETA = {
       id: 'abcdef12-3456-7890', status: 'confirmed', source: 'viator',
@@ -604,6 +1050,39 @@ describe('Formulário, detalhe e cartão de reserva', () => {
       renderDetalhe();
       await screen.findByText('Maria Silva');
       expect(screen.queryByText('Notas da equipa')).not.toBeInTheDocument();
+    });
+
+    /* Valor por baixo de um rotulo do detalhe */
+    const valorDe = (rotulo) => screen.getByText(rotulo).nextElementSibling;
+
+    it('com recolha mostra o local, a hora e o preco da recolha', async () => {
+      getReservation.mockResolvedValue({ ...COMPLETA, pickup_name: 'Hotel A', pickup_time: '08:30:00', pickup_price: 5, pickup_total: 10 });
+      renderDetalhe();
+      await screen.findByText('Maria Silva');
+      expect(valorDe('Local de recolha')).toHaveTextContent(/^Hotel A · 08:30$/);
+      expect(valorDe('Preço da recolha')).toHaveTextContent(/^€10.00$/);
+    });
+
+    it('recolha depois da hora da saida: diz que e na vespera, com o dia', async () => {
+      getReservation.mockResolvedValue({ ...COMPLETA, check_in: '2027-01-15', start_time: '05:00:00', pickup_name: 'Hotel A', pickup_time: '23:00:00' });
+      renderDetalhe();
+      await screen.findByText('Maria Silva');
+      expect(valorDe('Local de recolha')).toHaveTextContent(/^Hotel A · 23:00 na véspera \(14 de janeiro\)$/);
+    });
+
+    it('recolha gratuita e sem hora: so o nome do local', async () => {
+      getReservation.mockResolvedValue({ ...COMPLETA, pickup_name: 'Hotel A', pickup_time: null, pickup_price: 0, pickup_total: 0 });
+      renderDetalhe();
+      await screen.findByText('Maria Silva');
+      expect(valorDe('Local de recolha')).toHaveTextContent(/^Hotel A$/);
+      expect(screen.queryByText('Preço da recolha')).not.toBeInTheDocument();
+    });
+
+    it('sem recolha nao ha nenhuma linha dela', async () => {
+      getReservation.mockResolvedValue({ ...COMPLETA, pickup_name: null, pickup_time: null, pickup_total: null });
+      renderDetalhe();
+      await screen.findByText('Maria Silva');
+      expect(screen.queryByText(/recolha/i)).not.toBeInTheDocument();
     });
 
     it('pede a reserva pelo id e mostra todos os campos', async () => {

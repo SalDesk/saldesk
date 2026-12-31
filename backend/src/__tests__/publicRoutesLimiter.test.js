@@ -24,6 +24,7 @@ describe('rotas publicas de leitura da coluna de reserva', () => {
   it.each([
     '/:slug/units/:unitId/availability-month',
     '/:slug/units/:unitId/quote',
+    '/:slug/units/:unitId/pickups',
     '/:slug/units/:unitId/slot-availability',
   ])('%s nao usa o publicLimiter', (caminho) => {
     const camadas = camadasDe(caminho);

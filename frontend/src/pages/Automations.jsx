@@ -42,8 +42,8 @@ const SEQUENCES = [
       name: 'Confirmação de reserva',
       subject_pt: 'A sua reserva foi confirmada — {nome_tour}',
       subject_en: 'Your booking is confirmed — {nome_tour}',
-      message_pt: 'Olá {nome_cliente},\n\nA sua reserva de {nome_tour} em {data} às {hora} foi confirmada.\n\nPonto de encontro: {ponto_encontro}\nGuia: {guia}\n\nLembre-se de trazer protector solar e vestuário confortável.\n\nObrigado por escolher a nossa empresa!',
-      message_en: 'Hello {nome_cliente},\n\nYour {nome_tour} booking for {data} at {hora} is confirmed.\n\nMeeting point: {ponto_encontro}\nGuide: {guia}\n\nRemember to bring sunscreen and comfortable clothing.\n\nThank you for choosing us!',
+      message_pt: 'Olá {nome_cliente},\n\nA sua reserva de {nome_tour} em {data} às {hora} foi confirmada.\n\nEncontro ou recolha: {ponto_encontro}\nGuia: {guia}\n\nLembre-se de trazer protector solar e vestuário confortável.\n\nObrigado por escolher a nossa empresa!',
+      message_en: 'Hello {nome_cliente},\n\nYour {nome_tour} booking for {data} at {hora} is confirmed.\n\nMeeting or pick-up point: {ponto_encontro}\nGuide: {guia}\n\nRemember to bring sunscreen and comfortable clothing.\n\nThank you for choosing us!',
     },
   },
   {
@@ -53,8 +53,8 @@ const SEQUENCES = [
     defaults: {
       name: 'Boas-vindas WhatsApp',
       subject_pt: '', subject_en: '',
-      message_pt: 'Olá {nome_cliente}! Confirmamos a sua reserva de *{nome_tour}* em {data} às {hora}. Ponto de encontro: {ponto_encontro}. Guia: {guia}. Qualquer questão, estamos disponíveis!',
-      message_en: 'Hello {nome_cliente}! Your *{nome_tour}* booking for {data} at {hora} is confirmed. Meeting point: {ponto_encontro}. Guide: {guia}. Contact us for any questions!',
+      message_pt: 'Olá {nome_cliente}! Confirmamos a sua reserva de *{nome_tour}* em {data} às {hora}. Encontro ou recolha: {ponto_encontro}. Guia: {guia}. Qualquer questão, estamos disponíveis!',
+      message_en: 'Hello {nome_cliente}! Your *{nome_tour}* booking for {data} at {hora} is confirmed. Meeting or pick-up point: {ponto_encontro}. Guide: {guia}. Contact us for any questions!',
     },
   },
   {
@@ -65,8 +65,8 @@ const SEQUENCES = [
       name: 'Lembrete 7 dias',
       subject_pt: 'O seu tour é em 7 dias — {nome_tour}',
       subject_en: 'Your tour is in 7 days — {nome_tour}',
-      message_pt: 'Olá {nome_cliente},\n\nO seu tour {nome_tour} é em 7 dias, em {data} às {hora}.\n\nPonto de encontro: {ponto_encontro}\nGuia: {guia}\n\nO que trazer:\n- Vestuário confortável\n- Protector solar e óculos de sol\n- Água e snack leve\n- Documento de identidade\n\nAté breve!',
-      message_en: 'Hello {nome_cliente},\n\nYour {nome_tour} tour is in 7 days, on {data} at {hora}.\n\nMeeting point: {ponto_encontro}\nGuide: {guia}\n\nWhat to bring:\n- Comfortable clothing\n- Sunscreen and sunglasses\n- Water and light snack\n- ID document\n\nSee you soon!',
+      message_pt: 'Olá {nome_cliente},\n\nO seu tour {nome_tour} é em 7 dias, em {data} às {hora}.\n\nEncontro ou recolha: {ponto_encontro}\nGuia: {guia}\n\nO que trazer:\n- Vestuário confortável\n- Protector solar e óculos de sol\n- Água e snack leve\n- Documento de identidade\n\nAté breve!',
+      message_en: 'Hello {nome_cliente},\n\nYour {nome_tour} tour is in 7 days, on {data} at {hora}.\n\nMeeting or pick-up point: {ponto_encontro}\nGuide: {guia}\n\nWhat to bring:\n- Comfortable clothing\n- Sunscreen and sunglasses\n- Water and light snack\n- ID document\n\nSee you soon!',
     },
   },
   {
@@ -77,8 +77,8 @@ const SEQUENCES = [
       name: 'Instruções D-3',
       subject_pt: 'Instruções finais para o seu tour — {nome_tour}',
       subject_en: 'Final instructions for your tour — {nome_tour}',
-      message_pt: 'Olá {nome_cliente},\n\nO seu tour {nome_tour} é em apenas 3 dias!\n\n- Data: {data} às {hora}\n- Ponto de encontro: {ponto_encontro}\n- Guia: {guia}\n\nEm caso de cancelamento por mau tempo, entraremos em contacto com 24h de antecedência.\n\nAté breve!',
-      message_en: 'Hello {nome_cliente},\n\nYour {nome_tour} tour is in just 3 days!\n\n- Date: {data} at {hora}\n- Meeting point: {ponto_encontro}\n- Guide: {guia}\n\nIn case of cancellation due to bad weather, we will contact you 24h in advance.\n\nSee you soon!',
+      message_pt: 'Olá {nome_cliente},\n\nO seu tour {nome_tour} é em apenas 3 dias!\n\n- Data: {data} às {hora}\n- Encontro ou recolha: {ponto_encontro}\n- Guia: {guia}\n\nEm caso de cancelamento por mau tempo, entraremos em contacto com 24h de antecedência.\n\nAté breve!',
+      message_en: 'Hello {nome_cliente},\n\nYour {nome_tour} tour is in just 3 days!\n\n- Date: {data} at {hora}\n- Meeting or pick-up point: {ponto_encontro}\n- Guide: {guia}\n\nIn case of cancellation due to bad weather, we will contact you 24h in advance.\n\nSee you soon!',
     },
   },
   {
@@ -88,8 +88,8 @@ const SEQUENCES = [
     defaults: {
       name: 'Lembrete D-1',
       subject_pt: '', subject_en: '',
-      message_pt: 'Olá {nome_cliente}! Lembrete: o seu tour *{nome_tour}* é amanhã em {data} às {hora}. Ponto de encontro: {ponto_encontro}. Guia: {guia}. Até amanhã!',
-      message_en: 'Hello {nome_cliente}! Reminder: your *{nome_tour}* tour is tomorrow {data} at {hora}. Meeting point: {ponto_encontro}. Guide: {guia}. See you tomorrow!',
+      message_pt: 'Olá {nome_cliente}! Lembrete: o seu tour *{nome_tour}* é amanhã em {data} às {hora}. Encontro ou recolha: {ponto_encontro}. Guia: {guia}. Até amanhã!',
+      message_en: 'Hello {nome_cliente}! Reminder: your *{nome_tour}* tour is tomorrow {data} at {hora}. Meeting or pick-up point: {ponto_encontro}. Guide: {guia}. See you tomorrow!',
     },
   },
   {

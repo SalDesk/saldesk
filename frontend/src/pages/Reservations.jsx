@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Plus, ClipboardList, X } from 'lucide-react';
 import { listReservations, createReservation, updateReservation, deleteReservation, sendVoucher } from '../services/reservationsService';
 import { listUnits } from '../services/unitsService';
+import { unidadesParaReserva } from '../utils/tiposMenu';
 import { listStaff } from '../services/staffService';
 import useAuthStore from '../store/authStore';
 import { useT } from '../i18n';
@@ -54,6 +55,7 @@ export default function Reservations() {
   const [modal,           setModal]           = useState(null);
   const [formLoading,     setFormLoading]     = useState(false);
   const [formError,       setFormError]       = useState('');
+  const [formErrorCode,   setFormErrorCode]   = useState('');
   const [manifesto,       setManifesto]       = useState(false);
   const [rescheduleRes,   setRescheduleRes]   = useState(null);
   const [noShowRes,       setNoShowRes]       = useState(null);
@@ -79,10 +81,7 @@ export default function Reservations() {
         isActivity ? listStaff() : Promise.resolve([]),
       ]);
       setReservations(res);
-      const tables = opType === 'restaurant'
-        ? uns.filter(u => u.unit_type !== 'menu_item' && u.unit_type !== 'tasting_menu')
-        : uns;
-      setUnits(tables.filter(u => u.status === 'active'));
+      setUnits(unidadesParaReserva(uns, opType));
       setGuides((staff || []).filter(s => ['Guia', 'Instrutor', 'Condutor', 'Motorista'].includes(s.role)));
     } catch (err) {
       console.error(err);
@@ -137,6 +136,7 @@ export default function Reservations() {
       setModal(null);
     } catch (err) {
       setFormError(mensagemErro(err, t, t('errors.generic')));
+      setFormErrorCode(err.response?.data?.code || '');
     } finally {
       setFormLoading(false);
     }
@@ -334,6 +334,7 @@ export default function Reservations() {
             onCancel={() => setModal(null)}
             loading={formLoading}
             error={formError}
+            errorCode={formErrorCode}
             onPartnerChanged={carregar}
           />
         )}

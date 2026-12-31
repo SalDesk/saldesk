@@ -2,6 +2,7 @@
    1. Hotel e rent-a-car: o total da pagina vem do servidor (quote-stay), com o mesmo calculo da reserva.
    2. Subscricao inactiva: a pagina fica visivel, mas reservas e pagamentos online fecham.
    3. Reserva publica: datas de estadia limitadas (30 noites/dias, hoje ate 18 meses), email e pessoas validados. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../helpers/bookingHelpers', () => ({
   ...jest.requireActual('../helpers/bookingHelpers'),
   verificarDisponibilidade: jest.fn(() => Promise.resolve(true)),

@@ -2,6 +2,7 @@
    O prestador recebe uma reserva confirmada; o turista nunca e contactado nem exposto. */
 const estado = { tabelas: {}, inseridos: [], rpcs: [], rpcResposta: null };
 
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     let linhas = (estado.tabelas[tabela] || []).slice();
@@ -9,11 +10,20 @@ jest.mock('../config/supabase', () => {
     b.select = jest.fn(() => b);
     b.order = jest.fn(() => b);
     b.limit = jest.fn((n) => { linhas = linhas.slice(0, n); return b; });
+    b.range = jest.fn((de, ate) => { linhas = linhas.slice(de, ate + 1); return b; });
     b.eq = jest.fn((c, v) => { linhas = linhas.filter((r) => r[c] === v); return b; });
     b.in = jest.fn((c, vs) => { linhas = linhas.filter((r) => vs.includes(r[c])); return b; });
     b.gt = jest.fn((c, v) => { linhas = linhas.filter((r) => r[c] > v); return b; });
+    b.gte = jest.fn((c, v) => { linhas = linhas.filter((r) => r[c] >= v); return b; });
+    b.lt = jest.fn((c, v) => { linhas = linhas.filter((r) => r[c] < v); return b; });
     b.not = jest.fn((c, op, v) => { if (op === 'is' && v === null) linhas = linhas.filter((r) => r[c] != null); return b; });
     b.insert = jest.fn((row) => { estado.inseridos.push({ tabela, row }); linhas = []; return b; });
+    b.upsert = jest.fn((row) => {
+      const linha = { id: 'dep-novo', status: 'open', ...row };
+      estado.inseridos.push({ tabela, row: linha });
+      estado.tabelas[tabela] = [...(estado.tabelas[tabela] || []), linha];
+      return b;
+    });
     b.maybeSingle = jest.fn(() => Promise.resolve({ data: linhas[0] || null, error: null }));
     b.single = b.maybeSingle;
     b.then = (ok, ko) => Promise.resolve({ data: linhas, error: null }).then(ok, ko);
@@ -153,6 +163,13 @@ describe('criar reserva de parceiro', () => {
     expect(html).toContain('Logan reservou Buggy para 4 pessoas a 20/12 às 09:00');
     expect(html).toContain('Abrir no SalDesk');
     expect(text).toContain('Logan reservou Buggy para 4 pessoas a 20/12 às 09:00');
+  });
+
+  it('servico com quebra de linha no nome: o assunto do email sai numa linha so', async () => {
+    estado.tabelas.units = [{ ...UNIDADE, name: 'Buggy\r\nSal' }];
+    await reservar();
+    await esvaziar();
+    expect(enviarEmail.mock.calls[0][0].subject).toBe('Nova reserva de parceiro: Buggy Sal, 20/12');
   });
 
   it('a notificacao vem na lingua do prestador; o email fica como estava', async () => {
@@ -331,6 +348,96 @@ describe('criar reserva de parceiro', () => {
       const { res } = await reservar(extra);
       esperarRecusa(res, 400, 'MISSING_FIELDS');
     }
+  });
+});
+
+describe('prestador com saidas', () => {
+  const comSaidas = { ...UNIDADE, uses_departures: true, pickup_mode: 'shared' };
+  const saida = (extra) => ({
+    id: 'dep1', operator_id: 'op2', unit_id: 'u2', date: '2026-12-20', start_time: '09:00',
+    capacity: 6, status: 'open', pickup_mode: 'shared', capacity_custom: false, ...extra,
+  });
+  const criadas = () => estado.inseridos.filter((i) => i.tabela === 'departures').map((i) => i.row);
+
+  beforeEach(() => {
+    estado.tabelas.units = [comSaidas];
+    estado.tabelas.departures = [];
+  });
+
+  function esperarSemVagas(res) {
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({ error: 'O parceiro não tem vagas suficientes neste horário', code: 'PARTNER_UNAVAILABLE' });
+    expect(notificacoes()).toHaveLength(0);
+    expect(enviarEmail).not.toHaveBeenCalled();
+  }
+
+  it('prestador com saidas passa p_departure_id', async () => {
+    const { res, next } = await reservar();
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(criadas()).toEqual([expect.objectContaining({ operator_id: 'op2', unit_id: 'u2', date: '2026-12-20', start_time: '09:00', capacity: 6 })]);
+    expect(estado.rpcs[0].params).toMatchObject({ p_departure_id: 'dep-novo', p_capacity: 6 });
+  });
+
+  it('a capacidade e a da saida, nao a do horario', async () => {
+    estado.tabelas.departures = [saida({ capacity: 10 })];
+    const { res } = await reservar({ guests: 8 });
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(estado.rpcs[0].params).toMatchObject({ p_departure_id: 'dep1', p_capacity: 10 });
+    expect(criadas()).toHaveLength(0);
+  });
+
+  it('saida fechada da PARTNER_UNAVAILABLE sem chamar a funcao', async () => {
+    estado.tabelas.departures = [saida({ status: 'closed' })];
+    const { res } = await reservar();
+    esperarSemVagas(res);
+    expect(estado.rpcs).toHaveLength(0);
+    expect(obterOuCriarCliente).not.toHaveBeenCalled();
+  });
+
+  it('saida fechada depois de contadas as vagas tambem nao chama a funcao nem cria cliente', async () => {
+    let leituras = 0;
+    const linha = saida();
+    // a primeira leitura do estado e a da contagem de vagas; a seguinte ja a ve fechada
+    Object.defineProperty(linha, 'status', { get: () => (leituras++ === 0 ? 'open' : 'closed') });
+    estado.tabelas.departures = [linha];
+    const { res } = await reservar();
+    esperarSemVagas(res);
+    expect(estado.rpcs).toHaveLength(0);
+    expect(obterOuCriarCliente).not.toHaveBeenCalled();
+  });
+
+  it('pedido recusado antes das vagas nao cria a saida', async () => {
+    const semVagas = await reservar({ guests: 7 });
+    esperarSemVagas(semVagas.res);
+    estado.tabelas.partners = [];
+    await reservar();
+    expect(criadas()).toHaveLength(0);
+  });
+
+  it('recusa do gatilho (saida cheia ou fechada) da PARTNER_UNAVAILABLE', async () => {
+    for (const message of ['DEPARTURE_FULL', 'DEPARTURE_CLOSED']) {
+      estado.rpcResposta = { data: null, error: { message, code: 'P0001' } };
+      const { res, next } = await reservar();
+      expect(next).not.toHaveBeenCalled();
+      esperarSemVagas(res);
+    }
+  });
+
+  it('outra recusa da base de dados continua a ir para next', async () => {
+    estado.rpcResposta = { data: null, error: { message: 'DEPARTURE_MISMATCH', code: 'P0001' } };
+    const { res, next } = await reservar();
+    expect(next).toHaveBeenCalledWith(estado.rpcResposta.error);
+    expect(res.status).not.toHaveBeenCalled();
+  });
+
+  it('com as saidas desligadas nao cria saida nem envia p_departure_id', async () => {
+    estado.tabelas.units = [{ ...comSaidas, uses_departures: false }];
+    const { res } = await reservar();
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(criadas()).toHaveLength(0);
+    expect(estado.rpcs[0].params).not.toHaveProperty('p_departure_id');
+    expect(estado.rpcs[0].params.p_capacity).toBe(6);
   });
 });
 

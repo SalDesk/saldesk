@@ -9,7 +9,7 @@ import {
 import { listStaff } from '../services/staffService';
 import { createReservation, changeStatus } from '../services/reservationsService';
 import useAuthStore from '../store/authStore';
-import ReservationForm from '../components/reservations/ReservationForm';
+import FormularioNovaReserva from '../components/calendar/FormularioNovaReserva';
 import { useT } from '../i18n';
 import PageHeader from '../components/layout/PageHeader';
 import Button from '../components/ui/Button';
@@ -20,6 +20,8 @@ import reservationCoversDay from '../components/calendar/reservationCoversDay';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import { mensagemErro } from '../utils/mensagemErro';
 import { useLingua } from '../utils/formatoLingua';
+import useSaidasGravadas from '../hooks/useSaidasGravadas';
+import { lugaresDoDia } from './dashboard/mareLogic';
 import { rotuloMes } from '../utils/rotuloMes';
 import {
   nomeMes, diaAbreviado, rotuloEstado, dataVista, eurosVista,
@@ -110,6 +112,7 @@ export default function Calendar() {
   const [novaReserva,   setNovaReserva]   = useState(null); // { date, unit }
   const [novaLoading,   setNovaLoading]   = useState(false);
   const [novaErro,      setNovaErro]      = useState('');
+  const [novaErroCodigo, setNovaErroCodigo] = useState('');
 
   const dragPayloadRef = useRef(null);
 
@@ -202,6 +205,7 @@ export default function Calendar() {
       await carregar();
     } catch (err) {
       setNovaErro(mensagemErro(err, t, t('errors.generic')));
+      setNovaErroCodigo(err.response?.data?.code || '');
     } finally {
       setNovaLoading(false);
     }
@@ -217,9 +221,11 @@ export default function Calendar() {
     try {
       const resposta = await updateReservation(reservationId, { check_in: dateStr, unit_id: unitId });
       const preco = resposta?.preco;
-      if (preco?.recalculado && preco.novo !== preco.anterior) {
-        setAvisoArrastar(t('reservations.form.newPrice', { de: eurosDecimais(preco.anterior), para: eurosDecimais(preco.novo) }));
-      }
+      setAvisoArrastar([
+        preco?.pickup_removido && t('pickupPlace.removedDone'),
+        preco?.recalculado && preco.novo !== preco.anterior
+          && t('reservations.form.newPrice', { de: eurosDecimais(preco.anterior), para: eurosDecimais(preco.novo) }),
+      ].filter(Boolean).join(' '));
       await carregar();
     } catch (err) {
       setErroArrastar(mensagemErro(err, t, t('errors.generic')));
@@ -353,13 +359,36 @@ export default function Calendar() {
       .sort((a, b) => (a.status === 'cancelled') - (b.status === 'cancelled'));
   }
 
+  /* Lugares das saidas gravadas: so na semana e no dia, que os mostram, e se alguma actividade as usar */
+  const { saidas, falhou: saidasFalhou } = useSaidasGravadas(
+    view !== 'month' && (dados.units || []).some(u => u.uses_departures),
+    view === 'week' ? weekStr : dayStr,
+    view === 'week' ? addDays(weekStr, 6) : dayStr,
+  );
+
   function getSlotsForCell(unit, dateStr) {
     /* lugares_dia vem do servidor (so actividades); quem faltou ou cancelou nao ocupa */
     const res = resByUnit[unit.id]?.filter(r => r.check_in === dateStr && r.status !== 'no_show' && r.status !== 'cancelled') || [];
+    if (unit.uses_departures) {
+      /* com saidas decide a de cada hora; sem as linhas delas nao se mostram lugares */
+      const tour = { ...unit, capacity: unit.time_slots?.length ? null : unit.lugares_dia, description: JSON.stringify({ time_slots: unit.time_slots }) };
+      const dia = lugaresDoDia(tour, res, { saidas, data: dateStr });
+      return dia.capacidade === null ? null
+        : { available: dia.livres, total: dia.capacidade, fechada: dia.fechada, horasFechadas: dia.horasFechadas };
+    }
     const booked = res.reduce((s, r) => s + (r.guests || 1), 0);
     const total  = unit.lugares_dia || 0;
     return total > 0 ? { booked, available: Math.max(0, total - booked), total } : null;
   }
+
+  /* O que dizer das saidas fechadas do dia; '' se nao houver */
+  function textoFechadas(slots) {
+    if (slots?.fechada) return t('units.departures.allClosed');
+    return slots?.horasFechadas?.length > 0 ? t('units.departures.closedTimes', { times: slots.horasFechadas.join(', ') }) : '';
+  }
+  const etiquetaFechada = (slots) => (
+    <div title={textoFechadas(slots)} className="text-[9px] font-mono text-center text-n-600">{t('units.departures.byDate.status.closed')}</div>
+  );
 
   const todayStr = toDateStr(hoje);
 
@@ -447,8 +476,9 @@ export default function Calendar() {
                           ))}
                           {(() => {
                             const slots = getSlotsForCell(unit, d);
+                            if (slots?.fechada) return etiquetaFechada(slots);
                             return slots && lista.some(r => r.check_in === d) ? (
-                              <div className={`text-[9px] font-mono text-center ${slots.available === 0 ? 'text-error' : 'text-n-400'}`}>
+                              <div title={textoFechadas(slots) || undefined} className={`text-[9px] font-mono text-center ${slots.available === 0 ? 'text-error' : 'text-n-400'}`}>
                                 {t('calendar.spots', { available: slots.available, total: slots.total })}
                               </div>
                             ) : null;
@@ -461,8 +491,9 @@ export default function Calendar() {
                           <div className="h-5" />
                           {(() => {
                             const slots = getSlotsForCell(unit, d);
+                            if (slots?.fechada) return etiquetaFechada(slots);
                             return slots ? (
-                              <div className="text-[9px] font-mono text-center text-n-300">
+                              <div title={textoFechadas(slots) || undefined} className="text-[9px] font-mono text-center text-n-300">
                                 {slots.available}/{slots.total}
                               </div>
                             ) : null;
@@ -500,12 +531,17 @@ export default function Calendar() {
         {visibleUnits.map(unit => {
           const lista     = getResForCell(unit.id, dayStr);
           const isBlocked = blockedByUnit[unit.id]?.has(dayStr);
+          const slots     = getSlotsForCell(unit, dayStr);
+          const fechadas  = textoFechadas(slots);
           return (
             <div key={unit.id} className="bg-white border border-mare-card rounded-[18px] p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <p className="font-display font-semibold text-sm text-n-900">{unit.name}</p>
                   <p className="text-xs font-body text-n-400">{unit.unit_type}</p>
+                  {fechadas && !(slots.fechada && !lista.length) && (
+                    <p className="text-xs font-body font-semibold text-n-700 mt-0.5">{fechadas}</p>
+                  )}
                 </div>
                 {!lista.length && !isBlocked && (
                   <div className="flex items-center gap-1">
@@ -540,10 +576,7 @@ export default function Calendar() {
                       <p className="text-xs opacity-80 mt-0.5">
                         {rotuloEstado(res.status, t)} · {t('reservations.paxCount', { n: res.guests || 1 })}
                         {res.total_price ? ` · ${eurosVista(res.total_price, lang)}` : ''}
-                        {(() => {
-                          const slots = getSlotsForCell(unit, dayStr);
-                          return slots ? ` · ${t('calendar.spotsLeft', { n: slots.available })}` : '';
-                        })()}
+                        {slots && !slots.fechada ? ` · ${t('calendar.spotsLeft', { n: slots.available })}` : ''}
                       </p>
                     </button>
                   ))}
@@ -564,7 +597,9 @@ export default function Calendar() {
                   </button>
                 </div>
               ) : (
-                <div className="text-center py-4 text-n-400 text-xs font-body">{t('calendar.available')}</div>
+                <div className="text-center py-4 text-n-400 text-xs font-body">
+                  {slots?.fechada ? fechadas : unit.uses_departures && !slots ? '—' : t('calendar.available')}
+                </div>
               )}
             </div>
           );
@@ -684,6 +719,10 @@ export default function Calendar() {
         </div>
       )}
 
+      {saidasFalhou && (
+        <p role="status" className="mb-3 text-[13px] font-body text-n-600">{t('units.departures.placesError')}</p>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-20"><LoadingSpinner size={32} /></div>
       ) : view === 'month' ? (
@@ -719,19 +758,19 @@ export default function Calendar() {
       {/* Nova reserva a partir do dia/unidade clicados */}
       <Modal open={!!novaReserva} onClose={() => setNovaReserva(null)} title={t('reservations.new')} size="md">
         {novaReserva && (
-          <ReservationForm
+          <FormularioNovaReserva
             initial={{
               unit_id: novaReserva.unit.id,
               check_in: novaReserva.date,
               /* tours e restaurantes sao de um dia; as restantes unidades, uma noite por omissao */
               check_out: opType === 'activity' || opType === 'restaurant' ? novaReserva.date : addDays(novaReserva.date, 1),
             }}
-            units={dados.units || []}
             operatorType={opType}
             onSave={handleCriarReserva}
             onCancel={() => setNovaReserva(null)}
             loading={novaLoading}
             error={novaErro}
+            errorCode={novaErroCodigo}
           />
         )}
       </Modal>

@@ -17,6 +17,7 @@ export const FICHEIROS_PUBLICOS = [
   'components/servico/MenuSeccoes.jsx',
   'components/servico/SeccoesActividade.jsx',
   'components/servico/ReservaActividade.jsx',
+  'components/servico/PickupReserva.jsx',
   'components/servico/CalendarioReserva.jsx',
   'components/servico/HorariosReserva.jsx',
   'components/servico/BarraReservaMovel.jsx',

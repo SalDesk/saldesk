@@ -1,5 +1,6 @@
 /* Pagamentos respeitam o lugar retido: um pagamento tardio nunca cobra um lugar perdido;
    os avisos adiados de uma reserva com cartao saem uma so vez, quando o pagamento entra. */
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../services/paypalService', () => ({
   createOrder: jest.fn(async () => ({ id: 'ORDER1', status: 'CREATED' })),
   captureOrder: jest.fn(),
@@ -180,6 +181,13 @@ describe('prepararPagamento', () => {
     mockBD.falharUpdate = () => ({ code: '23P01', message: 'conflito' });
     const r = await prepararPagamento(supabaseAdmin, 'r1', AGORA);
     expect(r).toEqual({ ok: false, code: 'HOLD_EXPIRED' });
+    expect(reserva().status).toBe('cancelled');
+  });
+
+  test.each(['DEPARTURE_FULL', 'DEPARTURE_CLOSED', 'PICKUP_FULL'])('reposicao recusada pelo gatilho da saida (%s): HOLD_EXPIRED', async (message) => {
+    Object.assign(reserva(), { status: 'cancelled', cancel_reason: 'payment_not_completed' });
+    mockBD.falharUpdate = () => ({ code: 'P0001', message });
+    expect(await prepararPagamento(supabaseAdmin, 'r1', AGORA)).toEqual({ ok: false, code: 'HOLD_EXPIRED' });
     expect(reserva().status).toBe('cancelled');
   });
 

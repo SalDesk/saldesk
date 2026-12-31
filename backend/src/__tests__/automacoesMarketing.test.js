@@ -129,6 +129,29 @@ describe('envio das automacoes (cron)', () => {
     expect(enviarEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'ana@exemplo.cv', fromName: 'Logan Tours', replyTo: 'logan@exemplo.cv' }));
   });
 
+  it('ponto_encontro_leva_a_recolha_da_reserva_ou_o_ponto_da_actividade', async () => {
+    const units = { name: 'Volta a Ilha', description: JSON.stringify({ meeting_point: 'Pontao' }) };
+    const recolha = { units, start_time: '09:00:00', pickup_name: 'Hotel X', pickup_time: '08:15:00' };
+    // texto que os operadores ja tem guardado
+    bd({
+      automacoes: [auto({ message_pt: 'Ponto de encontro: {ponto_encontro}', message_en: 'Meeting point: {ponto_encontro}' })],
+      reservas: [
+        { ...RESERVA, ...recolha },
+        { ...RESERVA, id: 'r2', units },
+        { ...RESERVA, ...recolha, id: 'r3', start_time: '00:15:00', pickup_time: '23:45:00' },
+        { ...RESERVA, ...recolha, id: 'r4', start_time: '00:15:00', pickup_time: '23:45:00', customer_country: 'GB' },
+      ],
+    });
+    await processarAutomacoes();
+    expect(enviarEmail.mock.calls.map(([m]) => m.text)).toEqual([
+      'Ponto de encontro: Hotel X, 08:15',
+      'Ponto de encontro: Pontao',
+      'Ponto de encontro: Hotel X, 23:45 na véspera (09/03/2026)',
+      'Meeting point: Hotel X, 23:45 the day before (09/03/2026)',
+    ]);
+    expect(de('reservations')[0].sel).toMatch(/pickup_name, pickup_time/);
+  });
+
   it('o_link_de_reserva_aponta_para_a_pagina_do_operador', async () => {
     bd({ automacoes: [auto({ message_pt: 'Reserve em {link_reserva}' })] });
     await processarAutomacoes();

@@ -3,6 +3,7 @@ import FilterChips from '../../components/ui/FilterChips';
 import { useT } from '../../i18n';
 import { formatarData, formatarNumero, linguaActual } from '../../utils/formatoLingua';
 import { eurosDuasCasas } from '../../utils/formatoEuros';
+import { textoHoraRecolha } from '../../utils/horaRecolha';
 import { rotuloMetodo } from '../financial/shared';
 
 /* Origens com cor propria; o valor gravado nunca muda, o rotulo vem de rotuloOrigem */
@@ -102,6 +103,26 @@ export function FuelSelector({ value, onChange }) {
   const t = useT();
   const opcoes = FUEL_LEVELS.map((n) => ({ value: n.value, label: rotuloNivelCombustivel(n.value, t) }));
   return <FilterChips options={opcoes} value={value} onChange={onChange} />;
+}
+
+/* Local de recolha gravado na reserva e a hora, se houver: "Hotel A · 08:30", ou "Hotel A · 23:00 na véspera
+   (14 de janeiro)" ('' sem recolha) */
+export function textoRecolha(r) {
+  if (!r?.pickup_name) return '';
+  return [r.pickup_name, textoHoraRecolha(r.pickup_time, { saida: r.start_time, data: r.check_in })].filter(Boolean).join(' · ');
+}
+
+/* notes_guest e JSON (hotel, quarto, pedido especial...) ou, em reservas antigas, texto simples: esse conta
+   como pedido especial. So contam textos e numeros: outra coisa nao se pode mostrar. */
+export function notasDoCliente(r) {
+  const texto = r?.notes_guest || '';
+  try {
+    const dados = JSON.parse(texto);
+    if (typeof dados === 'object') {
+      return Object.fromEntries(Object.entries(dados || {}).filter(([, v]) => typeof v === 'string' || typeof v === 'number'));
+    }
+  } catch { /* texto simples */ }
+  return { special_requirements: texto };
 }
 
 export function parseRestaurantMeta(r) {

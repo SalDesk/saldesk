@@ -48,6 +48,7 @@ function Evento({ evento, agoraMin, onAbrir }) {
   /* Hotel, rent-a-car e restaurante trazem a linha secundaria ja composta (agendaTipos.js) */
   const detalhe = evento.detalhe || [
     evento.capacidade > 0 ? `${evento.pessoas}/${evento.capacidade}` : String(evento.pessoas),
+    evento.estadoSaida && t(`units.departures.byDate.status.${evento.estadoSaida}`),
     guia,
     evento.local,
   ].filter(Boolean).join(' · ');

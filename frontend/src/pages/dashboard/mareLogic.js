@@ -168,22 +168,59 @@ export function capacidadeDoDia(tour) {
   return positivo(tour.capacity);
 }
 
-/* Ocupacao por tour ativo e dia: pessoas, capacidade e percentagem inteira (null sem capacidade) */
-export function ocupacaoDias(reservas, tours, dias) {
+/* Lugares de uma actividade num dia, com as reservas dela que contam nesse dia (reservas).
+   Com saidas ligadas soma as saidas do dia: uma fechada ou cancelada so conta com as pessoas que ja tem, sem
+   lugares livres. Sem as linhas das saidas (saidas null) nao se sabe: capacidade e livres null.
+   fechada: nenhuma saida aberta; horasFechadas: "HH:MM" das que nao estao abertas. */
+export function lugaresDoDia(tour, reservas, { saidas = null, data } = {}) {
+  const dela = lista(reservas).filter((r) => r.unit_id === tour.id);
+  const soma = (rs) => rs.reduce((s, r) => s + pessoasDe(r), 0);
+  const meta = metaDoTour(tour);
+  const horas = tour.uses_departures && Array.isArray(meta.time_slots)
+    ? [...new Set(meta.time_slots.map((s) => paraMinutos(String(s?.time ?? ''))).filter((h) => h !== null))].sort((a, b) => a - b)
+    : [];
+  if (tour.uses_departures && !saidas) return { capacidade: null, livres: null, fechada: false, horasFechadas: [] };
+  if (horas.length === 0) {
+    const capacidade = capacidadeDoDia(tour);
+    return { capacidade, livres: capacidade === null ? null : Math.max(0, capacidade - soma(dela)), fechada: false, horasFechadas: [] };
+  }
+  let capacidade = 0;
+  let livres = 0;
+  const horasFechadas = [];
+  horas.forEach((hora) => {
+    const pessoas = soma(dela.filter((r) => (paraMinutos(r.start_time) ?? paraMinutos(meta.start_time)) === hora));
+    const lugares = capacidadeDe(tour, meta, hora, { saidas, data });
+    if (lugares === 0) {
+      horasFechadas.push(paraHora(hora));
+      capacidade += pessoas;
+      return;
+    }
+    capacidade += lugares ?? 0;
+    livres += Math.max(0, (lugares ?? 0) - pessoas);
+  });
+  const fechada = horasFechadas.length === horas.length;
+  if (!fechada && capacidade === 0) return { capacidade: null, livres: null, fechada, horasFechadas };
+  return { capacidade, livres, fechada, horasFechadas };
+}
+
+/* Ocupacao por tour ativo e dia: pessoas, capacidade e percentagem inteira (null sem capacidade).
+   saidas: de indexarSaidas. Nas actividades com saidas a celula diz ainda: fechada (nenhuma saida aberta),
+   horasFechadas e porLer (as linhas das saidas nao chegaram). */
+export function ocupacaoDias(reservas, tours, dias, saidas = null) {
   const validas = lista(reservas).filter(ativa);
   return lista(tours)
     .filter((t) => t.status !== 'inactive' && t.is_active !== false)
     .map((tour) => {
-      const capacidade = capacidadeDoDia(tour);
       const celulas = lista(dias).map((data) => {
-        const pessoas = validas
-          .filter((r) => r.unit_id === tour.id && r.check_in === data)
-          .reduce((s, r) => s + pessoasDe(r), 0);
+        const doDia = validas.filter((r) => r.unit_id === tour.id && r.check_in === data);
+        const pessoas = doDia.reduce((s, r) => s + pessoasDe(r), 0);
+        const { capacidade, fechada, horasFechadas } = lugaresDoDia(tour, doDia, { saidas, data });
         return {
           data,
           pessoas,
           capacidade,
-          pct: capacidade === null ? null : Math.round((pessoas / capacidade) * 100),
+          pct: capacidade ? Math.round((pessoas / capacidade) * 100) : null,
+          ...(tour.uses_departures ? { fechada, horasFechadas, porLer: !saidas } : {}),
         };
       });
       return { tourId: tour.id, nome: tour.name || '', celulas };

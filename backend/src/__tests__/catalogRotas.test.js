@@ -109,6 +109,14 @@ describe('GET /services/:id', () => {
 describe('GET /services/:id/availability', () => {
   const disp = (operador, id, query) => chamar('/services/:id/availability', { operador, params: { id }, query });
 
+  it('le_a_capacidade_e_uses_departures_da_unidade', async () => {
+    diasLivresDoMes.mockResolvedValue({ days: {} });
+    await disp(OP, '00000000-0000-4000-8000-000000000001', { month: '2027-01' });
+    const { supabaseAdmin } = require('../config/supabase');
+    const colunas = supabaseAdmin.from.mock.results[0].value.select.mock.calls[0][0].split(',').map((c) => c.trim());
+    expect(colunas).toEqual(expect.arrayContaining(['capacity', 'uses_departures']));
+  });
+
   it('hotel_da_422', async () => {
     const r = await disp(HOTEL, '00000000-0000-4000-8000-000000000006', { month: '2027-01' });
     expect([r.status, r.corpo.code]).toEqual([422, 'AVAILABILITY_NOT_SUPPORTED']);

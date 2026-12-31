@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { getCanais, getReceita, getResumo, getUnidades } from '../../services/financeiroService';
 import { listReservations } from '../../services/reservationsService';
 import { listUnits } from '../../services/unitsService';
+import { listStoredDepartures } from '../../services/departuresService';
+import { indexarSaidas } from './agendaLogic';
 import { getReviewsStats } from '../../services/analyticsService';
 import { estadiaEm } from '../../services/reservationRanges';
 import { useT } from '../../i18n';
@@ -102,13 +104,18 @@ export default function ResumoView() {
       .then((dados) => ativo && setReservas({ estado: 'ok', dados: Array.isArray(dados) ? dados : [] }))
       .catch(() => ativo && setReservas({ estado: 'erro' }));
     if (opType === 'activity') {
+      const servicosDaConta = listUnits();
       Promise.all([
-        listUnits(),
+        servicosDaConta,
         pedido,
         listReservations(estadiaEm(periodo.anteriorInicio, periodo.anteriorFim)).catch(() => null),
-      ]).then(([tours, reservasDoPeriodo, reservasAnteriores]) => {
+        /* os lugares das saidas, dos dois periodos (seguidos), so se alguma actividade as usar; falha: null */
+        servicosDaConta
+          .then((us) => (us?.some((u) => u.uses_departures) ? listStoredDepartures(periodo.anteriorInicio, periodo.fim) : null))
+          .catch(() => null),
+      ]).then(([tours, reservasDoPeriodo, reservasAnteriores, linhas]) => {
         if (!ativo) return;
-        setActividades({ estado: 'ok', tours, reservas: reservasDoPeriodo, reservasAnteriores });
+        setActividades({ estado: 'ok', tours, reservas: reservasDoPeriodo, reservasAnteriores, saidas: indexarSaidas(linhas) });
       }).catch(() => ativo && setActividades({ estado: 'erro' }));
     }
     return () => { ativo = false; };
@@ -171,9 +178,9 @@ export default function ResumoView() {
       const ac = actividades;
       /* Listas possivelmente cortadas (1000 linhas): sem numero; so a do anterior: sem variacao */
       const valido = ac.estado === 'ok' && !listaPossivelmenteCortada(ac.reservas);
-      const valor = valido ? ocupacaoActividades(ac.reservas, ac.tours, periodo.inicio, periodo.fim) : null;
+      const valor = valido ? ocupacaoActividades(ac.reservas, ac.tours, periodo.inicio, periodo.fim, ac.saidas) : null;
       const antes = valido && ac.reservasAnteriores && !listaPossivelmenteCortada(ac.reservasAnteriores)
-        ? ocupacaoActividades(ac.reservasAnteriores, ac.tours, periodo.anteriorInicio, periodo.anteriorFim)
+        ? ocupacaoActividades(ac.reservasAnteriores, ac.tours, periodo.anteriorInicio, periodo.anteriorFim, ac.saidas)
         : null;
       ocup = { valor, pontos: deltaPontos(valor, antes) };
     }

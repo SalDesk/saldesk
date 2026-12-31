@@ -3,6 +3,7 @@
    estado.responder(consulta). */
 const estado = { consultas: [], responder: () => undefined };
 
+jest.mock('../services/gygAviso', () => ({ avisarGyg: jest.fn() }));
 jest.mock('../config/supabase', () => {
   function construir(tabela) {
     const b = { tabela, op: 'select', filtros: [] };
@@ -127,14 +128,14 @@ describe('gravar um servico', () => {
 });
 
 describe('reserva recebida da GetYourGuide', () => {
-  const hold = { id: 'h1', operator_id: 'op1', unit_id: 'u1', check_in: '2027-01-10', check_out: '2027-01-11', start_time: null, participants: 2, total_price: 80, expires_at: '2999-01-01T00:00:00Z', is_group_booking: false };
+  const hold = { id: 'h1', status: 'held', operator_id: 'op1', unit_id: 'u1', check_in: '2027-01-10', check_out: '2027-01-11', start_time: null, participants: 2, total_price: 80, expires_at: '2999-01-01T00:00:00Z', is_group_booking: false };
   const pedido = { body: { data: { reservationReference: 'h1', gygBookingReference: 'G1', comment: 'ola', bookingItems: [{ category: 'ADULT', count: 2 }], travelers: [{ email: 'ana@x.cv', firstName: 'Ana', lastName: 'Lima', phoneNumber: '1' }] } } };
 
   beforeEach(() => {
     let vez = 0;
     estado.responder = (c) => {
       if (c.tabela === 'ota_reservation_holds' && c.op === 'select') { vez += 1; return { data: vez === 1 ? hold : null, error: null }; }
-      if (c.tabela === 'reservations' && c.op === 'insert') return { data: { id: 'r1', ...c.row }, error: null };
+      if (c.tabela === 'reservations' && c.op === 'insert') return { data: { ...c.row, id: 'r1' }, error: null };
       if (c.tabela === 'reservations' && c.op === 'update') return { data: { id: 'r1', operator_id: 'op1', unit_id: 'u1', customer_name: 'Ana Lima', check_in: '2027-01-10' }, error: null };
       if (c.tabela === 'operators') return { data: { id: 'op1', name: 'Logan', email: 'op@x.cv', currency: 'EUR' }, error: null };
       if (c.tabela === 'units') return { data: { id: 'u1', name: 'Tour Sal' }, error: null };

@@ -1,7 +1,7 @@
 /* Logica pura da vista Resumo: periodos, series da receita, melhor ponto e ocupacao das actividades.
    Sem React e sem Date.now: as datas chegam como texto AAAA-MM-DD e a conta e feita em UTC. */
 import { variacaoPercentual } from './agendaLogic';
-import { ativa, pessoasDe, capacidadeDoDia } from './mareLogic';
+import { ativa, pessoasDe, capacidadeDoDia, diasSeguintes, lugaresDoDia } from './mareLogic';
 import { rotuloMes } from '../../utils/rotuloMes';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -131,19 +131,32 @@ export function deltaPontos(atual, anterior) {
 }
 
 /* Ocupacao das actividades num intervalo: pessoas das reservas validas a dividir pela capacidade
-   de todos os tours activos com capacidade, ao longo dos dias. Sem capacidade, null */
-export function ocupacaoActividades(reservas, tours, inicio, fim) {
+   de todos os tours activos com capacidade, ao longo dos dias. Sem capacidade, null.
+   saidas (de indexarSaidas): com saidas ligadas somam-se os lugares de cada dia; sem elas (null) essas
+   actividades ficam de fora. */
+export function ocupacaoActividades(reservas, tours, inicio, fim, saidas = null) {
   const dias = numeroDeDias(inicio, fim);
+  if (!(dias > 0)) return null;
+  const doPeriodo = lista(reservas).filter((r) => ativa(r) && r.check_in >= inicio && r.check_in <= fim);
+  const totalDe = (t) => {
+    if (!t.uses_departures) {
+      const porDia = capacidadeDoDia(t);
+      return porDia === null ? null : porDia * dias;
+    }
+    if (!saidas) return null;
+    const dela = doPeriodo.filter((r) => r.unit_id === t.id);
+    return diasSeguintes(inicio, dias).reduce((s, data) => (
+      s + (lugaresDoDia(t, dela.filter((r) => r.check_in === data), { saidas, data }).capacidade ?? 0)
+    ), 0) || null;
+  };
   const capacidades = lista(tours)
     .filter((t) => t.status !== 'inactive' && t.is_active !== false)
-    .map((t) => ({ id: t.id, capacidade: capacidadeDoDia(t) }))
+    .map((t) => ({ id: t.id, capacidade: totalDe(t) }))
     .filter((t) => t.capacidade !== null);
-  if (capacidades.length === 0 || !(dias > 0)) return null;
+  if (capacidades.length === 0) return null;
   const ids = new Set(capacidades.map((t) => t.id));
-  const total = capacidades.reduce((s, t) => s + t.capacidade, 0) * dias;
-  const pessoas = lista(reservas)
-    .filter((r) => ativa(r) && ids.has(r.unit_id) && r.check_in >= inicio && r.check_in <= fim)
-    .reduce((s, r) => s + pessoasDe(r), 0);
+  const total = capacidades.reduce((s, t) => s + t.capacidade, 0);
+  const pessoas = doPeriodo.filter((r) => ids.has(r.unit_id)).reduce((s, r) => s + pessoasDe(r), 0);
   return Math.min(100, Math.round((pessoas / total) * 100));
 }
 

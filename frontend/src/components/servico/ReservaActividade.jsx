@@ -1,15 +1,23 @@
 /* Coluna de reserva da actividade: opcao (as opcoes da actividade, quando as ha; senao por
    pessoa ou privado, so com os dois precos), quem vem (mais veiculos e idioma do guia), data e
-   hora, e o preco calculado pelo servidor (/quote, o mesmo calculo que criarReserva). A pagina
-   nunca calcula o total: mostra as linhas que o servidor devolve.
+   hora, local de recolha (so quando a actividade os tem) e o preco calculado pelo servidor (/quote,
+   o mesmo calculo que criarReserva). A pagina nunca calcula o total: mostra as linhas que o servidor
+   devolve.
    "Reservar" entrega a seleccao a onReservar(seleccao):
    { date, time, adults, children, mode, language, voucher, optionId, vehicles, guideLanguage,
-     quote: { lines, total, before } }. */
+     quote: { lines, total, before } }
+   e, quando ha locais de recolha, tambem pickupPointId (null: ponto de encontro) e pickup: { name, time }.
+   recusa (opcional): { code } da ultima reserva que o servidor recusou; a coluna pede outra vez o que
+   deixou de servir (ver oQueEscolherDeNovo).
+   onTemRecolha (opcional): chamado quando se sabe que a actividade tem locais de recolha. */
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, Calendar, AlertCircle } from 'lucide-react';
 import CalendarioReserva, { mesDeCaboVerde, somarMes } from './CalendarioReserva';
 import HorariosReserva, { horarioDisponivel } from './HorariosReserva';
 import FalhaComRepetir from './FalhaComRepetir';
+import Passo from './Passo';
+import PickupReserva from './PickupReserva';
+import useRecolhaReserva, { oQueEscolherDeNovo } from '../../hooks/useRecolhaReserva';
 import {
   opcoesValidas, nomeOpcao, unidadeOpcao, limitarVeiculos, opcaoMaisBarata, ofertaActual, textoOferta,
 } from '../../utils/opcoesActividade';
@@ -22,22 +30,11 @@ const ESPERA_MES = 300;
 
 const focoVisivel = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1';
 
-/* Uma resposta nao-ok (429 do publicLimiter, 500) e uma falha, nunca "sem dados" */
-function lerJson(r) {
-  if (!r || !r.ok) throw new Error(`HTTP ${r ? r.status : 0}`);
-  return r.json();
-}
-
-function Passo({ numero, titulo, children }) {
-  return (
-    <section className="space-y-3">
-      <h3 className="flex items-center gap-2 font-display font-bold text-sm text-n-900">
-        <span aria-hidden="true" className="w-6 h-6 rounded-full bg-brand-700 text-white text-xs flex items-center justify-center shrink-0">{numero}</span>
-        {titulo}
-      </h3>
-      {children}
-    </section>
-  );
+/* Uma resposta nao-ok (429 do publicLimiter, 500) e uma falha, nunca "sem dados". Leva o codigo do servidor. */
+async function lerJson(r) {
+  if (r?.ok) return r.json();
+  const corpo = await r?.json?.().catch(() => null);
+  throw Object.assign(new Error(`HTTP ${r ? r.status : 0}`), { code: corpo?.code });
 }
 
 function Contador({ rotulo, valor, min, max, onMudar, menos, mais }) {
@@ -80,6 +77,7 @@ function rotuloDaLinha(linha, modo, voucher, en, contexto = {}) {
     const nome = nomeLingua(codigoDoSuplemento(linha.description), en ? 'en' : 'pt');
     return en ? `Language surcharge (${nome})` : `Suplemento de idioma (${nome})`;
   }
+  if (linha.type === 'pickup') return en ? 'Pickup' : 'Recolha';
   if (!en) return linha.description;
   if (linha.type === 'option' || linha.type === 'vehicles') {
     return contexto.opcao ? nomeOpcao(contexto.opcao, 'en') : linha.description;
@@ -113,7 +111,7 @@ function diaDeCaboVerde(agora = new Date()) {
 }
 
 export default function ReservaActividade({
-  api, slug, unit, meta = {}, lang, formatarPreco, desde, temPrivado, onReservar, children: extra,
+  api, slug, unit, meta = {}, lang, formatarPreco, desde, temPrivado, onReservar, recusa, onTemRecolha, children: extra,
 }) {
   const en = lang === 'en';
   /* Opcoes primeiro: com opcoes, substituem a tabela de precos e o toggle por pessoa / privado */
@@ -213,6 +211,7 @@ export default function ReservaActividade({
   const [falhaHorarios, setFalhaHorarios] = useState(false);
   const [tentativaHorarios, setTentativaHorarios] = useState(0);
   const [hora, setHora] = useState('');
+  const [horaRecusada, setHoraRecusada] = useState(''); // a hora que o servidor disse ja nao existir neste dia
 
   useEffect(() => {
     setHorarios([]);
@@ -233,11 +232,23 @@ export default function ReservaActividade({
     return () => { activo = false; };
   }, [base, data, temHorariosNaUnidade, tentativaHorarios]);
 
-  /* Hora que deixou de servir sai; com um so horario livre, fica escolhido */
+  /* Hora que deixou de servir sai; com um so horario livre, fica escolhido (salvo se acabou de ser recusado:
+     escolhe-lo outra vez repetia o pedido sem fim) */
   useEffect(() => {
     const livres = horarios.filter((h) => horarioDisponivel(h, pax, modo));
-    setHora((h) => (h && livres.some((x) => x.time === h) ? h : (livres.length === 1 ? livres[0].time : '')));
-  }, [horarios, pax, modo]);
+    setHora((h) => (h && livres.some((x) => x.time === h) ? h : (livres.length === 1 && livres[0].time !== horaRecusada ? livres[0].time : '')));
+  }, [horarios, pax, modo, horaRecusada]);
+
+  /* Outro dia: a hora do anterior sai logo, para nao se pedirem locais de recolha com ela */
+  function escolherData(d) {
+    if (d !== data) setHora('');
+    setHoraRecusada('');
+    setData(d);
+  }
+  function escolherHora(h) {
+    setHoraRecusada('');
+    setHora(h);
+  }
 
   /* ── Cotacao do servidor (com espera de 300 ms entre mudancas) ── */
   const [textoVoucher, setTextoVoucher] = useState('');
@@ -246,6 +257,52 @@ export default function ReservaActividade({
   const [aCotar, setACotar] = useState(true);
   const [falhaCotacao, setFalhaCotacao] = useState(false);
   const [tentativaCotacao, setTentativaCotacao] = useState(0);
+
+  /* ── Local de recolha: a lista depende do dia, da hora, do modo e da opcao ── */
+  const recolha = useRecolhaReserva({
+    unitId: unit.id,
+    pedido: data && (!temHorariosNaUnidade || hora)
+      ? { date: data, time: hora || undefined, mode: modo, option: opcaoActual || undefined, lang: en ? 'en' : 'pt' }
+      : null,
+    pessoas: pax,
+    pontoEncontro: typeof meta.meeting_point === 'string' ? meta.meeting_point.trim() : '',
+    cotacao,
+    aCotar,
+    repetirCotacao: () => setTentativaCotacao((t) => t + 1),
+    pedir: (_, pedido) => {
+      const q = new URLSearchParams(Object.entries(pedido).filter(([, v]) => v !== undefined));
+      return fetch(`${base}/pickups?${q.toString()}`).then(lerJson).then((j) => {
+        if (!Array.isArray(j?.data)) throw new Error('pickups sem lista');
+        return j.data;
+      });
+    },
+  });
+  const pickupPedido = recolha.paraCotacao;
+
+  const pedirDatasEHoras = () => {
+    setTentativaMes((t) => t + 1);
+    setTentativaHorarios((t) => t + 1);
+  };
+  useEffect(() => {
+    if (!recolha.horaRecusada) return;
+    setHoraRecusada(hora);
+    pedirDatasEHoras();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recolha.horaRecusada]);
+
+  const temRecolha = recolha.locais.length > 0 || cotacao?.error?.code === 'PICKUP_REQUIRED';
+  useEffect(() => {
+    if (temRecolha) onTemRecolha?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [temRecolha]);
+
+  /* Reserva recusada no envio: o que deixou de servir pede-se outra vez */
+  useEffect(() => {
+    const falta = oQueEscolherDeNovo(recusa?.code);
+    if (falta === 'recolha') recolha.aoSerRecusada(recusa.code);
+    if (falta === 'data') pedirDatasEHoras();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recusa]);
 
   useEffect(() => {
     let activo = true;
@@ -259,18 +316,19 @@ export default function ReservaActividade({
       /* a data decide a oferta automatica: sem data, a cotacao vem sem oferta */
       if (data) q.set('date', data);
       if (voucher) q.set('voucher', voucher);
+      if (pickupPedido) q.set('pickup', pickupPedido);
       fetch(`${base}/quote?${q.toString()}`)
         .then(lerJson)
         .then((j) => {
           if (!activo) return;
           if (!j?.data || typeof j.data !== 'object') throw new Error('quote sem dados');
-          setCotacao(j.data);
+          setCotacao({ ...j.data, pickupPedido });
         })
         .catch(() => { if (activo) { setCotacao(null); setFalhaCotacao(true); } })
         .finally(() => { if (activo) setACotar(false); });
     }, ESPERA_COTACAO);
     return () => { activo = false; clearTimeout(espera); };
-  }, [base, adultos, criancas, modo, opcaoActual, veiculos, linguaEfectiva, data, voucher, tentativaCotacao]);
+  }, [base, adultos, criancas, modo, opcaoActual, veiculos, linguaEfectiva, data, voucher, pickupPedido, tentativaCotacao]);
 
   const erro = cotacao?.error || null;
   const voucherInvalido = erro?.code === 'INVALID_VOUCHER';
@@ -278,11 +336,15 @@ export default function ReservaActividade({
   const voucherIgnorado = !!cotacao?.voucher_ignored;
   /* Codigo invalido com uma oferta a aplicar: aviso do codigo, sem bloquear a reserva */
   const erroCodigoComOferta = cotacao?.voucher_error || null;
-  const erroBloqueia = !!erro && !voucherInvalido;
+  /* Falta escolher o local de recolha, ou o escolhido saiu: di-lo a lista de locais, nao o preco */
+  const erroRecolha = erro?.code === 'PICKUP_REQUIRED' || erro?.code === 'INVALID_PICKUP';
+  const erroBloqueia = !!erro && !voucherInvalido && !erroRecolha;
   /* Uma unidade com time_slots precisa sempre de hora (o servidor devolve sempre os horarios
-     configurados; lista vazia ou falha nunca dispensam a hora). Sem cotacao valida, nao reserva. */
+     configurados; lista vazia ou falha nunca dispensam a hora). Sem cotacao valida, ou com uma pedida
+     para outra escolha de recolha, nao reserva. */
   const podeReservar = !!data && !aCarregarHorarios && !falhaHorarios && (!temHorariosNaUnidade || !!hora)
-    && !aCotar && !falhaCotacao && !!cotacao && !erroBloqueia;
+    && !aCotar && !falhaCotacao && !!cotacao && cotacao.pickupPedido === pickupPedido
+    && !erroBloqueia && !erroRecolha && recolha.pronta;
 
   function aplicarVoucher(e) {
     e.preventDefault();
@@ -303,6 +365,10 @@ export default function ReservaActividade({
       vehicles: veiculos,
       guideLanguage: linguaEfectiva,
       quote: { lines: cotacao.lines || [], total: cotacao.total, before: cotacao.before ?? null },
+      ...(recolha.locais.length ? {
+        pickupPointId: recolha.local?.pickup_point_id ?? null,
+        pickup: recolha.local ? { name: recolha.local.name, time: recolha.local.pickup_time } : null,
+      } : {}),
     });
   }
 
@@ -321,6 +387,20 @@ export default function ReservaActividade({
   const oferta = ofertaActual(meta, diaDeCaboVerde(new Date()));
   const contextoLinhas = { opcao, meta };
   const antes = cotacao && cotacao.before != null && Number(cotacao.before) > Number(cotacao.total) ? Number(cotacao.before) : null;
+  /* Linhas da cotacao que passam no filtro; sem nenhuma, nada */
+  const linhas = (filtro) => {
+    const lista = (cotacao.lines || []).filter(filtro);
+    return lista.length > 0 && (
+      <ul className="space-y-1">
+        {lista.map((l, i) => (
+          <li key={`${l.type}-${i}`} className={`flex justify-between gap-3 text-sm font-body ${l.type === 'discount' ? 'text-emerald-700' : 'text-n-600'}`}>
+            <span className="min-w-0">{textoDaLinha(l, modo, voucher, en, contextoLinhas)}</span>
+            <span className="shrink-0">{valor(l.total)}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
   return (
     <div className="bg-white border border-n-200 rounded-2xl shadow-sm p-5 space-y-6">
@@ -403,16 +483,25 @@ export default function ReservaActividade({
         )}
       </Passo>
 
-      <Passo numero={proximo()} titulo={en ? 'Choose date and time' : 'Escolha a data e a hora'}>
-        <CalendarioReserva mes={mes} dias={dias} seleccionado={data} onEscolher={setData}
+      <Passo id="reserva-data" numero={proximo()} titulo={en ? 'Choose date and time' : 'Escolha a data e a hora'}>
+        <CalendarioReserva mes={mes} dias={dias} seleccionado={data} onEscolher={escolherData}
           onMudarMes={(n) => setMes((m) => somarMes(m, n))} podeRecuar={mes > mesInicial} lang={lang}
           falhou={falhaMes} onTentarDeNovo={() => setTentativaMes((t) => t + 1)}/>
+        {horaRecusada && (
+          <p role="alert" className="text-sm font-body text-red-700">
+            {en
+              ? `The ${horaRecusada} time is no longer available. Choose another time or another day.`
+              : `A hora das ${horaRecusada} já não está disponível. Escolha outra hora ou outro dia.`}
+          </p>
+        )}
         {data && temHorariosNaUnidade && (
           <HorariosReserva horarios={horarios} carregando={aCarregarHorarios} seleccionado={hora}
-            onEscolher={setHora} pax={pax} modo={modo} lang={lang}
+            onEscolher={escolherHora} pax={pax} modo={modo} lang={lang}
             falhou={falhaHorarios} onTentarDeNovo={() => setTentativaHorarios((t) => t + 1)}/>
         )}
       </Passo>
+
+      <PickupReserva recolha={recolha} numero={proximo()} pessoas={pax} data={data} hora={hora} lang={lang} formatarPreco={formatarPreco}/>
 
       <div data-testid="preco-reserva" aria-live="polite" className="bg-n-50 border border-n-100 rounded-xl p-4 space-y-2">
         {aCotar && !cotacao ? (
@@ -426,17 +515,13 @@ export default function ReservaActividade({
             {en ? erro.message_en : erro.message_pt}
           </p>
         ) : cotacao && semPreco ? (
-          <p className="font-body font-semibold text-sm text-n-700">{en ? 'Price agreed with the operator' : 'Preço a combinar com o operador'}</p>
+          <>
+            {linhas((l) => l.type === 'pickup')}
+            <p className="font-body font-semibold text-sm text-n-700">{en ? 'Price agreed with the operator' : 'Preço a combinar com o operador'}</p>
+          </>
         ) : cotacao ? (
           <>
-            <ul className="space-y-1">
-              {(cotacao.lines || []).map((l, i) => (
-                <li key={`${l.type}-${i}`} className={`flex justify-between gap-3 text-sm font-body ${l.type === 'discount' ? 'text-emerald-700' : 'text-n-600'}`}>
-                  <span className="min-w-0">{textoDaLinha(l, modo, voucher, en, contextoLinhas)}</span>
-                  <span className="shrink-0">{valor(l.total)}</span>
-                </li>
-              ))}
-            </ul>
+            {linhas(() => true)}
             <p className="flex justify-between items-baseline gap-3 border-t border-n-200 pt-2">
               <span className="font-body font-semibold text-sm text-n-700">Total</span>
               <span className="flex flex-wrap items-baseline justify-end gap-x-2">
