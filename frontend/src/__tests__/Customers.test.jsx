@@ -261,6 +261,18 @@ describe('Customers', () => {
     expect(await screen.findByText('1 cliente(s) novo(s) e 2 actualizado(s).')).toBeInTheDocument();
   });
 
+  it('importar CSV diz quantas linhas ficaram de fora', async () => {
+    api.post.mockResolvedValue({ data: { data: { imported: 1, updated: 0, skipped: 2 } } });
+    await abre();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar CSV' }));
+    const dialogo = await screen.findByRole('dialog');
+    const ficheiro = new File(['first_name,last_name,email\nA,B,a@b.cv'], 'clientes.csv', { type: 'text/csv' });
+    fireEvent.change(dialogo.querySelector('input[type="file"]'), { target: { files: [ficheiro] } });
+    await within(dialogo).findByText('Pré-visualização (primeiras 2 linhas)');
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Importar' }));
+    expect(await screen.findByText(/2 linha\(s\) ignorada\(s\) por não terem nome ou email/)).toBeInTheDocument();
+  });
+
   it('importar CSV envia o ficheiro e mostra o número de clientes importados', async () => {
     await abre();
     fireEvent.click(screen.getByRole('button', { name: 'Importar CSV' }));

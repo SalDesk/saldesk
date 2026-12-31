@@ -756,18 +756,23 @@ export function ChatWidget({ slug, opName, lang }) {
 }
 
 /* ── Not Found ────────────────────────────────────── */
-function NotFoundPage() {
+const NAO_ENCONTRADA = {
+  pt: { titulo: 'Página não encontrada', texto: 'Este link de reserva não existe ou o operador ainda não está activo na plataforma.', botao: 'Explorar operadores' },
+  en: { titulo: 'Page not found', texto: 'This booking link does not exist or the operator is not active on the platform yet.', botao: 'Browse operators' },
+};
+function NotFoundPage({ lang }) {
+  const TEXTO = NAO_ENCONTRADA[lang] || NAO_ENCONTRADA.pt;
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-n-50 p-6 text-center">
       <Logo size="lg" />
       <div className="mt-8 max-w-sm">
-        <h2 className="font-display font-bold text-xl text-n-900 mb-3">Página não encontrada</h2>
+        <h2 className="font-display font-bold text-xl text-n-900 mb-3">{TEXTO.titulo}</h2>
         <p className="text-sm font-body text-n-500 leading-relaxed mb-6">
-          Este link de reserva não existe ou o operador ainda não está activo na plataforma.
+          {TEXTO.texto}
         </p>
         <a href="https://saldesk.cv/discover/"
           className="inline-flex items-center gap-2 bg-brand-700 text-white font-body font-semibold px-6 py-3 rounded-xl hover:bg-brand-500 transition-colors text-sm">
-          Explorar operadores
+          {TEXTO.botao}
         </a>
       </div>
     </div>
@@ -1786,7 +1791,7 @@ export default function PublicBooking() {
   }
 
   if (loading)  return <SkeletonPage />;
-  if (notFound) return <NotFoundPage />;
+  if (notFound) return <NotFoundPage lang={lang} />;
 
   /* Restaurante: mesas sao inventario interno, nunca "produtos" navegaveis --
      substitui a grelha de servicos/disponibilidade ao vivo por um formulario

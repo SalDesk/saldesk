@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
 import Logo from '../shared/Logo';
+import { ToastContainer } from '../ui/Toast';
 import api from '../../services/api';
 
 export default function AdminLayout() {
@@ -125,6 +126,7 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+      <ToastContainer />
     </div>
   );
 }

@@ -17,12 +17,25 @@ async function listar(req, res, next) {
   } catch (err) { next(err); }
 }
 
+const TIPOS = ['percent', 'fixed'];
+const VALOR_INVALIDO = { error: 'Valor inválido.', code: 'INVALID_VALUE' };
+const vazio = (v) => v === undefined || v === null || v === '';
+
+/* Tipo, desconto e validade que a base de dados (ou uma reserva) nao aceitaria */
+function valoresInvalidos({ type, value, min_amount, max_uses, expires_at }) {
+  if (!TIPOS.includes(type)) return true;
+  if (!(Number(value) > 0) || !Number.isFinite(Number(value)) || (type === 'percent' && Number(value) > 100)) return true;
+  if ([min_amount, max_uses].some((v) => !vazio(v) && !(Number(v) >= 0 && Number.isFinite(Number(v))))) return true;
+  return !vazio(expires_at) && Number.isNaN(Date.parse(expires_at));
+}
+
 async function criar(req, res, next) {
   try {
     const { code, type, value, min_amount, expires_at, max_uses, unit_ids, active } = req.body;
     if (!code || !type || !value) {
       return res.status(400).json({ error: 'code, type e value são obrigatórios', code: 'MISSING_FIELDS' });
     }
+    if (valoresInvalidos(req.body)) return res.status(400).json(VALOR_INVALIDO);
     const { data, error } = await supabaseAdmin
       .from('vouchers')
       .insert({
@@ -51,6 +64,16 @@ async function criar(req, res, next) {
 async function actualizar(req, res, next) {
   try {
     const { code, type, value, min_amount, expires_at, max_uses, unit_ids, active } = req.body;
+    if ([type, value, min_amount, max_uses, expires_at].some((v) => v !== undefined)) {
+      /* O tipo e o valor validam-se juntos: o que nao vem no pedido e o que esta gravado */
+      const { data: actual, error: erroActual } = await supabaseAdmin
+        .from('vouchers').select('type, value').eq('id', req.params.id).eq('operator_id', getOperatorId(req)).maybeSingle();
+      if (erroActual) throw erroActual;
+      if (!actual) return res.status(404).json({ error: 'Voucher não encontrado', code: 'NOT_FOUND' });
+      if (valoresInvalidos({ ...req.body, type: type ?? actual.type, value: value ?? actual.value })) {
+        return res.status(400).json(VALOR_INVALIDO);
+      }
+    }
     const updates = { updated_at: new Date().toISOString() };
     if (code !== undefined) updates.code = String(code).trim().toUpperCase();
     if (type !== undefined) updates.type = type;

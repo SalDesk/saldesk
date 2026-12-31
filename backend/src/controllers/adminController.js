@@ -1297,7 +1297,14 @@ async function exportFinancial(req, res, next) {
 }
 
 /* ─── CMS helpers ───────────────────────────────────────────── */
-function cmsRouter(table, orderCol = 'created_at') {
+/* Em algumas tabelas falta updated_at (temUpdatedAt: false): envia-lo fazia falhar todas as edicoes. */
+function erroCms(res, error) {
+  if (error.code === '23502') { res.status(400).json({ error: 'Faltam campos obrigatórios.', code: 'MISSING_FIELDS' }); return true; }
+  if (error.code === '23505') { res.status(409).json({ error: 'Já existe um registo com estes dados.', code: 'ALREADY_EXISTS' }); return true; }
+  return false;
+}
+
+function cmsRouter(table, orderCol = 'created_at', { temUpdatedAt = true } = {}) {
   return {
     async list(req, res, next) {
       try {
@@ -1309,15 +1316,18 @@ function cmsRouter(table, orderCol = 'created_at') {
     async create(req, res, next) {
       try {
         const { data, error } = await supabaseAdmin.from(table).insert(req.body).select().single();
+        if (error && erroCms(res, error)) return undefined;
         if (error) throw error;
         return res.status(201).json({ data });
       } catch (err) { next(err); }
     },
     async update(req, res, next) {
       try {
-        const updates = { ...req.body, updated_at: new Date().toISOString() };
+        const updates = { ...req.body };
+        if (temUpdatedAt) updates.updated_at = new Date().toISOString();
         const { data, error } = await supabaseAdmin.from(table).update(updates).eq('id', req.params.id).select().single();
-        if (error || !data) return res.status(404).json({ error: 'Não encontrado' });
+        if (error && erroCms(res, error)) return undefined;
+        if (error) throw error;
         return res.json({ data });
       } catch (err) { next(err); }
     },
@@ -1331,13 +1341,13 @@ function cmsRouter(table, orderCol = 'created_at') {
   };
 }
 
-const featured     = cmsRouter('cms_featured',     'position');
+const featured     = cmsRouter('cms_featured',     'position',    { temUpdatedAt: false });
 const banners      = cmsRouter('cms_banners');
 const experiences  = cmsRouter('cms_experiences',  'sort_order');
-const events       = cmsRouter('cms_events',       'event_date');
+const events       = cmsRouter('cms_events',       'month_start', { temUpdatedAt: false });
 const articles     = cmsRouter('cms_articles',     'published_at');
-const testimonials = cmsRouter('cms_testimonials', 'order_index');
-const faqs         = cmsRouter('cms_faqs',         'order_index');
+const testimonials = cmsRouter('cms_testimonials', 'order_index', { temUpdatedAt: false });
+const faqs         = cmsRouter('cms_faqs',         'order_index', { temUpdatedAt: false });
 const landmarks    = cmsRouter('cms_landmarks',    'name_pt');
 
 /* ─── CMS: precos dos planos ────────────────────────────────── */

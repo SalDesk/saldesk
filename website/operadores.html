@@ -1498,6 +1498,7 @@
   function setLang(lang) {
     currentLang = lang;
     document.documentElement.lang = lang;
+    try { localStorage.setItem('sd-lang', lang); } catch {}
     document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.textContent === lang.toUpperCase()));
     document.querySelectorAll('[data-pt]').forEach(el => {
       const val = el.getAttribute('data-' + lang);
@@ -1705,6 +1706,7 @@
   /* init */
   updateProgress();
   initHero();
+  try { if (localStorage.getItem('sd-lang') === 'en') setLang('en'); } catch {}
 </script>
 </body>
 </html>

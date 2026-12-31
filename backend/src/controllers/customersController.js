@@ -89,6 +89,9 @@ async function criar(req, res, next) {
     }
 
     const { name, email, phone, country_code, notes, tags, custom_price } = req.body;
+    if ([name, email, country_code].some((v) => v !== undefined && v !== null && typeof v !== 'string')) {
+      return res.status(400).json({ error: 'Valor inválido.', code: 'INVALID_VALUE' });
+    }
     const emailNorm = (email || '').trim().toLowerCase();
     const nameNorm  = (name || '').trim();
     if (!emailNorm || !nameNorm) {
@@ -324,6 +327,16 @@ async function exportCsv(req, res, next) {
   }
 }
 
+/* Colunas em portugues (as do ficheiro que o proprio painel exporta) lidas como as do formato de importacao */
+const COLUNAS_CSV = {
+  nome: 'name', 'primeiro nome': 'first_name', apelido: 'last_name', 'e-mail': 'email',
+  telefone: 'phone', telemovel: 'phone', pais: 'country_code', idioma: 'language', lingua: 'language',
+};
+function colunaCsv(cabecalho) {
+  const c = String(cabecalho).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return COLUNAS_CSV[c] || c;
+}
+
 async function importarCsv(req, res, next) {
   try {
     if (!req.operator) {
@@ -336,7 +349,8 @@ async function importarCsv(req, res, next) {
     let linhas;
     try {
       linhas = parse(req.file.buffer.toString('utf-8'), {
-        columns: true,
+        columns: (cabecalhos) => cabecalhos.map(colunaCsv),
+        delimiter: [',', ';'], /* o Excel em portugues grava com ponto e virgula */
         skip_empty_lines: true,
         trim: true,
         bom: true,
@@ -363,7 +377,7 @@ async function importarCsv(req, res, next) {
 
     for (const linha of linhas) {
       const email = (linha.email || '').trim().toLowerCase();
-      const name = [linha.first_name, linha.last_name].filter(Boolean).join(' ').trim();
+      const name = [linha.first_name, linha.last_name].filter(Boolean).join(' ').trim() || (linha.name || '').trim();
       if (!email || !name) { skipped++; continue; }
 
       const phone = (linha.phone || '').trim() || null;

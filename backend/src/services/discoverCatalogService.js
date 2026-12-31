@@ -1,4 +1,5 @@
 const { supabaseAdmin } = require('../config/supabase');
+const { descricaoPublica } = require('../helpers/descricaoPublica');
 const { lerAvaliacoesPublicas, classificacaoDasAvaliacoes } = require('../helpers/classificacaoUnidade');
 
 /* Extraido de publicController.js (discoverUnits) para ser reutilizado
@@ -195,7 +196,7 @@ async function getDiscoverCatalog({ type } = {}) {
       island_name:     op.islands?.name || null,
       island_slug:     op.islands?.slug || null,
       unit_name:       u.name,
-      description:     u.description,
+      description:     descricaoPublica(u.description),
       base_price:      u.base_price,
       images:          u.images,
       category_id:       u.category_id,

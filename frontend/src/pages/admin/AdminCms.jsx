@@ -8,6 +8,15 @@ import Modal from '../../components/ui/Modal';
 import Input, { Textarea, Select } from '../../components/ui/Input';
 import Table from '../../components/ui/Table';
 import Badge from '../../components/ui/Badge';
+import useToastStore from '../../store/toastStore';
+
+/* As falhas deste ecra eram engolidas: guardar podia nao gravar nada e o ecra nao dizia nada. */
+function avisarErro(omissao) {
+  return (err) => useToastStore.getState().addToast({ type: 'error', message: err?.response?.data?.error || omissao });
+}
+const erroCarregar = avisarErro('Não foi possível carregar.');
+const erroGuardar  = avisarErro('Não foi possível guardar.');
+const erroApagar   = avisarErro('Não foi possível eliminar.');
 
 const TYPE_LABELS = { hotel: 'Hotel', activity: 'Actividade', rentacar: 'Rent-a-car', restaurant: 'Restaurante' };
 
@@ -122,7 +131,7 @@ function CmsSection({ type }) {
     setLoading(true);
     api.get(cfg.endpoint)
       .then(r => setItems(r.data.data || []))
-      .catch(() => {})
+      .catch(erroCarregar)
       .finally(() => setLoading(false));
   }, [type]);
 
@@ -137,7 +146,7 @@ function CmsSection({ type }) {
         setItems(prev => prev.map(i => i.id === modal.id ? data.data : i));
       }
       setModal(null); setForm({});
-    } catch {} finally { setSaving(false); }
+    } catch (err) { erroGuardar(err); } finally { setSaving(false); }
   }
 
   async function handleDelete(item) {
@@ -145,7 +154,7 @@ function CmsSection({ type }) {
     try {
       await api.delete(`${cfg.endpoint}/${item.id}`);
       setItems(prev => prev.filter(i => i.id !== item.id));
-    } catch {}
+    } catch (err) { erroApagar(err); }
   }
 
   const setField = key => e => setForm(f => ({ ...f, [key]: e.target.value }));
@@ -273,7 +282,7 @@ function FeaturedSection() {
     ]).then(([fRes, oRes]) => {
       setItems(fRes.data.data || []);
       setOperators(oRes.data.data || []);
-    }).catch(() => {}).finally(() => setLoading(false));
+    }).catch(erroCarregar).finally(() => setLoading(false));
   }
   useEffect(load, []);
 
@@ -295,7 +304,7 @@ function FeaturedSection() {
         setItems(prev => prev.map(i => i.id === modal.id ? data.data : i));
       }
       setModal(null); setForm({});
-    } catch {} finally { setSaving(false); }
+    } catch (err) { erroGuardar(err); } finally { setSaving(false); }
   }
 
   async function handleDelete(item) {
@@ -303,7 +312,7 @@ function FeaturedSection() {
     try {
       await api.delete(`/admin/cms/featured/${item.id}`);
       setItems(prev => prev.filter(i => i.id !== item.id));
-    } catch {}
+    } catch (err) { erroApagar(err); }
   }
 
   const sorted = [...items].sort((a, b) => (a.position || 0) - (b.position || 0));
@@ -395,7 +404,7 @@ function PricingSection() {
 
   function load() {
     setLoading(true);
-    api.get('/admin/cms/pricing').then(r => setItems(r.data.data || [])).catch(() => {}).finally(() => setLoading(false));
+    api.get('/admin/cms/pricing').then(r => setItems(r.data.data || [])).catch(erroCarregar).finally(() => setLoading(false));
   }
   useEffect(load, []);
 
@@ -416,7 +425,7 @@ function PricingSection() {
       setItems(prev => prev.map(i => i.plan === item.plan ? data.data : i));
       setEdits(prev => ({ ...prev, [item.plan]: undefined }));
       setSavedPlan(item.plan);
-    } catch {} finally { setSavingPlan(null); }
+    } catch (err) { erroGuardar(err); } finally { setSavingPlan(null); }
   }
 
   if (loading) return <p className="text-xs font-body text-n-400 px-1 py-6">A carregar…</p>;
@@ -456,7 +465,7 @@ function HeroSection() {
   const [saved,  setSaved]  = useState(false);
 
   useEffect(() => {
-    api.get('/admin/cms/hero').then(r => setForm(r.data.data || {})).catch(() => setForm({}));
+    api.get('/admin/cms/hero').then(r => setForm(r.data.data || {})).catch((err) => { erroCarregar(err); setForm({}); });
   }, []);
 
   const setField = key => e => { setSaved(false); setForm(f => ({ ...f, [key]: e.target.value })); };
@@ -467,7 +476,7 @@ function HeroSection() {
       const { data } = await api.put('/admin/cms/hero', form);
       setForm(data.data);
       setSaved(true);
-    } catch {} finally { setSaving(false); }
+    } catch (err) { erroGuardar(err); } finally { setSaving(false); }
   }
 
   if (!form) return <p className="text-xs font-body text-n-400 px-1 py-6">A carregar…</p>;
@@ -527,7 +536,7 @@ function EmailTemplatesSection() {
       const rows = r.data.data || [];
       setItems(rows);
       if (rows.length) selectTemplate(rows[0]);
-    }).catch(() => {}).finally(() => setLoading(false));
+    }).catch(erroCarregar).finally(() => setLoading(false));
   }, []);
 
   function selectTemplate(tpl) {
@@ -546,7 +555,7 @@ function EmailTemplatesSection() {
       setItems(prev => prev.map(i => i.id === selected.id ? data.data : i));
       setSelected(data.data);
       setSaved(true);
-    } catch {} finally { setSaving(false); }
+    } catch (err) { erroGuardar(err); } finally { setSaving(false); }
   }
 
   async function handleSendTest() {
@@ -652,7 +661,7 @@ function SettingsSection() {
   const [saved,  setSaved]  = useState(false);
 
   useEffect(() => {
-    api.get('/admin/cms/settings').then(r => setForm(r.data.data || {})).catch(() => setForm({}));
+    api.get('/admin/cms/settings').then(r => setForm(r.data.data || {})).catch((err) => { erroCarregar(err); setForm({}); });
   }, []);
 
   const setField = key => e => { setSaved(false); setForm(f => ({ ...f, [key]: e.target.value })); };
@@ -663,7 +672,7 @@ function SettingsSection() {
       const { data } = await api.put('/admin/cms/settings', form);
       setForm(data.data);
       setSaved(true);
-    } catch {} finally { setSaving(false); }
+    } catch (err) { erroGuardar(err); } finally { setSaving(false); }
   }
 
   if (!form) return <p className="text-xs font-body text-n-400 px-1 py-6">A carregar…</p>;
