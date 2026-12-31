@@ -2073,7 +2073,7 @@
       "errTime": "Kies een tijd.",
       "errNoBuggies": "Geen buggy's beschikbaar voor deze datum — kies een andere datum.",
       "errPickBuggy": "Kies een buggy om door te gaan.",
-      "errName": "De naam van de klant is verplicht.",
+      "errName": "De naam van de klant is verplicht.", "errEmail": "Het e-mailadres van de klant is verplicht.",
       "errCreate": "De boeking kon niet worden aangemaakt. Probeer het opnieuw.",
       "next": "Doorgaan",
       "adultsCount": "{{n}} volwassene(n)",

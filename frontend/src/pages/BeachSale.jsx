@@ -197,6 +197,7 @@ export default function BeachSale() {
 
   async function handleConfirm() {
     if (!clientName.trim()) { setError(t('beachSeller.sale.errName')); return; }
+    if (!clientEmail.trim()) { setError(t('beachSeller.sale.errEmail')); return; }
     if (recolha.aCarregar || !recolha.podeGravar) { mostrarRecolhaNoFim(); return; }
     setSaving(true);
     setError('');

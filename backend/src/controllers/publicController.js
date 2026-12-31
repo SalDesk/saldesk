@@ -47,6 +47,7 @@ const {
   CAMPOS_PLANO, reservasAbertas, RESPOSTA_RESERVAS_FECHADAS, semCamposPlano, emailValido, pessoasValidas,
   servicoMaisReservado,
 } = require('../helpers/reservaPublica');
+const { servicoPublico, servicosPublicos } = require('../helpers/descricaoPublica');
 const { CAMPOS_CREDENCIAIS, separarCredenciais, metodosDisponiveis, metodoIndisponivel, RESPOSTA_METODO_INDISPONIVEL } = require('../helpers/metodosPagamento');
 
 /* Numeros reais para a pagina publica: visitas de hoje (page_views desde a meia-noite de Cabo
@@ -118,7 +119,7 @@ async function getOperador(req, res, next) {
 
     /* A pagina fica visivel com a subscricao inactiva; so as reservas fecham */
     return res.json({
-      data: { operator: paraPaginaPublica(operator), units: units || [], stats },
+      data: { operator: paraPaginaPublica(operator), units: servicosPublicos(units), stats },
       message: 'Operador encontrado'
     });
   } catch (err) {
@@ -1917,8 +1918,9 @@ async function getUnit(req, res, next) {
       .gte('created_at', thirtyDaysAgo)
       .in('status', ['confirmed', 'checked_in', 'checked_out']);
 
+    const { ota_product_ids: _ota, ...semOta } = unit;
     return res.json({
-      data: { operator: paraPaginaPublica(operator), unit: { ...unit, ...recolha }, related: related || [], recent_bookings: recentBookings || 0 },
+      data: { operator: paraPaginaPublica(operator), unit: { ...servicoPublico(semOta), ...recolha }, related: servicosPublicos(related), recent_bookings: recentBookings || 0 },
       message: 'Serviço encontrado',
     });
   } catch (err) { next(err); }

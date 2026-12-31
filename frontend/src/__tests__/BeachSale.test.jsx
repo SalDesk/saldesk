@@ -33,6 +33,8 @@ function tour(meta) {
   };
 }
 
+const escreverEmail = () => fireEvent.change(document.querySelector('input[type="email"]'), { target: { value: 'ana@exemplo.cv' } });
+
 async function abrirPassoDois(unidade) {
   listUnits.mockResolvedValue([unidade]);
   render(
@@ -177,10 +179,23 @@ describe('BeachSale: opções da actividade', () => {
     fireEvent.click(screen.getByRole('button', { name: '09:00' }));
     fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
     fireEvent.change(await screen.findByPlaceholderText('Nome e apelido do cliente'), { target: { value: 'Ana Lima' } });
+    escreverEmail();
     fireEvent.click(screen.getByRole('button', { name: /Confirmar reserva/ }));
     await waitFor(() => expect(createReservation).toHaveBeenCalledTimes(1));
     return createReservation.mock.calls[0][0];
   }
+
+  it('sem email diz que falta o email e não envia (o servidor recusava com "Campos obrigatórios em falta")', async () => {
+    listUnits.mockResolvedValue([tour()]);
+    render(<MemoryRouter future={FUTURE}><BeachSale /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Buggy Tour/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '09:00' }));
+    fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
+    fireEvent.change(await screen.findByPlaceholderText('Nome e apelido do cliente'), { target: { value: 'Ana Lima' } });
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar reserva/ }));
+    expect(await screen.findByText('Email do cliente obrigatório.')).toBeInTheDocument();
+    expect(createReservation).not.toHaveBeenCalled();
+  });
 
   it('a lista mostra "desde" com o preço da opção mais barata', async () => {
     listUnits.mockResolvedValue([tour({ options: OPCOES })]);
@@ -287,6 +302,7 @@ describe('BeachSale: lingua do painel', () => {
     fireEvent.click(await screen.findByRole('button', { name: '09:00' }));
     fireEvent.click(screen.getByRole('button', { name: continuar }));
     fireEvent.change(await screen.findByPlaceholderText(placeholder), { target: { value: nome } });
+    escreverEmail();
     fireEvent.click(screen.getByRole('button', { name: confirmar }));
     await waitFor(() => expect(createReservation).toHaveBeenCalledTimes(1));
     return createReservation.mock.calls[0][0];
@@ -319,6 +335,7 @@ describe('BeachSale: lingua do painel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Continue/ }));
     fireEvent.change(await screen.findByPlaceholderText('Customer first and last name'), { target: { value: 'Ana Lima' } });
     expect(portuguesNoEcra(['Buggy Tour', 'Ana Lima'])).toEqual([]);
+    escreverEmail();
     fireEvent.click(screen.getByRole('button', { name: /Confirm booking/ }));
     /* o titulo do ecra final e o aviso partilham agora o mesmo texto: procura o titulo */
     expect((await screen.findAllByText('Booking confirmed')).some(e => e.tagName === 'P' && e.className.includes('text-2xl'))).toBe(true);
@@ -337,6 +354,7 @@ describe('BeachSale: lingua do painel', () => {
       fireEvent.click(screen.getByRole('button', { name: lang === 'pt' ? /Continuar/ : /Continue/ }));
       fireEvent.change(await screen.findByPlaceholderText(lang === 'pt' ? 'Nome e apelido do cliente' : 'Customer first and last name'), { target: { value: 'Ana Lima' } });
       fireEvent.change(screen.getAllByPlaceholderText('+238 900 0000')[0], { target: { value: tel } });
+      escreverEmail();
       fireEvent.click(screen.getByRole('button', { name: lang === 'pt' ? /Confirmar reserva/ : /Confirm booking/ }));
       return texto(await screen.findByRole('link', { name: nomeLink }));
     }
@@ -385,6 +403,7 @@ describe('BeachSale: local de recolha e total do servidor', () => {
   const confirmar = () => fireEvent.click(screen.getByRole('button', { name: /Confirmar reserva/ }));
   async function preencherCliente() {
     fireEvent.change(await screen.findByPlaceholderText('Nome e apelido do cliente'), { target: { value: 'Ana Lima' } });
+    escreverEmail();
     fireEvent.change(screen.getByPlaceholderText('+238 900 0000'), { target: { value: '+238 911 1111' } });
   }
   async function ateAoCliente() {
