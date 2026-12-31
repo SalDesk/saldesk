@@ -227,7 +227,8 @@ describe('Demand', () => {
     const hoje = document.querySelector(`[title="${titulo(0)}: 1 reserva(s)"]`);
     expect(hoje.className).not.toBe(normal.className);
     /* contador por dia so quando ha reservas */
-    expect(within(alta).getByText('3')).toBeTruthy();
+    /* o ultimo elemento e o contador: getByText('3') falhava quando o dia do mes tambem era 3 */
+    expect(alta.lastElementChild.textContent).toBe('3');
     expect(livre.textContent).toBe(`${MESES[new Date(somaDias(HOJE, 1) + 'T00:00:00Z').getUTCMonth()]}${new Date(somaDias(HOJE, 1) + 'T00:00:00Z').getUTCDate()}`);
     expect(screen.getByText('Alta procura (3+)')).toBeTruthy();
   });

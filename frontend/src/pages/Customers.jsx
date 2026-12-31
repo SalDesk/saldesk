@@ -199,7 +199,7 @@ function CsvImportModal({ open, onClose, onImported }) {
       const res = await api.post('/customers/import', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      onImported(res.data.data?.imported || 0, res.data.data?.updated || 0);
+      onImported(res.data.data?.imported || 0, res.data.data?.updated || 0, res.data.data?.skipped || 0);
       onClose();
     } catch (err) {
       setError(mensagemErro(err, t, t('customersPage.importModal.importError')));
@@ -311,12 +311,13 @@ export default function Customers() {
     setCustomers(prev => prev.map(c => c.id === updated.id ? { ...c, ...updated } : c));
   }
 
-  function handleImported(count, actualizados = 0) {
-    setImportMsg(actualizados > 0
+  function handleImported(count, actualizados = 0, ignorados = 0) {
+    const feito = actualizados > 0
       ? t('customersPage.importedUpdatedMsg', { n: count, m: actualizados })
-      : t('customersPage.importedMsg', { n: count }));
+      : t('customersPage.importedMsg', { n: count });
+    setImportMsg(ignorados > 0 ? `${feito} ${t('customersPage.importSkipped', { n: ignorados })}` : feito);
     carregar('', '');
-    setTimeout(() => setImportMsg(''), 4000);
+    setTimeout(() => setImportMsg(''), ignorados > 0 ? 12000 : 4000);
   }
 
   function handleCreated() {

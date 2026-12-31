@@ -44,6 +44,12 @@ router.post('/image', authMiddleware, upload.single('image'), async (req, res) =
       return res.status(400).json({ success: false, error: 'Nenhum ficheiro recebido.' });
     }
 
+    /* O tipo vem do browser; so o conteudo diz se e mesmo uma imagem */
+    const formato = await sharp(req.file.buffer).metadata().then((m) => m.format).catch(() => null);
+    if (!['jpeg', 'png', 'webp'].includes(formato)) {
+      return res.status(400).json({ success: false, error: 'Formato inválido. Use JPG, PNG ou WebP.' });
+    }
+
     /* Operador OU viajante -- ambos autenticados pelo mesmo authMiddleware
        (que ja resolve req.operator/req.staff/req.traveler pelo discriminador
        existente), so muda a subpasta onde o ficheiro fica. */

@@ -346,7 +346,9 @@
       margin-bottom: 24px;
     }
 
+    /* min-width: 0 deixa as caixas encolher; sem isto um nome comprido alarga a pagina */
     .chart-card {
+      min-width: 0;
       background: #fff;
       border: 1px solid var(--n200);
       border-radius: 14px;
@@ -463,6 +465,7 @@
     }
 
     .op-card {
+      min-width: 0;
       background: #fff;
       border: 1px solid var(--n200);
       border-radius: 12px;
@@ -1207,7 +1210,7 @@
     restaurant: 'rgba(26,122,74,0.1)',
   };
 
-  let currentLang     = localStorage.getItem('saldesk_lang') || 'pt';
+  let currentLang     = localStorage.getItem('sd-lang') || localStorage.getItem('saldesk_lang') || 'pt';
   let chartInstances  = {};
   let impactData      = null;
   let operatorsData   = [];
@@ -1216,7 +1219,7 @@
   /* ─── i18n ─── */
   function setLang(lang) {
     currentLang = lang;
-    localStorage.setItem('saldesk_lang', lang);
+    localStorage.setItem('sd-lang', lang);
     document.querySelectorAll('[data-pt]').forEach(el => {
       const text = el.dataset[lang] || el.dataset.pt;
       if (el.tagName === 'BLOCKQUOTE') el.textContent = text;
