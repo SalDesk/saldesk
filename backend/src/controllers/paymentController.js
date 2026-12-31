@@ -719,8 +719,12 @@ async function getHistory(req, res, next) {
 async function refund(req, res, next) {
   try {
     const { reservation_id, amount, reason } = req.body;
-    const { data: reserva } = await supabaseAdmin.from('reservations').select('paypal_capture_id, payment_method, total_price, customer_email, notes_internal, operators(name)').eq('id', reservation_id).eq('operator_id', req.operator.id).single();
+    const { data: reserva } = await supabaseAdmin.from('reservations').select('paypal_capture_id, payment_method, payment_status, total_price, customer_email, notes_internal, operators(name)').eq('id', reservation_id).eq('operator_id', req.operator.id).single();
     if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada', code: 'NOT_FOUND' });
+    /* Sem pagamento recebido (ou ja reembolsada) nao ha o que devolver, e o cliente seria avisado de um reembolso */
+    if (!['paid', 'partial'].includes(reserva.payment_status)) {
+      return res.status(409).json({ error: 'Esta reserva não tem pagamento para reembolsar.', code: 'NOTHING_TO_REFUND' });
+    }
 
     if (reserva.payment_method === 'paypal') {
       if (!reserva.paypal_capture_id) {

@@ -585,11 +585,11 @@ function MaintenanceTab() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <SectionCard title="Backup da base de dados" icon={Archive}>
-          <p className="text-xs text-n-400 mb-4">Regista um ponto de restauro. Para backup real configure pg_dump no servidor.</p>
+        <SectionCard title="Registo de cópias de segurança" icon={Archive}>
+          <p className="text-xs text-n-400 mb-4">Guarda só a data. Não copia os dados: a cópia faz-se à parte, no servidor ou no Supabase.</p>
           <button className={BTN_PRIMARY} onClick={doBackup} disabled={loading.backup}>
             <Archive {...ICON_SM} />
-            {loading.backup ? 'A registar...' : 'Backup manual'}
+            {loading.backup ? 'A registar...' : 'Registar cópia feita'}
           </button>
           {msgs.backup && <p className={`text-xs mt-2 ${msgs.backup.startsWith('Erro') ? 'text-[var(--error)]' : 'text-[var(--success)]'}`}>{msgs.backup}</p>}
         </SectionCard>

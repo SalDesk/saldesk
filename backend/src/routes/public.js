@@ -109,6 +109,8 @@ router.post('/:slug/payments/paypal/confirm',   publicLimiter, publicConfirmPayp
 router.get('/:slug/qrcode', (req, res) => {
   const base = frontendBase();
   const url  = encodeURIComponent(`${base}/book/${req.params.slug}?ref=qr`);
+  /* A app esta noutro dominio (app.saldesk.cv): sem isto o browser bloqueia a imagem */
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
   return res.redirect(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${url}&format=png`);
 });
 

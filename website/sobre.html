@@ -543,10 +543,10 @@ function setLang(lang) {
   document.querySelectorAll('.lang-btn').forEach(b => {
     b.classList.toggle('active', b.textContent === lang.toUpperCase());
   });
-  localStorage.setItem('sd_lang', lang);
+  localStorage.setItem('sd-lang', lang);
 }
 (function(){
-  const saved = localStorage.getItem('sd_lang');
+  const saved = localStorage.getItem('sd-lang') || localStorage.getItem('sd_lang');
   const browser = navigator.language?.slice(0,2).toLowerCase();
   const lang = saved || (browser === 'en' ? 'en' : 'pt');
   setLang(lang);
