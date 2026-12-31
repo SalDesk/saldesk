@@ -175,6 +175,7 @@ export default function BeachSale() {
 
   async function handleConfirm() {
     if (!clientName.trim()) { setError(t('beachSeller.sale.errName')); return; }
+    if (!clientEmail.trim()) { setError(t('beachSeller.sale.errEmail')); return; }
     setSaving(true);
     setError('');
     try {

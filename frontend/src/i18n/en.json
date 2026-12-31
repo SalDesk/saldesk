@@ -3279,7 +3279,7 @@
       "errTime": "Select a time.",
       "errNoBuggies": "No buggies available for this date — choose another date.",
       "errPickBuggy": "Please choose a buggy to continue.",
-      "errName": "Customer name is required.",
+      "errName": "Customer name is required.", "errEmail": "Customer email is required.",
       "errCreate": "Could not create the booking. Please try again.",
       "next": "Continue",
       "adultsCount": "{{n}} adult(s)",

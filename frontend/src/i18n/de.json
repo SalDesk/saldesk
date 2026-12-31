@@ -1922,7 +1922,7 @@
       "errTime": "Wähle eine Uhrzeit.",
       "errNoBuggies": "Für dieses Datum sind keine Buggys verfügbar — wähle ein anderes Datum.",
       "errPickBuggy": "Bitte wähle einen Buggy, um fortzufahren.",
-      "errName": "Der Name des Kunden ist erforderlich.",
+      "errName": "Der Name des Kunden ist erforderlich.", "errEmail": "Die E-Mail-Adresse des Kunden ist erforderlich.",
       "errCreate": "Die Buchung konnte nicht erstellt werden. Bitte erneut versuchen.",
       "next": "Weiter",
       "adultsCount": "{{n}} Erwachsene(r)",

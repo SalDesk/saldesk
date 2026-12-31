@@ -3279,7 +3279,7 @@
       "errTime": "Selecciona um horário.",
       "errNoBuggies": "Não há buggys disponíveis para esta data — escolhe outra data.",
       "errPickBuggy": "Por favor escolhe um buggy para continuar.",
-      "errName": "Nome do cliente obrigatório.",
+      "errName": "Nome do cliente obrigatório.", "errEmail": "Email do cliente obrigatório.",
       "errCreate": "Erro ao criar reserva. Tente novamente.",
       "next": "Continuar",
       "adultsCount": "{{n}} adulto(s)",
